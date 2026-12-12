@@ -9,7 +9,7 @@ My personal site, served by GitHub Pages from `master` (custom domain in `CNAME`
 | `/resume/` | source of the resume PDF | `resume/resume.html` |
 | `/archive/` | the 2020 site, kept as-is | `archive/` |
 | `/draft/` | old preview link, redirects to `/` | `draft/` |
-| `/washingtonroad/` | clean URL, redirects to `/washington_road/` | `washingtonroad/` (stub; game lives in [janetcl/washington_road](https://github.com/janetcl/washington_road)) |
+| `/washington_road/` | old URL, redirects to `/washingtonroad/` (keeps ?query) | `washington_road/` (stub; game lives in [janetcl/washingtonroad](https://github.com/janetcl/washingtonroad)) |
 | `/dance-studio/` | Dance Studio app | its own repo, [janetcl/dance-studio](https://github.com/janetcl/dance-studio) |
 | `/alabaster-site/` | alabaster.org rebuild preview | its own repo, [janetcl/alabaster-site](https://github.com/janetcl/alabaster-site) |
 
