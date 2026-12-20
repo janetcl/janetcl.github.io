@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0d10">
+<meta name="robots" content="noindex">
+<title>Passage · live translation</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas: #0c0d10; --surface: #16181c; --surface-2: #1e2126;
+    --label: #f2f3f5; --label-2: #a3a9b5; --label-3: #6b7280;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100dvh;
+    background: radial-gradient(120% 50% at 50% -10%, rgba(142,154,175,.22) 0%, transparent 65%), var(--canvas);
+    color: var(--label);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column;
+    padding: calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 28px);
+  }
+  header { font-weight: 600; }
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 10px; font-weight: 650; letter-spacing: -0.01em; }
+  a.lang {
+    display: flex; align-items: center; gap: 14px;
+    padding: 18px 20px; border-radius: 16px;
+    background: var(--surface); color: var(--label); text-decoration: none;
+    font-size: 19px; font-weight: 600;
+    transition: transform 120ms ease, background 120ms ease;
+  }
+  a.lang:active { transform: scale(0.98); background: var(--surface-2); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .sub { color: var(--label-2); font-weight: 400; font-size: 15px; margin-left: auto; }
+  p.note { color: var(--label-3); font-size: 14px; text-align: center; margin: 10px 0 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>Passage</header>
+<main>
+  <section id="live" hidden>
+    <h1>Escucha el sermón en tu idioma<br>用你的语言收听讲道</h1>
+    <a class="lang" data-lang="spanish" href="#"><span class="dot" style="background:#E8875A"></span>Español<span class="sub">Spanish</span></a>
+    <a class="lang" data-lang="chinese" href="#" style="margin-top:12px"><span class="dot" style="background:#5FB79A"></span>中文<span class="sub">Chinese</span></a>
+    <p class="note">Use headphones · Usa audífonos · 请戴耳机</p>
+  </section>
+  <section id="offline" hidden>
+    <h1>Not live right now</h1>
+    <p class="note" style="text-align:left">Live translation runs during services. Check back then.<br>
+      La traducción en vivo funciona durante los servicios.<br>现场翻译只在聚会期间开放。</p>
+  </section>
+  <p class="note" id="checking">Connecting…</p>
+</main>
+<script>
+// backend.json holds the address of the Mac currently serving the voices. It
+// changes each time the tunnel starts, so the Mac republishes it on startup.
+(async () => {
+  const show = (id) => {
+    document.getElementById("checking").hidden = true;
+    document.getElementById(id).hidden = false;
+  };
+  let base;
+  try {
+    const res = await fetch("backend.json?" + Date.now(), { cache: "no-store" });
+    const info = await res.json();
+    base = info.live ? info.url : null;
+  } catch (e) { base = null; }
+  if (!base) return show("offline");
+  try {
+    // An opaque no-cors request still fails outright when the tunnel is down.
+    await fetch(base + "/health", { mode: "no-cors", cache: "no-store" });
+  } catch (e) { return show("offline"); }
+
+  const wanted = new URLSearchParams(location.search).get("l");
+  const map = { es: "spanish", spanish: "spanish", zh: "chinese", chinese: "chinese" };
+  if (map[wanted]) return location.replace(`${base}/listen/${map[wanted]}`);
+  document.querySelectorAll("a.lang").forEach((a) => { a.href = `${base}/listen/${a.dataset.lang}`; });
+  show("live");
+})();
+</script>
+</body>
+</html>
