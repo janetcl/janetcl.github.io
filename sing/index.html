@@ -36,7 +36,7 @@
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
   [hidden] { display: none !important; }
   h1, h2, h3, .round { font-family: var(--round); font-weight: 650; letter-spacing: -0.02em; }
   h1 { font-size: clamp(34px, 5.6vw, 50px); line-height: 1.04; letter-spacing: -0.035em; margin: 0 0 14px; font-weight: 650; }
@@ -109,7 +109,15 @@
 
   /* library */
   .hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; margin: 26px 0 10px; }
-  .hero .pip { width: clamp(120px, 20vw, 180px); height: auto; }
+  .hero .pip { width: clamp(140px, 18vw, 250px); height: auto; }
+  .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 22px; max-width: 920px; }
+  .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
+  .start:hover { border-color: var(--brand); }
+  .start:active { transform: scale(.98); }
+  .start b { display: block; font: 650 19px var(--round); letter-spacing: -0.01em; }
+  .start span { display: block; color: var(--ink-faint); font-size: 15px; margin-top: 3px; }
+  .start.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .start.primary span { color: rgba(255,255,255,.82); }
   .lede { font-size: 21px; color: var(--ink-soft); max-width: 640px; letter-spacing: -0.005em; }
   ul.songs { list-style: none; padding: 0; margin: 0; }
   ul.songs .sub { font: 600 13.5px var(--round); color: var(--ink-faint); margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
@@ -310,6 +318,16 @@
     .easide .sheetview iframe { height: calc(100vh - 90px); }
     .easide .sheetview img { max-height: calc(100vh - 90px); }
   }
+  /* Big windows: scale everything up rather than leave a narrow strip in the middle. */
+  @media (min-width: 1600px) { body { zoom: 1.15; } }
+  @media (min-width: 1900px) { body { zoom: 1.3; } }
+  @media (min-width: 2400px) { body { zoom: 1.45; } }
+  @media (min-width: 2900px) { body { zoom: 1.7; } }
+  @media (max-width: 860px) {
+    .starts { grid-template-columns: 1fr; max-width: 520px; gap: 8px; }
+    .start { padding: 12px 16px; }
+  }
+  @media (max-width: 640px) { .hero > [data-pip] { display: none; } }
   @media (max-width: 640px) {
     nav.tabs { margin-left: 0; width: 100%; justify-content: space-between; }
     nav.tabs { order: 5; }
@@ -348,6 +366,11 @@
       <div>
         <h1>Learn your song,<br>note by note.</h1>
         <p class="lede">Pick a song and sing. Pip shows you which words were flat or sharp.</p>
+        <div class="starts">
+          <button class="start primary" data-add><b>＋ Add your song</b><span>Sheet music, a tab, YouTube, or sing it</span></button>
+          <button class="start" data-go="warmup"><b>Warm up</b><span>A few minutes of scales and drills</span></button>
+          <button class="start" data-go="tuner"><b>Sing along</b><span>Any YouTube video, with live pitch</span></button>
+        </div>
       </div>
       <span data-pip="sing"></span>
     </div>
@@ -821,8 +844,8 @@ async function ensureMic() {
 let tabStream = null, refAn = null, refR = null, refBuf = null, refBufR = null, refMed = [], refMidi = null, refHist = [], refUnclear = 0;
 // Changing the video's key: Chrome can share this tab's sound with Pip while keeping it
 // off the speakers (suppressLocalAudioPlayback) and leaving Pip's own sound out of the
-// share (restrictOwnAudio). Pip then plays the video's sound itself, through a pitch
-// shifter, so the video can be heard in any key. Without both, Pip leaves the sound alone.
+// share (restrictOwnAudio). That mutes everything this tab plays, Pip included, so the
+// shifted video (and Pip's own sounds) play from a small same-site "sound window" instead.
 const SHIFTER = `class PipShift extends AudioWorkletProcessor {
   static get parameterDescriptors() { return [{ name: 'ratio', defaultValue: 1, minValue: 0.5, maxValue: 2 }]; }
   constructor() { super(); this.N = 1 << 15; this.buf = [new Float32Array(this.N), new Float32Array(this.N)]; this.w = 0; this.ph = 0; this.G = Math.round(sampleRate * 0.07); }
@@ -849,7 +872,7 @@ const SHIFTER = `class PipShift extends AudioWorkletProcessor {
   }
 }
 registerProcessor('pip-shift', PipShift);`;
-let shiftLoad = null, tabPlay = null, tabShift = null;
+let shiftLoad = null, tabPlay = null, tabShift = null, soundWin = null, soundDest = null, soundWatch = null;
 function loadShifter() {
   return shiftLoad || (shiftLoad = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([SHIFTER], { type: 'application/javascript' }))).catch(e => { shiftLoad = null; throw e; }));
 }
@@ -862,19 +885,27 @@ function applyShift() {
   if (tabShift) tabShift.parameters.get('ratio').setTargetAtTime(Math.pow(2, semis() / 12), ctx.currentTime, 0.02);
   if (tabPlay) tabPlay.gain.setTargetAtTime(+$('#tVol').value / 100, ctx.currentTime, 0.03);
 }
-async function hearTab() {
+async function hearTab(wantKey) {
   if (refAn) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { toast('This browser can\'t share tab audio. Use Chrome or Edge on a computer.'); return false; }
   if (!(await ensureMic())) return false;
   toast('In Chrome\'s box: choose “This tab”, turn on “Also share tab audio”, then Share.');
-  const play = canTabPlay();
+  const play = !!wantKey && canTabPlay();
   let st;
   try {
-    st = await navigator.mediaDevices.getDisplayMedia({
+    // Ask to share first, then open the sound window in the same click (opening it uses up the click).
+    const asked = navigator.mediaDevices.getDisplayMedia({
       video: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: play, restrictOwnAudio: play },
     });
-  } catch (e) { toast('Sharing was cancelled.'); return false; }
+    if (play) { soundWin = window.open('sound.html', 'pipsound', 'popup,width=400,height=300'); }
+    st = await asked;
+  } catch (e) { closeSoundWin(); toast('Sharing was cancelled.'); return false; }
+  if (play && !soundWin) {
+    st.getTracks().forEach(t => t.stop());
+    toast('Chrome blocked Pip\'s sound window. Allow pop-ups for janetlee.me (icon at the right of the address bar), then pick the key again.');
+    return false;
+  }
   st.getVideoTracks().forEach(t => t.stop());
   if (!st.getAudioTracks().length) { toast('No sound was shared. Choose this tab and turn on “Share tab audio”.'); return false; }
   tabStream = st;
@@ -884,27 +915,37 @@ async function hearTab() {
   refR = ctx.createAnalyser(); refR.fftSize = 2048; sp.connect(refR, 1);
   refBuf = new Float32Array(2048); refBufR = new Float32Array(2048); refMed = []; refMidi = null; refHist = []; refUnclear = 0;
   const tr = st.getAudioTracks()[0], set = tr.getSettings ? tr.getSettings() : {};
-  if (play && set.suppressLocalAudioPlayback === true) {
-    if (set.restrictOwnAudio === true) {
-      // The tab's sound is now Pip's to play: through the shifter, at the volume slider's level.
-      try {
-        await loadShifter();
-        tabShift = new AudioWorkletNode(ctx, 'pip-shift', { outputChannelCount: [2] });
-        tabPlay = ctx.createGain(); tabPlay.gain.value = +$('#tVol').value / 100;
-        src.connect(tabShift); tabShift.connect(tabPlay); tabPlay.connect(ctx.destination);
-        const pl = $('#tVideo')._pl; try { if (pl) pl.setVolume(100); } catch (e) {}
-        applyShift();
-      } catch (e) { tabShift = null; tabPlay = ctx.createGain(); src.connect(tabPlay); tabPlay.connect(ctx.destination); }
-    } else {
-      // Muted locally but Pip's own sound would loop back in: play it straight, unshifted.
-      tabPlay = ctx.createGain(); src.connect(tabPlay); tabPlay.connect(ctx.destination);
-    }
-  }
+  if (play && set.suppressLocalAudioPlayback === true && set.restrictOwnAudio === true) {
+    // This tab is now silent. The video (through the shifter) and Pip's own sounds go to the sound window.
+    soundDest = ctx.createMediaStreamDestination();
+    window.pipSoundStream = soundDest.stream;
+    try { out.disconnect(); } catch (e) {}
+    out.connect(soundDest);
+    tabPlay = ctx.createGain(); tabPlay.gain.value = +$('#tVol').value / 100; tabPlay.connect(soundDest);
+    try {
+      await loadShifter();
+      tabShift = new AudioWorkletNode(ctx, 'pip-shift', { outputChannelCount: [2] });
+      src.connect(tabShift); tabShift.connect(tabPlay);
+    } catch (e) { tabShift = null; src.connect(tabPlay); }
+    const pl = $('#tVideo')._pl; try { if (pl) pl.setVolume(100); } catch (e) {}
+    applyShift();
+    clearInterval(soundWatch);
+    soundWatch = setInterval(() => {
+      if (soundWin && soundWin.closed) { soundWin = null; unhearTab(); toast('Sound window closed: the video plays normally again, in its own key.'); }
+    }, 800);
+  } else closeSoundWin();
   tr.addEventListener('ended', unhearTab);
   hearUI();
   return true;
 }
+function closeSoundWin() {
+  clearInterval(soundWatch); soundWatch = null;
+  if (soundWin && !soundWin.closed) { try { soundWin.close(); } catch (e) {} }
+  soundWin = null;
+  if (soundDest) { try { out.disconnect(); } catch (e) {} out.connect(ctx.destination); soundDest = null; window.pipSoundStream = null; }
+}
 function unhearTab() {
+  closeSoundWin();
   if (tabStream) tabStream.getTracks().forEach(t => t.stop());
   tabStream = null; refAn = null; refR = null; refMidi = null; refMed = []; refHist = [];
   if (tabPlay) { try { tabPlay.disconnect(); } catch (e) {} }
@@ -915,7 +956,7 @@ function unhearTab() {
 }
 function hearUI() {
   const b = $('#tHear'); if (b) b.textContent = refAn ? 'Stop matching the singer' : '🎧 Match the singer';
-  const h = $('#tHearHint'); if (h && tabShift) { h.innerHTML = 'Pip hears the video and plays its sound, so it can change key. <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
+  const h = $('#tHearHint'); if (h && tabShift) { h.innerHTML = 'The video now plays through Pip\'s small sound window, so it can change key. Keep that window open (it can sit behind this one). <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
   if (h) h.textContent = refAn ? 'Pip hears the video now: your note is checked against the singer\'s, in your own octave. With a full band it may lose the singer; then it says so rather than guess.' : 'Chrome or Edge on a computer: Pip listens to the video and checks you against the singer. Best with one clear voice.';
 }
 // ===================================================================
@@ -2545,10 +2586,10 @@ function renderLibrary() {
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
   $('#songList').innerHTML =
-    '<li class="song add"><div class="song__main"><b>Add your own song</b><span class="soft">From sheet music, a tab, YouTube, or by singing it.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
     '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
 }
+$('#v-library .starts [data-add]').addEventListener('click', () => openEditor(null));
 $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.practice) openPractice(b.dataset.practice);
@@ -3334,10 +3375,10 @@ function applyImport(res, part) {
 }
 $('#tHearRow').addEventListener('click', e => {
   if (!e.target.closest('#tNoPlay')) return;
-  settings.tabPlay = false; saveSettings(); unhearTab();
-  toast('Switched off: the video plays its own sound again (in its own key). Pip sings the tune in your key instead.');
+  settings.tabPlay = false; saveSettings(); unhearTab(); if (vt) { vt.shift = 0; $('#tShift').value = 0; vt.keyTag = null; vtKeys(); vtMsg(); }
+  toast('Switched off: the video plays its own sound again, in its own key. Pick a key to have Pip check you and sing the tune in it.');
 });
-$('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab()) toast('Play the video and sing along.'); });
+$('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab(vt && vt.shift !== 0)) { toast('Play the video and sing along.'); if (vt) vtMsg(); } });
 $('#lsLeave').addEventListener('click', leaveLesson);
 // The video's own sound can't change key, so a new key switches to Pip singing the tune in it.
 function setVideoVol(v) { $('#tVol').value = v; if (tabPlay) { applyShift(); return; } const pl = $('#tVideo')._pl; try { pl.setVolume(v); if (v > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} }
@@ -3348,10 +3389,13 @@ $('#tShift').addEventListener('change', () => {
   applyShift();
   if (tabShift) { toast(vt.shift ? 'The video now plays in ' + opt + '.' : 'Back to the original key.'); return; }
   if (!vt.shift) { $('#tTune').checked = false; setVideoVol(100); toast('Back to the original key: the video is up again.'); return; }
-  if (canTabPlay() && !refAn) {
-    hearTab().then(ok => {
+  if (canTabPlay()) {
+    if (refAn) unhearTab();
+    toast('To change the video\'s key, share this tab\'s sound again. Pip then plays it from a small sound window.');
+    hearTab(true).then(ok => {
       if (ok && tabShift) { applyShift(); toast('The video now plays in ' + opt + '.'); }
       else if (ok) toast('This browser can\'t change the video\'s own key, so Pip checks you in ' + opt + ' and can sing the tune in it once it\'s learned.');
+      if (ok) vtMsg();
     });
     return;
   }
