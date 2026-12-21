@@ -8,7 +8,7 @@ My personal site, served by GitHub Pages from `master` (custom domain in `CNAME`
 | `/files/` | resume PDF, thesis, favicon | `files/` |
 | `/resume/` | source of the resume PDF | `resume/resume.html` |
 | `/archive/` | the 2020 site, kept as-is | `archive/` |
-| `/sing/` | On Pitch: real-time pitch feedback for singing, record and review takes. Everything runs in the browser | `sing/index.html` |
+| `/sing/` | Pip: learn a song note by note with real-time pitch feedback. Import MusicXML, MIDI or tabs; review takes. Runs in the browser | `sing/index.html` |
 | `/draft/` | old preview link, redirects to `/` | `draft/` |
 | `/washington_road/` | old URL, redirects to `/washingtonroad/` (keeps ?query) | `washington_road/` (stub; game lives in [janetcl/washingtonroad](https://github.com/janetcl/washingtonroad)) |
 | `/dance-studio/` | Dance Studio app | its own repo, [janetcl/dance-studio](https://github.com/janetcl/dance-studio) |

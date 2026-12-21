@@ -9,7 +9,9 @@
 <meta property="og:description" content="A little singing coach in your browser. Nothing is uploaded.">
 <meta property="og:url" content="https://janetlee.me/sing/">
 <meta name="theme-color" content="#FFF9F1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cellipse cx='57' cy='72' rx='33' ry='28' fill='%23FFC93C'/%3E%3Ccircle cx='75' cy='47' r='22' fill='%23FFC93C'/%3E%3Ccircle cx='82' cy='43' r='4' fill='%232B2238'/%3E%3Cpath d='M95 44l12 4.5-12 4.5z' fill='%23FF7A3D'/%3E%3C/svg%3E">
+<link rel="icon" href="pip/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="pip/favicon-32x32.png">
+<link rel="apple-touch-icon" href="pip/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
@@ -82,21 +84,16 @@
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 14px; padding: 10px 18px; font-weight: 550; z-index: 9; box-shadow: var(--lift); max-width: 90vw; }
 
   /* Pip */
-  .pip { display: block; overflow: visible; }
-  .pip .pip__happy, .pip .pip__open, .pip .pip__notes { display: none; }
-  .pip .pip__body, .pip .pip__eyes { transform-box: view-box; transform-origin: 60px 70px; transition: transform .25s ease; }
-  [data-mood="sing"] .pip__open, [data-mood="happy"] .pip__open { display: inline; }
-  [data-mood="sing"] .pip__beak, [data-mood="happy"] .pip__beak { display: none; }
-  [data-mood="sing"] .pip__notes, [data-mood="happy"] .pip__notes { display: inline; animation: notes 1.4s ease-in-out infinite; }
-  [data-mood="happy"] .pip__eyes { display: none; }
-  [data-mood="happy"] .pip__happy { display: inline; }
-  [data-mood="happy"] .pip__body { animation: hop .7s ease-in-out infinite; }
-  [data-mood="idle"] .pip__body { animation: bob 3s ease-in-out infinite; }
-  [data-mood="flat"] .pip__body { transform: rotate(-9deg) translateY(-4px); }
-  [data-mood="flat"] .pip__eyes { transform: translateY(-3px); }
-  [data-mood="sharp"] .pip__body { transform: rotate(7deg) translateY(3px); }
-  [data-mood="sharp"] .pip__eyes { transform: translateY(3px); }
-  [data-mood="listen"] .pip__body { transform: scale(1.04); }
+  .pip { display: grid; aspect-ratio: 1; }
+  .pip img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .18s ease, transform .25s ease; }
+  [data-mood="idle"] .pip [data-m="neutral"], [data-mood="sing"] .pip [data-m="neutral"], [data-mood="listen"] .pip [data-m="bird-only"],
+  [data-mood="good"] .pip [data-m="good"], [data-mood="happy"] .pip [data-m="nailed-it"], [data-mood="oops"] .pip [data-m="oops"],
+  [data-mood="flat"] .pip [data-m="almost"], [data-mood="sharp"] .pip [data-m="almost"], [data-mood="almost"] .pip [data-m="almost"] { opacity: 1; }
+  [data-mood="idle"] .pip img { animation: bob 3s ease-in-out infinite; }
+  [data-mood="happy"] .pip img { animation: hop .7s ease-in-out infinite; }
+  [data-mood="flat"] .pip img { transform: rotate(-6deg) translateY(4px); }
+  [data-mood="sharp"] .pip img { transform: rotate(6deg) translateY(-4px); }
+  .logo .pip img { opacity: 1 !important; animation: none !important; }
   @keyframes bob { 50% { transform: translateY(-3px); } }
   @keyframes hop { 50% { transform: translateY(-8px); } }
   @keyframes notes { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
@@ -222,6 +219,15 @@
   .kbd .b:active, .kbd .b.hit { background: var(--brand); }
   .kbdwrap .oct { width: 40px; }
   .capture { background: var(--sun-soft); border-radius: 18px; padding: 16px; margin-top: 12px; }
+  .panel { background: var(--paper); border-radius: 16px; padding: 14px; margin-top: 12px; }
+  #tabText { font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; width: 100%; }
+  .sheetview { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+  .sheetview .bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .sheetview img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
+  .sheetview iframe { display: block; width: 100%; height: 75vh; border: 0; }
+  .links { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 2px 0 0; }
+  .kbd .w.out { background: #F3F0F5; color: #C9C2CF; }
+  .kbd .b.out { background: #8C8396; }
   .msg { margin-top: 10px; font-weight: 550; color: var(--brand-dark); min-height: 1.5em; }
 
   /* settings & about */
@@ -280,6 +286,8 @@
     <button class="back" data-go="library">← All songs</button>
     <h2 id="pTitle"></h2>
     <p class="fine" id="pBy"></p>
+    <div class="links" id="pLinks"></div>
+    <div class="sheetview" id="pSheet" hidden></div>
 
     <div class="card">
       <h3 style="margin-top:0">Watch for</h3>
@@ -318,13 +326,27 @@
 
     <div class="card">
       <label class="field"><span>Song name</span><input type="text" id="eTitle" placeholder="e.g. My solo for Sunday" maxlength="80"></label>
+      <div class="row field">
+        <label class="inline">Key <select id="eKey"></select></label>
+        <button class="btn small ghost" id="eDetect">Detect</button>
+        <label class="inline" style="flex:1;min-width:240px">Link <input type="text" id="eLink" placeholder="Tab or sheet music page (optional)"></label>
+      </div>
 
       <div class="step"><i>1</i><h3>Put in the tune</h3></div>
-      <p class="soft">Play it on a piano, play a recording, or sing it, and Pip writes the notes down. Or tap them in below.</p>
+      <p class="soft">Upload a score, paste a tab, or sing it to Pip. Or tap the notes in below.</p>
       <div class="row">
-        <button id="capGo" class="btn primary">● Let Pip listen</button>
-        <span class="fine">Slowly, one note at a time.</span>
+        <button class="btn primary" id="eUpload">⬆ Upload sheet music</button>
+        <input type="file" id="eFile" accept=".musicxml,.xml,.mxl,.mid,.midi,.kar,.pdf,image/*" hidden>
+        <button class="btn" id="tabGo">Paste a tab or chords</button>
+        <button id="capGo" class="btn">● Let Pip listen</button>
       </div>
+      <p class="fine" style="margin-top:8px">MusicXML or MIDI: Pip reads the notes, words and key. PDF or photo: kept here to read from while you tap the notes in.</p>
+      <div class="panel row" id="partPick" hidden><span>Which part is the melody?</span><select id="partSel"></select><button class="btn primary small" id="partUse">Use this part</button></div>
+      <div class="panel" id="tabPanel" hidden>
+        <textarea id="tabText" rows="9" placeholder="Paste guitar tab&#10;e|-----------------|&#10;B|--1-1-8-8-10-10-8|&#10;&#10;or a chord sheet (chords above the words)"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary small" id="tabUse">Import</button><button class="btn small" id="tabCancel">Cancel</button></div>
+      </div>
+      <div class="sheetview" id="eSheet" hidden></div>
       <div class="capture" id="capPanel" hidden>
         <div class="row"><b class="round" id="capStatus">Listening…</b><span style="flex:1"></span><button id="capDone" class="btn primary small">Done</button><button id="capCancel" class="btn small">Cancel</button></div>
         <div class="host" data-stage="capture"></div>
@@ -492,24 +514,8 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 // ===================================================================
 // Pip, the mascot
 // ===================================================================
-const PIP = `<svg class="pip" viewBox="0 0 120 120" aria-hidden="true">
-  <g class="pip__body">
-    <path d="M30 74 Q14 74 5 63 Q18 64 31 66 Z" fill="#F2B01E"/>
-    <path d="M71 26 q1 -10 10 -10 q-5 5 -3 11 z" fill="#F2B01E"/>
-    <ellipse cx="57" cy="72" rx="33" ry="28" fill="#FFC93C"/>
-    <circle cx="75" cy="47" r="22" fill="#FFC93C"/>
-    <ellipse cx="64" cy="82" rx="20" ry="13" fill="#FFE29A"/>
-    <path d="M34 68 Q50 56 72 67 Q60 88 34 68 Z" fill="#F2B01E"/>
-    <ellipse cx="85" cy="54" rx="4.5" ry="2.8" fill="#FF9EB5" opacity=".75"/>
-    <g class="pip__eyes"><circle cx="82" cy="43" r="3.8" fill="#2B2238"/><circle cx="83.3" cy="41.7" r="1.2" fill="#fff"/></g>
-    <path class="pip__happy" d="M78 44 q4 -4.5 8 0" fill="none" stroke="#2B2238" stroke-width="2.6" stroke-linecap="round"/>
-    <path class="pip__beak" d="M95 44 L107 48.5 L95 53 Z" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="1.5" stroke-linejoin="round"/>
-    <g class="pip__open" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="1.5" stroke-linejoin="round"><path d="M95 43 L107 44.5 L95 48.5 Z"/><path d="M95 51 L105 55 L95 54.5 Z"/></g>
-    <path d="M52 99 v8 m-3 0 h6 M63 99 v8 m-3 0 h6" stroke="#FF7A3D" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-  </g>
-  <g class="pip__notes" fill="#6C4DF6" font-family="serif"><text x="104" y="30" font-size="18">♪</text><text x="112" y="16" font-size="12">♫</text></g>
-</svg>`;
-$$('[data-pip]').forEach(el => { el.innerHTML = PIP; el.dataset.mood = el.dataset.pip; });
+const PIP = '<span class="pip" aria-hidden="true">' + ['neutral', 'bird-only', 'good', 'nailed-it', 'almost', 'oops'].map(m => '<img data-m="' + m + '" src="pip/' + m + '.webp" alt="" decoding="async">').join('') + '</span>';
+$$('[data-pip]').forEach(el => { el.innerHTML = el.closest('.logo') ? '<span class="pip"><img src="pip/logo.webp" alt=""></span>' : PIP; el.dataset.mood = el.dataset.pip; });
 const stagePip = $('#stagePip');
 function setMood(el, mood) { if (el.dataset.mood !== mood) el.dataset.mood = mood; }
 
@@ -594,6 +600,8 @@ const BUILTIN = [
     F4:1:how F4:1:I E4:1:won- E4:1:der D4:1:what D4:1:you C4:2:are.`),
 ];
 
+const BKEYS = { 'silent-night': 'M0', doxology: 'M7', 'happy-birthday': 'M0', twinkle: 'M0' };
+BUILTIN.forEach(s => { s.key = BKEYS[s.id]; });
 let userSongs = LS.get('onpitch.songs', []);
 let histStore = LS.get('onpitch.hist', {});
 let prefs = LS.get('onpitch.prefs', {});
@@ -869,7 +877,7 @@ function updateTuner(p, ownTone) {
   else if (c < 0) msg = (a > 35 ? 'Flat' : 'A little flat') + ' · lift ↑';
   else msg = (a > 35 ? 'Sharp' : 'A little sharp') + ' · ease ↓';
   st.textContent = prefix ? prefix + ' · ' + msg : msg;
-  setMood(stagePip, Math.abs(c) <= settings.tol ? 'sing' : c < 0 ? 'flat' : 'sharp');
+  setMood(stagePip, Math.abs(c) <= settings.tol ? 'good' : c < 0 ? 'flat' : 'sharp');
   if (Math.abs(c) <= settings.tol) {
     if (streakStart == null) streakStart = p.t;
     const held = p.t - streakStart;
@@ -1260,7 +1268,7 @@ function showTake(take, scroll) {
       [biasTxt, 'tendency'],
       [a.steadiness == null ? '–' : '±' + Math.round(a.steadiness) + '¢', 'wobble' + (a.vibratoNotes ? ' · vibrato ' + a.vibratoNotes : '')],
     ];
-    mood = pct >= 75 ? 'happy' : 'idle';
+    mood = !total ? 'oops' : pct >= 85 ? 'happy' : pct >= 60 ? 'good' : 'almost';
     says = !total ? 'No clear notes heard. Hold a vowel, or raise mic sensitivity.'
       : pct >= 85 ? 'Beautifully in tune.' : pct >= 60 ? 'Good run. A few spots to tidy.' : 'A few spots to work on.';
   }
@@ -1476,7 +1484,16 @@ function openPractice(id) {
   pr.song = s; pr.part = 'all'; pr.tr = (prefs[s.id] && prefs[s.id].tr) || 0;
   lastRun = null;
   $('#pTitle').textContent = s.title;
-  $('#pBy').textContent = s.builtin ? s.by : 'Your song';
+  $('#pBy').textContent = (s.builtin ? s.by : 'Your song') + (s.key ? ' · ' + keyName(s.key) : '');
+  fillKeySelect(s);
+  renderSheet('#pSheet', null);
+  const link = safeLink(s.link);
+  $('#pLinks').innerHTML = (link ? '<a class="btn small" href="' + esc(link) + '" target="_blank" rel="noopener">Open tab ↗</a>' : '') + (s.sheet ? '<button class="btn small" id="pSheetBtn">Show sheet music</button>' : '');
+  if (s.sheet) $('#pSheetBtn').addEventListener('click', async e => {
+    const box = $('#pSheet');
+    if (!box.hidden) { renderSheet('#pSheet', null); e.target.textContent = 'Show sheet music'; return; }
+    try { renderSheet('#pSheet', await IDB.get(s.id)); e.target.textContent = 'Hide sheet music'; } catch (err) { toast('Couldn\'t open the sheet music.'); }
+  });
   const sel = $('#pPart'); sel.innerHTML = '';
   sel.add(new Option('Whole song', 'all'));
   linesOf(s.notes).forEach(([a, b], i) => { const tx = lineText(s.notes.slice(a, b + 1)); sel.add(new Option('Line ' + (i + 1) + ': ' + (tx.length > 34 ? tx.slice(0, 33) + '…' : tx), i)); });
@@ -1548,7 +1565,7 @@ function renderWatch() {
     const sc = sung.reduce((acc, n) => acc + (set.includes(pcOf(n.m)) ? n.d : 0), 0);
     if (sc > bestScore) { bestScore = sc; bestK = k; }
   }
-  const set = MAJOR.map(d => (bestK + d) % 12), outs = new Map();
+  const set = s.key ? scaleOf(s.key) : MAJOR.map(d => (bestK + d) % 12), outs = new Map();
   sung.forEach(n => { if (!set.includes(pcOf(n.m)) && !outs.has(pcOf(n.m))) outs.set(pcOf(n.m), n); });
   [...outs.values()].slice(0, 1).forEach(n => {
     list.push({ ic: '♯', b: 'Outside the key', sub: noteWord(notes, n.i, tr) + '. Easy to sing as the usual note.', play: () => hear(n.m + tr), line: lineIdx(n.i) });
@@ -1565,6 +1582,17 @@ function renderWatch() {
     });
     ul.appendChild(li);
   });
+}
+function fillKeySelect(s) {
+  const pk = $('#pKey'); pk.innerHTML = '';
+  for (let t = -12; t <= 12; t++) {
+    const shift = (t > 0 ? '+' : '−') + Math.abs(t);
+    let txt;
+    if (s.key) txt = keyName(shiftKey(s.key, t)) + (t === 0 ? ' (as written)' : Math.abs(t) === 12 ? ' · octave ' + (t > 0 ? 'up' : 'down') : ' · ' + shift);
+    else txt = t === 0 ? 'Original key' : shift + (Math.abs(t) === 12 ? ' (octave ' + (t > 0 ? 'up' : 'down') + ')' : t > 0 ? ' (higher)' : ' (lower)');
+    pk.add(new Option(txt, t));
+  }
+  pk.value = pr.tr;
 }
 function practiceLine(L) {
   if (run) endRun();
@@ -1728,7 +1756,7 @@ function renderLibrary() {
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
   $('#songList').innerHTML =
-    '<li class="song add"><div class="song__main"><b>Learning a song?</b><span class="soft">Add it by playing, singing or tapping in the tune.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
+    '<li class="song add"><div class="song__main"><b>Learning a song?</b><span class="soft">Upload sheet music or a tab, sing it, or tap in the tune.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
     '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
 }
@@ -1740,9 +1768,356 @@ $('#songList').addEventListener('click', e => {
 });
 
 // ===================================================================
+// Keys
+// ===================================================================
+const KEY_MAJ = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const KEY_MIN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
+const keyName = k => !k ? '' : (k[0] === 'M' ? KEY_MAJ[+k.slice(1)] + ' major' : KEY_MIN[+k.slice(1)] + ' minor');
+const shiftKey = (k, s) => k[0] + (((+k.slice(1) + s) % 12) + 12) % 12;
+const scaleOf = k => (k[0] === 'M' ? MAJOR : [...MINOR, 11]).map(d => (+k.slice(1) + d) % 12);  // minor allows the raised 7th
+const keyFromFifths = (fifths, minor) => { const maj = ((fifths * 7) % 12 + 12) % 12; return minor ? 'm' + (maj + 9) % 12 : 'M' + maj; };
+function detectKey(notes) {
+  const sung = notes.filter(n => n.m != null);
+  if (!sung.length) return '';
+  const last = pcOf(sung[sung.length - 1].m);
+  let best = 0, bs = -1;
+  for (let k = 0; k < 12; k++) {
+    const set = MAJOR.map(d => (k + d) % 12);
+    let sc = sung.reduce((a, n) => a + (set.includes(pcOf(n.m)) ? n.d : 0), 0);
+    if (last === k) sc += 2;
+    if (sc > bs) { bs = sc; best = k; }
+  }
+  return last === (best + 9) % 12 ? 'm' + (best + 9) % 12 : 'M' + best;
+}
+
+// ===================================================================
+// Importers: MusicXML (.musicxml/.xml/.mxl), MIDI, guitar tab, chord sheets
+// ===================================================================
+// Break imported melodies into lines at rests, end-of-phrase punctuation, or every ~16 notes.
+function autoLines(notes) {
+  const noWords = !notes.some(hasWord);
+  notes.forEach(n => { n.br = false; });
+  let count = 0, want = false;
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (n.m == null) { if (n.d >= 1 && count) { n.br = true; count = 0; want = false; } continue; }
+    if (want && i > 0 && (noWords || hasWord(n))) { notes[i - 1].br = true; count = 0; want = false; }
+    count++;
+    if (hasWord(n) && /[,.;:!?]["”’)]*$/.test(n.l)) want = true;
+    if (count >= 16 && (noWords || (hasWord(n) && !n.l.endsWith('-')))) want = true;
+  }
+  if (notes.length) notes[notes.length - 1].br = true;
+}
+function tidy(notes) {
+  while (notes.length && notes[0].m == null) notes.shift();
+  while (notes.length && notes[notes.length - 1].m == null) notes.pop();
+  notes.forEach(n => { n.d = Math.max(0.25, Math.round(n.d * 8) / 8); });
+  return notes;
+}
+
+function parseMusicXML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('not valid MusicXML');
+  const root = doc.documentElement;
+  if (root.nodeName === 'score-timewise') throw new Error('timewise MusicXML isn\'t supported; re-export as partwise');
+  if (root.nodeName !== 'score-partwise') throw new Error('not a MusicXML score');
+  const kids = (el, nm) => [...el.children].filter(c => c.nodeName === nm);
+  const txt = (el, sel) => { const x = el && el.querySelector(sel); return x ? x.textContent.trim() : ''; };
+  const title = txt(root, 'work-title') || txt(root, 'movement-title');
+  const names = {};
+  root.querySelectorAll('score-part').forEach(sp => { names[sp.getAttribute('id')] = txt(sp, 'part-name') || sp.getAttribute('id'); });
+  let key = '', bpm = 0, pulse = 0;
+  const parts = [];
+  for (const part of kids(root, 'part')) {
+    let div = 1, voice = null, trans = 0;
+    const notes = [];
+    const pitchOf = el => {
+      const p = el.querySelector('pitch'); if (!p) return null;
+      return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[txt(p, 'step')] + Math.round(+txt(p, 'alter') || 0) + 12 * (+txt(p, 'octave') + 1) + trans;
+    };
+    for (const meas of kids(part, 'measure')) {
+      for (const el of meas.children) {
+        const nm = el.nodeName;
+        if (nm === 'attributes') {
+          const d = txt(el, 'divisions'); if (d) div = +d;
+          const f = el.querySelector('key fifths');
+          if (f && !key) key = keyFromFifths(+f.textContent, txt(el, 'key mode') === 'minor');
+          const tr = el.querySelector('transpose');
+          if (tr) trans = (+txt(tr, 'chromatic') || 0) + 12 * (+txt(tr, 'octave-change') || 0);
+          const tb = txt(el, 'time beats'), tt = txt(el, 'time beat-type');
+          if (tb && tt && !pulse) pulse = (+tt === 8 && +tb % 3 === 0) ? 1.5 : 4 / +tt;
+        } else if (nm === 'direction' || nm === 'sound') {
+          const snd = nm === 'sound' ? el : el.querySelector('sound[tempo]');
+          if (snd && snd.getAttribute('tempo') && !bpm) bpm = +snd.getAttribute('tempo');
+          const pm = txt(el, 'per-minute');
+          if (pm && !bpm) bpm = +pm * ({ half: 2, quarter: 1, eighth: 0.5 }[txt(el, 'beat-unit')] || 1) * (el.querySelector('beat-unit-dot') ? 1.5 : 1);
+        } else if (nm === 'note') {
+          if (el.querySelector('grace') || el.querySelector('cue')) continue;
+          const v = txt(el, 'voice') || '1';
+          if (voice == null) voice = v;
+          if (v !== voice) continue;
+          const dur = (+txt(el, 'duration') || 0) / div;
+          const prev = notes[notes.length - 1];
+          if (el.querySelector('chord')) { const m = pitchOf(el); if (m != null && prev && prev.m != null && m > prev.m) prev.m = m; continue; }
+          if (el.querySelector('rest')) { if (prev && prev.m == null) prev.d += dur; else notes.push({ m: null, d: dur, l: '' }); continue; }
+          const m = pitchOf(el); if (m == null) continue;
+          const tieStop = [...el.querySelectorAll('tie')].some(t => t.getAttribute('type') === 'stop');
+          if (tieStop && prev && prev.m === m) { prev.d += dur; continue; }
+          let l = '';
+          const ly = el.querySelector('lyric');
+          if (ly) { const t = txt(ly, 'text'), syl = txt(ly, 'syllabic'); if (t) l = (syl === 'begin' || syl === 'middle') ? t + '-' : t; }
+          notes.push({ m, d: dur, l });
+        } else if (nm === 'forward') {
+          const v = txt(el, 'voice') || voice || '1';
+          if (voice != null && v !== voice) continue;
+          notes.push({ m: null, d: (+txt(el, 'duration') || 0) / div, l: '' });
+        }
+      }
+    }
+    tidy(notes); autoLines(notes);
+    parts.push({ name: names[part.getAttribute('id')] || 'Part ' + (parts.length + 1), notes });
+  }
+  return { title, key, bpm, pulse: pulse || 1, parts };
+}
+
+// .mxl is a zip; read it with the browser's own deflate.
+async function unzipMxl(b) {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let eocd = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('not a valid .mxl file');
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const files = {};
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl));
+    files[name] = { method, csize, off };
+    p += 46 + nl + xl + cl;
+  }
+  const read = async f => {
+    const s = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = b.subarray(s, s + f.csize);
+    if (f.method === 0) return new TextDecoder().decode(data);
+    if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('this browser can\'t open .mxl; export uncompressed MusicXML instead');
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  };
+  let path = null;
+  if (files['META-INF/container.xml']) { const m = /full-path="([^"]+)"/.exec(await read(files['META-INF/container.xml'])); if (m) path = m[1]; }
+  if (!path || !files[path]) path = Object.keys(files).find(k => !k.startsWith('META-INF') && /\.(xml|musicxml)$/i.test(k));
+  if (!path) throw new Error('no score inside the .mxl file');
+  return read(files[path]);
+}
+
+function parseMidi(b) {
+  let p = 0;
+  const str = n => { let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(b[p + i]); p += n; return s; };
+  const u32 = () => { const v = ((b[p] << 24) | (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3]) >>> 0; p += 4; return v; };
+  const u16 = () => { const v = (b[p] << 8) | b[p + 1]; p += 2; return v; };
+  const dec = d => { try { return new TextDecoder('utf-8', { fatal: true }).decode(d); } catch (e) { return new TextDecoder('windows-1252').decode(d); } };
+  if (str(4) !== 'MThd') throw new Error('not a MIDI file');
+  const hl = u32(); u16(); const ntr = u16(); let div = u16(); p = 8 + hl;
+  if (div & 0x8000) div = 480;
+  let tempo = 0, key = '', pulse = 0, title = '';
+  const tracks = [], lyr5 = [], lyr1 = [];
+  for (let t = 0; t < ntr && p + 8 <= b.length; t++) {
+    if (str(4) !== 'MTrk') break;
+    const len = u32(), end = Math.min(b.length, p + len);
+    let tick = 0, rs = 0, name = '';
+    const on = {}, notes = [];
+    const vlq = () => { let v = 0, c; do { c = b[p++]; v = (v << 7) | (c & 0x7f); } while ((c & 0x80) && p < end); return v; };
+    const close = k => { if (on[k] != null) { notes.push({ s: on[k], e: tick, m: k }); on[k] = null; } };
+    while (p < end) {
+      tick += vlq();
+      let st = b[p];
+      if (st & 0x80) { p++; if (st < 0xF0) rs = st; } else st = rs;
+      if (st === 0xFF) {
+        const type = b[p++], l = vlq(), d = b.subarray(p, p + l); p += l;
+        if (type === 0x03 && !name) name = dec(d).trim();
+        else if (type === 0x05) lyr5.push({ tick, raw: dec(d) });
+        else if (type === 0x01) { const s = dec(d); if (s.startsWith('@T') && !title) title = s.slice(2).trim(); else if (!s.startsWith('@') && tick > 0) lyr1.push({ tick, raw: s }); }
+        else if (type === 0x51 && !tempo && l >= 3) tempo = 60000000 / ((d[0] << 16) | (d[1] << 8) | d[2]);
+        else if (type === 0x59 && !key && l >= 2) key = keyFromFifths((d[0] << 24) >> 24, d[1] === 1);
+        else if (type === 0x58 && !pulse && l >= 2) { const dd = 2 ** d[1]; pulse = (dd === 8 && d[0] % 3 === 0) ? 1.5 : 4 / dd; }
+        else if (type === 0x2F) break;
+      } else if (st === 0xF0 || st === 0xF7) { p += vlq(); }
+      else {
+        const hi = st & 0xF0, ch = st & 0x0F;
+        const d1 = b[p++], d2 = (hi === 0xC0 || hi === 0xD0) ? 0 : b[p++];
+        if (ch === 9) continue;
+        if (hi === 0x90 && d2 > 0) { close(d1); on[d1] = tick; }
+        else if (hi === 0x80 || (hi === 0x90 && d2 === 0)) close(d1);
+      }
+    }
+    p = end;
+    if (!title && t === 0 && name) title = name;
+    if (notes.length >= 4) tracks.push({ name: name || 'Track ' + (t + 1), notes });
+  }
+  // Lyrics: karaoke files mark word starts with a space and new lines with / or \.
+  const raw = lyr5.length ? lyr5 : lyr1;
+  const syl = raw.map(x => {
+    const lineBreak = /^\s*[\/\\\r\n]/.test(x.raw);
+    const s = x.raw.replace(/^\s*[\/\\\r\n]+/, '');
+    return { tick: x.tick, text: s.trim(), startsWord: lineBreak || /^\s/.test(s), endsWord: /[\s\r\n]$/.test(s) || /[,.;:!?]$/.test(s.trim()), lineBreak };
+  }).filter(x => x.text);
+  const q = x => Math.round(x / div * 8) / 8;
+  const parts = tracks.map(tr => {
+    const ns = tr.notes.sort((a, c) => a.s - c.s || c.m - a.m);
+    const mono = [];
+    for (const n of ns) {
+      const last = mono[mono.length - 1];
+      if (last && n.s - last.s <= div / 16) { if (n.m > last.m) { last.m = n.m; last.e = n.e; } continue; }
+      if (last && last.e > n.s) last.e = n.s;
+      mono.push({ s: n.s, e: n.e, m: n.m });
+    }
+    const out = []; let cur = mono[0].s;
+    for (const n of mono) {
+      const gap = q(n.s - cur);
+      if (out.length && gap >= 0.5) out.push({ m: null, d: gap, l: '' });
+      else if (out.length && gap > 0) out[out.length - 1].d += gap;
+      out.push({ m: n.m, d: Math.max(0.25, q(n.e - n.s)), l: '', tick: n.s });
+      cur = Math.max(n.e, n.s + div / 8);
+    }
+    let matched = 0, breaks = false;
+    syl.forEach((y, i) => {
+      let best = null, bd = div / 6;
+      for (const n of out) if (n.tick != null && Math.abs(n.tick - y.tick) <= bd) { bd = Math.abs(n.tick - y.tick); best = n; }
+      if (!best) return;
+      const next = syl[i + 1];
+      const hyph = y.text.endsWith('-') || (next && !y.endsWord && !next.startsWord && !next.lineBreak);
+      best.l = y.text.replace(/-+$/, '') + (hyph ? '-' : '');
+      if (y.lineBreak) { best.lb = true; breaks = true; }
+      matched++;
+    });
+    if (breaks) {
+      out.forEach((n, i) => { if (n.lb && i > 0) out[i - 1].br = true; delete n.lb; });
+    }
+    out.forEach(n => { delete n.tick; delete n.lb; });
+    tidy(out);
+    if (!breaks) autoLines(out); else out[out.length - 1].br = true;
+    return { name: tr.name, notes: out, matched };
+  });
+  // Lyrics belong to one part only: the one they line up with best.
+  parts.sort((a, c) => c.matched - a.matched);
+  parts.slice(1).forEach(pt => { if (pt.matched) { pt.notes.forEach(n => { n.l = ''; }); autoLines(pt.notes); } });
+  return { title, key, bpm: tempo, pulse: pulse || 1, parts };
+}
+
+// ASCII guitar tab -> melody (top note of each column). Rhythm comes from spacing.
+function parseTab(text) {
+  const lines = text.replace(/\r/g, '').split('\n');
+  const dashes = l => (l.match(/-/g) || []).length;
+  const isTab = l => dashes(l) >= 6 && /^\s*([A-Ga-g][#b]?\s*)?[|:]?[-0-9hpbrsx\/\\~|().*<> ]+$/.test(l);
+  const capo = /capo\s*:?\s*(\d+)/i.exec(text), cap = capo ? +capo[1] : 0;
+  const blocks = []; let cur = [];
+  for (const l of lines) { if (isTab(l)) cur.push(l); else { if (cur.length >= 4) blocks.push(cur); cur = []; } }
+  if (cur.length >= 4) blocks.push(cur);
+  const GUITAR = [64, 59, 55, 50, 45, 40], BASS = [43, 38, 33, 28];
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const evs = [];
+  for (const blk of blocks) {
+    const strs = blk.slice(0, blk.length >= 6 ? 6 : 4);
+    const base = strs.length === 6 ? GUITAR : BASS;
+    const open = strs.map((l, i) => {
+      const m = /^\s*([A-Ga-g])([#b]?)\s*[|:]/.exec(l);
+      if (!m) return base[i];
+      const pc = PC[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+      let best = base[i];
+      for (let n = base[i] - 6; n <= base[i] + 6; n++) if (pcOf(n) === ((pc % 12) + 12) % 12 && Math.abs(n - base[i]) < Math.abs(best - base[i]) + (pcOf(best) === ((pc % 12) + 12) % 12 ? 0 : 99)) best = n;
+      return best;
+    });
+    const bodies = strs.map(l => l.replace(/^\s*([A-Ga-g][#b]?\s*)?[|:]?/, ''));
+    const W = Math.max(...bodies.map(x => x.length));
+    let col = 0;
+    const blockEvs = [];
+    for (let c = 0; c < W; c++) {
+      if (bodies.every(x => x[c] == null || x[c] === '|' || x[c] === ' ')) continue;  // bar lines take no time
+      let top = null;
+      bodies.forEach((x, s) => {
+        if (/\d/.test(x[c] || '') && !/\d/.test(x[c - 1] || '')) {
+          let f = /\d+/.exec(x.slice(c))[0]; if (+f > 24) f = f[0];
+          const m = open[s] + +f + cap;
+          if (top == null || m > top) top = m;
+        }
+      });
+      if (top != null) blockEvs.push({ col, m: top });
+      col++;
+    }
+    if (blockEvs.length) { blockEvs[blockEvs.length - 1].end = true; evs.push(...blockEvs); }
+  }
+  const gaps = [];
+  evs.forEach((e, i) => { if (!e.end && evs[i + 1]) gaps.push(evs[i + 1].col - e.col); });
+  const unit = Math.max(1, median(gaps.length ? gaps : [2]));
+  const notes = evs.map((e, i) => ({ m: e.m, d: e.end || !evs[i + 1] ? 2 : clamp(Math.round((evs[i + 1].col - e.col) / unit * 2) / 2, 0.5, 4), l: '', br: !!e.end }));
+  return notes;
+}
+
+// Chord sheets: lyrics and key, but no melody.
+const CHORD_RE = /^\(?([A-G])([#b♯♭]?)(maj|min|m|dim|aug|sus|add|M|°|ø)?\d*(sus\d+|add\d+|b\d+|#\d+|maj\d+)*(\/[A-G][#b♯♭]?)?\)?$/;
+function parseChordSheet(text) {
+  const chords = [], words = [];
+  const addChord = c => { const m = CHORD_RE.exec(c); if (m) chords.push({ root: (PCN[m[1]] + (/[#♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? -1 : 0) + 12) % 12, minor: m[3] === 'm' || m[3] === 'min' }); };
+  let stated = '';
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const t = raw.trim();
+    if (!t) continue;
+    const km = /^key\s*(?:of)?\s*[:\-]?\s*([A-G])([#b♯♭]?)\s*(m(?:in(?:or)?)?|maj(?:or)?)?\b/i.exec(t);
+    if (km) { const pc = (PCN[km[1].toUpperCase()] + (/[#♯]/.test(km[2]) ? 1 : /[b♭]/.test(km[2]) ? -1 : 0) + 12) % 12; stated = (km[3] && /^m(in|$)/i.test(km[3]) && !/^maj/i.test(km[3]) ? 'm' : 'M') + pc; continue; }
+    if (/^\[[^\]]*\]$/.test(t) || /^\{.*\}$/.test(t) || /^(verse|chorus|bridge|intro|outro|pre-?chorus|tag|interlude|instrumental|ending|refrain)\b.*:?$/i.test(t) && t.length < 30) continue;
+    if (/^(capo|tuning|chords?|tempo|bpm)\b/i.test(t)) continue;
+    const toks = t.split(/\s+/);
+    if (toks.every(x => CHORD_RE.test(x) || /^[|\-–x/%.]+$/.test(x))) { toks.forEach(addChord); continue; }
+    const inline = [...t.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]);
+    inline.forEach(addChord);
+    const w = t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+    if (w) words.push(w);
+  }
+  let key = stated;
+  if (!key && chords.length) {
+    let best = 0, bs = -1;
+    for (let k = 0; k < 12; k++) {
+      const dia = [[0, 0], [2, 1], [4, 1], [5, 0], [7, 0], [9, 1]];
+      let sc = chords.reduce((a, c) => a + (dia.some(([d, mi]) => (k + d) % 12 === c.root && !!mi === c.minor) ? 1 : 0), 0);
+      if (chords[0].root === k && !chords[0].minor) sc += 2;
+      if (chords[chords.length - 1].root === k && !chords[chords.length - 1].minor) sc += 2;
+      if (sc > bs) { bs = sc; best = k; }
+    }
+    const f = chords[0], l = chords[chords.length - 1];
+    key = (f.minor && f.root === (best + 9) % 12 && l.minor) ? 'm' + (best + 9) % 12 : 'M' + best;
+  }
+  return { words, key, chordCount: chords.length };
+}
+const PCN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+// Sheet music PDFs and photos are kept in IndexedDB, next to the song.
+const IDB = {
+  db: null,
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('pip', 1); r.onupgradeneeded = () => r.result.createObjectStore('sheets'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async run(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const q = fn(db.transaction('sheets', mode).objectStore('sheets')); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  get(k) { return this.run('readonly', s => s.get(k)); },
+  put(k, v) { return this.run('readwrite', s => s.put(v, k)); },
+  del(k) { return this.run('readwrite', s => s.delete(k)); },
+};
+function renderSheet(sel, rec, editable) {
+  const box = $(sel);
+  if (box._url) { URL.revokeObjectURL(box._url); box._url = null; }
+  if (!rec) { box.hidden = true; box.innerHTML = ''; return; }
+  const url = box._url = URL.createObjectURL(rec.blob);
+  const pdf = /pdf/.test(rec.type);
+  box.innerHTML = '<div class="bar"><b>' + esc(rec.name) + '</b><span style="flex:1"></span><a href="' + url + '" target="_blank" rel="noopener">Open full size ↗</a>' +
+    (editable ? '<button class="btn small ghost" data-rm>Remove</button>' : '') + '</div>' +
+    (pdf ? '<iframe src="' + url + '" title="Sheet music"></iframe>' : '<img src="' + url + '" alt="Sheet music">');
+  box.hidden = false;
+}
+const safeLink = u => { u = (u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
+
+// ===================================================================
 // Songs: editor
 // ===================================================================
-const ed = { song: null, sel: -1, len: 1, base: 60, undo: [], orig: '' };
+const ed = { song: null, sel: -1, len: 1, base: 60, undo: [], orig: '', sheet: null, sheetChanged: false, imp: null };
+const emsg = t => { $('#eMsg').textContent = t; };
 const snap = () => JSON.stringify(ed.song.notes);
 function pushUndo() { ed.undo.push(snap()); if (ed.undo.length > 60) ed.undo.shift(); }
 
@@ -1758,7 +2133,13 @@ function openEditor(id) {
   $('#eWords').value = wordsOf(ed.song.notes);
   $('#eDelete').hidden = !s;
   $('#eMsg').textContent = '';
+  $('#eKey').value = ed.song.key || '';
+  $('#eLink').value = ed.song.link || '';
+  ed.sheet = null; ed.sheetChanged = false; ed.imp = null;
+  $('#partPick').hidden = true; $('#tabPanel').hidden = true;
+  renderSheet('#eSheet', null, true);
   go('edit');
+  if (s && s.sheet) IDB.get(s.id).then(rec => { if (ed.song && ed.song.id === s.id && !ed.sheetChanged) { ed.sheet = rec; renderSheet('#eSheet', rec, true); } }).catch(() => {});
   renderNotes(); renderKbd();
 }
 function wordsOf(notes) {
@@ -1785,10 +2166,11 @@ function renderKbd() {
   const whites = [];
   for (let m = ed.base; m <= ed.base + 24; m++) if (![1, 3, 6, 8, 10].includes(pcOf(m))) whites.push(m);
   const w = 100 / whites.length;
-  whites.forEach(m => { const d = document.createElement('div'); d.className = 'w'; d.dataset.m = m; d.textContent = pcOf(m) === 0 ? label(m) : ''; k.appendChild(d); });
+  const kset = $('#eKey').value ? scaleOf($('#eKey').value) : null, out = m => kset && !kset.includes(pcOf(m)) ? ' out' : '';
+  whites.forEach(m => { const d = document.createElement('div'); d.className = 'w' + out(m); d.dataset.m = m; d.textContent = pcOf(m) === 0 ? label(m) : ''; k.appendChild(d); });
   whites.forEach((m, i) => {
     if (m + 1 <= ed.base + 24 && [1, 3, 6, 8, 10].includes(pcOf(m + 1))) {
-      const d = document.createElement('div'); d.className = 'b'; d.dataset.m = m + 1;
+      const d = document.createElement('div'); d.className = 'b' + out(m + 1); d.dataset.m = m + 1;
       d.style.left = ((i + 1) * w - w * 0.3) + '%'; d.style.width = (w * 0.6) + '%'; k.appendChild(d);
     }
   });
@@ -1868,7 +2250,7 @@ $('#capGo').addEventListener('click', async () => {
   live.length = 0;
   $('#capPanel').hidden = false; $('#capGo').disabled = true;
   mountStage('capture');
-  $('#capStatus').textContent = 'Listening…';
+  $('#capStatus').textContent = 'Listening… slowly, one note at a time.';
 });
 function endCapture() { capFrames = null; act = null; $('#stageHome').appendChild($('#stage')); $('#capPanel').hidden = true; $('#capGo').disabled = false; }
 $('#capCancel').addEventListener('click', endCapture);
@@ -1912,7 +2294,13 @@ $('#eSave').addEventListener('click', () => {
   s.title = $('#eTitle').value.trim() || 'My song';
   s.bpm = clamp(+$('#eBpm').value || 90, 30, 240);
   s.notes[s.notes.length - 1].br = true;
+  s.key = $('#eKey').value || '';
+  s.link = safeLink($('#eLink').value);
   if (!s.id) { s.id = 'u' + Date.now().toString(36); userSongs.unshift(s); }
+  if (ed.sheetChanged) {
+    s.sheet = !!ed.sheet;
+    (ed.sheet ? IDB.put(s.id, ed.sheet) : IDB.del(s.id)).catch(() => toast('Couldn\'t save the sheet music in this browser.'));
+  }
   else {
     const i = userSongs.findIndex(x => x.id === s.id); userSongs[i] = s;
     if (JSON.stringify(s.notes.map(n => [n.m, n.d])) !== JSON.stringify(JSON.parse(ed.orig).map(n => [n.m, n.d]))) { delete histStore[s.id]; LS.set('onpitch.hist', histStore); }
@@ -1924,12 +2312,13 @@ $('#eSave').addEventListener('click', () => {
 $('#eDelete').addEventListener('click', () => {
   if (!ed.song.id || !confirm('Delete “' + ed.song.title + '”? This can\'t be undone.')) return;
   userSongs = userSongs.filter(x => x.id !== ed.song.id); delete histStore[ed.song.id];
+  IDB.del(ed.song.id).catch(() => {});
   LS.set('onpitch.songs', userSongs); LS.set('onpitch.hist', histStore);
   go('library');
 });
 $('#eShare').addEventListener('click', async () => {
   const s = ed.song;
-  const data = { t: $('#eTitle').value.trim() || 'My song', b: +$('#eBpm').value || 90, n: s.notes.map(n => [n.m, n.d, n.l || '', n.br ? 1 : 0]) };
+  const data = { t: $('#eTitle').value.trim() || 'My song', b: +$('#eBpm').value || 90, k: $('#eKey').value || '', u: safeLink($('#eLink').value), p: s.pulse || 1, n: s.notes.map(n => [n.m, n.d, n.l || '', n.br ? 1 : 0]) };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
   const url = location.origin + location.pathname + '#song=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -1943,7 +2332,7 @@ function importFromHash() {
   try {
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const song = { id: 'u' + Date.now().toString(36), title: String(data.t).slice(0, 80), bpm: clamp(+data.b || 90, 30, 240), pulse: 1,
+    const song = { id: 'u' + Date.now().toString(36), title: String(data.t).slice(0, 80), bpm: clamp(+data.b || 90, 30, 240), pulse: [1, 1.5, 2, 3].includes(+data.p) ? +data.p : 1, key: /^[Mm]([0-9]|1[01])$/.test(data.k || '') ? data.k : '', link: safeLink(data.u),
       notes: data.n.map(x => ({ m: x[0] == null ? null : clamp(+x[0], 24, 108), d: clamp(+x[1] || 1, 0.25, 16), l: String(x[2] || '').slice(0, 30), br: !!x[3] })) };
     if (!song.notes.length || !confirm('Add “' + song.title + '” to your songs?')) return false;
     userSongs.unshift(song); LS.set('onpitch.songs', userSongs);
@@ -1951,6 +2340,92 @@ function importFromHash() {
     return true;
   } catch (e) { toast('That song link didn\'t work.'); return false; }
 }
+
+$('#eKey').addEventListener('change', renderKbd);
+$('#eDetect').addEventListener('click', () => {
+  const k = detectKey(ed.song.notes);
+  if (!k) { emsg('Add some notes first, then Pip can work out the key.'); return; }
+  $('#eKey').value = k; renderKbd(); emsg('Looks like ' + keyName(k) + '.');
+});
+$('#eUpload').addEventListener('click', () => $('#eFile').click());
+$('#eFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const nm = f.name.toLowerCase();
+  $('#partPick').hidden = true;
+  try {
+    if (/\.pdf$/.test(nm) || f.type === 'application/pdf' || /^image\//.test(f.type)) {
+      if (f.size > 25e6) { emsg('That file is over 25 MB.'); return; }
+      ed.sheet = { blob: f, type: f.type || (nm.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'), name: f.name }; ed.sheetChanged = true;
+      renderSheet('#eSheet', ed.sheet, true);
+      if (!$('#eTitle').value.trim()) $('#eTitle').value = f.name.replace(/\.[^.]+$/, '');
+      emsg('Sheet music attached. Pip can\'t read notes from a PDF or photo, so tap them in below while you read it. Have MusicXML or MIDI? Upload that and Pip reads every note.');
+      return;
+    }
+    let res;
+    if (/\.(mid|midi|kar)$/.test(nm)) res = parseMidi(new Uint8Array(await f.arrayBuffer()));
+    else if (/\.mxl$/.test(nm)) res = parseMusicXML(await unzipMxl(new Uint8Array(await f.arrayBuffer())));
+    else if (/\.(musicxml|xml)$/.test(nm)) res = parseMusicXML(await f.text());
+    else { emsg('Pip reads MusicXML (.musicxml, .mxl), MIDI (.mid), PDF or image files.'); return; }
+    res.parts = res.parts.filter(pt => pt.notes.some(n => n.m != null));
+    if (!res.parts.length) { emsg('No notes found in that file.'); return; }
+    if (!res.title) res.title = f.name.replace(/\.[^.]+$/, '');
+    ed.imp = res;
+    if (res.parts.length === 1) { applyImport(res, res.parts[0]); return; }
+    const sel = $('#partSel'); sel.innerHTML = '';
+    res.parts.forEach((pt, i) => {
+      const r = rangeOf(pt.notes), n = pt.notes.filter(x => x.m != null).length;
+      sel.add(new Option(pt.name + ' · ' + n + ' notes · ' + label(r.lo.m) + '–' + label(r.hi.m) + (pt.notes.some(hasWord) ? ' · words' : ''), i));
+    });
+    const withWords = res.parts.findIndex(pt => pt.notes.some(hasWord));
+    sel.value = withWords >= 0 ? withWords : 0;
+    $('#partPick').hidden = false;
+    emsg('');
+  } catch (err) { emsg('Couldn\'t read that file: ' + err.message + '.'); }
+});
+$('#partUse').addEventListener('click', () => { if (ed.imp) applyImport(ed.imp, ed.imp.parts[+$('#partSel').value]); });
+function applyImport(res, part) {
+  if (ed.song.notes.length && !confirm('Replace the notes already here?')) return;
+  pushUndo();
+  ed.song.notes = part.notes.map(n => ({ m: n.m, d: n.d, l: n.l || '', br: !!n.br }));
+  ed.sel = ed.song.notes.length - 1;
+  if (res.title && !$('#eTitle').value.trim()) $('#eTitle').value = res.title.slice(0, 80);
+  if (res.bpm) $('#eBpm').value = clamp(Math.round(res.bpm), 30, 240);
+  if (res.pulse) ed.song.pulse = res.pulse;
+  const key = res.key || detectKey(ed.song.notes);
+  $('#eKey').value = key;
+  $('#eWords').value = wordsOf(ed.song.notes);
+  const r = rangeOf(ed.song.notes); ed.base = clamp(12 * Math.floor(r.lo.m / 12), 36, 72);
+  $('#partPick').hidden = true;
+  renderKbd(); renderNotes();
+  const n = ed.song.notes.filter(x => x.m != null).length;
+  emsg(n + ' notes' + (ed.song.notes.some(hasWord) ? ' and words' : '') + ' imported, in ' + keyName(key) + '. Tap any note to check it.');
+}
+$('#tabGo').addEventListener('click', () => { $('#tabPanel').hidden = !$('#tabPanel').hidden; if (!$('#tabPanel').hidden) $('#tabText').focus(); });
+$('#tabCancel').addEventListener('click', () => { $('#tabPanel').hidden = true; });
+$('#tabUse').addEventListener('click', () => {
+  const text = $('#tabText').value;
+  if (!text.trim()) return;
+  const notes = parseTab(text);
+  if (notes.length >= 3) {
+    if (ed.song.notes.length && !confirm('Replace the notes already here?')) return;
+    pushUndo();
+    ed.song.notes = notes; ed.sel = notes.length - 1;
+    const key = detectKey(notes); $('#eKey').value = key;
+    const r = rangeOf(notes); ed.base = clamp(12 * Math.floor(r.lo.m / 12), 36, 72);
+    renderKbd(); renderNotes();
+    $('#tabPanel').hidden = true;
+    emsg(notes.length + ' notes read from the tab, in ' + keyName(key) + '. Tabs don\'t show rhythm exactly, so check the lengths. Guitar sounds an octave below written pitch; shift the octave in Practice if needed.');
+    return;
+  }
+  const cs = parseChordSheet(text);
+  if (!cs.words.length && !cs.chordCount) { emsg('Pip couldn\'t find tab lines or chords in that text.'); return; }
+  if (cs.words.length) $('#eWords').value = cs.words.join('\n');
+  if (cs.key) { $('#eKey').value = cs.key; renderKbd(); }
+  $('#tabPanel').hidden = true;
+  emsg('Chord sheet read' + (cs.key ? ': ' + keyName(cs.key) : '') + (cs.words.length ? ', words added below' : '') + '. Chord sheets have no melody, so add the tune by uploading, letting Pip listen, or tapping it in.');
+});
+$('#eSheet').addEventListener('click', e => { if (e.target.closest('[data-rm]')) { ed.sheet = null; ed.sheetChanged = true; renderSheet('#eSheet', null, true); } });
 
 // ===================================================================
 // Navigation
@@ -2049,6 +2524,9 @@ window.addEventListener('resize', () => { drawTake(); if (act === 'song' && !run
   const mn = $('#matchNote'); for (let m = 40; m <= 84; m++) mn.add(new Option(label(m), m)); mn.value = 57;
   const dt = $('#drillTonic'); for (let m = 45; m <= 72; m++) dt.add(new Option(label(m), m)); dt.value = 55;
   const dp = $('#drillPattern'); Object.entries(PATTERNS).forEach(([k, p]) => dp.add(new Option(p.name, k)));
+  const ek = $('#eKey'); ek.add(new Option('Not set', ''));
+  KEY_MAJ.forEach((n, i) => ek.add(new Option(n + ' major', 'M' + i)));
+  KEY_MIN.forEach((n, i) => ek.add(new Option(n + ' minor', 'm' + i)));
   const pk = $('#pKey');
   for (let s = -12; s <= 12; s++) pk.add(new Option(s === 0 ? 'Original key' : (s > 0 ? '+' : '−') + Math.abs(s) + (Math.abs(s) === 12 ? ' (an octave ' + (s > 0 ? 'up' : 'down') + ')' : s > 0 ? ' (higher)' : ' (lower)'), s));
 })();
