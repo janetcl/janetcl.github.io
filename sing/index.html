@@ -6,8 +6,15 @@
 <title>Pip · learn your song, note by note</title>
 <meta name="description" content="Pip is a little singing coach. Pick the song you're preparing, see the tricky notes before you start, then sing along while Pip shows whether you're flat, sharp or right on.">
 <meta property="og:title" content="Pip · learn your song, note by note">
-<meta property="og:description" content="A little singing coach in your browser. Nothing is uploaded.">
+<meta property="og:description" content="Sing along and see in real time if you're flat, sharp or right on. A little singing coach in your browser.">
 <meta property="og:url" content="https://janetlee.me/sing/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="janetlee.me">
+<meta property="og:image" content="https://janetlee.me/sing/pip/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pip, a yellow cartoon bird with a microphone, next to the words: Learn your song, note by note.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FFF9F1">
 <link rel="icon" href="pip/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="pip/favicon-32x32.png">
@@ -217,6 +224,11 @@
   .kbd .w { flex: 1; background: #fff; border: 1.5px solid #D9D3DF; border-radius: 0 0 10px 10px; margin-right: -1.5px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 12.5px; color: var(--ink-faint); cursor: pointer; }
   .kbd .b { position: absolute; top: 0; height: 60%; background: var(--ink); border-radius: 0 0 7px 7px; cursor: pointer; z-index: 1; }
   .kbd .w:active, .kbd .w.hit { background: var(--sun-soft); }
+  .kbd .w { flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+  .kbd kbd { font: 600 11px var(--sans); color: #B4ABBD; }
+  .kbd .b { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; }
+  .kbd .b kbd { color: #8E84A0; }
+  @media (hover: none) { .kbd kbd { display: none; } }
   .kbd .b:active, .kbd .b.hit { background: var(--brand); }
   .kbdwrap .oct { width: 40px; }
   .capture { background: var(--sun-soft); border-radius: 18px; padding: 16px; margin-top: 12px; }
@@ -252,6 +264,10 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .tile { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 16px; padding: 14px 16px; cursor: pointer; transition: border-color .15s, transform .1s; }
   .tile:hover { border-color: var(--brand); }
+  .linkbtn { border: 0; background: none; padding: 0; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
+  .warnmsg { color: var(--brand-dark) !important; font-weight: 550; }
+  .pulse { animation: pulse 1s ease-in-out 5; border-color: var(--brand) !important; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(108,77,246,.25); } }
   .ysteps { margin: 0; padding-left: 24px; }
   .ysteps li { margin: 0 0 14px; }
   .ysteps li::marker { font-weight: 650; color: var(--brand); }
@@ -446,7 +462,7 @@
       </div>
       <div class="kbdwrap">
         <button class="btn small oct" id="kLo" title="Lower octave">‹</button>
-        <div class="kbd" id="kbd" aria-label="Piano keyboard: tap a key to add that note"></div>
+        <div class="kbd" id="kbd" aria-label="Piano keyboard: tap a key, or type A S D F G H J K L for the white keys and W E T Y U O P for the black ones. Z and X change octave."></div>
         <button class="btn small oct" id="kHi" title="Higher octave">›</button>
       </div>
 
@@ -530,7 +546,7 @@
     <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn" id="tHear">🎧 Match the singer</button><span class="fine" id="tHearHint"></span></div>
     <div class="along" id="tAlong" hidden>
       <div class="row">
-        <label class="inline">Your key <select id="tShift"></select></label>
+        <label class="inline" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
         <label class="inline"><input type="checkbox" id="tTune"> Pip sings the tune</label>
         <label class="inline">Video volume <input type="range" id="tVol" min="0" max="100" value="100" style="width:120px"></label>
         <button class="btn small" id="tWordsBtn">Words</button>
@@ -803,16 +819,60 @@ async function ensureMic() {
 // Hearing the video: Chrome and Edge can share this tab's sound (including the
 // YouTube player) as a second input, analysed separately from the mic.
 let tabStream = null, refAn = null, refR = null, refBuf = null, refBufR = null, refMed = [], refMidi = null, refHist = [], refUnclear = 0;
+// Changing the video's key: Chrome can share this tab's sound with Pip while keeping it
+// off the speakers (suppressLocalAudioPlayback) and leaving Pip's own sound out of the
+// share (restrictOwnAudio). Pip then plays the video's sound itself, through a pitch
+// shifter, so the video can be heard in any key. Without both, Pip leaves the sound alone.
+const SHIFTER = `class PipShift extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return [{ name: 'ratio', defaultValue: 1, minValue: 0.5, maxValue: 2 }]; }
+  constructor() { super(); this.N = 1 << 15; this.buf = [new Float32Array(this.N), new Float32Array(this.N)]; this.w = 0; this.ph = 0; this.G = Math.round(sampleRate * 0.07); }
+  read(b, pos) { const N = this.N, i = Math.floor(pos), f = pos - i, a = b[(i % N + N) % N], c = b[((i + 1) % N + N) % N]; return a + (c - a) * f; }
+  process(inputs, outputs, params) {
+    const inp = inputs[0], out = outputs[0], r = params.ratio[0], G = this.G, N = this.N;
+    if (!out.length) return true;
+    const n = out[0].length;
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 2; c++) this.buf[c][this.w] = inp.length ? (inp[c] || inp[0])[i] : 0;
+      let out0, out1;
+      if (Math.abs(r - 1) < 1e-4) { out0 = this.buf[0][this.w]; out1 = this.buf[1][this.w]; }
+      else {
+        this.ph += (1 - r) / G; this.ph -= Math.floor(this.ph);
+        const p2 = (this.ph + 0.5) % 1, d1 = 1 + this.ph * G, d2 = 1 + p2 * G;
+        const g1 = Math.sin(Math.PI * this.ph) ** 2, g2 = 1 - g1;
+        out0 = g1 * this.read(this.buf[0], this.w - d1) + g2 * this.read(this.buf[0], this.w - d2);
+        out1 = g1 * this.read(this.buf[1], this.w - d1) + g2 * this.read(this.buf[1], this.w - d2);
+      }
+      out[0][i] = out0; if (out[1]) out[1][i] = out1;
+      this.w = (this.w + 1) % N;
+    }
+    return true;
+  }
+}
+registerProcessor('pip-shift', PipShift);`;
+let shiftLoad = null, tabPlay = null, tabShift = null;
+function loadShifter() {
+  return shiftLoad || (shiftLoad = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([SHIFTER], { type: 'application/javascript' }))).catch(e => { shiftLoad = null; throw e; }));
+}
+function canTabPlay() {
+  const sc = navigator.mediaDevices && navigator.mediaDevices.getSupportedConstraints ? navigator.mediaDevices.getSupportedConstraints() : {};
+  return settings.tabPlay !== false && !!(sc.suppressLocalAudioPlayback && sc.restrictOwnAudio) && !!(window.AudioWorkletNode && ctx && ctx.audioWorklet);
+}
+const semis = () => (vt && view === 'tuner' ? vt.shift : 0);
+function applyShift() {
+  if (tabShift) tabShift.parameters.get('ratio').setTargetAtTime(Math.pow(2, semis() / 12), ctx.currentTime, 0.02);
+  if (tabPlay) tabPlay.gain.setTargetAtTime(+$('#tVol').value / 100, ctx.currentTime, 0.03);
+}
 async function hearTab() {
   if (refAn) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { toast('This browser can\'t share tab audio. Use Chrome or Edge on a computer.'); return false; }
   if (!(await ensureMic())) return false;
   toast('In Chrome\'s box: choose “This tab”, turn on “Also share tab audio”, then Share.');
+  const play = canTabPlay();
   let st;
   try {
     st = await navigator.mediaDevices.getDisplayMedia({
       video: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: play, restrictOwnAudio: play },
     });
   } catch (e) { toast('Sharing was cancelled.'); return false; }
   st.getVideoTracks().forEach(t => t.stop());
@@ -823,18 +883,40 @@ async function hearTab() {
   refAn = ctx.createAnalyser(); refAn.fftSize = 2048; sp.connect(refAn, 0);
   refR = ctx.createAnalyser(); refR.fftSize = 2048; sp.connect(refR, 1);
   refBuf = new Float32Array(2048); refBufR = new Float32Array(2048); refMed = []; refMidi = null; refHist = []; refUnclear = 0;
-  st.getAudioTracks()[0].addEventListener('ended', unhearTab);
+  const tr = st.getAudioTracks()[0], set = tr.getSettings ? tr.getSettings() : {};
+  if (play && set.suppressLocalAudioPlayback === true) {
+    if (set.restrictOwnAudio === true) {
+      // The tab's sound is now Pip's to play: through the shifter, at the volume slider's level.
+      try {
+        await loadShifter();
+        tabShift = new AudioWorkletNode(ctx, 'pip-shift', { outputChannelCount: [2] });
+        tabPlay = ctx.createGain(); tabPlay.gain.value = +$('#tVol').value / 100;
+        src.connect(tabShift); tabShift.connect(tabPlay); tabPlay.connect(ctx.destination);
+        const pl = $('#tVideo')._pl; try { if (pl) pl.setVolume(100); } catch (e) {}
+        applyShift();
+      } catch (e) { tabShift = null; tabPlay = ctx.createGain(); src.connect(tabPlay); tabPlay.connect(ctx.destination); }
+    } else {
+      // Muted locally but Pip's own sound would loop back in: play it straight, unshifted.
+      tabPlay = ctx.createGain(); src.connect(tabPlay); tabPlay.connect(ctx.destination);
+    }
+  }
+  tr.addEventListener('ended', unhearTab);
   hearUI();
   return true;
 }
 function unhearTab() {
   if (tabStream) tabStream.getTracks().forEach(t => t.stop());
   tabStream = null; refAn = null; refR = null; refMidi = null; refMed = []; refHist = [];
+  if (tabPlay) { try { tabPlay.disconnect(); } catch (e) {} }
+  if (tabShift) { try { tabShift.disconnect(); } catch (e) {} }
+  tabPlay = null; tabShift = null;
+  if (vt) { const pl = $('#tVideo')._pl; try { if (pl) pl.setVolume(+$('#tVol').value); } catch (e) {} }
   hearUI();
 }
 function hearUI() {
   const b = $('#tHear'); if (b) b.textContent = refAn ? 'Stop matching the singer' : '🎧 Match the singer';
-  const h = $('#tHearHint'); if (h) h.textContent = refAn ? 'Pip hears the video now: your note is checked against the singer\'s, in your own octave. With a full band it may lose the singer; then it says so rather than guess.' : 'Chrome or Edge on a computer: Pip listens to the video and checks you against the singer. Best with one clear voice.';
+  const h = $('#tHearHint'); if (h && tabShift) { h.innerHTML = 'Pip hears the video and plays its sound, so it can change key. <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
+  if (h) h.textContent = refAn ? 'Pip hears the video now: your note is checked against the singer\'s, in your own octave. With a full band it may lose the singer; then it says so rather than guess.' : 'Chrome or Edge on a computer: Pip listens to the video and checks you against the singer. Best with one clear voice.';
 }
 // ===================================================================
 // Sing-along track: the tune Pip writes down from the video, by video time
@@ -853,7 +935,7 @@ function vtLoad(id) {
   $('#tWordsText').value = vt.lines.map(l => l.text).join('\n');
   $('#tWords').hidden = true; $('#tTune').checked = false;
   $('#tAlong').hidden = tmode !== 'free';
-  vtKeys(); vtMsg();
+  vtKeys(); vtMsg(); applyShift();
 }
 function vtSave() {
   if (!vt || !vt.dirty) return;
@@ -862,7 +944,7 @@ function vtSave() {
   try { localStorage.setItem('onpitch.vt.' + vt.id, JSON.stringify({ b, l: vt.lines, k: vt.shift })); } catch (e) {}
   vt.dirty = false;
 }
-function vtClose() { if (!vt) return; vtStopTune(); vtSave(); vt = null; $('#tAlong').hidden = true; $('#lyrics').hidden = true; }
+function vtClose() { if (!vt) return; vtStopTune(); vtSave(); vt = null; applyShift(); $('#tAlong').hidden = true; $('#lyrics').hidden = true; }
 function vtCalc() {
   vt.stale = false;
   const b = vt.bins, segs = []; let cur = null;
@@ -1001,10 +1083,11 @@ function vtMsg() {
   let m;
   if (!vt.notes.length) m = refAn ? 'Play the video: Pip writes down the tune as the singer sings.' : 'Turn on “Match the singer” and play the video: Pip writes down the tune as it plays, so you can see the notes and change key.';
   else m = 'Pip has learned ' + mm + ' of the tune (' + vt.notes.length + ' notes). ' + (refAn ? 'Scrub back to relearn a part.' : 'Turn on “Match the singer” to learn more.');
-  if (vt.shift) m += ' The video can\'t change key, so turn it down and tick “Pip sings the tune” to hear the melody in yours.';
+  if (vt.shift && tabShift) m = 'New key: the video plays in ' + $('#tShift').selectedOptions[0].textContent + ', and Pip checks you in it. ' + m;
+  else if (vt.shift) m = (canTabPlay() ? 'To hear the video itself in this key, press “Match the singer” and share this tab\'s sound. ' : '') + (vt.notes.length ? 'New key: the video\'s sound stays in its own key (YouTube can\'t change it), so Pip sings the tune in yours. Pip plays only the parts it has learned. ' : 'New key: Pip checks you in this key, but it can\'t play the tune in it until it has learned it. Press “Match the singer” and play the video once. ') + m;
   if ($('#tTune').checked && refAn) m += ' Pip stops learning while it sings.';
   if (vt.lines.length && !vt.lines.some(l => l.t != null)) m += ' For words that line up better, tap ⏎ (or press Enter) as each line starts.';
-  $('#tAlongMsg').textContent = m;
+  $('#tAlongMsg').textContent = m; $('#tAlongMsg').classList.toggle('warnmsg', !!vt.shift);
   $('#tTap').hidden = !vt.lines.length;
 }
 function vtTap() {
@@ -2953,14 +3036,36 @@ function renderKbd() {
   for (let m = ed.base; m <= ed.base + 24; m++) if (![1, 3, 6, 8, 10].includes(pcOf(m))) whites.push(m);
   const w = 100 / whites.length;
   const kset = $('#eKey').value ? scaleOf($('#eKey').value) : null, out = m => kset && !kset.includes(pcOf(m)) ? ' out' : '';
-  whites.forEach(m => { const d = document.createElement('div'); d.className = 'w' + out(m); d.dataset.m = m; d.textContent = pcOf(m) === 0 ? label(m) : ''; k.appendChild(d); });
+  const keyOf = m => { const i = m - ed.base; return i >= 0 && i < TYPE_KEYS.length ? TYPE_KEYS[i] : ''; };
+  whites.forEach(m => { const d = document.createElement('div'); d.className = 'w' + out(m); d.dataset.m = m; d.innerHTML = (keyOf(m) ? '<kbd>' + esc(keyOf(m).toUpperCase()) + '</kbd>' : '') + (pcOf(m) === 0 ? '<span>' + label(m) + '</span>' : ''); k.appendChild(d); });
   whites.forEach((m, i) => {
     if (m + 1 <= ed.base + 24 && [1, 3, 6, 8, 10].includes(pcOf(m + 1))) {
       const d = document.createElement('div'); d.className = 'b' + out(m + 1); d.dataset.m = m + 1;
-      d.style.left = ((i + 1) * w - w * 0.3) + '%'; d.style.width = (w * 0.6) + '%'; k.appendChild(d);
+      d.style.left = ((i + 1) * w - w * 0.3) + '%'; d.style.width = (w * 0.6) + '%';
+      if (keyOf(m + 1)) d.innerHTML = '<kbd>' + esc(keyOf(m + 1).toUpperCase()) + '</kbd>';
+      k.appendChild(d);
     }
   });
 }
+// Musical typing, like GarageBand: A S D F G H J K L ; ' are the white keys from C,
+// W E T Y U O P the black keys between them; Z and X move down or up an octave.
+const TYPE_KEYS = ['a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k', 'o', 'l', 'p', ';', "'"];
+function pressKey(m) {
+  const key = $('#kbd [data-m="' + m + '"]');
+  hear(m, 0.5);
+  if (key) { key.classList.add('hit'); setTimeout(() => key.classList.remove('hit'), 160); }
+  insertNote({ m, d: ed.len, l: '' });
+}
+document.addEventListener('keydown', e => {
+  if (view !== 'edit' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' || k === 'x') { e.preventDefault(); $(k === 'z' ? '#kLo' : '#kHi').click(); return; }
+  if ((k === 'backspace' || k === 'delete') && ed.sel >= 0) { e.preventDefault(); $('#eDel').click(); return; }
+  const i = TYPE_KEYS.indexOf(k);
+  if (i < 0 || ed.base + i > ed.base + 24) return;
+  e.preventDefault(); pressKey(ed.base + i);
+});
 function insertNote(n) {
   pushUndo();
   const at = ed.sel + 1;
@@ -2971,9 +3076,7 @@ $('#kbd').addEventListener('pointerdown', e => {
   const key = e.target.closest('[data-m]'); if (!key) return;
   e.preventDefault();
   const m = +key.dataset.m;
-  hear(m, 0.5);
-  key.classList.add('hit'); setTimeout(() => key.classList.remove('hit'), 160);
-  insertNote({ m, d: ed.len, l: '' });
+  pressKey(m);
 });
 $('#kLo').addEventListener('click', () => { ed.base = Math.max(36, ed.base - 12); renderKbd(); });
 $('#kHi').addEventListener('click', () => { ed.base = Math.min(72, ed.base + 12); renderKbd(); });
@@ -3229,11 +3332,39 @@ function applyImport(res, part) {
   const n = ed.song.notes.filter(x => x.m != null).length;
   emsg(n + ' notes' + (ed.song.notes.some(hasWord) ? ' and words' : '') + ' imported, in ' + keyName(key) + '. Tap any note to check it.');
 }
+$('#tHearRow').addEventListener('click', e => {
+  if (!e.target.closest('#tNoPlay')) return;
+  settings.tabPlay = false; saveSettings(); unhearTab();
+  toast('Switched off: the video plays its own sound again (in its own key). Pip sings the tune in your key instead.');
+});
 $('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab()) toast('Play the video and sing along.'); });
 $('#lsLeave').addEventListener('click', leaveLesson);
-$('#tShift').addEventListener('change', () => { if (!vt) return; vt.shift = +$('#tShift').value; vt.dirty = true; vtStopTune(); vt.keyTag = null; vtKeys(); vtMsg(); });
+// The video's own sound can't change key, so a new key switches to Pip singing the tune in it.
+function setVideoVol(v) { $('#tVol').value = v; if (tabPlay) { applyShift(); return; } const pl = $('#tVideo')._pl; try { pl.setVolume(v); if (v > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} }
+$('#tShift').addEventListener('change', () => {
+  if (!vt) return;
+  vt.shift = +$('#tShift').value; vt.dirty = true; vtStopTune(); vt.keyTag = null; vtKeys(); vtMsg();
+  const opt = $('#tShift').selectedOptions[0].textContent;
+  applyShift();
+  if (tabShift) { toast(vt.shift ? 'The video now plays in ' + opt + '.' : 'Back to the original key.'); return; }
+  if (!vt.shift) { $('#tTune').checked = false; setVideoVol(100); toast('Back to the original key: the video is up again.'); return; }
+  if (canTabPlay() && !refAn) {
+    hearTab().then(ok => {
+      if (ok && tabShift) { applyShift(); toast('The video now plays in ' + opt + '.'); }
+      else if (ok) toast('This browser can\'t change the video\'s own key, so Pip checks you in ' + opt + ' and can sing the tune in it once it\'s learned.');
+    });
+    return;
+  }
+  if (vt.notes.length) {
+    $('#tTune').checked = true; setVideoVol(15);
+    toast('YouTube can\'t change the video\'s key, so Pip turned it down and sings the tune in ' + opt + '. Pip only plays the parts it has learned.');
+  } else {
+    $('#tHear').classList.add('pulse'); setTimeout(() => $('#tHear').classList.remove('pulse'), 6000);
+    toast('Pip has to learn the tune before it can play it in your key. Press Match the singer and play the video once.');
+  }
+});
 $('#tTune').addEventListener('change', () => { if (!vt) return; vtStopTune(); if ($('#tTune').checked && !vt.notes.length) toast('Pip needs to learn the tune first: turn on Match the singer and play the video.'); });
-$('#tVol').addEventListener('input', () => { const pl = $('#tVideo')._pl; try { pl.setVolume(+$('#tVol').value); if (+$('#tVol').value > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} });
+$('#tVol').addEventListener('input', () => { if (tabPlay) { applyShift(); return; } const pl = $('#tVideo')._pl; try { pl.setVolume(+$('#tVol').value); if (+$('#tVol').value > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} });
 $('#tWordsBtn').addEventListener('click', () => { $('#tWords').hidden = !$('#tWords').hidden; if (!$('#tWords').hidden) $('#tWordsText').focus(); });
 $('#tWordsUse').addEventListener('click', () => {
   if (!vt) return;
