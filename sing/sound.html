@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pip · sound</title>
+<link rel="icon" type="image/png" sizes="32x32" href="pip/favicon-32x32.png">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #FFF9F1; color: #2B2238; font: 16px/1.45 system-ui, -apple-system, sans-serif; text-align: center; }
+  main { padding: 22px; max-width: 340px; }
+  img { width: 72px; }
+  h1 { font-size: 19px; margin: 8px 0 6px; }
+  p { margin: 0; color: #6E6478; }
+  button { margin-top: 14px; border: 0; border-radius: 999px; background: #6C4DF6; color: #fff; font: 600 16px system-ui, sans-serif; padding: 11px 22px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <img src="pip/listening.webp" alt="">
+  <h1 id="h">Pip's sound window</h1>
+  <p id="p">Waiting for the shared tab sound…</p>
+  <button id="go" hidden>▶ Start the sound</button>
+  <audio id="a" autoplay></audio>
+</main>
+<script>
+// Plays the video (in the chosen key) and Pip's own sounds while the Pip tab is muted
+// by tab sharing. The stream comes from the Pip tab that opened this window.
+(() => {
+  const a = document.getElementById('a'), go = document.getElementById('go'), p = document.getElementById('p');
+  let attached = null;
+  const start = () => a.play().then(() => {
+    go.hidden = true;
+    p.textContent = 'Playing. Keep this window open; it can sit behind the Pip tab. Close it to go back to the video\'s own sound.';
+  }).catch(() => { go.hidden = false; p.textContent = 'Click to let this window play sound.'; });
+  go.addEventListener('click', start);
+  setInterval(() => {
+    let st = null;
+    try { st = window.opener && !window.opener.closed ? window.opener.pipSoundStream : null; } catch (e) {}
+    if (!window.opener || window.opener.closed) { window.close(); return; }
+    if (st && st !== attached) { attached = st; a.srcObject = st; start(); }
+    if (!st && attached) { attached = null; a.srcObject = null; p.textContent = 'Waiting for the shared tab sound…'; }
+  }, 250);
+})();
+</script>
+</body>
+</html>
