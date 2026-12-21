@@ -495,6 +495,10 @@
   <!-- ===== Tuner ===== -->
   <section id="v-tuner" class="view" hidden>
     <h2 style="margin-top:22px">Tuner</h2>
+    <div class="lesson" id="tSong" hidden>
+      <div class="row"><span class="tag">Song</span><b class="round" id="tSongTitle"></b><span style="flex:1"></span><button class="btn small" id="tSongEdit" data-edit="">Add the tune</button></div>
+      <p class="fine" style="margin:8px 0 0">Play the video and sing. Pip flags each note flat or sharp; “Match the singer” checks you against the singer. Add the tune (Learn the tune from the video) for line-by-line scoring, lessons and key changes.</p>
+    </div>
     <p class="soft">Sing anything, on its own or with a YouTube video. Record a take for pointers.</p>
     <form class="row" id="tYtForm" style="margin-bottom:4px">
       <input type="text" id="tYt" placeholder="Paste a YouTube link, or type a song to search" style="flex:1;min-width:240px">
@@ -1808,6 +1812,15 @@ const nextSung = (notes, k) => { for (let j = k + 1; j < notes.length; j++) if (
 function openPractice(id) {
   const s = songById(id);
   if (!s) return go('library');
+  if (!s.notes.some(n => n.m != null)) {
+    // No notes yet: sing with the video and get live flags against the nearest note (or the singer).
+    go('tuner');
+    $('#tSong').hidden = false;
+    $('#tSongTitle').textContent = s.title;
+    $('#tSongEdit').dataset.edit = s.id;
+    mountYT($('#tVideo'), s.yt, s.ytStart || 0); $('#tHearRow').hidden = false; hearUI();
+    return;
+  }
   pr.song = s; pr.part = 'all'; pr.tr = (prefs[s.id] && prefs[s.id].tr) || 0;
   lastRun = null;
   $('#pTitle').textContent = s.title;
@@ -1836,11 +1849,15 @@ function syncPracticeControls() {
   $('#pGuide').checked = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
   $('#pGuideLbl').textContent = pr.mode === 'along' ? 'Play the melody' : 'Play each note first';
   $('#pBackLbl').hidden = pr.mode !== 'along'; $('#pBack').checked = settings.backing;
-  const vid = pr.song && pr.song.yt && $('#pYt').checked && pr.mode === 'along';
+  const vid = pr.song && pr.song.yt && $('#pYt').checked && pr.mode === 'along' && !pr.tr;
+  $('#pYtLbl').title = pr.tr ? 'YouTube can\'t change key' : '';
+  $('#pYt').disabled = !!pr.tr;
   $('#pBackLbl').hidden = pr.mode !== 'along' || vid;
   $('#pMetroLbl').hidden = pr.mode !== 'along' || vid;
   $('#pGuide').closest('label').hidden = vid;
-  $('#pModeHint').textContent = vid ? 'Sing with the video. Wear headphones.'
+  const ytNewKey = pr.song && pr.song.yt && pr.mode === 'along' && pr.tr;
+  $('#pModeHint').textContent = ytNewKey ? 'New key: Pip plays backing chords in ' + (pr.song.key ? keyName(shiftKey(pr.song.key, pr.tr)) : 'your key') + ' instead of the video (YouTube can\'t change key). Turn on Play the melody to hear the tune.'
+    : vid ? 'Sing with the video. Wear headphones.'
     : pr.mode === 'along' ? 'Pip plays your first note and counts you in. Wear headphones.'
     : 'Pip waits on each note until you hold it in tune.';
   const sum = [];
@@ -1969,7 +1986,7 @@ async function startRun() {
     startBeat: pr.song.notes.slice(0, notes[0].i).reduce((a, n) => a + n.d, 0),
   };
   const pl = $('#pVideo')._pl;
-  if (pr.mode === 'along' && s.yt && $('#pYt').checked && pl && pl.seekTo) {
+  if (pr.mode === 'along' && s.yt && $('#pYt').checked && !pr.tr && pl && pl.seekTo) {
     // Video mode: the video sets the clock, so no clicks or backing. Pip follows video time.
     const rates = (pl.getAvailablePlaybackRates && pl.getAvailablePlaybackRates()) || [1];
     const rate = rates.reduce((a, r) => Math.abs(r - pr.speed) < Math.abs(a - pr.speed) ? r : a, 1);
@@ -1980,7 +1997,6 @@ async function startRun() {
     const lead = Math.max(3, (R.countN * M.pulse) * R.beatSec + 1.5);
     pl.setPlaybackRate(rate); pl.seekTo(Math.max(0, R.ytStart - lead * rate), true); pl.playVideo();
     R.startT = t + 60; ytSync(R, t);
-    if (pr.tr) toast('The video stays in its original key.');
   } else if (pr.mode === 'along') {
     // Count a full bar in the song's time (two if it's only 2 clicks long), then the beats up to the first note.
     const per = Math.max(1, Math.round(M.bar / M.pulse)), bars = per < 3 ? 2 : 1;
@@ -2129,7 +2145,7 @@ function renderLibrary() {
     const r = rangeOf(s.notes), n = linesOf(s.notes).length, h = histStore[s.id];
     const last = h && h.runs.length ? h.runs[h.runs.length - 1].pct : null;
     return '<li class="song"><div class="song__main"><b>' + esc(s.title) + '</b><span class="fine">' +
-      (r ? label(r.lo.m) + '–' + label(r.hi.m) : 'No notes yet') + ' · ' + n + ' line' + (n !== 1 ? 's' : '') + (s.builtin ? ' · ' + esc(s.by) : '') + '</span>' +
+      (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + (s.builtin ? ' · ' + esc(s.by) : '') + '</span>' +
       (last != null ? '<br><span class="badge">Last run ' + last + '% on pitch</span>' : '') +
       '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small" data-edit="' + s.id + '">Edit</button>') +
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
@@ -2755,22 +2771,24 @@ function transcribe(frames) {
 
 $('#eSave').addEventListener('click', () => {
   const s = ed.song;
-  if (!s.notes.some(n => n.m != null)) { $('#eMsg').textContent = 'Add at least one note first.'; return; }
+  const yt = ytId($('#eYt').value);
+  if ($('#eYt').value.trim() && !yt) { toast('That YouTube link doesn\'t look right. Check it and try again.'); return; }
+  if (!s.notes.some(n => n.m != null) && !yt) { toast('Add the tune first: upload, paste a tab, add a YouTube link, or tap notes in.'); return; }
   s.title = $('#eTitle').value.trim() || 'My song';
   s.bpm = clamp(+$('#eBpm').value || 90, 30, 240);
-  s.notes[s.notes.length - 1].br = true;
+  if (s.notes.length) s.notes[s.notes.length - 1].br = true;
   s.key = $('#eKey').value || '';
   Object.assign(s, readTime());
   s.link = safeLink($('#eLink').value);
   s.yt = ytId($('#eYt').value) || ''; s.ytStart = s.yt ? parseT($('#eYtStart').value) : 0;
   if (!s.id) { s.id = 'u' + Date.now().toString(36); userSongs.unshift(s); }
-  if (ed.sheetChanged) {
-    s.sheet = !!ed.sheet;
-    (ed.sheet ? IDB.put(s.id, ed.sheet) : IDB.del(s.id)).catch(() => toast('Couldn\'t save the sheet music in this browser.'));
-  }
   else {
     const i = userSongs.findIndex(x => x.id === s.id); userSongs[i] = s;
     if (JSON.stringify(s.notes.map(n => [n.m, n.d])) !== JSON.stringify(JSON.parse(ed.orig).map(n => [n.m, n.d]))) { delete histStore[s.id]; LS.set('onpitch.hist', histStore); }
+  }
+  if (ed.sheetChanged) {
+    s.sheet = !!ed.sheet;
+    (ed.sheet ? IDB.put(s.id, ed.sheet) : IDB.del(s.id)).catch(() => toast('Couldn\'t save the sheet music in this browser.'));
   }
   LS.set('onpitch.songs', userSongs);
   toast('Saved “' + s.title + '”');
@@ -2873,6 +2891,7 @@ function applyImport(res, part) {
 }
 $('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab()) toast('Play the video and sing along.'); });
 $('#lsLeave').addEventListener('click', leaveLesson);
+$('#tSongEdit').addEventListener('click', e => { openEditor(e.currentTarget.dataset.edit); $('#ytPanel').hidden = false; });
 $$('.metroBox').forEach(b => { b.checked = settings.metro; b.addEventListener('change', () => { settings.metro = b.checked; saveSettings(); $$('.metroBox').forEach(x => { x.checked = settings.metro; }); }); });
 $('#tYtForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -2950,7 +2969,7 @@ function go(v) {
   audio.pause();
   view = v;
   if (v !== 'practice') unmountYT($('#pVideo'));
-  if (v !== 'tuner') { unmountYT($('#tVideo')); $('#tHearRow').hidden = true; }
+  if (v !== 'tuner') { unmountYT($('#tVideo')); $('#tHearRow').hidden = true; $('#tSong').hidden = true; }
   if (v !== 'warmup' && lesson) leaveLesson();
   if (v !== 'tuner' && v !== 'edit' && refAn) unhearTab();
   if (v !== 'edit') unmountYT($('#eVideo'));
@@ -2979,7 +2998,7 @@ $('#pGuide').addEventListener('change', e => { if (pr.mode === 'along') pr.guide
 $('#pKey').addEventListener('change', e => {
   pr.tr = +e.target.value; lastRun = null;
   prefs[pr.song.id] = { tr: pr.tr }; LS.set('onpitch.prefs', prefs);
-  renderWatch(); drawStage(ctx ? ctx.currentTime : 0);
+  renderWatch(); syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0);
   const r = rangeOf(runNotes()); if (r) hear(r.lo.m, 0.6);
 });
 $('#pGo').addEventListener('click', () => { if (run) endRun(); else startRun(); });
