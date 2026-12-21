@@ -1120,8 +1120,10 @@ function vtLyrics(v) {
   $('#lyrics').hidden = !has;
   if (!has) return;
   // Show each line a moment before it's sung, so you can read what's coming.
-  const lead = vt.timed ? 0.4 : 1.0;
+  const lead = vt.timed ? 1.5 : 2.5;
   let i = -1; vt.segs.forEach((sg, n) => { if (sg.t <= v + lead) i = n; });
+  // ...but not while the line before is still being sung.
+  if (i > 0 && vt.segs[i].t > v) { const pw = vt.segs[i - 1].words; if (pw.length && pw[pw.length - 1].t + 0.5 > v) i--; }
   let sg = vt.segs[i];
   // Lines placed by listening: once a line should be over, don't leave it up; show the next one coming.
   const over = sg && !vt.timed && !vt.auto && !vt.segs[i + 1] && v > sg.t + sg.words.length * 0.6 + 3;
@@ -1183,7 +1185,7 @@ function vtSync(t, k, gap = 2.2) {
 }
 function vtWordsMsg() {
   if (vt.look === 'busy') return 'Looking up the words…';
-  if (vt.auto && vt.sync.length >= 3) return 'Pip has written down ' + vt.sync.length + ' lines. From the second play on, each line shows a second before it\'s sung, with the next one underneath. Scrub back to try.' + (asr ? ' New parts are written as they play.' : '');
+  if (vt.auto && vt.sync.length >= 3) return 'Pip has written down ' + vt.sync.length + ' lines. From the second play on, each line shows a couple of seconds before it\'s sung, with the next one underneath. Scrub back to try.' + (asr ? ' New parts are written as they play.' : '');
   if (vt.auto) return asr ? 'Pip writes down the words as they\'re sung. Words appear a moment late on this first play; play it again and they show ahead of time.' : 'Press “Match the singer” and Pip writes down the words it hears.';
   if (!vt.lines.length) return refAn && asrOK() ? 'No lyrics found for this video: Pip shows the words it hears as they\'re sung.' : vt.look === 'none' ? 'No lyrics found: “Match the singer” shows the words as they\'re sung.' : '';
   const from = vt.src ? 'Words: ' + vt.src + '. ' : '';
