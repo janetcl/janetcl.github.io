@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c0d10">
+<meta name="theme-color" content="#f7f6f3">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -21,133 +21,191 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Passage: hear every word in your language, in Español or 中文, live during services and classes">
 <meta name="twitter:card" content="summary_large_image">
+<script>
+  // Set the theme before anything paints, so there is no flash of the wrong one.
+  (() => {
+    const saved = localStorage.getItem("passage-theme");
+    const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
 <style>
-  :root {
+  :root, [data-theme="light"] {
+    color-scheme: light;
+    --canvas: #f7f6f3; --surface: #ffffff; --surface-2: #f0eee9; --line: #e5e2dc;
+    --label: #16181c; --label-2: #4f555e; --label-3: #6f747d;
+    --es: #D9703F; --zh: #3E9C7D;
+    --glow-a: rgba(95,183,154,.18); --glow-b: rgba(232,135,90,.14);
+    --shadow: 0 1px 2px rgba(22,24,28,.04), 0 8px 24px rgba(22,24,28,.06);
+  }
+  [data-theme="dark"] {
     color-scheme: dark;
-    --canvas: #0c0d10; --surface: #16181c; --surface-2: #1e2126; --line: #23262c;
-    --label: #f2f3f5; --label-2: #a3a9b5; --label-3: #6b7280;
+    --canvas: #15171b; --surface: #1d2026; --surface-2: #272b33; --line: #2e323a;
+    --label: #f3f4f6; --label-2: #b6bcc6; --label-3: #8a909b;
     --es: #E8875A; --zh: #5FB79A;
+    --glow-a: rgba(95,183,154,.12); --glow-b: rgba(232,135,90,.09);
+    --shadow: 0 1px 2px rgba(0,0,0,.2);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; min-height: 100dvh;
     background:
-      radial-gradient(70rem 32rem at 50% -12rem, rgba(142,154,175,.20), transparent 70%),
+      radial-gradient(50rem 28rem at 12% -8rem, var(--glow-a), transparent 70%),
+      radial-gradient(44rem 26rem at 92% -6rem, var(--glow-b), transparent 70%),
       var(--canvas);
     color: var(--label);
     font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
     -webkit-font-smoothing: antialiased;
+    transition: background-color 200ms ease, color 200ms ease;
   }
-  .wrap {
-    max-width: 640px; margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 48px);
-  }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; }
-  .mark { width: 28px; height: 28px; border-radius: 8px;
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+           padding-top: calc(env(safe-area-inset-top) + 22px); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 19px; }
+  .mark { width: 30px; height: 30px; border-radius: 9px;
           background: linear-gradient(90deg, #5FB79A 0%, #5FB79A 58%, #E8B85A 80%, #E86A5A 100%); }
-  .switch { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface); }
-  .switch button {
+  .tools { display: flex; align-items: center; gap: 8px; }
+  .switch { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface);
+            border: 1px solid var(--line); }
+  .switch button, .theme {
     font: inherit; font-size: 14px; color: var(--label-2); background: none; border: 0;
     padding: 6px 12px; border-radius: 999px; cursor: pointer;
   }
   .switch button[aria-pressed="true"] { background: var(--surface-2); color: var(--label); font-weight: 600; }
+  .theme { width: 38px; height: 38px; padding: 0; display: grid; place-items: center;
+           background: var(--surface); border: 1px solid var(--line); }
+  .theme svg { width: 18px; height: 18px; }
+  [data-theme="light"] .theme .sun, [data-theme="dark"] .theme .moon { display: none; }
 
-  .hero { padding: 56px 0 28px; }
-  .eyebrow { color: var(--label-2); font-size: 15px; font-weight: 500; margin: 0 0 10px; }
-  h1 { font-size: clamp(34px, 7vw, 48px); line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 16px; font-weight: 700; }
-  .lead { color: var(--label-2); font-size: 19px; margin: 0; max-width: 34em; }
+  /* Hero: the headline and the one thing to do (open a language) share the first screen. */
+  .hero { display: grid; gap: 28px; padding: clamp(40px, 7vw, 72px) 0 clamp(36px, 5vw, 56px); }
+  .eyebrow { color: var(--label-2); font-size: 15px; font-weight: 550; margin: 0 0 12px; }
+  h1 { font-size: clamp(36px, 5.4vw, 72px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 0 18px; font-weight: 750; }
+  .lead { color: var(--label-2); font-size: clamp(18px, 1.6vw, 21px); margin: 0; max-width: 32em; }
 
-  .status { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px; }
-  .status-head { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; margin-bottom: 6px; }
-  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--label-3); flex: none; }
+  .status { background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+            padding: clamp(20px, 2.4vw, 28px); box-shadow: var(--shadow); }
+  .status-head { display: flex; align-items: flex-start; gap: 10px; font-weight: 650; font-size: 19px; margin-bottom: 6px; }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--label-3); flex: none; margin-top: calc(0.775em - 5px); }
   .pulse.on { background: var(--zh); animation: pulse 2s ease-in-out infinite; }
   .pulse.wait { animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
   .status p { color: var(--label-2); margin: 0; }
-  .langs { display: grid; gap: 10px; margin-top: 16px; }
+  .hint { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+          background: var(--surface-2); font-weight: 600; font-size: 15px; }
+  .langs { display: grid; gap: 10px; margin-top: 18px; }
   a.lang {
     display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px;
-    background: var(--surface-2); color: var(--label); text-decoration: none; font-size: 20px; font-weight: 600;
-    transition: transform 120ms ease, background 120ms ease;
+    background: var(--surface-2); color: var(--label); text-decoration: none; font-size: 20px; font-weight: 650;
+    border: 1px solid transparent; transition: transform 120ms ease, border-color 120ms ease;
   }
-  a.lang:hover { background: #24272d; }
+  a.lang:hover { border-color: var(--line); }
   a.lang:active { transform: scale(0.985); }
   a.lang .sub { margin-left: auto; color: var(--label-2); font-weight: 400; font-size: 15px; }
   a.lang .go { color: var(--label-3); font-size: 22px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 
-  h2 { font-size: 22px; letter-spacing: -0.01em; margin: 48px 0 16px; }
+  /* The language band: one line per language, in that language, drifting left to right. */
+  .band { position: relative; border-block: 1px solid var(--line); background: var(--surface);
+          overflow: hidden; padding: 18px 0; }
+  .band::before, .band::after { content: ""; position: absolute; inset-block: 0; width: 10%; z-index: 1;
+                                pointer-events: none; }
+  .band::before { left: 0; background: linear-gradient(90deg, var(--surface), transparent); }
+  .band::after { right: 0; background: linear-gradient(-90deg, var(--surface), transparent); }
+  .mq-track { display: flex; width: max-content; animation: mq var(--mq-dur, 40s) linear infinite; }
+  .band:hover .mq-track { animation-play-state: paused; }
+  .mq-group { display: flex; flex: none; gap: 56px; padding-right: 56px; }
+  .mq-item { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap;
+             font-size: clamp(18px, 1.8vw, 24px); color: var(--label-2); }
+  .mq-item b { color: var(--label); font-weight: 650; }
+  @keyframes mq { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+
+  h2 { font-size: clamp(22px, 2vw, 28px); letter-spacing: -0.015em; margin: clamp(44px, 6vw, 72px) 0 18px; }
   ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
-  ol.steps li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start;
-                padding: 16px 18px; border-radius: 16px; background: var(--surface); counter-increment: step; }
+  ol.steps li { display: grid; grid-template-columns: 38px 1fr; gap: 14px; align-items: start;
+                padding: 18px 20px; border-radius: 18px; background: var(--surface);
+                border: 1px solid var(--line); box-shadow: var(--shadow); counter-increment: step; }
   ol.steps li::before {
-    content: counter(step); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--surface-2); color: var(--label); font-weight: 650;
+    content: counter(step); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--label); color: var(--canvas); font-weight: 700;
   }
-  ol.steps b { display: block; font-size: 17px; }
-  ol.steps span { color: var(--label-2); font-size: 15px; }
-  ul.notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-  ul.notes li { color: var(--label-2); font-size: 15px; padding-left: 22px; position: relative; }
+  ol.steps b { display: block; font-size: 18px; margin-bottom: 2px; }
+  ol.steps span { color: var(--label-2); font-size: 16px; }
+  ul.notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  ul.notes li { color: var(--label-2); font-size: 16px; padding-left: 22px; position: relative; }
   ul.notes li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px;
                         border-radius: 50%; background: var(--label-3); }
-  footer { margin-top: 48px; color: var(--label-3); font-size: 13px; }
+  footer { margin: clamp(48px, 6vw, 80px) 0 0; padding: 22px 0 calc(env(safe-area-inset-bottom) + 28px);
+           border-top: 1px solid var(--line); color: var(--label-3); font-size: 14px; }
 
-  /* Passage is a web app as much as a phone page: listeners at home follow
-     on laptops and desktops too. Wide screens get two columns, the live
-     status beside the explanation, instead of a stretched phone layout. */
-  @media (min-width: 960px) {
-    .wrap { max-width: 1080px; padding-top: 36px; }
-    main { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-           column-gap: 64px; align-items: start; }
-    .hero { padding-top: 72px; }
-    .side { padding-top: 72px; }
-    .side h2:first-child { margin-top: 0; }
-    .status { position: sticky; top: 32px; }
+  @media (min-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr); column-gap: clamp(40px, 6vw, 96px);
+            align-items: center; min-height: min(540px, calc(100svh - 240px)); }
+    ol.steps { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    ol.steps li { grid-template-columns: 1fr; align-content: start; padding: 24px; gap: 18px; }
+    ul.notes { grid-template-columns: 1fr 1fr; column-gap: 48px; row-gap: 14px; }
+  }
+  .switch button { white-space: nowrap; }
+  @media (max-width: 480px) {
+    header { gap: 8px; }
+    .brand { font-size: 17px; gap: 8px; }
+    .mark { width: 26px; height: 26px; }
+    .tools { gap: 6px; }
+    .switch button { font-size: 13px; padding: 6px 8px; }
+    .theme { width: 34px; height: 34px; }
   }
   [hidden] { display: none !important; }
-  @media (prefers-reduced-motion: reduce) { .pulse { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) {
+    .pulse, .mq-track { animation: none !important; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="brand"><span class="mark" aria-hidden="true"></span>Passage</div>
-    <div class="switch" role="group" aria-label="Language">
-      <button type="button" data-ui="en" lang="en">English</button>
-      <button type="button" data-ui="es" lang="es">Español</button>
-      <button type="button" data-ui="zh" lang="zh-Hans">中文</button>
+    <div class="tools">
+      <div class="switch" role="group" aria-label="Language">
+        <button type="button" data-ui="en" lang="en">English</button>
+        <button type="button" data-ui="es" lang="es">Español</button>
+        <button type="button" data-ui="zh" lang="zh-Hans">中文</button>
+      </div>
+      <button type="button" class="theme" data-t-label="theme">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
     </div>
   </header>
 
-  <main>
-  <div class="primary">
-  <section class="hero">
-    <p class="eyebrow" data-t="eyebrow"></p>
-    <h1 data-t="h1"></h1>
-    <p class="lead" data-t="lead"></p>
-  </section>
+  <main class="hero">
+    <section>
+      <p class="eyebrow" data-t="eyebrow"></p>
+      <h1 data-t="h1"></h1>
+      <p class="lead" data-t="lead"></p>
+    </section>
 
-  <section class="status" aria-live="polite">
-    <div id="checking">
-      <div class="status-head"><span class="pulse wait"></span><span data-t="checking"></span></div>
-    </div>
-    <div id="offline" hidden>
-      <div class="status-head"><span class="pulse"></span><span data-t="offTitle"></span></div>
-      <p data-t="offBody"></p>
-    </div>
-    <div id="live" hidden>
-      <div class="status-head"><span class="pulse on"></span><span data-t="liveTitle"></span></div>
-      <p data-t="headphones"></p>
-      <div class="langs">
-        <a class="lang" data-lang="spanish" href="#" lang="es"><span class="dot" style="background:var(--es)"></span>Español<span class="sub">Spanish</span><span class="go" aria-hidden="true">›</span></a>
-        <a class="lang" data-lang="chinese" href="#" lang="zh-Hans"><span class="dot" style="background:var(--zh)"></span>中文<span class="sub">Chinese</span><span class="go" aria-hidden="true">›</span></a>
+    <section class="status" aria-live="polite">
+      <div id="checking">
+        <div class="status-head"><span class="pulse wait"></span><span data-t="checking"></span></div>
       </div>
-    </div>
-  </section>
+      <div id="offline" hidden>
+        <div class="status-head"><span class="pulse"></span><span data-t="offTitle"></span></div>
+        <p data-t="offBody"></p>
+        <div class="hint" id="offered"></div>
+      </div>
+      <div id="live" hidden>
+        <div class="status-head"><span class="pulse on"></span><span data-t="liveTitle"></span></div>
+        <p data-t="headphones"></p>
+        <div class="langs" id="langs"></div>
+      </div>
+    </section>
+  </main>
+</div>
 
-  </div>
-  <div class="side">
+<div class="band" aria-hidden="true"><div class="mq-track"></div></div>
+
+<div class="wrap">
   <h2 data-t="how"></h2>
   <ol class="steps">
     <li><div><b data-t="s1t"></b><span data-t="s1b"></span></div></li>
@@ -163,12 +221,19 @@
     <li data-t="k4"></li>
   </ul>
 
-  </div>
-  </main>
   <footer data-t="foot"></footer>
 </div>
 
 <script>
+// Every language Passage offers. Adding one is one entry here (and a voice on
+// the server): the band, the offline chips, the live buttons and step 2 follow.
+const LANGUAGES = [
+  { path: "spanish", tag: "es", native: "Español", english: "Spanish", color: "var(--es)",
+    phrase: "Escucha cada palabra en tu idioma" },
+  { path: "chinese", tag: "zh-Hans", native: "中文", english: "Chinese", color: "var(--zh)",
+    phrase: "用你的语言听懂每一句话" },
+];
+
 const TEXT = {
   en: {
     eyebrow: "Live translation for services and classes",
@@ -181,7 +246,7 @@ const TEXT = {
     headphones: "Choose your language. In the room? Put your headphones in first.",
     how: "How it works",
     s1t: "Open this page", s1b: "On any phone, tablet or computer, when the service or class begins: janetlee.me/passage",
-    s2t: "Choose your language", s2b: "Español or 中文.",
+    s2t: "Choose your language", s2b: "{langs}.",
     s3t: "Listen and read along", s3b: "You hear the speaker in your language and see the words on screen.",
     good: "Good to know",
     k1: "The translation runs about 10 seconds behind the speaker.",
@@ -189,6 +254,7 @@ const TEXT = {
     k3: "In the room, use headphones so the voice doesn't disturb the people around you. At home, speakers are fine.",
     k4: "No sign-up and no app. It runs in any up-to-date web browser.",
     foot: "Passage · live translation",
+    theme: "Switch between light and dark",
   },
   es: {
     eyebrow: "Traducción en vivo para servicios y clases",
@@ -201,7 +267,7 @@ const TEXT = {
     headphones: "Elige tu idioma. ¿Estás en el lugar? Ponte primero los audífonos.",
     how: "Cómo funciona",
     s1t: "Abre esta página", s1b: "En cualquier teléfono, tableta o computadora, cuando empiece el servicio o la clase: janetlee.me/passage",
-    s2t: "Elige tu idioma", s2b: "Español o 中文.",
+    s2t: "Elige tu idioma", s2b: "{langs}.",
     s3t: "Escucha y lee", s3b: "Oirás a quien habla en tu idioma y verás el texto en la pantalla.",
     good: "Para tener en cuenta",
     k1: "La traducción va unos 10 segundos detrás de quien habla.",
@@ -209,6 +275,7 @@ const TEXT = {
     k3: "Si estás en el lugar, usa audífonos para no molestar a quienes están a tu alrededor. En casa, los altavoces están bien.",
     k4: "No necesitas registrarte ni instalar nada. Funciona en cualquier navegador actualizado.",
     foot: "Passage · traducción en vivo",
+    theme: "Cambiar entre modo claro y oscuro",
   },
   zh: {
     eyebrow: "聚会和课程实时翻译",
@@ -221,7 +288,7 @@ const TEXT = {
     headphones: "请选择语言。如果你在现场，请先戴上耳机。",
     how: "使用方法",
     s1t: "打开此页面", s1b: "聚会或课程开始时，在任何手机、平板或电脑上打开 janetlee.me/passage",
-    s2t: "选择语言", s2b: "Español 或 中文。",
+    s2t: "选择语言", s2b: "{langs}。",
     s3t: "收听并阅读", s3b: "你会听到讲员的话被翻译成你的语言，屏幕上也会显示文字。",
     good: "注意事项",
     k1: "翻译比讲员说话慢大约 10 秒。",
@@ -229,6 +296,7 @@ const TEXT = {
     k3: "在现场请使用耳机，以免打扰身边的人。在家可以直接用扬声器。",
     k4: "无需注册，也无需安装应用，用任何新版浏览器即可。",
     foot: "Passage · 实时翻译",
+    theme: "切换浅色或深色",
   },
 };
 
@@ -248,7 +316,13 @@ function pickLanguage() {
 function render(ui) {
   const t = TEXT[ui];
   document.documentElement.lang = ui === "zh" ? "zh-Hans" : ui;
-  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t]; });
+  const names = LANGUAGES.map((l) => l.native);
+  let list = names.join(" / ");
+  try { list = new Intl.ListFormat(ui === "zh" ? "zh" : ui, { type: "disjunction" }).format(names); } catch (e) {}
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t[el.dataset.t].replace("{langs}", list); });
+  document.querySelectorAll("[data-t-label]").forEach((el) => {
+    el.setAttribute("aria-label", t[el.dataset.tLabel]); el.title = t[el.dataset.tLabel];
+  });
   document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.ui === ui));
 }
 
@@ -257,6 +331,47 @@ document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("c
   render(b.dataset.ui);
 }));
 render(pickLanguage());
+
+// Offline: show which languages there will be.
+document.getElementById("offered").innerHTML = LANGUAGES.map((l) =>
+  `<span class="chip" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>${l.native}</span>`).join("");
+
+// The band repeats the languages until they are wider than the screen, then
+// holds two copies so the loop is seamless; speed is fixed in pixels a second.
+function buildBand() {
+  const track = document.querySelector(".mq-track");
+  const one = LANGUAGES.map((l) =>
+    `<span class="mq-item" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>` +
+    `<b>${l.native}</b><span>${l.phrase}</span></span>`).join("");
+  track.innerHTML = `<div class="mq-group">${one}</div>`;
+  const group = track.firstElementChild;
+  for (let i = 0; group.scrollWidth < window.innerWidth && i < 20; i++) group.insertAdjacentHTML("beforeend", one);
+  track.appendChild(group.cloneNode(true));
+  track.style.setProperty("--mq-dur", `${Math.round(group.scrollWidth / 45)}s`);
+}
+let bandWidth = 0;
+window.addEventListener("resize", () => {
+  if (Math.abs(window.innerWidth - bandWidth) > 80) { bandWidth = window.innerWidth; buildBand(); }
+});
+bandWidth = window.innerWidth;
+buildBand();
+
+// Light or dark: follows the device until someone picks, then remembers.
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeMeta.content = theme === "dark" ? "#15171b" : "#f7f6f3";
+}
+applyTheme(document.documentElement.dataset.theme);
+document.querySelector(".theme").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("passage-theme", next);
+  applyTheme(next);
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+  if (!localStorage.getItem("passage-theme")) applyTheme(e.matches ? "dark" : "light");
+});
+
 
 // backend.json holds the address of the machine currently serving the voices.
 // While offline the page keeps checking, so someone who opens it early is
@@ -289,9 +404,11 @@ async function check() {
     return;
   }
   const wanted = new URLSearchParams(location.search).get("l");
-  const map = { es: "spanish", spanish: "spanish", zh: "chinese", chinese: "chinese" };
-  if (map[wanted]) return location.replace(`${base}/listen/${map[wanted]}`);
-  document.querySelectorAll("a.lang").forEach((a) => { a.href = `${base}/listen/${a.dataset.lang}`; });
+  const pick = wanted && LANGUAGES.find((l) => l.path === wanted || l.tag.split("-")[0] === wanted);
+  if (pick) return location.replace(`${base}/listen/${pick.path}`);
+  document.getElementById("langs").innerHTML = LANGUAGES.map((l) =>
+    `<a class="lang" href="${base}/listen/${l.path}" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>` +
+    `${l.native}<span class="sub">${l.english}</span><span class="go" aria-hidden="true">›</span></a>`).join("");
   show("live");
 }
 
