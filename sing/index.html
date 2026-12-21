@@ -988,7 +988,7 @@ function vtLoad(id) {
   const o = LS.get('onpitch.vt.' + id, {}) || {};
   const bins = [], b = o.b || '';
   for (let i = 0; i < b.length; i++) { const c = b.charCodeAt(i); bins[i] = c === 46 ? undefined : c === 45 ? -1 : c - 100; }
-  vt = { id, bins, lines: (o.l || []).map(l => ({ text: l.text })), sync: o.s || (o.l || []).map((l, k) => l.t != null ? { t: l.t, k } : null).filter(Boolean),
+  vt = { id, bins, lines: (o.l || []).map(l => l.wt ? { text: l.text, wt: l.wt } : { text: l.text }), sync: o.s || (o.l || []).map((l, k) => l.t != null ? { t: l.t, k } : null).filter(Boolean),
     src: o.src || ((o.l || []).length ? 'your own' : ''), auto: !!o.auto, timed: !!o.tm, shift: o.k || 0, notes: [], phrases: [], segs: [], oct: 0, cur: null, clk: null,
     osc: [], played: new Set(), dirty: false, stale: true, calcAt: 0, savedAt: 0, msgAt: 0, lyKey: null, keyTag: null, look: null };
   vtCalc();
@@ -1030,15 +1030,10 @@ function vtCalc() {
   // Words spread across each line's notes (or evenly, before any notes are learned).
   lsegs.forEach((sg, i) => {
     const t1 = Math.min(lsegs[i + 1] ? lsegs[i + 1].t : Infinity, sg.t + 10);
-    const ws = vt.lines[sg.k].text.split(/\s+/).filter(Boolean);
-    const ns = vt.notes.filter(n => n.s >= sg.t - 0.2 && n.s < t1 - 0.2);
+    const ln = vt.lines[sg.k], ws = ln.text.split(/\s+/).filter(Boolean);
+    sg.exact = !!(ln.wt && ln.wt.length === ws.length);
     const span = Math.min(t1 - sg.t, ws.length * 0.45) || 1;
-    sg.words = ws.map((w, j) => {
-      if (!ns.length) return { w, t: sg.t + j * span / ws.length };
-      const n = ns[Math.min(ns.length - 1, Math.floor(j * ns.length / ws.length))];
-      n.w = n.w ? n.w + ' ' + w : w;
-      return { w, t: n.s };
-    });
+    sg.words = ws.map((w, j) => ({ w, t: sg.exact ? sg.t + ln.wt[j] : sg.t + j * span / ws.length }));
   });
   vt.segs = lsegs;
 }
@@ -1083,13 +1078,13 @@ function guideNow() {
   const tune = $('#tTune').checked;
   if (refAn && refMidi != null && !tune) return refMidi;
   // Bridge consonants and breaths: keep the singer's last note for a moment.
-  if (refAn && !tune && refHist.length && ctx.currentTime - refHist[refHist.length - 1].t < 0.35) return refHist[refHist.length - 1].m;
+  if (refAn && !tune && refHist.length && ctx.currentTime - refHist[refHist.length - 1].t < (refLoud ? 0.9 : 0.35)) return refHist[refHist.length - 1].m;
   if (vt && vt.cur) { const v = vt.cur.v, n = vt.notes.find(n => n.s <= v && v < n.e); if (n) return n.m; }
   return null;
 }
 function vtPrefix() {
   const g = guideNow();
-  if (g == null) return !refAn ? '' : refUnclear && ctx.currentTime - refUnclear > 3 ? 'Can\'t pick out the singer here' : refLoud ? 'Listening for the singer…' : 'Singer resting';
+  if (g == null) return !refAn ? '' : refUnclear && ctx.currentTime - refUnclear > 3 ? '' : refLoud ? '' : 'Singer resting';
   const r = Math.round(g), sh = vt ? vt.shift : 0;
   return 'Singer on ' + label(r) + (sh ? ' · yours ' + name(r + sh) : '');
 }
@@ -1130,6 +1125,7 @@ function vtLyrics(v) {
   if (over) { const k = sg.k; sg = null; i = -1; const key = 'over:' + k; if (vt.lyKey !== key) { vt.lyKey = key; $('#lyCur').textContent = ''; $('#lyNext').textContent = vt.lines[k + 1] ? 'Next: ' + vt.lines[k + 1].text : ''; } return; }
   const ws = sg ? sg.words : [];
   let j = -1; ws.forEach((w, n) => { if (w.t <= v + 0.1) j = n; });
+  if (sg && !sg.exact) j = sg.t <= v ? ws.length : -1;
   // With no lyrics, show what Pip is hearing as it hears it.
   const covered = sg && v < sg.t + sg.words.length * 0.6 + 3;
   if (live && (!vt.lines.length || (vt.auto && !covered))) {
@@ -1281,11 +1277,18 @@ function asrHeard(a, e) {
   if (!vt.lines.length || vt.auto) {
     // No lyrics: the words Pip hears become the lyrics, line by line.
     a._caption = txt;
+    // When each word arrived (recognition runs about 0.7 s behind the singing).
+    const ws = txt.split(/\s+/);
+    a._wt = a._wt || [];
+    while (a._wt.length < ws.length) a._wt.push(Math.max(0, v - 0.7));
     if (fin) {
+      const wt = a._wt.slice(0, ws.length), t0 = wt[0];
       // Already written down on an earlier play: keep that line (it shows ahead of time now).
-      if (!vt.sync.some(x => Math.abs(x.t - a._u) < 1.2)) { vt.auto = true; vt.lines.push({ text: txt }); vtSync(a._u, vt.lines.length - 1, 1.2); }
+      if (!vt.sync.some(x => Math.abs(x.t - t0) < 1.2)) {
+        vt.auto = true; vt.lines.push({ text: txt, wt: wt.map(x => Math.round((x - t0) * 100) / 100) }); vtSync(t0, vt.lines.length - 1, 1.2);
+      }
       if (vt.lines.length > 400) vt.lines.splice(0, 100);
-      a._caption = ''; a._u = null;
+      a._caption = ''; a._u = null; a._wt = null;
     }
     vt.lyKey = null; return;
   }
@@ -1562,7 +1565,7 @@ function loop() {
     refAn.getFloatTimeDomainData(refBuf); refR.getFloatTimeDomainData(refBufR);
     let raw = 0; for (let i = 0; i < refBuf.length; i += 8) raw += refBuf[i] * refBuf[i];
     const loud = Math.sqrt(raw / (refBuf.length / 8)) > 0.004;
-    const rr = detect(leadVoice(refBuf, refBufR, ctx.sampleRate), ctx.sampleRate, 0.12, 0.002, 98);
+    const rr = detect(leadVoice(refBuf, refBufR, ctx.sampleRate), ctx.sampleRate, 0.16, 0.002, 98);
     refMed.push(rr.hz ? toMidi(rr.hz) : null); if (refMed.length > 7) refMed.shift();
     const rv = refMed.filter(x => x != null), md = rv.length >= 4 ? median(rv) : null;
     // A note counts when most recent frames agree on it (loose enough for vibrato and slides).
@@ -1571,7 +1574,7 @@ function loop() {
     refLoud = loud;
     if (refMidi != null) { refHist.push({ t, m: refMidi }); refUnclear = 0; }
     else if (loud) refUnclear = refUnclear || t; else refUnclear = 0;
-    while (refHist.length && refHist[0].t < t - 0.6) refHist.shift();
+    while (refHist.length > 1 && refHist[0].t < t - 1) refHist.shift();
   }
   if (capFrames && capFrames.video) midi = refMidi;
   if (act === 'tuner' && vt) vtFrame(t);
@@ -1790,7 +1793,7 @@ function drawTrace(t) {
   let bars = [];
   if (along) {
     const v = vt.cur.v, rate = vt.cur.rate, tOf = s => now + (s - v) / rate, off = vt.shift + vt.oct;
-    bars = vt.notes.filter(n => xOf(tOf(n.e)) > 34 && xOf(tOf(n.s)) < W).map(n => ({ s: tOf(n.s), e: tOf(n.e), m: n.m + off, w: n.w, now: n.s <= v && v < n.e }));
+    bars = vt.notes.filter(n => n.e - n.s >= 0.25 && xOf(tOf(n.e)) > 34 && xOf(tOf(n.s)) < W).map(n => ({ s: tOf(n.s), e: tOf(n.e), m: n.m + off, w: n.w, now: n.s <= v && v < n.e }));
     if (want == null && bars.length) want = median(bars.map(b => b.m));
   }
   if (drill) { const n = drill.all.find(n => n.e > now) || drill.all[drill.all.length - 1]; want = n.m; }
@@ -1803,7 +1806,7 @@ function drawTrace(t) {
     for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: n.syl + ' ' + label(n.m) });
     for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: n.syl + ' ' + label(n.m), now: now >= n.s && now < n.e });
   } else if (along) {
-    for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: (b.w ? b.w + ' ' : '') + label(b.m), now: b.now });
+    for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: b.now ? label(b.m) : '', now: b.now });
   } else {
     for (const r of runsOf(live)) drawBar(g, Math.max(34, xOf(r.s)), Math.max(34, xOf(r.e)), r.m, yOf, settings.tol);
   }
@@ -3604,7 +3607,7 @@ $('#tWordsFind').addEventListener('click', () => {
 $('#tWordsUse').addEventListener('click', () => {
   if (!vt) return;
   const old = vt.lines;
-  vt.lines = $('#tWordsText').value.split('\n').map(x => x.trim()).filter(Boolean).map(text => ({ text }));
+  vt.lines = $('#tWordsText').value.split('\n').map(x => x.trim()).filter(Boolean).map((text, i) => old[i] && old[i].text === text && old[i].wt ? { text, wt: old[i].wt } : { text });
   const same = old.length === vt.lines.length && old.every((l, i) => l.text === vt.lines[i].text);
   if (!same) { vt.sync = []; vt.timed = false; }
   vt.auto = false; vt.src = same ? vt.src : 'your own';
