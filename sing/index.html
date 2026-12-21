@@ -319,10 +319,22 @@
     .easide .sheetview img { max-height: calc(100vh - 90px); }
   }
   /* Big windows: scale everything up rather than leave a narrow strip in the middle. */
-  @media (min-width: 1600px) { body { zoom: 1.15; } }
-  @media (min-width: 1900px) { body { zoom: 1.3; } }
-  @media (min-width: 2400px) { body { zoom: 1.45; } }
-  @media (min-width: 2900px) { body { zoom: 1.7; } }
+  @media (min-width: 2600px) { body { zoom: 1.2; } }
+  /* Tuner with a video: video and controls on the left, the live tuner on the right, all on one screen. */
+  @media (min-width: 1000px) {
+    #v-tuner:has(#tVideo:not([hidden])) .tgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    #v-tuner:has(#tVideo:not([hidden])) .tgrid > .card { margin-top: 0; position: sticky; top: 12px; }
+    #v-tuner:has(#tVideo:not([hidden])) .tgrid .videobox { margin-top: 0; }
+    #v-tuner:has(#tVideo:not([hidden])) .tintro { display: none; }
+    #v-tuner:has(#tVideo:not([hidden])) .tgrid .videobox { max-width: calc((100vh - 400px) * 16 / 9); min-width: 360px; }
+  }
+  #v-tuner > h2 { margin: 18px 0 10px; }
+  #tSong { padding: 10px 16px; margin-bottom: 12px; }
+  @media (min-width: 1000px) {
+    #v-tuner:has(#tVideo:not([hidden])) .along { padding: 10px 14px; margin-top: 10px; }
+    #v-tuner:has(#tVideo:not([hidden])) #tHearRow { margin-top: 10px !important; flex-wrap: nowrap; }
+    #v-tuner:has(#tVideo:not([hidden])) #trace { height: clamp(120px, calc(100vh - 590px), 260px); }
+  }
   @media (max-width: 860px) {
     .starts { grid-template-columns: 1fr; max-width: 520px; gap: 8px; }
     .start { padding: 12px 16px; }
@@ -558,13 +570,13 @@
     <h2 style="margin-top:22px">Tuner</h2>
     <div class="lesson" id="tSong" hidden>
       <div class="row"><span class="tag">Song</span><b class="round" id="tSongTitle"></b><span style="flex:1"></span><button class="btn small" id="tSongEdit" data-edit="">Add the tune</button></div>
-      <p class="fine" style="margin:8px 0 0">Play the video and sing. Turn on “Match the singer” and Pip writes down the tune as it plays, so you can see the notes, add the words and change key. Add the tune to the song for line-by-line scoring and lessons.</p>
     </div>
-    <p class="soft">Sing anything, on its own or with a YouTube video. Record a take for pointers.</p>
-    <form class="row" id="tYtForm" style="margin-bottom:4px">
+    <p class="soft tintro">Sing anything, on its own or with a YouTube video. Record a take for pointers.</p>
+    <form class="row" id="tYtForm" style="margin-bottom:14px">
       <input type="text" id="tYt" placeholder="Paste a YouTube link, or type a song to search" style="flex:1;min-width:240px">
       <button class="btn" id="tYtGo">Add video</button>
     </form>
+    <div class="tgrid"><div class="tleft">
     <div class="videobox" id="tVideo" hidden></div>
     <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn" id="tHear">🎧 Match the singer</button><span class="fine" id="tHearHint"></span></div>
     <div class="along" id="tAlong" hidden>
@@ -572,14 +584,16 @@
         <label class="inline" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
         <label class="inline"><input type="checkbox" id="tTune"> Pip sings the tune</label>
         <label class="inline">Video volume <input type="range" id="tVol" min="0" max="100" value="100" style="width:120px"></label>
-        <button class="btn small" id="tWordsBtn">Words</button>
-        <button class="btn small" id="tTap" hidden title="Or press Enter">⏎ Line starts now</button>
+        <button class="btn small ghost" id="tWordsBtn">Edit words</button>
       </div>
-      <p class="fine" id="tAlongMsg" style="margin:8px 0 0"></p>
+      <p class="fine" id="tWordsMsg" style="margin:8px 0 0" hidden></p>
+      <p class="fine" id="tAlongMsg" style="margin:4px 0 0"></p>
       <div id="tWords" hidden style="margin-top:10px">
+        <p class="fine" style="margin:0 0 6px">Pip finds the words by itself when it can. To use your own, paste them here, one line per line.</p>
         <textarea id="tWordsText" rows="6" placeholder="Paste the lyrics here, one line per line"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn small primary" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear what Pip learned</button></div>
       </div>
+    </div>
     </div>
     <div class="card">
       <div class="row">
@@ -597,6 +611,7 @@
         <button id="rec" class="btn rec"><span class="dot"></span><span class="lbl">Record a take</span></button>
         <span id="recTime" class="fine"></span>
       </div>
+    </div>
     </div>
   </section>
 
@@ -936,6 +951,7 @@ async function hearTab(wantKey) {
   } else closeSoundWin();
   tr.addEventListener('ended', unhearTab);
   hearUI();
+  if (vt && view === 'tuner') { asrStart(); vtMsg(); }
   return true;
 }
 function closeSoundWin() {
@@ -945,6 +961,7 @@ function closeSoundWin() {
   if (soundDest) { try { out.disconnect(); } catch (e) {} out.connect(ctx.destination); soundDest = null; window.pipSoundStream = null; }
 }
 function unhearTab() {
+  asrStop();
   closeSoundWin();
   if (tabStream) tabStream.getTracks().forEach(t => t.stop());
   tabStream = null; refAn = null; refR = null; refMidi = null; refMed = []; refHist = [];
@@ -956,8 +973,8 @@ function unhearTab() {
 }
 function hearUI() {
   const b = $('#tHear'); if (b) b.textContent = refAn ? 'Stop matching the singer' : '🎧 Match the singer';
-  const h = $('#tHearHint'); if (h && tabShift) { h.innerHTML = 'The video now plays through Pip\'s small sound window, so it can change key. Keep that window open (it can sit behind this one). <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
-  if (h) h.textContent = refAn ? 'Pip hears the video now: your note is checked against the singer\'s, in your own octave. With a full band it may lose the singer; then it says so rather than guess.' : 'Chrome or Edge on a computer: Pip listens to the video and checks you against the singer. Best with one clear voice.';
+  const h = $('#tHearHint'); if (h && tabShift) { h.innerHTML = 'The video plays through Pip\'s small sound window now: keep it open. <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
+  if (h) h.textContent = refAn ? 'Pip hears the singer and checks you against them, in your octave.' : 'Pip listens to the video for the tune, the words and key changes (Chrome or Edge).';
 }
 // ===================================================================
 // Sing-along track: the tune Pip writes down from the video, by video time
@@ -970,8 +987,9 @@ function vtLoad(id) {
   const o = LS.get('onpitch.vt.' + id, {}) || {};
   const bins = [], b = o.b || '';
   for (let i = 0; i < b.length; i++) { const c = b.charCodeAt(i); bins[i] = c === 46 ? undefined : c === 45 ? -1 : c - 100; }
-  vt = { id, bins, lines: o.l || [], shift: o.k || 0, notes: [], phrases: [], times: [], oct: 0, cur: null, clk: null,
-    osc: [], played: new Set(), dirty: false, stale: true, calcAt: 0, savedAt: 0, msgAt: 0, lyKey: null, keyTag: null };
+  vt = { id, bins, lines: (o.l || []).map(l => ({ text: l.text })), sync: o.s || (o.l || []).map((l, k) => l.t != null ? { t: l.t, k } : null).filter(Boolean),
+    src: o.src || '', auto: !!o.auto, timed: !!o.tm, shift: o.k || 0, notes: [], phrases: [], segs: [], oct: 0, cur: null, clk: null,
+    osc: [], played: new Set(), dirty: false, stale: true, calcAt: 0, savedAt: 0, msgAt: 0, lyKey: null, keyTag: null, look: null };
   vtCalc();
   $('#tWordsText').value = vt.lines.map(l => l.text).join('\n');
   $('#tWords').hidden = true; $('#tTune').checked = false;
@@ -982,10 +1000,10 @@ function vtSave() {
   if (!vt || !vt.dirty) return;
   let b = '';
   for (let i = 0; i < vt.bins.length; i++) { const v = vt.bins[i]; b += v == null ? '.' : v < 0 ? '-' : String.fromCharCode(v + 100); }
-  try { localStorage.setItem('onpitch.vt.' + vt.id, JSON.stringify({ b, l: vt.lines, k: vt.shift })); } catch (e) {}
+  try { localStorage.setItem('onpitch.vt.' + vt.id, JSON.stringify({ b, l: vt.lines, s: vt.sync, src: vt.src, auto: vt.auto, tm: !!vt.timed, k: vt.shift })); } catch (e) {}
   vt.dirty = false;
 }
-function vtClose() { if (!vt) return; vtStopTune(); vtSave(); vt = null; applyShift(); $('#tAlong').hidden = true; $('#lyrics').hidden = true; }
+function vtClose() { if (!vt) return; asrStop(); vtStopTune(); vtSave(); vt = null; applyShift(); $('#tAlong').hidden = true; $('#lyrics').hidden = true; }
 function vtCalc() {
   vt.stale = false;
   const b = vt.bins, segs = []; let cur = null;
@@ -1000,27 +1018,28 @@ function vtCalc() {
   vt.notes = segs.map(n => ({ s: n.s / VT_HZ, e: n.e / VT_HZ, m: n.m, w: '' }));
   vt.phrases = [];
   vt.notes.forEach((n, i) => { const p = vt.phrases[vt.phrases.length - 1]; if (p && n.s - p.e < 0.45) p.e = n.e; else vt.phrases.push({ s: n.s, e: n.e }); });
-  // Line times: a tapped time wins; other lines fall on the next phrase Pip has learned.
-  vt.times = []; let prev = -Infinity;
-  for (const ln of vt.lines) {
-    let t = ln.t;
-    if (t == null) { const p = vt.phrases.find(p => p.s > prev + 0.6); t = p ? p.s : null; }
-    vt.times.push(t); if (t != null) prev = t;
+  // When each line is sung: from the lyrics' own timings, from what Pip heard, or (until then)
+  // the lines laid on the phrases Pip has learned, in order.
+  let lsegs = vt.sync.map(x => ({ t: x.t, k: x.k }));
+  if (!lsegs.length) {
+    let prev = -Infinity;
+    vt.lines.forEach((ln, k) => { const p = vt.phrases.find(p => p.s > prev + 0.6); if (p) { lsegs.push({ t: p.s, k }); prev = p.s; } });
   }
-  // Words spread across each line's notes.
-  vt.words = vt.lines.map((ln, k) => {
-    const t0 = vt.times[k]; if (t0 == null) return [];
-    const nx = vt.times.slice(k + 1).find(x => x != null && x > t0);
-    const t1 = Math.min(nx == null ? Infinity : nx, t0 + 10);
-    const ws = ln.text.split(/\s+/).filter(Boolean);
-    const ns = vt.notes.filter(n => n.s >= t0 - 0.2 && n.s < t1 - 0.2);
-    return ws.map((w, j) => {
-      if (!ns.length) return { w, t: t0 + j * 0.4 };
+  lsegs = lsegs.filter(x => vt.lines[x.k]).sort((a, b) => a.t - b.t);
+  // Words spread across each line's notes (or evenly, before any notes are learned).
+  lsegs.forEach((sg, i) => {
+    const t1 = Math.min(lsegs[i + 1] ? lsegs[i + 1].t : Infinity, sg.t + 10);
+    const ws = vt.lines[sg.k].text.split(/\s+/).filter(Boolean);
+    const ns = vt.notes.filter(n => n.s >= sg.t - 0.2 && n.s < t1 - 0.2);
+    const span = Math.min(t1 - sg.t, ws.length * 0.45) || 1;
+    sg.words = ws.map((w, j) => {
+      if (!ns.length) return { w, t: sg.t + j * span / ws.length };
       const n = ns[Math.min(ns.length - 1, Math.floor(j * ns.length / ws.length))];
       n.w = n.w ? n.w + ' ' + w : w;
       return { w, t: n.s };
     });
   });
+  vt.segs = lsegs;
 }
 // Smooth video clock: YouTube reports its time in steps, so run our own and correct it.
 function vtClock(pl, t) {
@@ -1091,17 +1110,23 @@ function vtStopTune() {
   vt.osc = []; vt.played.clear();
 }
 function vtLyrics(v) {
-  const has = vt.lines.length && vt.times.some(x => x != null);
+  const live = asr && asr._caption;
+  const has = (vt.lines.length && vt.segs.length) || live;
   $('#lyrics').hidden = !has;
   if (!has) return;
-  let k = -1; vt.times.forEach((x, i) => { if (x != null && x <= v + 0.2) k = i; });
-  const ws = k >= 0 ? vt.words[k] : [];
-  let j = -1; ws.forEach((w, i) => { if (w.t <= v + 0.1) j = i; });
-  const key = k + ':' + j + ':' + vt.lines.length;
+  let i = -1; vt.segs.forEach((sg, n) => { if (sg.t <= v + 0.25) i = n; });
+  const sg = vt.segs[i], ws = sg ? sg.words : [];
+  let j = -1; ws.forEach((w, n) => { if (w.t <= v + 0.1) j = n; });
+  // With no lyrics, show what Pip is hearing as it hears it.
+  if (live && (!vt.lines.length || vt.auto)) {
+    if (vt.lyKey === 'live:' + live) return;
+    vt.lyKey = 'live:' + live; $('#lyCur').textContent = live; $('#lyNext').textContent = ''; return;
+  }
+  const key = i + ':' + j + ':' + vt.segs.length;
   if (vt.lyKey === key) return;
   vt.lyKey = key;
-  $('#lyCur').innerHTML = ws.map((w, i) => '<span' + (i === j ? ' class="now"' : '') + (i < j ? ' style="color:var(--ink)"' : '') + '>' + esc(w.w) + '</span>').join(' ');
-  const nx = vt.lines[k + 1];
+  $('#lyCur').innerHTML = ws.map((w, n) => '<span' + (n === j ? ' class="now"' : '') + (n < j ? ' style="color:var(--ink)"' : '') + '>' + esc(w.w) + '</span>').join(' ');
+  const nx = vt.segs[i + 1] ? vt.lines[vt.segs[i + 1].k] : sg ? vt.lines[sg.k + 1] : vt.lines[0];
   $('#lyNext').textContent = nx ? nx.text : '';
 }
 function vtKeys() {
@@ -1122,24 +1147,151 @@ function vtMsg() {
   let learned = 0; vt.bins.forEach(v => { if (v != null) learned++; });
   const secs = Math.round(learned / VT_HZ), mm = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
   let m;
-  if (!vt.notes.length) m = refAn ? 'Play the video: Pip writes down the tune as the singer sings.' : 'Turn on “Match the singer” and play the video: Pip writes down the tune as it plays, so you can see the notes and change key.';
-  else m = 'Pip has learned ' + mm + ' of the tune (' + vt.notes.length + ' notes). ' + (refAn ? 'Scrub back to relearn a part.' : 'Turn on “Match the singer” to learn more.');
+  if (!vt.notes.length) m = refAn ? 'Play the video: Pip writes down the tune.' : '';
+  else m = 'Learned ' + mm + ' of the tune (' + vt.notes.length + ' notes).' + (refAn ? ' Scrub back to relearn a part.' : '');
   if (vt.shift && tabShift) m = 'New key: the video plays in ' + $('#tShift').selectedOptions[0].textContent + ', and Pip checks you in it. ' + m;
   else if (vt.shift) m = (canTabPlay() ? 'To hear the video itself in this key, press “Match the singer” and share this tab\'s sound. ' : '') + (vt.notes.length ? 'New key: the video\'s sound stays in its own key (YouTube can\'t change it), so Pip sings the tune in yours. Pip plays only the parts it has learned. ' : 'New key: Pip checks you in this key, but it can\'t play the tune in it until it has learned it. Press “Match the singer” and play the video once. ') + m;
   if ($('#tTune').checked && refAn) m += ' Pip stops learning while it sings.';
-  if (vt.lines.length && !vt.lines.some(l => l.t != null)) m += ' For words that line up better, tap ⏎ (or press Enter) as each line starts.';
-  $('#tAlongMsg').textContent = m; $('#tAlongMsg').classList.toggle('warnmsg', !!vt.shift);
-  $('#tTap').hidden = !vt.lines.length;
+  const w = vtWordsMsg();
+  $('#tAlongMsg').textContent = m; $('#tAlongMsg').hidden = !m; $('#tAlongMsg').classList.toggle('warnmsg', !!vt.shift);
+  $('#tWordsMsg').textContent = w; $('#tWordsMsg').hidden = !w;
 }
+// Mark "this line starts now" (Enter key): the line after the one showing.
 function vtTap() {
   if (!vt || !vt.lines.length || !vt.cur) return;
   const v = Math.max(0, vt.cur.v - 0.25);
-  const k = vt.lines.findIndex((l, i) => vt.times[i] == null || vt.times[i] > v - 1.5);
-  if (k < 0) { toast('Every line has a time. Scrub back to redo one.'); return; }
-  vt.lines[k].t = v; vt.dirty = true; vtCalc(); vt.lyKey = null; vtMsg();
+  let i = -1; vt.segs.forEach((sg, n) => { if (sg.t <= v) i = n; });
+  const k = vt.sync.length && vt.segs[i] ? Math.min(vt.lines.length - 1, vt.segs[i].k + 1) : Math.max(0, i + 1);
+  vtSync(v, k);
 }
-function tunerVideo(id, start) {
-  mountYT($('#tVideo'), id, start).then(pl => { if (pl && pl.getVolume) $('#tVol').value = pl.getVolume(); });
+function vtSync(t, k) {
+  vt.sync = vt.sync.filter(x => Math.abs(x.t - t) > 2.2);
+  vt.sync.push({ t, k }); vt.sync.sort((a, b) => a.t - b.t);
+  vt.dirty = true; vtCalc(); vt.lyKey = null;
+}
+function vtWordsMsg() {
+  if (vt.look === 'busy') return 'Looking up the words…';
+  if (!vt.lines.length) return refAn && asrOK() ? 'No lyrics found for this video: Pip shows the words it hears as they\'re sung.' : vt.look === 'none' ? 'No lyrics found: “Match the singer” shows the words as they\'re sung.' : '';
+  const from = vt.src ? 'Words: ' + vt.src + '. ' : '';
+  if (vt.timed) return from + 'They follow the video.';
+  if (vt.sync.length) return from + (asr ? 'Pip is lining them up with what it hears.' : 'Lined up from earlier plays.');
+  if (asr) return from + 'Pip is listening to line them up.';
+  return from + (asrOK() ? '“Match the singer” lines them up.' : 'They follow the tune Pip learns; press Enter as a line starts to nudge it.');
+}
+
+// ---- Words without typing: look the lyrics up by the video's title (LRCLIB, an open lyrics
+// database), then keep them in time by listening to the video (Chrome speech recognition on
+// the shared tab sound, Chrome 135+).
+const normW = t => (t || '').toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+function cleanTitle(t) {
+  return (t || '').replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').replace(/\b(official|lyrics?|video|audio|live|music|hd|4k|visualizer|acoustic|version|feat\.?|ft\.?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+const simW = (a, b) => { const A = new Set(normW(a)), B = normW(b); if (!A.size || !B.length) return 0; return B.filter(w => A.has(w)).length / Math.max(A.size, B.length); };
+async function vtFindWords(pl, hint) {
+  if (!vt || vt.lines.length || vt.look) return;
+  let d = {}; try { d = pl.getVideoData ? pl.getVideoData() || {} : {}; } catch (e) {}
+  const title = cleanTitle(d.title || hint || ''), author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, ''));
+  if (!title) return;
+  let dur = 0; try { dur = pl.getDuration ? pl.getDuration() : 0; } catch (e) {}
+  const me = vt; me.look = 'busy'; vtMsg();
+  const parts = title.split(/\s[-–—|]\s/);
+  const qs = [...new Set([title + (author && !title.toLowerCase().includes(author.toLowerCase()) ? ' ' + author : ''), parts[0] + ' ' + (parts[1] || author), (parts[1] || '') + ' ' + parts[0]].map(q => q.trim()).filter(q => q.length > 2))];
+  let best = null;
+  for (const q of qs) {
+    try {
+      const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(q), { signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined });
+      if (!r.ok) continue;
+      for (const x of await r.json()) {
+        if (x.instrumental || !(x.plainLyrics || x.syncedLyrics)) continue;
+        const sc = Math.max(simW(x.trackName, parts[0]), simW(x.trackName, parts[1] || ''), simW(x.trackName, title) ) * 2 + Math.max(simW(x.artistName, author), simW(x.artistName, parts[1] || ''), simW(x.artistName, parts[0])) + (x.syncedLyrics ? 0.2 : 0) + (dur && x.duration && Math.abs(x.duration - dur) < 6 ? 0.6 : 0);
+        if (!best || sc > best.sc) best = { sc, x };
+      }
+      if (best && best.sc >= 2) break;
+    } catch (e) {}
+  }
+  if (vt !== me) return;
+  if (!best || best.sc < 1.2) { me.look = 'none'; vtMsg(); return; }
+  const x = best.x, lines = [], sync = [];
+  if (x.syncedLyrics && dur && x.duration && Math.abs(x.duration - dur) < 6) {
+    // Same recording: use its timings as they are.
+    for (const ln of x.syncedLyrics.split('\n')) {
+      const m = ln.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); if (!m || !m[3].trim()) continue;
+      sync.push({ t: +m[1] * 60 + +m[2], k: lines.length }); lines.push({ text: m[3].trim() });
+    }
+    me.timed = true;
+  } else {
+    (x.plainLyrics || x.syncedLyrics.replace(/^\[[^\]]*\]\s*/gm, '')).split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$|^\(.*\)$/.test(l)).forEach(text => lines.push({ text }));
+  }
+  if (!lines.length) { me.look = 'none'; vtMsg(); return; }
+  me.lines = lines; me.sync = sync; me.auto = false; me.src = '“' + x.trackName + '” · ' + x.artistName + ' (LRCLIB)'; me.look = 'done';
+  me.dirty = true; vtCalc(); me.lyKey = null; $('#tWordsText').value = lines.map(l => l.text).join('\n'); vtMsg(); vtSave();
+  if (!me.timed && refAn) asrStart();
+}
+
+// Listening for the words in the video.
+let asr = null;
+function asrOK() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return false;
+  // Older browsers ignore the audio track and use the microphone, which would hear you, not the video.
+  const b = navigator.userAgentData && navigator.userAgentData.brands || [];
+  const v = b.map(x => /Chrom/.test(x.brand) ? +x.version : 0).reduce((a, c) => Math.max(a, c), 0) || +((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || 0);
+  return v >= 135;
+}
+function asrStart() {
+  if (asr || !vt || !tabStream || !asrOK() || vt.timed) return;
+  const tr = tabStream.getAudioTracks()[0]; if (!tr || tr.readyState !== 'live') return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const a = new SR(); a.continuous = true; a.interimResults = true; a.lang = navigator.language || 'en-US';
+  a._keep = true; a._u = null; a._caption = '';
+  a.onresult = e => asrHeard(a, e);
+  a.onerror = e => { if (/not-allowed|service-not-allowed|audio-capture|language-not-supported/.test(e.error)) a._keep = false; };
+  a.onend = () => { if (asr === a) { asr = null; if (a._keep && vt && tabStream) setTimeout(asrStart, 250); } };
+  try { a.start(tr); asr = a; } catch (e) { asr = null; }
+  if (vt) vtMsg();
+}
+function asrStop() { if (asr) { const a = asr; asr = null; a._keep = false; try { a.abort(); } catch (e) {} } }
+function asrHeard(a, e) {
+  if (!vt || !vt.cur || !vt.cur.playing) return;
+  const v = vt.cur.v;
+  let txt = '', fin = false;
+  for (let i = e.resultIndex; i < e.results.length; i++) { txt += e.results[i][0].transcript + ' '; fin = e.results[i].isFinal; }
+  txt = txt.trim(); if (!txt) return;
+  if (a._u == null) a._u = Math.max(0, v - 1.2);
+  if (!vt.lines.length || vt.auto) {
+    // No lyrics: the words Pip hears become the lyrics, line by line.
+    a._caption = txt;
+    if (fin) {
+      vt.auto = true; vt.lines.push({ text: txt }); vtSync(a._u, vt.lines.length - 1);
+      if (vt.lines.length > 400) vt.lines.splice(0, 100);
+      a._caption = ''; a._u = null;
+    }
+    vt.lyKey = null; return;
+  }
+  // Lyrics known: find the line these words belong to and mark when it started.
+  const W = normW(txt).slice(-8);
+  if (W.length < 3) { if (fin) a._u = null; return; }
+  let cur = -1; vt.segs.forEach(sg => { if (sg.t <= v) cur = sg.k; });
+  let best = -1, bs = 0;
+  vt.lines.forEach((ln, k) => {
+    const L = normW(ln.text); if (!L.length) return;
+    let i = 0, hit = 0; for (const w of W) { const j = L.indexOf(w, i); if (j >= 0) { hit++; i = j + 1; } }
+    let sc = hit / Math.min(W.length, L.length);
+    if (k > cur && k <= cur + 2) sc += 0.15; else if (k === cur) sc += 0.05;
+    if (sc > bs) { bs = sc; best = k; }
+  });
+  if (best >= 0 && bs >= 0.6 && best !== cur) {
+    const start = Math.max(0, Math.min(a._u, v - 0.8));
+    vtSync(start, best);
+    a._u = v;
+  }
+  if (fin) a._u = null;
+}
+
+function tunerVideo(id, start, hint) {
+  mountYT($('#tVideo'), id, start).then(pl => {
+    if (pl && pl.getVolume) $('#tVol').value = pl.getVolume();
+    if (pl && vt && vt.id === id) vtFindWords(pl, hint);
+  });
   $('#tHearRow').hidden = false; hearUI();
   vtLoad(id);
 }
@@ -2253,7 +2405,7 @@ function openPractice(id) {
     $('#tSong').hidden = false;
     $('#tSongTitle').textContent = s.title;
     $('#tSongEdit').dataset.edit = s.id;
-    tunerVideo(s.yt, s.ytStart || 0);
+    tunerVideo(s.yt, s.ytStart || 0, s.title);
     return;
   }
   pr.song = s; pr.part = 'all'; pr.tr = (prefs[s.id] && prefs[s.id].tr) || 0;
@@ -3413,16 +3565,20 @@ $('#tWordsBtn').addEventListener('click', () => { $('#tWords').hidden = !$('#tWo
 $('#tWordsUse').addEventListener('click', () => {
   if (!vt) return;
   const old = vt.lines;
-  vt.lines = $('#tWordsText').value.split('\n').map(x => x.trim()).filter(Boolean).map((text, i) => ({ text, t: old[i] && old[i].text === text ? old[i].t : null }));
+  vt.lines = $('#tWordsText').value.split('\n').map(x => x.trim()).filter(Boolean).map(text => ({ text }));
+  const same = old.length === vt.lines.length && old.every((l, i) => l.text === vt.lines[i].text);
+  if (!same) { vt.sync = []; vt.timed = false; }
+  vt.auto = false; vt.src = same ? vt.src : 'your own';
   vt.dirty = true; vtCalc(); vt.lyKey = null; vtMsg(); vtSave();
+  if (refAn) asrStart();
   $('#tWords').hidden = true;
-  toast(vt.lines.length ? 'Words added. Play the video; tap ⏎ as each line starts for a closer fit.' : 'Words cleared.');
+  toast(vt.lines.length ? 'Words added. Pip lines them up as the video plays.' : 'Words cleared.');
 });
 $('#tClear').addEventListener('click', () => {
   if (!vt || !confirm('Clear the notes and line timings Pip learned for this video?')) return;
-  vtStopTune(); vt.bins = []; vt.lines.forEach(l => { l.t = null; }); vt.dirty = true; vtCalc(); vt.lyKey = null; vt.keyTag = null; vtKeys(); vtMsg(); vtSave();
+  vtStopTune(); vt.bins = []; vt.sync = []; vt.timed = false; vt.dirty = true; vtCalc(); vt.lyKey = null; vt.keyTag = null; vtKeys(); vtMsg(); vtSave();
 });
-$('#tTap').addEventListener('click', vtTap);
+
 $('#tSongEdit').addEventListener('click', e => { openEditor(e.currentTarget.dataset.edit); $('#ytPanel').hidden = false; });
 $$('.metroBox').forEach(b => { b.checked = settings.metro; b.addEventListener('change', () => { settings.metro = b.checked; saveSettings(); $$('.metroBox').forEach(x => { x.checked = settings.metro; }); }); });
 $('#tYtForm').addEventListener('submit', e => {
