@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c0d10">
 <meta name="robots" content="noindex">
+<meta name="description" content="Live sermon translation into Spanish and Chinese, during services.">
 <title>Passage · live translation</title>
 <style>
   :root {
@@ -36,6 +37,25 @@
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
   .sub { color: var(--label-2); font-weight: 400; font-size: 15px; margin-left: auto; }
   p.note { color: var(--label-3); font-size: 14px; text-align: center; margin: 10px 0 0; }
+  .status {
+    display: inline-flex; align-items: center; gap: 8px; align-self: flex-start;
+    padding: 6px 12px; border-radius: 999px; background: var(--surface);
+    color: var(--label-2); font-size: 13px; font-weight: 500;
+  }
+  .status .dot { width: 8px; height: 8px; background: var(--label-3); }
+  .status .dot.pulse { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  ul.langs { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+  ul.langs li {
+    display: grid; grid-template-columns: 12px 1fr; column-gap: 14px; align-items: baseline;
+    padding: 16px 18px; border-radius: 16px; background: var(--surface);
+  }
+  ul.langs li .dot { align-self: center; }
+  ul.langs b { font-size: 17px; font-weight: 600; }
+  ul.langs span.say { grid-column: 2; color: var(--label-2); font-size: 15px; }
+  p.lead { color: var(--label-2); margin: 0; }
+  p.tip { color: var(--label-3); font-size: 14px; margin: 6px 0 0; }
+  @media (prefers-reduced-motion: reduce) { .status .dot.pulse { animation: none; } }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -49,38 +69,64 @@
     <p class="note">Use headphones · Usa audífonos · 请戴耳机</p>
   </section>
   <section id="offline" hidden>
-    <h1>Not live right now</h1>
-    <p class="note" style="text-align:left">Live translation runs during services. Check back then.<br>
-      La traducción en vivo funciona durante los servicios.<br>现场翻译只在聚会期间开放。</p>
+    <span class="status"><span class="dot pulse"></span>Live during Sunday services</span>
+    <h1>Hear the sermon in your language</h1>
+    <p class="lead">Open this page once the service starts. It connects by itself, so you can leave it open.</p>
+    <ul class="langs">
+      <li><span class="dot" style="background:#E8875A"></span><b>Español</b>
+        <span class="say">Escucha el sermón en tu idioma. Abre esta página cuando empiece el servicio; se conecta sola.</span></li>
+      <li><span class="dot" style="background:#5FB79A"></span><b>中文</b>
+        <span class="say">用你的语言收听讲道。聚会开始后打开此页面，它会自动连接。</span></li>
+    </ul>
+    <p class="tip">Bring headphones · Trae audífonos · 请带耳机</p>
   </section>
   <p class="note" id="checking">Connecting…</p>
 </main>
 <script>
 // backend.json holds the address of the Mac currently serving the voices. It
 // changes each time the tunnel starts, so the Mac republishes it on startup.
-(async () => {
-  const show = (id) => {
-    document.getElementById("checking").hidden = true;
-    document.getElementById(id).hidden = false;
-  };
-  let base;
+// While offline the page keeps checking, so someone who opens it early is
+// carried straight into the live page when the service starts.
+const RECHECK_MS = 30000;
+let timer = null;
+
+const show = (id) => {
+  document.getElementById("checking").hidden = true;
+  for (const s of ["live", "offline"]) document.getElementById(s).hidden = s !== id;
+};
+
+async function backend() {
   try {
     const res = await fetch("backend.json?" + Date.now(), { cache: "no-store" });
     const info = await res.json();
-    base = info.live ? info.url : null;
-  } catch (e) { base = null; }
-  if (!base) return show("offline");
-  try {
-    // An opaque no-cors request still fails outright when the tunnel is down.
-    await fetch(base + "/health", { mode: "no-cors", cache: "no-store" });
-  } catch (e) { return show("offline"); }
+    if (!info.live || !info.url) return null;
+    // An opaque no-cors request still fails outright when the tunnel is down,
+    // which is what happens when the Mac stopped without marking itself offline.
+    await fetch(info.url + "/health", { mode: "no-cors", cache: "no-store" });
+    return info.url;
+  } catch (e) { return null; }
+}
 
+async function check() {
+  clearTimeout(timer);
+  const base = await backend();
+  if (!base) {
+    show("offline");
+    timer = setTimeout(check, RECHECK_MS);
+    return;
+  }
   const wanted = new URLSearchParams(location.search).get("l");
   const map = { es: "spanish", spanish: "spanish", zh: "chinese", chinese: "chinese" };
   if (map[wanted]) return location.replace(`${base}/listen/${map[wanted]}`);
   document.querySelectorAll("a.lang").forEach((a) => { a.href = `${base}/listen/${a.dataset.lang}`; });
   show("live");
-})();
+}
+
+// Phones freeze background tabs; check again the moment the page is back.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !document.getElementById("offline").hidden) check();
+});
+check();
 </script>
 </body>
 </html>
