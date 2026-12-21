@@ -9,7 +9,7 @@
 <meta property="og:description" content="A little singing coach in your browser. Nothing is uploaded.">
 <meta property="og:url" content="https://janetlee.me/sing/">
 <meta name="theme-color" content="#FFF9F1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cellipse cx='60' cy='66' rx='40' ry='38' fill='%23FFC93C'/%3E%3Ccircle cx='48' cy='58' r='5.5' fill='%232B2238'/%3E%3Ccircle cx='76' cy='58' r='5.5' fill='%232B2238'/%3E%3Cpath d='M55 66h14l-7 9z' fill='%23FF7A3D'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cellipse cx='57' cy='72' rx='33' ry='28' fill='%23FFC93C'/%3E%3Ccircle cx='75' cy='47' r='22' fill='%23FFC93C'/%3E%3Ccircle cx='82' cy='43' r='4' fill='%232B2238'/%3E%3Cpath d='M95 44l12 4.5-12 4.5z' fill='%23FF7A3D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
@@ -494,21 +494,20 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 // ===================================================================
 const PIP = `<svg class="pip" viewBox="0 0 120 120" aria-hidden="true">
   <g class="pip__body">
-    <path d="M24 80 L6 72 L13 90 Z" fill="#F5B21E"/>
-    <path d="M52 30 q-6 -14 6 -18 q-2 9 3 15" fill="#FFB020"/>
-    <path d="M62 28 q4 -14 15 -11 q-8 6 -6 13" fill="#FFB020"/>
-    <ellipse cx="60" cy="66" rx="40" ry="38" fill="#FFC93C"/>
-    <ellipse cx="62" cy="80" rx="24" ry="19" fill="#FFE9A8"/>
-    <path d="M24 62 q-8 20 16 30 q-2 -16 -16 -30z" fill="#F5B21E"/>
-    <ellipse cx="38" cy="72" rx="7" ry="4.5" fill="#FF9EB5" opacity=".85"/>
-    <ellipse cx="86" cy="72" rx="7" ry="4.5" fill="#FF9EB5" opacity=".85"/>
-    <g class="pip__eyes"><circle cx="48" cy="58" r="5.5" fill="#2B2238"/><circle cx="76" cy="58" r="5.5" fill="#2B2238"/><circle cx="50" cy="56" r="1.8" fill="#fff"/><circle cx="78" cy="56" r="1.8" fill="#fff"/></g>
-    <g class="pip__happy" fill="none" stroke="#2B2238" stroke-width="3" stroke-linecap="round"><path d="M42 60 q6 -7 12 0"/><path d="M70 60 q6 -7 12 0"/></g>
-    <path class="pip__beak" d="M55 66 L69 66 L62 75 Z" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="2" stroke-linejoin="round"/>
-    <g class="pip__open"><ellipse cx="62" cy="72" rx="6" ry="5" fill="#B33A2B"/><path d="M54 65 L70 65 L62 69 Z" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="2" stroke-linejoin="round"/><path d="M56 76 L68 76 L62 82 Z" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="2" stroke-linejoin="round"/></g>
-    <path d="M52 101 v8 M48 109 h8 M70 101 v8 M66 109 h8" stroke="#FF7A3D" stroke-width="3" stroke-linecap="round"/>
+    <path d="M30 74 Q14 74 5 63 Q18 64 31 66 Z" fill="#F2B01E"/>
+    <path d="M71 26 q1 -10 10 -10 q-5 5 -3 11 z" fill="#F2B01E"/>
+    <ellipse cx="57" cy="72" rx="33" ry="28" fill="#FFC93C"/>
+    <circle cx="75" cy="47" r="22" fill="#FFC93C"/>
+    <ellipse cx="64" cy="82" rx="20" ry="13" fill="#FFE29A"/>
+    <path d="M34 68 Q50 56 72 67 Q60 88 34 68 Z" fill="#F2B01E"/>
+    <ellipse cx="85" cy="54" rx="4.5" ry="2.8" fill="#FF9EB5" opacity=".75"/>
+    <g class="pip__eyes"><circle cx="82" cy="43" r="3.8" fill="#2B2238"/><circle cx="83.3" cy="41.7" r="1.2" fill="#fff"/></g>
+    <path class="pip__happy" d="M78 44 q4 -4.5 8 0" fill="none" stroke="#2B2238" stroke-width="2.6" stroke-linecap="round"/>
+    <path class="pip__beak" d="M95 44 L107 48.5 L95 53 Z" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="1.5" stroke-linejoin="round"/>
+    <g class="pip__open" fill="#FF7A3D" stroke="#FF7A3D" stroke-width="1.5" stroke-linejoin="round"><path d="M95 43 L107 44.5 L95 48.5 Z"/><path d="M95 51 L105 55 L95 54.5 Z"/></g>
+    <path d="M52 99 v8 m-3 0 h6 M63 99 v8 m-3 0 h6" stroke="#FF7A3D" stroke-width="2.6" stroke-linecap="round" fill="none"/>
   </g>
-  <g class="pip__notes" fill="#6C4DF6" font-family="serif"><text x="94" y="30" font-size="22">♪</text><text x="104" y="52" font-size="15">♫</text></g>
+  <g class="pip__notes" fill="#6C4DF6" font-family="serif"><text x="104" y="30" font-size="18">♪</text><text x="112" y="16" font-size="12">♫</text></g>
 </svg>`;
 $$('[data-pip]').forEach(el => { el.innerHTML = PIP; el.dataset.mood = el.dataset.pip; });
 const stagePip = $('#stagePip');
