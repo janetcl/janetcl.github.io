@@ -410,9 +410,12 @@
         <label class="inline">Speed
           <select id="drillBpm"><option value="50">Slow</option><option value="70" selected>Medium</option><option value="96">Quick</option></select>
         </label>
+        <label class="inline">Sing on
+          <select id="drillSyl"><option value="solfege">Do re mi</option><option value="num">Numbers (1 2 3)</option><option value="ah">“Ah”</option><option value="hum">Hum or lip trill</option></select>
+        </label>
         <label class="inline"><input type="checkbox" id="drillGuide"> Play along <span class="fine">(headphones)</span></label>
       </div>
-      <p class="fine" style="margin:10px 0 0">Low voices start around C3, high voices around C4.</p>
+      <p class="fine" id="drillHint" style="margin:10px 0 0"></p>
       <div class="gorow"><button id="drillGo" class="btn primary big">Start</button></div>
       <div class="host" data-stage="drill"></div>
     </div>
@@ -1060,8 +1063,8 @@ function drawTrace(t) {
   const yOf = m => H / 2 - (m - viewCenter) * semi;
   drawLanes(g, W, H, viewCenter - span / 2 - 1, viewCenter + span / 2 + 1, yOf);
   if (drill) {
-    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: label(n.m) });
-    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: label(n.m), now: now >= n.s && now < n.e });
+    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: n.syl + ' ' + label(n.m) });
+    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: n.syl + ' ' + label(n.m), now: now >= n.s && now < n.e });
   } else {
     for (const r of runsOf(live)) drawBar(g, Math.max(34, xOf(r.s)), Math.max(34, xOf(r.e)), r.m, yOf, settings.tol);
   }
@@ -1488,13 +1491,27 @@ const PATTERNS = {
   long:   { name: 'Long tones (hold each 4 beats)', deg: [0, 2, 4, 5, 7], beats: 4 },
   minor:  { name: 'Minor 5-note (1 2 ♭3 4 5 4 ♭3 2 1)', deg: [0, 2, 3, 5, 7, 5, 3, 2, 0] },
 };
+const SOLF = { 0: 'do', 2: 're', 3: 'me', 4: 'mi', 5: 'fa', 7: 'sol', 9: 'la', 11: 'ti', 12: 'do' };
+const NUMS = { 0: '1', 2: '2', 3: '♭3', 4: '3', 5: '4', 7: '5', 9: '6', 11: '7', 12: '8' };
+const SYL_HINT = {
+  solfege: 'Sing do re mi, one syllable per note: the word tells you where you are in the scale.',
+  num: 'Sing the scale numbers out loud: “one, two, three…”.',
+  ah: 'Sing every note on an open “ah”, mouth relaxed, one breath per run if you can.',
+  hum: 'Hum on “mm” or do a lip trill (“brrr”) through every note. Gentlest way to start.',
+};
+const sylOf = (d, mode) => mode === 'solfege' ? SOLF[d] : mode === 'num' ? NUMS[d] : mode === 'ah' ? 'ah' : 'mm';
+function drillHint() {
+  const mode = $('#drillSyl').value, p = PATTERNS[$('#drillPattern').value];
+  $('#drillHint').textContent = SYL_HINT[mode] + ' This run: ' + p.deg.map(d => sylOf(d, mode)).join(' ') + '. Low voices start around C3, high voices around C4.';
+}
 async function startDrill() {
   if (!(await ensureMic())) return;
   const p = PATTERNS[$('#drillPattern').value], tonic = +$('#drillTonic').value;
   const beat = 60 / +$('#drillBpm').value, nd = beat * (p.beats || 1);
   let t = ctx.currentTime + 0.25;
   const nodes = [], listen = [], sing = [];
-  for (const d of p.deg) { listen.push({ m: tonic + d, s: t, e: t + nd }); nodes.push(playTone(tonic + d, t, nd * 0.9)); t += nd; }
+  const mode = $('#drillSyl').value;
+  for (const d of p.deg) { listen.push({ m: tonic + d, s: t, e: t + nd, syl: sylOf(d, mode) }); nodes.push(playTone(tonic + d, t, nd * 0.9)); t += nd; }
   t += beat;
   // Count 1-2-3-4 on the beat; the first note lands on the next downbeat.
   const clicks = [0, 1, 2, 3].map(i => t + i * beat);
@@ -1503,7 +1520,7 @@ async function startDrill() {
   t = singStart;
   const guide = $('#drillGuide').checked;
   for (const d of p.deg) {
-    sing.push({ m: tonic + d, s: t, e: t + nd });
+    sing.push({ m: tonic + d, s: t, e: t + nd, syl: sylOf(d, mode) });
     if (guide) nodes.push(playTone(tonic + d, t, nd * 0.9, 0.25));
     t += nd;
   }
@@ -1520,9 +1537,9 @@ function drillTarget(t) {
 function stepDrill(t) {
   const d = drill, th = t - outLat();
   setCount(th, d.clicks, d.singStart, [1, 2, 3, 4]);
-  if (th < d.clicks[0]) d.msg = 'Listen…';
+  if (th < d.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = n ? 'Listen: “' + n.syl + '”' : 'Listen…'; }
   else if (th < d.singStart) d.msg = 'Get ready';
-  else if (th < d.end) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = n ? 'Sing ' + label(n.m) : ''; }
+  else if (th < d.end) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = n ? 'Sing “' + n.syl + '” · ' + label(n.m) : ''; }
   else d.msg = 'Done';
   if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true }); }
   if (t - lag() > d.end + 0.3) endDrill();
@@ -2640,6 +2657,9 @@ window.addEventListener('resize', () => { drawTake(); if (act === 'song' && !run
   const mn = $('#matchNote'); for (let m = 40; m <= 84; m++) mn.add(new Option(label(m), m)); mn.value = 57;
   const dt = $('#drillTonic'); for (let m = 45; m <= 72; m++) dt.add(new Option(label(m), m)); dt.value = 55;
   const dp = $('#drillPattern'); Object.entries(PATTERNS).forEach(([k, p]) => dp.add(new Option(p.name, k)));
+  $('#drillSyl').value = settings.syl || 'solfege';
+  ['#drillSyl', '#drillPattern'].forEach(sel => $(sel).addEventListener('change', () => { settings.syl = $('#drillSyl').value; saveSettings(); drillHint(); }));
+  drillHint();
   const ek = $('#eKey'); ek.add(new Option('Not set', ''));
   KEY_MAJ.forEach((n, i) => ek.add(new Option(n + ' major', 'M' + i)));
   KEY_MIN.forEach((n, i) => ek.add(new Option(n + ' minor', 'm' + i)));
