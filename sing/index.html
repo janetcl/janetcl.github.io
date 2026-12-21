@@ -12,7 +12,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cellipse cx='60' cy='66' rx='40' ry='38' fill='%23FFC93C'/%3E%3Ccircle cx='48' cy='58' r='5.5' fill='%232B2238'/%3E%3Ccircle cx='76' cy='58' r='5.5' fill='%232B2238'/%3E%3Cpath d='M55 66h14l-7 9z' fill='%23FF7A3D'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Instrument+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;display=swap" rel="stylesheet">
 <style>
   :root {
     --paper: #FFF9F1; --ink: #2B2238; --ink-soft: #5E5468; --ink-faint: #9A90A3;
@@ -20,7 +20,7 @@
     --sun: #FFC93C; --sun-soft: #FFF1C9; --blush: #FF9EB5; --beak: #FF7A3D;
     --white: #fff; --line: rgba(43,34,56,.10);
     --good: #1FA971; --flat: #2F7BF0; --sharp: #F0752A;
-    --round: 'Fredoka', 'Instrument Sans', system-ui, sans-serif;
+    --round: 'Instrument Sans', system-ui, -apple-system, sans-serif;
     --sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
     --lift: 0 2px 4px rgba(43,34,56,.05), 0 14px 32px rgba(43,34,56,.08);
   }
@@ -29,10 +29,10 @@
   body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
   .wrap { max-width: 940px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
   [hidden] { display: none !important; }
-  h1, h2, h3, .round { font-family: var(--round); font-weight: 600; }
-  h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.05; letter-spacing: -0.01em; margin: 0 0 14px; }
-  h2 { font-size: 28px; line-height: 1.15; margin: 0 0 6px; }
-  h3 { font-size: 19px; margin: 24px 0 10px; }
+  h1, h2, h3, .round { font-family: var(--round); font-weight: 650; letter-spacing: -0.02em; }
+  h1 { font-size: clamp(34px, 5.6vw, 50px); line-height: 1.04; letter-spacing: -0.035em; margin: 0 0 14px; font-weight: 650; }
+  h2 { font-size: 28px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.025em; }
+  h3 { font-size: 17px; margin: 24px 0 10px; }
   p { margin: 0 0 12px; }
   a { color: var(--brand); }
   .fine { color: var(--ink-faint); font-size: 14px; }
@@ -42,22 +42,22 @@
   header.top { display: flex; align-items: center; gap: 12px; padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 6px; flex-wrap: wrap; }
   .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; }
   .logo .pip { width: 40px; height: 40px; }
-  .logo b { font-family: var(--round); font-size: 28px; font-weight: 700; letter-spacing: .01em; }
+  .logo b { font-family: var(--round); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
   .by { color: var(--ink-faint); font-size: 14px; text-decoration: none; }
   .by:hover { color: var(--brand); }
   nav.tabs { margin-left: auto; display: flex; gap: 4px; background: var(--white); border-radius: 999px; padding: 4px; box-shadow: var(--lift); }
-  nav.tabs button { border: 0; background: none; border-radius: 999px; padding: 8px 16px; font: 600 15px var(--round); color: var(--ink-soft); cursor: pointer; }
+  nav.tabs button { border: 0; background: none; border-radius: 999px; padding: 7px 15px; font: 600 14px var(--round); color: var(--ink-soft); cursor: pointer; }
   nav.tabs button[aria-current="page"] { background: var(--brand); color: #fff; }
 
   /* controls */
   button, select, input, textarea { font: inherit; color: inherit; }
-  .btn { appearance: none; border: 1.5px solid var(--line); background: var(--white); border-radius: 999px; padding: 9px 18px; font: 600 15px var(--round); cursor: pointer; transition: transform .1s ease, background .15s ease, border-color .15s; white-space: nowrap; }
+  .btn { appearance: none; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 9px 18px; font: 600 14.5px var(--round); cursor: pointer; transition: transform .1s ease, background .15s ease, border-color .15s; white-space: nowrap; }
   .btn:hover { border-color: var(--brand); }
   .btn:active { transform: scale(.96); }
   .btn:disabled { opacity: .45; cursor: default; transform: none; border-color: var(--line); }
   .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
   .btn.primary:hover { background: var(--brand-dark); }
-  .btn.big { padding: 13px 26px; font-size: 18px; }
+  .btn.big { padding: 12px 24px; font-size: 16px; }
   .btn.small { padding: 6px 13px; font-size: 14px; }
   .btn.ghost { border-color: transparent; background: transparent; color: var(--brand); }
   .btn.rec .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #E5484D; margin-right: 8px; }
@@ -71,7 +71,7 @@
   label.inline { max-width: 100%; }
   label.inline select { min-width: 0; }
   .seg { display: inline-flex; background: var(--wash); border-radius: 999px; padding: 3px; gap: 2px; }
-  .seg button { border: 0; background: none; border-radius: 999px; padding: 7px 14px; font: 600 14px var(--round); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+  .seg button { border: 0; background: none; border-radius: 999px; padding: 7px 14px; font: 600 13.5px var(--round); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
   .seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
   input[type=range] { width: 180px; accent-color: var(--brand); }
   .row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
@@ -101,20 +101,20 @@
   @keyframes hop { 50% { transform: translateY(-8px); } }
   @keyframes notes { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
   .pipsays { display: flex; align-items: center; gap: 14px; }
-  .bubble { background: var(--sun-soft); border-radius: 18px 18px 18px 4px; padding: 10px 16px; font: 500 17px var(--round); }
+  .bubble { background: var(--sun-soft); border-radius: 16px 16px 16px 4px; padding: 10px 16px; font: 550 16px var(--round); }
 
   /* library */
   .hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; margin: 26px 0 10px; }
   .hero .pip { width: clamp(120px, 20vw, 180px); height: auto; }
-  .lede { font-size: 18px; color: var(--ink-soft); max-width: 600px; }
+  .lede { font-size: 18px; color: var(--ink-soft); max-width: 520px; letter-spacing: -0.005em; }
   ul.songs { list-style: none; padding: 0; margin: 0; }
-  ul.songs .sub { font: 600 15px var(--round); color: var(--ink-faint); margin: 22px 0 8px; text-transform: uppercase; letter-spacing: .06em; }
+  ul.songs .sub { font: 600 12px var(--round); color: var(--ink-faint); margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
   .song { display: flex; gap: 14px; align-items: center; background: var(--white); border-radius: 18px; padding: 16px 18px; margin-bottom: 10px; box-shadow: var(--lift); flex-wrap: wrap; }
   .song__main { flex: 1; min-width: 200px; }
-  .song__main b { display: block; font: 600 19px var(--round); }
+  .song__main b { display: block; font: 650 18px var(--round); letter-spacing: -0.015em; }
   .song__acts { display: flex; gap: 8px; }
   .badge { display: inline-block; margin-top: 4px; background: var(--wash); color: var(--brand-dark); border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; }
-  .song.add { background: var(--sun-soft); box-shadow: none; border: 2px dashed #F3C64C; }
+  .song.add { background: var(--sun-soft); box-shadow: none; }
 
   /* practice */
   ul.watch { list-style: none; padding: 0; margin: 0; }
@@ -132,7 +132,7 @@
   .stage__top { display: grid; grid-template-columns: 74px 110px 1fr; gap: 6px 18px; align-items: center; }
   .stage__top .pip { width: 74px; height: 74px; }
   .readout { text-align: center; }
-  .note { font: 700 54px/1 var(--round); }
+  .note { font: 650 52px/1 var(--round); letter-spacing: -0.04em; }
   .note sub { font-size: 24px; vertical-align: baseline; color: var(--ink-soft); margin-left: 1px; }
   .hz { color: var(--ink-faint); font-size: 13px; font-variant-numeric: tabular-nums; min-height: 20px; }
   .meter { position: relative; height: 54px; }
@@ -142,10 +142,10 @@
   .meter .ticks { position: absolute; left: 0; right: 0; top: 38px; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
   .meter .ends { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; font: 600 13px var(--round); }
   .meter .ends span:first-child { color: var(--flat); } .meter .ends span:last-child { color: var(--sharp); }
-  .status { font: 600 21px var(--round); min-height: 34px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
+  .status { font: 600 19px var(--round); letter-spacing: -0.01em; min-height: 34px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
   .streak { font-size: 15px; color: var(--good); }
   .lyrics { margin: 10px 0 4px; text-align: center; min-height: 64px; }
-  .lyrics .cur { font: 600 clamp(22px, 4vw, 30px)/1.3 var(--round); }
+  .lyrics .cur { font: 600 clamp(22px, 4vw, 30px)/1.3 var(--round); letter-spacing: -0.02em; }
   .lyrics .cur span { color: var(--ink-faint); border-radius: 6px; transition: color .15s, background .15s; }
   .lyrics .cur span.now { color: var(--ink); background: var(--sun-soft); }
   .lyrics .cur span.good { color: var(--good); }
@@ -157,7 +157,7 @@
   .lane { position: relative; margin-top: 10px; }
   canvas { display: block; width: 100%; border-radius: 16px; background: #FFFDF8; border: 1.5px solid var(--line); touch-action: manipulation; }
   #trace { height: 260px; }
-  .count { position: absolute; inset: 0; display: grid; place-items: center; font: 700 96px var(--round); color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
+  .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 88px var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
   .count.pop { animation: pop .35s ease-out; }
   @keyframes pop { from { transform: scale(1.5); opacity: .3; } to { transform: scale(1); opacity: 1; } }
   .stagebar { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
@@ -171,11 +171,11 @@
   #takeCanvas { height: 220px; cursor: pointer; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0 18px; }
   .stat { background: var(--paper); border-radius: 16px; padding: 14px 16px; }
-  .stat b { display: block; font: 600 28px/1.15 var(--round); }
+  .stat b { display: block; font: 650 26px/1.15 var(--round); letter-spacing: -0.03em; }
   .stat span { font-size: 14px; color: var(--ink-soft); }
   .sheet { display: flex; flex-wrap: wrap; gap: 6px 4px; margin-bottom: 16px; }
   .sheet .lb { flex-basis: 100%; height: 4px; }
-  .sheet button { border: 0; border-radius: 10px; padding: 4px 8px; font: 600 15px var(--round); cursor: pointer; background: var(--paper); color: var(--ink-faint); line-height: 1.2; text-align: center; }
+  .sheet button { border: 0; border-radius: 9px; padding: 4px 8px; font: 600 14.5px var(--round); cursor: pointer; background: var(--paper); color: var(--ink-faint); line-height: 1.2; text-align: center; }
   .sheet button small { display: block; font: 500 11px var(--sans); opacity: .85; }
   .sheet .good { background: #DDF5EA; color: #11774E; }
   .sheet .flat { background: #DFEBFF; color: #1F5BBD; }
@@ -193,7 +193,7 @@
   ol.pointers .what b { margin-right: 6px; }
   ol.pointers .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .tip { background: var(--wash); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
-  .tip b { display: block; margin-bottom: 4px; font-family: var(--round); font-weight: 600; font-size: 17px; }
+  .tip b { display: block; margin-bottom: 4px; font-weight: 650; font-size: 15.5px; }
   .tip p { margin: 0; color: var(--ink-soft); font-size: 15px; }
   .takes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   .takes button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -203,7 +203,7 @@
   .field { margin-bottom: 14px; }
   .field > span { display: block; font-weight: 600; margin-bottom: 6px; }
   .step { display: flex; gap: 10px; align-items: baseline; margin: 26px 0 8px; }
-  .step i { font: 700 15px var(--round); font-style: normal; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; display: inline-grid; place-items: center; flex: none; }
+  .step i { font: 650 14px var(--round); font-style: normal; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; display: inline-grid; place-items: center; flex: none; }
   .step h3 { margin: 0; }
   .nrow { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; background: var(--paper); border-radius: 16px; min-height: 72px; align-items: flex-start; }
   .nrow .lb { flex-basis: 100%; height: 0; }
@@ -225,7 +225,7 @@
   .msg { margin-top: 10px; font-weight: 550; color: var(--brand-dark); min-height: 1.5em; }
 
   /* settings & about */
-  details.settings summary { cursor: pointer; font: 600 18px var(--round); }
+  details.settings summary { cursor: pointer; font: 600 16px var(--round); }
   details.settings .row { margin-top: 14px; }
   details.settings .row > span:first-child { min-width: 150px; color: var(--ink-soft); }
   .tolseg button { padding: 7px 12px; }
@@ -267,8 +267,8 @@
     <div class="hero">
       <div>
         <h1>Learn your song,<br>note by note.</h1>
-        <p class="lede">Pick the song you're preparing. Pip points out the tricky notes before you start, listens while you sing along, then shows you exactly which words were flat or sharp. Every run is recorded so you can hear it back.</p>
-        <p class="fine">Pip is a little canary who loves a good tune. Pip listens in this browser tab only; nothing is uploaded.</p>
+        <p class="lede">See the tricky notes before you sing, then find out exactly which words were flat or sharp.</p>
+        <p class="fine">Runs in your browser. Nothing is uploaded.</p>
       </div>
       <span data-pip="sing"></span>
     </div>
@@ -282,7 +282,7 @@
     <p class="fine" id="pBy"></p>
 
     <div class="card">
-      <h3 style="margin-top:0">Notes to watch</h3>
+      <h3 style="margin-top:0">Watch for</h3>
       <ul class="watch" id="watchList"></ul>
     </div>
 
@@ -303,8 +303,8 @@
       </div>
       <p class="fine" id="pModeHint" style="margin:10px 0 0"></p>
       <div class="gorow">
-        <button id="pGo" class="btn primary big">Start singing</button>
-        <button id="pHear" class="btn">▶ Hear it first</button>
+        <button id="pGo" class="btn primary big">Start</button>
+        <button id="pHear" class="btn">▶ Listen</button>
       </div>
       <div class="host" data-stage="song"></div>
     </div>
@@ -314,16 +314,16 @@
   <section id="v-edit" class="view" hidden>
     <button class="back" data-go="library">← All songs</button>
     <h2 id="eHead">Add your song</h2>
-    <p class="soft">Songs you add are saved in this browser only. Most modern songs are under copyright, so Pip doesn't come with them, but you can add the one you're learning from your own sheet music or a recording.</p>
+    <p class="fine">Saved in this browser only.</p>
 
     <div class="card">
       <label class="field"><span>Song name</span><input type="text" id="eTitle" placeholder="e.g. My solo for Sunday" maxlength="80"></label>
 
       <div class="step"><i>1</i><h3>Put in the tune</h3></div>
-      <p class="soft">Easiest: play the melody on a piano (or a piano app), or play a recording of just the tune, and let Pip write the notes down. You can also sing it, or tap the notes in on the keyboard below.</p>
+      <p class="soft">Play it on a piano, play a recording, or sing it, and Pip writes the notes down. Or tap them in below.</p>
       <div class="row">
         <button id="capGo" class="btn primary">● Let Pip listen</button>
-        <span class="fine">Go slowly, one note at a time. A short gap between repeated notes helps.</span>
+        <span class="fine">Slowly, one note at a time.</span>
       </div>
       <div class="capture" id="capPanel" hidden>
         <div class="row"><b class="round" id="capStatus">Listening…</b><span style="flex:1"></span><button id="capDone" class="btn primary small">Done</button><button id="capCancel" class="btn small">Cancel</button></div>
@@ -341,8 +341,8 @@
           <button data-len="0.5">½</button><button data-len="1" aria-pressed="true">1</button><button data-len="1.5">1½</button><button data-len="2">2</button><button data-len="3">3</button><button data-len="4">4</button>
         </div>
         <span class="sep"></span>
-        <button class="btn small" id="eBr" title="End a line of the song after this note">Line ends here</button>
-        <button class="btn small" id="eRest">Add a rest</button>
+        <button class="btn small" id="eBr" title="End a line of the song after this note">End line</button>
+        <button class="btn small" id="eRest">Rest</button>
         <button class="btn small" id="eDel">Delete</button>
         <button class="btn small" id="eUndo">Undo</button>
         <button class="btn small ghost" id="ePlay">▶ Play from here</button>
@@ -352,23 +352,22 @@
         <div class="kbd" id="kbd" aria-label="Piano keyboard: tap a key to add that note"></div>
         <button class="btn small oct" id="kHi" title="Higher octave">›</button>
       </div>
-      <p class="fine">Tap a key to add a note after the selected one. Length is in beats.</p>
 
-      <div class="step"><i>2</i><h3>Add the words <span class="fine">(optional, but it makes practice much easier)</span></h3></div>
+      <div class="step"><i>2</i><h3>Add the words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
-      <p class="fine">Put a hyphen between syllables so each one lands on its own note. Start a new line for each phrase. Type _ for a note that carries on the previous word.</p>
+      <p class="fine">Hyphens split syllables. One line per phrase. Use _ to hold a word over a note.</p>
       <button class="btn" id="eFit">Fit words to the notes</button>
 
       <div class="step"><i>3</i><h3>How fast</h3></div>
       <div class="row">
         <label class="inline"><input type="number" id="eBpm" min="30" max="240" step="1" style="width:90px"> beats per minute</label>
         <button class="btn small" id="eTap">Tap the beat</button>
-        <button class="btn small ghost" id="ePlayAll">▶ Play the whole thing</button>
+        <button class="btn small ghost" id="ePlayAll">▶ Play</button>
       </div>
 
       <div class="gorow" style="margin-top:26px">
-        <button class="btn primary big" id="eSave">Save and practise</button>
-        <button class="btn" id="eShare">Copy a share link</button>
+        <button class="btn primary big" id="eSave">Save</button>
+        <button class="btn" id="eShare">Copy link</button>
         <span style="flex:1"></span>
         <button class="btn ghost" id="eDelete" style="color:#C4352D">Delete song</button>
       </div>
@@ -378,7 +377,7 @@
   <!-- ===== Warm-ups ===== -->
   <section id="v-warmup" class="view" hidden>
     <h2 style="margin-top:22px">Warm-ups</h2>
-    <p class="soft">You'll hear the exercise once, then a 3-2-1 count in time, then it's your turn. Each run records itself so you can review it.</p>
+    <p class="soft">Listen, count in, sing.</p>
     <div class="card">
       <div class="row">
         <label class="inline">Exercise <select id="drillPattern"></select></label>
@@ -386,10 +385,10 @@
         <label class="inline">Speed
           <select id="drillBpm"><option value="50">Slow</option><option value="70" selected>Medium</option><option value="96">Quick</option></select>
         </label>
-        <label class="inline"><input type="checkbox" id="drillGuide"> Play along with me <span class="fine">(headphones)</span></label>
+        <label class="inline"><input type="checkbox" id="drillGuide"> Play along <span class="fine">(headphones)</span></label>
       </div>
-      <p class="fine" style="margin:10px 0 0">Lower voices: start around C3. Higher voices: around C4.</p>
-      <div class="gorow"><button id="drillGo" class="btn primary big">Start warm-up</button></div>
+      <p class="fine" style="margin:10px 0 0">Low voices start around C3, high voices around C4.</p>
+      <div class="gorow"><button id="drillGo" class="btn primary big">Start</button></div>
       <div class="host" data-stage="drill"></div>
     </div>
   </section>
@@ -397,7 +396,7 @@
   <!-- ===== Tuner ===== -->
   <section id="v-tuner" class="view" hidden>
     <h2 style="margin-top:22px">Tuner</h2>
-    <p class="soft">Sing anything and see where you land. Record a take to get pointers.</p>
+    <p class="soft">Sing anything. Record a take for pointers.</p>
     <div class="card">
       <div class="row">
         <div class="seg" id="tMode">
@@ -413,7 +412,6 @@
       <div class="row" style="margin-top:12px">
         <button id="rec" class="btn rec"><span class="dot"></span><span class="lbl">Record a take</span></button>
         <span id="recTime" class="fine"></span>
-        <span class="fine">Space bar starts and stops recording.</span>
       </div>
     </div>
   </section>
@@ -428,7 +426,7 @@
     <div class="player">
       <button id="play" class="btn small">▶ Play</button>
       <span id="playTime" class="time">0:00.0</span>
-      <span class="fine">Tap the graph to jump.</span>
+      
       <a id="download" download>Download audio</a>
     </div>
     <audio id="audio" preload="auto"></audio>
@@ -436,7 +434,6 @@
     <ol class="pointers" id="pointers"></ol>
     <h3 id="tipsTitle">What to work on</h3>
     <div id="tips"></div>
-    <p class="fine">General coaching, not a substitute for a voice teacher.</p>
     <div class="takes" id="takes"></div>
   </section>
 
@@ -445,26 +442,18 @@
     <div class="row"><span>How strict</span>
       <div class="seg tolseg" id="tolSeg"><button data-tol="10">Strict ±10¢</button><button data-tol="20">Normal ±20¢</button><button data-tol="35">Relaxed ±35¢</button></div>
     </div>
-    <div class="row"><span>Tuning (A4)</span><label class="inline"><input type="number" id="a4" min="400" max="480" step="1" style="width:84px"> Hz</label><span class="fine">440 is standard.</span></div>
-    <div class="row"><span>Mic sensitivity</span><input type="range" id="gate" min="0" max="100"><span class="fine">Turn it down if room noise shows up as pitch.</span></div>
+    <div class="row"><span>Tuning (A4)</span><label class="inline"><input type="number" id="a4" min="400" max="480" step="1" style="width:84px"> Hz</label></div>
+    <div class="row"><span>Mic sensitivity</span><input type="range" id="gate" min="0" max="100"><span class="fine">Lower it if room noise shows as pitch.</span></div>
     <div class="row"><span>Timing nudge</span><input type="range" id="nudge" min="-150" max="250" step="10"><span class="fine" id="nudgeLbl"></span></div>
-    <p class="fine" style="margin-top:10px">Pip allows for your device's audio delay automatically. If runs still say you come in late (or early), slide the nudge right (or left).</p>
+    <p class="fine" style="margin-top:10px">If runs say you're late, slide right; early, slide left.</p>
   </details>
 
   <section class="about">
-    <h3>Getting good readings</h3>
+    <h3>For good readings</h3>
     <ul>
-      <li>Sing one voice at a time, in a quiet room, about an arm's length from the mic.</li>
-      <li>Use headphones when Pip plays along, or the melody leaks into the mic.</li>
-      <li>Hold your vowels. Consonants and breathy sounds have no clear pitch, so the line breaks there. That's expected.</li>
-      <li>¢ means cents: 100 cents is one semitone. Most listeners hear ±20¢ as in tune; trained ears notice ±10¢.</li>
-    </ul>
-    <h3>What Pip's pointers mean</h3>
-    <ul>
-      <li><b>Flat / sharp</b>: the settled part of the note sat below or above where it should be.</li>
-      <li><b>Scooped</b>: you started well below and slid up into the note.</li>
-      <li><b>Sank / crept up</b>: on a long note, the pitch drifted as you held it.</li>
-      <li><b>Wavered</b>: the pitch wobbled unevenly. A regular, even vibrato is recognised and not counted against you.</li>
+      <li>Quiet room, one voice, an arm's length from the mic.</li>
+      <li>Headphones whenever Pip plays along.</li>
+      <li>Hold your vowels. 100¢ (cents) is a semitone; ±20¢ sounds in tune to most ears.</li>
     </ul>
   </section>
 </main>
@@ -482,7 +471,7 @@
   </div>
   <div class="status" aria-live="polite"><span id="status"></span><span id="streak" class="streak"></span></div>
   <div class="lyrics" id="lyrics" hidden><div class="cur" id="lyCur"></div><div class="next" id="lyNext"></div></div>
-  <div class="waitbar" id="waitbar" hidden><button class="btn small" id="wHear">♪ Hear this note</button><button class="btn small" id="wSkip">Skip →</button></div>
+  <div class="waitbar" id="waitbar" hidden><button class="btn small" id="wHear">♪ Hear it</button><button class="btn small" id="wSkip">Skip →</button></div>
   <div class="lane"><canvas id="trace"></canvas><div class="count" id="count" hidden></div></div>
   <div class="stagebar">
     <span class="fine">mic <span class="level"><i id="level"></i></span></span>
@@ -856,9 +845,9 @@ function updateTuner(p, ownTone) {
     streakStart = null; $('#streak').textContent = '';
     let msg;
     if (prefix) msg = prefix;
-    else if (act === 'song') msg = run ? '' : 'Press Start when you\'re ready';
-    else if (act === 'drill') msg = 'Press Start warm-up';
-    else if (act === 'capture') msg = 'Pip is listening for the tune…';
+    else if (act === 'song') msg = run ? '' : 'Ready when you are';
+    else if (act === 'drill') msg = 'Ready when you are';
+    else if (act === 'capture') msg = 'Listening…';
     else if (ownTone) msg = 'Listen…';
     else msg = tmode === 'match' ? 'Now sing it' : 'Sing a note';
     st.textContent = msg;
@@ -1201,16 +1190,16 @@ function saveHistory(R, a) {
 }
 
 const TIPS = {
-  flat: ['Running flat', 'Flat singing is more often breath and placement than your ear. Keep air moving right to the end of the phrase, keep the vowel bright and forward (closer to "ee" than "uh"), and think of the note as sitting a little higher than you expect.'],
-  sharp: ['Pushing sharp', 'Sharpness usually comes from extra pressure or tension, especially on loud or high notes. Sing that spot a little softer, loosen the jaw and tongue, and let the note sit instead of reaching up for it.'],
-  scoop: ['Scooping into notes', 'You start below the note and slide up. Hear the note in your head before you sing it, then aim for its centre from the first instant. "Note by note" mode is good practice for this.'],
-  high: ['Landing high', 'You start above the note and settle down onto it. Imagine the pitch first and begin a little lighter, so you arrive on it rather than overshoot.'],
-  sank: ['Sinking on long notes', 'Pitch dropping as you hold a note usually means breath support is fading. Take a fuller, low breath, keep the ribs open as you sing, and plan your breaths so you\'re not running out at the end of the phrase.'],
-  rose: ['Creeping up on long notes', 'Pitch rising through a held note usually comes from building pressure. Keep the volume even and think "release" rather than "squeeze" as you hold it.'],
-  unsteady: ['Wavering pitch', 'The pitch wobbles without settling into an even vibrato. Steady, low breathing helps more than trying to hold the throat still. Hold long notes at medium volume and watch the line flatten out.'],
-  wrong: ['Wrong notes', 'Some notes landed a semitone or more away, so it\'s the jump that\'s misjudged rather than the tuning. Tap ♪ to hear the right note, then practise that line in "Note by note" mode.'],
-  missed: ['Missed notes', 'Some notes weren\'t heard. Try a slower speed, sing a bit louder, or move closer to the mic. If the mic bar stays grey while you sing, raise the sensitivity in Settings.'],
-  search: ['Finding notes', 'The notes that took longest to find are usually after a jump. Tap ♪ to hear the note, hum it, then sing the word. Next time, picture the note in your head before you leave the one before.'],
+  flat: ['Running flat', 'Keep the air moving to the end of the phrase and keep the vowel bright. Aim a touch higher than feels natural.'],
+  sharp: ['Pushing sharp', 'Usually tension. Sing it softer, loosen the jaw, and let the note sit.'],
+  scoop: ['Scooping into notes', 'Hear the note before you sing it, then start right on it.'],
+  high: ['Landing high', 'Imagine the pitch first and start lighter.'],
+  sank: ['Sinking on long notes', 'Support is fading. Take a fuller breath and plan where you\'ll breathe.'],
+  rose: ['Creeping up on long notes', 'Pressure is building. Keep the volume even as you hold it.'],
+  unsteady: ['Wavering pitch', 'Steady, low breathing. Practice long notes at medium volume.'],
+  wrong: ['Wrong notes', 'The leap is misjudged. Play the target, then practice the line note by note.'],
+  missed: ['Missed notes', 'Try a slower speed or sing closer to the mic. If the mic bar stays grey, raise sensitivity.'],
+  search: ['Finding notes', 'Hear the note in your head before you leave the one before.'],
 };
 function describe(i) {
   switch (i.k) {
@@ -1249,7 +1238,7 @@ function showTake(take, scroll) {
   $('#takeTitle').textContent = 'Run ' + take.n + ' · ' + (isSong ? m.run.song.title + (m.run.partName ? ' · ' + m.run.partName : '') + (wait ? ' · note by note' : '') : kindName);
 
   const pct = Math.round(a.pct * 100);
-  const biasTxt = Math.abs(a.bias) < 5 ? 'Centred' : Math.round(Math.abs(a.bias)) + '¢ ' + (a.bias < 0 ? 'flat' : 'sharp');
+  const biasTxt = Math.abs(a.bias) < 5 ? 'Centered' : Math.round(Math.abs(a.bias)) + '¢ ' + (a.bias < 0 ? 'flat' : 'sharp');
   let stats, says, mood;
   if (wait) {
     const found = a.notes.filter(n => !n.skipped);
@@ -1263,18 +1252,18 @@ function showTake(take, scroll) {
       [slow ? sylAt(m.run.notes, slow.j) || label(slow.target) : '–', slow ? 'took longest (' + slow.secs.toFixed(1) + 's)' : 'took longest'],
     ];
     mood = avg < 1 ? 'happy' : 'idle';
-    says = avg < 1 ? 'You\'re finding the notes quickly. Try it at full speed in Sing along.' : 'Good practice. The slow ones are listed below; let\'s hear them again.';
+    says = avg < 1 ? 'Quick finds. Try it in Sing along.' : 'The slow ones are below.';
   } else {
     const total = a.notes.length;
     stats = [
-      [pct + '%', 'of the time on pitch (±' + take.tol + '¢)'],
-      [a.clean + ' / ' + total, isSong ? 'notes on pitch' : 'notes with nothing to fix'],
-      [biasTxt, 'overall tendency'],
-      [a.steadiness == null ? '–' : '±' + Math.round(a.steadiness) + '¢', 'typical wobble' + (a.vibratoNotes ? ' · vibrato on ' + a.vibratoNotes : '')],
+      [pct + '%', 'on pitch (±' + take.tol + '¢)'],
+      [a.clean + ' / ' + total, 'notes clean'],
+      [biasTxt, 'tendency'],
+      [a.steadiness == null ? '–' : '±' + Math.round(a.steadiness) + '¢', 'wobble' + (a.vibratoNotes ? ' · vibrato ' + a.vibratoNotes : '')],
     ];
     mood = pct >= 75 ? 'happy' : 'idle';
-    says = !total ? 'I didn\'t catch any clear notes. Try holding a vowel, or raise mic sensitivity in Settings.'
-      : pct >= 85 ? 'Lovely! That was really in tune.' : pct >= 60 ? 'Good run! A few spots to tidy up.' : 'Let\'s work on a few spots together.';
+    says = !total ? 'No clear notes heard. Hold a vowel, or raise mic sensitivity.'
+      : pct >= 85 ? 'Beautifully in tune.' : pct >= 60 ? 'Good run. A few spots to tidy.' : 'A few spots to work on.';
   }
   $('#stats').innerHTML = stats.map(([b, s]) => '<div class="stat"><b>' + esc(b) + '</b><span>' + esc(s) + '</span></div>').join('');
   $('#revSays').textContent = says;
@@ -1315,13 +1304,13 @@ function showTake(take, scroll) {
     li.innerHTML = '<span class="num">' + n.num + '</span><span class="when">' + fmtT(n.t0) + '</span>' +
       '<span class="what">' + (isSong ? '<b>' + what + '</b>' : what) + n.issues.map(describe).join(', ') + '</span>' +
       '<span class="acts">' + (take.url && !n.missed && !n.skipped ? '<button class="btn small" data-act="me">▶ Me</button>' : '') +
-      '<button class="btn small" data-act="note">♪ Note</button>' +
-      (isSong ? '<button class="btn small" data-act="line">⟲ This line</button>' : '') + '</span>';
+      '<button class="btn small" data-act="note">♪ Target</button>' +
+      (isSong ? '<button class="btn small" data-act="line">Practice line</button>' : '') + '</span>';
     li.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.act === 'me') playRange(n.t0 - 0.4, n.t1 + 0.3);
       else if (b.dataset.act === 'note') hear(n.target, 1.2);
-      else if (b.dataset.act === 'line') practiseLineOf(n.i);
+      else if (b.dataset.act === 'line') practiceLineOf(n.i);
     });
     ol.appendChild(li);
   });
@@ -1329,7 +1318,7 @@ function showTake(take, scroll) {
 
   const top = Object.entries(a.counts).sort((x, y) => y[1] - x[1]).slice(0, 2);
   $('#tipsTitle').hidden = !top.length;
-  $('#tips').innerHTML = top.map(([k, c]) => '<div class="tip"><b>' + TIPS[k][0] + ' <span class="fine">· ' + c + ' note' + (c > 1 ? 's' : '') + '</span></b><p>' + TIPS[k][1] + '</p></div>').join('');
+  $('#tips').innerHTML = top.map(([k, c]) => '<div class="tip"><b>' + TIPS[k][0] + ' <span class="fine">· ' + c + '</span></b><p>' + TIPS[k][1] + '</p></div>').join('');
 
   if (take.url) {
     audio.src = take.url; $('#play').disabled = false;
@@ -1459,7 +1448,7 @@ function endDrill() {
   quietUntil = 0; drill = null;
   setCount(0, null, null);
   if (rec) stopRec();
-  $('#drillGo').textContent = 'Start warm-up';
+  $('#drillGo').textContent = 'Start';
 }
 
 // ===================================================================
@@ -1500,10 +1489,10 @@ function openPractice(id) {
 function syncPracticeControls() {
   $$('#pMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === pr.mode));
   $('#pGuide').checked = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
-  $('#pGuideLbl').textContent = pr.mode === 'along' ? 'Play the melody with me (headphones)' : 'Play each note before I sing it';
+  $('#pGuideLbl').textContent = pr.mode === 'along' ? 'Play the melody (headphones)' : 'Play each note first';
   $('#pModeHint').textContent = pr.mode === 'along'
-    ? 'Pip plays your first note, counts 3-2-1 in time, and the notes scroll past like karaoke. Sing each word as it reaches the line.'
-    : 'No clock: Pip waits on each note until you\'ve held it in tune, then moves on. Best for learning a new tune or a tricky line.';
+    ? 'You\'ll hear your first note and a 3-2-1. Sing each word as it reaches the line.'
+    : 'Pip waits on each note until you hold it in tune.';
   $('#pPart').value = pr.part;
   $('#pSpeed').value = String(pr.speed);
   $('#pSpeed').disabled = pr.mode === 'wait';
@@ -1520,15 +1509,15 @@ function renderWatch() {
     const trouble = Object.entries(h.notes).map(([i, arr]) => ({ i: +i, abs: mean(arr.map(Math.abs)), sgn: mean(arr), miss: arr.filter(x => x === 100).length, n: arr.length }))
       .filter(x => notes[x.i] && notes[x.i].m != null && x.abs > settings.tol).sort((a, b) => b.abs - a.abs).slice(0, 3);
     for (const x of trouble) {
-      list.push({ ic: '★', hist: true, b: 'From your runs: ' + noteWord(notes, x.i, tr),
-        sub: x.miss > x.n / 2 ? 'Often missed. Practise this line in Note by note mode.' : 'Usually ' + Math.round(Math.abs(x.sgn)) + '¢ ' + (x.sgn < 0 ? 'flat. Think up, and keep the breath going.' : 'sharp. Ease off and let it sit.'),
+      list.push({ ic: '★', hist: true, b: 'Trouble spot: ' + noteWord(notes, x.i, tr),
+        sub: x.miss > x.n / 2 ? 'Often missed.' : 'Usually ' + Math.round(Math.abs(x.sgn)) + '¢ ' + (x.sgn < 0 ? 'flat.' : 'sharp.'),
         play: () => hear(notes[x.i].m + tr), line: lineIdx(x.i) });
     }
   }
   // 2. Range
   const r = rangeOf(notes);
   list.push({ ic: '↕', b: 'Range: ' + label(r.lo.m + tr) + ' to ' + label(r.hi.m + tr),
-    sub: 'Highest on ' + noteWord(notes, notes.indexOf(r.hi), tr) + ', lowest on ' + noteWord(notes, notes.indexOf(r.lo), tr) + '. Too high or low? Change the Key below.',
+    sub: 'Highest on ' + noteWord(notes, notes.indexOf(r.hi), tr) + ', lowest on ' + noteWord(notes, notes.indexOf(r.lo), tr) + '.',
     play: () => hearPair(r.lo.m + tr, r.hi.m + tr) });
   // 3. Big jumps
   const jumps = []; const seen = new Set();
@@ -1536,9 +1525,9 @@ function renderWatch() {
     const a = sung[k - 1], b = sung[k], d = b.m - a.m, key = a.m + '>' + b.m;
     if (Math.abs(d) >= 5 && !seen.has(key)) { seen.add(key); jumps.push({ a, b, d, times: sung.filter((x, q) => q > 0 && sung[q - 1].m === a.m && x.m === b.m).length }); }
   }
-  jumps.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 3).forEach(j => {
-    list.push({ ic: j.d > 0 ? '⤴' : '⤵', b: 'Jump ' + (j.d > 0 ? 'up' : 'down') + ' a ' + intervalName(j.d) + ': ' + noteWord(notes, j.a.i, tr) + ' → ' + noteWord(notes, j.b.i, tr),
-      sub: (j.times > 1 ? 'Comes ' + j.times + ' times. ' : '') + 'Big leaps are where notes go astray. Hear the second note in your head before you leave the first.',
+  jumps.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 2).forEach(j => {
+    list.push({ ic: j.d > 0 ? '⤴' : '⤵', b: 'Leap ' + (j.d > 0 ? 'up' : 'down') + ' a ' + intervalName(j.d),
+      sub: noteWord(notes, j.a.i, tr) + ' → ' + noteWord(notes, j.b.i, tr) + (j.times > 1 ? ' · ' + j.times + ' times' : ''),
       play: () => hearPair(j.a.m + tr, j.b.m + tr), line: lineIdx(j.b.i) });
   });
   // 4. Long notes
@@ -1549,9 +1538,9 @@ function renderWatch() {
     while (k < notes.length && notes[k].m === n.m && notes[k].l === '_') { d += notes[k].d; k++; }
     if (d * bs >= 2.4 && hasWord(n)) longs.push({ n, secs: d * bs });
   });
-  longs.sort((a, b) => b.secs - a.secs).slice(0, 2).forEach(x => {
-    list.push({ ic: '⏱', b: 'Long note: hold ' + noteWord(notes, x.n.i, tr) + ' for about ' + Math.round(x.secs) + ' seconds',
-      sub: 'Plan a breath before it and keep the air moving so it doesn\'t sink.', play: () => hear(x.n.m + tr, Math.min(4, x.secs)), line: lineIdx(x.n.i) });
+  longs.sort((a, b) => b.secs - a.secs).slice(0, 1).forEach(x => {
+    list.push({ ic: '⏱', b: 'Long note, about ' + Math.round(x.secs) + 's',
+      sub: noteWord(notes, x.n.i, tr) + '. Breathe before it.', play: () => hear(x.n.m + tr, Math.min(4, x.secs)), line: lineIdx(x.n.i) });
   });
   // 5. Notes outside the key
   let bestK = 0, bestScore = -1;
@@ -1562,31 +1551,31 @@ function renderWatch() {
   }
   const set = MAJOR.map(d => (bestK + d) % 12), outs = new Map();
   sung.forEach(n => { if (!set.includes(pcOf(n.m)) && !outs.has(pcOf(n.m))) outs.set(pcOf(n.m), n); });
-  [...outs.values()].slice(0, 2).forEach(n => {
-    list.push({ ic: '♯', b: 'Outside the key: ' + noteWord(notes, n.i, tr), sub: 'Accidentals are easy to sing as the "usual" note. Hear it a few times first.', play: () => hear(n.m + tr), line: lineIdx(n.i) });
+  [...outs.values()].slice(0, 1).forEach(n => {
+    list.push({ ic: '♯', b: 'Outside the key', sub: noteWord(notes, n.i, tr) + '. Easy to sing as the usual note.', play: () => hear(n.m + tr), line: lineIdx(n.i) });
   });
 
   const ul = $('#watchList'); ul.innerHTML = '';
   list.forEach(it => {
     const li = document.createElement('li');
     li.innerHTML = '<span class="ic' + (it.hist ? ' hist' : '') + '">' + it.ic + '</span><span class="tx"><b>' + it.b + '</b><span>' + esc(it.sub) + '</span></span>' +
-      '<span class="acts"><button class="btn small" data-a="play">▶ Hear</button>' + (it.line != null && it.line >= 0 && linesOf(notes).length > 1 ? ' <button class="btn small" data-a="line">⟲ Practise line</button>' : '') + '</span>';
+      '<span class="acts"><button class="btn small" data-a="play">▶</button>' + (it.line != null && it.line >= 0 && linesOf(notes).length > 1 ? ' <button class="btn small" data-a="line">Practice line</button>' : '') + '</span>';
     li.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.a === 'play') it.play(); else practiseLine(it.line);
+      if (b.dataset.a === 'play') it.play(); else practiceLine(it.line);
     });
     ul.appendChild(li);
   });
 }
-function practiseLine(L) {
+function practiceLine(L) {
   if (run) endRun();
   pr.part = String(L); syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0);
   $('#practiceCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   startRun();
 }
-function practiseLineOf(i) {
+function practiceLineOf(i) {
   const L = linesOf(pr.song.notes).findIndex(([a, b]) => i >= a && i <= b);
-  if (L >= 0) practiseLine(L);
+  if (L >= 0) practiceLine(L);
 }
 
 async function startRun() {
@@ -1654,7 +1643,7 @@ function songStep(p, t) {
     const n = R.notes[R.k];
     const word = sylAt(R.notes, R.k);
     if (t < R.arrived) R.msg = 'Listen…';
-    else R.msg = 'Find ' + (word ? '“' + word + '” ' : '') + label(n.m) + (t - R.arrived > 6 ? ' · tap Hear this note' : '');
+    else R.msg = 'Find ' + (word ? '“' + word + '” ' : '') + label(n.m) ;
     if (t >= R.arrived && p.cents != null) {
       if (R.firstT == null) R.firstT = t;
       if (t - R.firstT < 0.3) R.first.push(p.cents);
@@ -1692,7 +1681,7 @@ function endRun() {
   quietUntil = 0; lastRun = run; run = null;
   setCount(0, null, null);
   if (rec) stopRec();
-  $('#pGo').textContent = 'Start singing';
+  $('#pGo').textContent = 'Start';
   $('#waitbar').hidden = true;
 }
 function renderLyrics(R) {
@@ -1737,12 +1726,12 @@ function renderLibrary() {
       (r ? label(r.lo.m) + '–' + label(r.hi.m) : 'No notes yet') + ' · ' + n + ' line' + (n !== 1 ? 's' : '') + (s.builtin ? ' · ' + esc(s.by) : '') + '</span>' +
       (last != null ? '<br><span class="badge">Last run ' + last + '% on pitch</span>' : '') +
       '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small" data-edit="' + s.id + '">Edit</button>') +
-      '<button class="btn primary" data-practice="' + s.id + '">Practise</button></div></li>';
+      '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
   $('#songList').innerHTML =
-    '<li class="song add"><div class="song__main"><b>Have a song to learn?</b><span class="soft">Add its tune: play it on a piano, sing it, or tap it in. Pip will show you where to be careful.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
+    '<li class="song add"><div class="song__main"><b>Learning a song?</b><span class="soft">Add it by playing, singing or tapping in the tune.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
-    '<li class="sub">Songs to practise with</li>' + BUILTIN.map(card).join('');
+    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
 }
 $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1880,7 +1869,7 @@ $('#capGo').addEventListener('click', async () => {
   live.length = 0;
   $('#capPanel').hidden = false; $('#capGo').disabled = true;
   mountStage('capture');
-  $('#capStatus').textContent = 'Listening… play or sing the tune, slowly.';
+  $('#capStatus').textContent = 'Listening…';
 });
 function endCapture() { capFrames = null; act = null; $('#stageHome').appendChild($('#stage')); $('#capPanel').hidden = true; $('#capGo').disabled = false; }
 $('#capCancel').addEventListener('click', endCapture);
@@ -1894,7 +1883,7 @@ $('#capDone').addEventListener('click', () => {
   ed.sel = ed.sel + res.notes.length;
   if (wasEmpty) { $('#eBpm').value = res.bpm; const r = rangeOf(ed.song.notes); ed.base = 12 * Math.floor(r.lo.m / 12); renderKbd(); }
   renderNotes();
-  $('#eMsg').textContent = 'Pip wrote down ' + res.notes.filter(n => n.m != null).length + ' notes. Tap any note to hear it; fix it with Higher / Lower. Then mark where lines end, or just fit the words below.';
+  $('#eMsg').textContent = res.notes.filter(n => n.m != null).length + ' notes added. Tap one to hear or fix it.';
 });
 function transcribe(frames) {
   const segs = []; let cur = null;
@@ -1945,7 +1934,7 @@ $('#eShare').addEventListener('click', async () => {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
   const url = location.origin + location.pathname + '#song=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  try { await navigator.clipboard.writeText(url); toast('Link copied. Open it on your phone to practise there.'); }
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Open it on your phone to practice there.'); }
   catch (e) { prompt('Copy this link:', url); }
 });
 function importFromHash() {
@@ -2013,7 +2002,7 @@ $('#pHear').addEventListener('click', () => {
   if (playing) { stopPlaying(); return; }
   if (run) endRun();
   $('#pHear').textContent = '■ Stop';
-  playNotes(runNotes(), pr.song.bpm * pr.speed, () => { $('#pHear').textContent = '▶ Hear it first'; });
+  playNotes(runNotes(), pr.song.bpm * pr.speed, () => { $('#pHear').textContent = '▶ Listen'; });
 });
 $('#wHear').addEventListener('click', () => { if (run && run.mode === 'wait') { hear(run.notes[run.k].m, 0.9); run.arrived = Math.max(run.arrived, ctx.currentTime + 1.0); } });
 $('#wSkip').addEventListener('click', () => { if (run && run.mode === 'wait') advance(true); });
