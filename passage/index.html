@@ -9,17 +9,17 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Passage">
 <meta name="robots" content="noindex">
-<meta name="description" content="Live sermon translation into Spanish and Chinese, during services.">
+<meta name="description" content="Live Spanish and Chinese translation of services and classes, on any phone, tablet or computer.">
 <title>Passage · live translation</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Passage">
-<meta property="og:title" content="Passage · Hear the sermon in your language">
-<meta property="og:description" content="Live translation into Spanish and Chinese during Sunday services. Escucha el sermón en tu idioma · 用你的语言收听讲道">
+<meta property="og:title" content="Passage · Hear every word in your language">
+<meta property="og:description" content="Live Spanish and Chinese translation of services and classes, on any phone, tablet or computer. Escucha cada palabra en tu idioma · 用你的语言听懂每一句话">
 <meta property="og:url" content="https://janetlee.me/passage/">
 <meta property="og:image" content="https://janetlee.me/passage/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Passage: hear the sermon in your language, in Español or 中文, live during Sunday services">
+<meta property="og:image:alt" content="Passage: hear every word in your language, in Español or 中文, live during services and classes">
 <meta name="twitter:card" content="summary_large_image">
 <style>
   :root {
@@ -92,6 +92,19 @@
   ul.notes li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px;
                         border-radius: 50%; background: var(--label-3); }
   footer { margin-top: 48px; color: var(--label-3); font-size: 13px; }
+
+  /* Passage is a web app as much as a phone page: listeners at home follow
+     on laptops and desktops too. Wide screens get two columns, the live
+     status beside the explanation, instead of a stretched phone layout. */
+  @media (min-width: 960px) {
+    .wrap { max-width: 1080px; padding-top: 36px; }
+    main { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+           column-gap: 64px; align-items: start; }
+    .hero { padding-top: 72px; }
+    .side { padding-top: 72px; }
+    .side h2:first-child { margin-top: 0; }
+    .status { position: sticky; top: 32px; }
+  }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none !important; } }
 </style>
@@ -107,6 +120,8 @@
     </div>
   </header>
 
+  <main>
+  <div class="primary">
   <section class="hero">
     <p class="eyebrow" data-t="eyebrow"></p>
     <h1 data-t="h1"></h1>
@@ -131,6 +146,8 @@
     </div>
   </section>
 
+  </div>
+  <div class="side">
   <h2 data-t="how"></h2>
   <ol class="steps">
     <li><div><b data-t="s1t"></b><span data-t="s1b"></span></div></li>
@@ -146,69 +163,71 @@
     <li data-t="k4"></li>
   </ul>
 
+  </div>
+  </main>
   <footer data-t="foot"></footer>
 </div>
 
 <script>
 const TEXT = {
   en: {
-    eyebrow: "Live sermon translation",
-    h1: "Hear the sermon in your language",
-    lead: "Spanish and Chinese translation of the sermon, live, on your own phone. Free, with nothing to install.",
+    eyebrow: "Live translation for services and classes",
+    h1: "Hear every word in your language",
+    lead: "Live Spanish and Chinese translation of services and classes, on your phone, tablet or computer. Free, with nothing to install.",
     checking: "Checking whether we're live…",
-    offTitle: "Live during Sunday services",
-    offBody: "Open this page when the service starts. You can leave it open: it connects by itself.",
-    liveTitle: "We're live. Choose your language.",
-    headphones: "Put in your headphones, then tap your language.",
+    offTitle: "Live during services and classes",
+    offBody: "Open this page when it starts. You can leave it open: it connects by itself.",
+    liveTitle: "We're live",
+    headphones: "Choose your language. In the room? Put your headphones in first.",
     how: "How it works",
-    s1t: "Open this page", s1b: "On your phone, when the service begins: janetlee.me/passage",
+    s1t: "Open this page", s1b: "On any phone, tablet or computer, when the service or class begins: janetlee.me/passage",
     s2t: "Choose your language", s2b: "Español or 中文.",
-    s3t: "Listen with headphones", s3b: "You hear the sermon spoken in your language and can read along on screen.",
+    s3t: "Listen and read along", s3b: "You hear the speaker in your language and see the words on screen.",
     good: "Good to know",
-    k1: "The translation runs about 10 seconds behind the pastor.",
+    k1: "The translation runs about 10 seconds behind the speaker.",
     k2: "It's made by computer, live. Bible names and terms are checked, but it can make mistakes.",
-    k3: "Bring headphones so the voice doesn't disturb the people around you.",
-    k4: "No sign-up and no app. It works in your phone's browser.",
+    k3: "In the room, use headphones so the voice doesn't disturb the people around you. At home, speakers are fine.",
+    k4: "No sign-up and no app. It runs in any up-to-date web browser.",
     foot: "Passage · live translation",
   },
   es: {
-    eyebrow: "Traducción del sermón en vivo",
-    h1: "Escucha el sermón en tu idioma",
-    lead: "Traducción del sermón al español y al chino, en vivo, en tu propio teléfono. Gratis y sin instalar nada.",
+    eyebrow: "Traducción en vivo para servicios y clases",
+    h1: "Escucha cada palabra en tu idioma",
+    lead: "Traducción en vivo al español y al chino de servicios y clases, en tu teléfono, tableta o computadora. Gratis y sin instalar nada.",
     checking: "Comprobando si estamos en vivo…",
-    offTitle: "En vivo durante los servicios del domingo",
-    offBody: "Abre esta página cuando empiece el servicio. Puedes dejarla abierta: se conecta sola.",
-    liveTitle: "Estamos en vivo. Elige tu idioma.",
-    headphones: "Ponte los audífonos y toca tu idioma.",
+    offTitle: "En vivo durante los servicios y las clases",
+    offBody: "Abre esta página cuando empiece. Puedes dejarla abierta: se conecta sola.",
+    liveTitle: "Estamos en vivo",
+    headphones: "Elige tu idioma. ¿Estás en el lugar? Ponte primero los audífonos.",
     how: "Cómo funciona",
-    s1t: "Abre esta página", s1b: "En tu teléfono, cuando empiece el servicio: janetlee.me/passage",
+    s1t: "Abre esta página", s1b: "En cualquier teléfono, tableta o computadora, cuando empiece el servicio o la clase: janetlee.me/passage",
     s2t: "Elige tu idioma", s2b: "Español o 中文.",
-    s3t: "Escucha con audífonos", s3b: "Oirás el sermón en tu idioma y podrás leerlo en la pantalla.",
+    s3t: "Escucha y lee", s3b: "Oirás a quien habla en tu idioma y verás el texto en la pantalla.",
     good: "Para tener en cuenta",
-    k1: "La traducción va unos 10 segundos detrás del pastor.",
+    k1: "La traducción va unos 10 segundos detrás de quien habla.",
     k2: "La hace una computadora, en vivo. Revisamos los nombres y términos bíblicos, pero puede tener errores.",
-    k3: "Trae audífonos para que la voz no moleste a quienes están a tu alrededor.",
-    k4: "No necesitas registrarte ni instalar nada. Funciona en el navegador de tu teléfono.",
+    k3: "Si estás en el lugar, usa audífonos para no molestar a quienes están a tu alrededor. En casa, los altavoces están bien.",
+    k4: "No necesitas registrarte ni instalar nada. Funciona en cualquier navegador actualizado.",
     foot: "Passage · traducción en vivo",
   },
   zh: {
-    eyebrow: "讲道实时翻译",
-    h1: "用你的语言收听讲道",
-    lead: "在你自己的手机上实时收听讲道的西班牙语和中文翻译。免费，无需安装任何应用。",
+    eyebrow: "聚会和课程实时翻译",
+    h1: "用你的语言听懂每一句话",
+    lead: "在手机、平板或电脑上实时收听聚会和课程的西班牙语和中文翻译。免费，无需安装任何应用。",
     checking: "正在检查翻译是否已开始…",
-    offTitle: "主日聚会期间开放",
-    offBody: "聚会开始时打开此页面。可以一直开着，它会自动连接。",
-    liveTitle: "翻译已开始，请选择语言。",
-    headphones: "请先戴上耳机，再点选你的语言。",
+    offTitle: "聚会和课程期间开放",
+    offBody: "开始时打开此页面。可以一直开着，它会自动连接。",
+    liveTitle: "翻译已开始",
+    headphones: "请选择语言。如果你在现场，请先戴上耳机。",
     how: "使用方法",
-    s1t: "打开此页面", s1b: "聚会开始时，在手机上打开 janetlee.me/passage",
+    s1t: "打开此页面", s1b: "聚会或课程开始时，在任何手机、平板或电脑上打开 janetlee.me/passage",
     s2t: "选择语言", s2b: "Español 或 中文。",
-    s3t: "戴上耳机收听", s3b: "你会听到用你的语言读出的讲道，也可以在屏幕上看文字。",
+    s3t: "收听并阅读", s3b: "你会听到讲员的话被翻译成你的语言，屏幕上也会显示文字。",
     good: "注意事项",
-    k1: "翻译比牧师讲话慢大约 10 秒。",
+    k1: "翻译比讲员说话慢大约 10 秒。",
     k2: "翻译由电脑实时完成。圣经人名和用语已经核对，但仍可能有错误。",
-    k3: "请带耳机，以免声音打扰身边的人。",
-    k4: "无需注册，也无需安装应用，用手机浏览器即可。",
+    k3: "在现场请使用耳机，以免打扰身边的人。在家可以直接用扬声器。",
+    k4: "无需注册，也无需安装应用，用任何新版浏览器即可。",
     foot: "Passage · 实时翻译",
   },
 };
