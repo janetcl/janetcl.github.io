@@ -252,6 +252,14 @@
   details.opts { margin-top: 14px; }
   details.opts summary { cursor: pointer; font: 600 16px var(--round); color: var(--ink-soft); }
   #v-practice .gorow { display: none; }
+  .lesson { background: var(--wash); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; }
+  .lesson .tag, .coach .tag { background: var(--brand); color: #fff; border-radius: 999px; padding: 2px 10px; font: 650 13px var(--round); }
+  .coach { display: flex; gap: 16px; align-items: center; background: var(--wash); border-radius: 18px; padding: 16px 18px; margin: 22px 0 6px; flex-wrap: wrap; }
+  .coach [data-pip] { width: 76px; flex: none; }
+  .coach .tx { flex: 1; min-width: 220px; }
+  .coach .tx b { display: block; font: 650 19px var(--round); margin: 4px 0 2px; }
+  .coach .tx p { margin: 0; color: var(--ink-soft); }
+  .coach .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   /* wide screens: use the room */
   .egrid { display: block; }
   .pgrid { display: flex; flex-direction: column; }
@@ -456,7 +464,13 @@
     <h2 style="margin-top:22px">Warm-ups</h2>
     <p class="soft">Pip plays it, counts you in, then you sing it back.</p>
     <div class="card">
-      <div class="row">
+      <div class="lesson" id="lessonBox" hidden>
+        <div class="row"><span class="tag">Lesson</span><b class="round" id="lsTitle"></b><span style="flex:1"></span><button class="btn small ghost" id="lsLeave">Leave lesson</button></div>
+        <p id="lsWhy" class="soft" style="margin:8px 0 4px"></p>
+        <p id="lsHow" style="margin:0 0 4px"></p>
+        <p class="fine" id="lsNotes" style="margin:0"></p>
+      </div>
+      <div class="row" id="drillCtl">
         <label class="inline">Exercise <select id="drillPattern"></select></label>
         <label class="inline">Start on <select id="drillTonic"></select></label>
         <label class="inline">Speed
@@ -518,6 +532,7 @@
     <audio id="audio" preload="auto"></audio>
     <h3>Where to look</h3>
     <ol class="pointers" id="pointers"></ol>
+    <div class="coach" id="coach" hidden></div>
     <h3 id="tipsTitle">What to work on</h3>
     <div id="tips"></div>
     <div class="takes" id="takes"></div>
@@ -982,7 +997,7 @@ function loop() {
     if (rec.timer) $('#recTime').textContent = fmtT(t - rec.t0);
     if (t - rec.t0 > 300) stopRec();
   }
-  if (drill) stepDrill(t);
+  if (drill) { stepDrill(t); if (drill && drill.ring && midi != null && t - lag() >= drill.singStart) drill.rings.push(ringOf()); }
   if (run) songStep(p, t);
   if (act) { updateTuner(p, ownTone); drawStage(t); }
 }
@@ -1422,7 +1437,7 @@ function showTake(take, scroll) {
   shown = take;
   const a = take.a, m = take.meta, isSong = m.kind === 'song', wait = isSong && m.run.mode === 'wait';
   $('#review').hidden = false;
-  const kindName = { tuner: 'tuner', drill: 'warm-up' }[m.kind];
+  const kindName = m.lesson ? 'lesson' : { tuner: 'tuner', drill: 'warm-up' }[m.kind];
   $('#takeTitle').textContent = 'Run ' + take.n + ' · ' + (isSong ? m.run.song.title + (m.run.partName ? ' · ' + m.run.partName : '') + (wait ? ' · note by note' : '') : kindName);
 
   const pct = Math.round(a.pct * 100);
@@ -1506,6 +1521,7 @@ function showTake(take, scroll) {
 
   const top = Object.entries(a.counts).sort((x, y) => y[1] - x[1]).slice(0, 2);
   $('#tipsTitle').hidden = !top.length;
+  renderCoach(take);
   $('#tips').innerHTML = top.map(([k, c]) => '<div class="tip"><b>' + TIPS[k][0] + ' <span class="fine">· ' + c + '</span></b><p>' + TIPS[k][1] + '</p></div>').join('');
 
   if (take.url) {
@@ -1590,6 +1606,7 @@ const PATTERNS = {
   thirds: { name: 'Thirds (1 3 2 4 3 5 4 2 1)', deg: [0, 4, 2, 5, 4, 7, 5, 2, 0] },
   long:   { name: 'Long tones (hold each 4 beats)', deg: [0, 2, 4, 5, 7], beats: 4 },
   minor:  { name: 'Minor 5-note (1 2 ♭3 4 5 4 ♭3 2 1)', deg: [0, 2, 3, 5, 7, 5, 3, 2, 0] },
+  ring:   { name: 'Forward resonance (“nyah”, 5-note)', deg: [0, 2, 4, 5, 7, 5, 4, 2, 0], syl: 'nyah', ring: true },
 };
 const SOLF = { 0: 'do', 2: 're', 3: 'me', 4: 'mi', 5: 'fa', 7: 'sol', 9: 'la', 11: 'ti', 12: 'do' };
 const NUMS = { 0: '1', 2: '2', 3: '♭3', 4: '3', 5: '4', 7: '5', 9: '6', 11: '7', 12: '8' };
@@ -1599,34 +1616,140 @@ const SYL_HINT = {
   ah: 'Sing every note on an open “ah”, mouth relaxed, one breath per run if you can.',
   hum: 'Hum on “mm” or do a lip trill (“brrr”) through every note. Gentlest way to start.',
 };
-const sylOf = (d, mode) => mode === 'solfege' ? SOLF[d] : mode === 'num' ? NUMS[d] : mode === 'ah' ? 'ah' : 'mm';
+const sylOf = (d, mode, p) => p && p.syl ? p.syl : mode === 'solfege' ? SOLF[d] : mode === 'num' ? NUMS[d] : mode === 'ah' ? 'ah' : 'mm';
+// ===================================================================
+// Coach: turn the biggest problem in a run into a short targeted exercise
+// ===================================================================
+const LESSONS = {
+  scoop:    { title: 'Land on the note', why: 'You slid up into', how: 'Hear the note in your head first, then start it with a crisp “d”. Aim for the middle from the very first instant.', syl: 'da', prev: true, b: 2 },
+  high:     { title: 'Land softly', why: 'You started above', how: 'Imagine the pitch first and start lighter, on a gentle “da”.', syl: 'da', prev: true, b: 2 },
+  flat:     { title: 'Lift the pitch', why: 'You were flat on', how: 'Keep the breath moving through the whole note and think the pitch a hair higher than feels natural. Bright “ee” vowel.', syl: 'ee', prev: true, b: 3 },
+  sharp:    { title: 'Ease off', why: 'You were sharp on', how: 'Less push: softer volume, loose jaw, let the note settle rather than reaching for it.', syl: 'ah', prev: true, b: 3 },
+  sank:     { title: 'Hold it level', why: 'The pitch sagged on', how: 'One full breath, then keep the air steady right to the end. Don\'t let the note droop as you run out.', syl: 'ah', prev: false, b: 4 },
+  rose:     { title: 'Hold it level', why: 'The pitch crept up on', how: 'Keep the volume even as you hold the note; don\'t press harder towards the end.', syl: 'ah', prev: false, b: 4 },
+  unsteady: { title: 'Steady tone', why: 'The pitch wavered on', how: 'Low, calm breath and medium volume. Picture the note as a straight line.', syl: 'oo', prev: false, b: 4 },
+  wrong:    { title: 'Learn the jump', why: 'The leap missed on', how: 'Listen to both notes, feel the size of the jump, then sing them back. Hear the second note before you leave the first.', syl: null, prev: true, b: 2 },
+  search:   { title: 'Learn the jump', why: 'It took a while to find', how: 'Listen to both notes, then sing them back. Hear the second note before you leave the first.', syl: null, prev: true, b: 2 },
+};
+let lesson = null;
+// Pick the main problem in a take and the notes where it happened.
+function planLesson(take) {
+  const a = take.a, m = take.meta, isSong = m.kind === 'song';
+  const order = Object.entries(a.counts).filter(([k]) => LESSONS[k]).sort((x, y) => y[1] - x[1]);
+  if (!order.length) return null;
+  const k = order[0][0], spec = LESSONS[k];
+  const seen = new Set(), items = [];
+  a.notes.forEach((n, idx) => {
+    if (!n.issues.some(i => (i.k === 'skipped' ? 'search' : i.k) === k) || seen.has(n.target) || items.length >= 4) return;
+    seen.add(n.target);
+    let prev = null, word = '';
+    if (isSong && n.j != null) {
+      const rn = m.run.notes; for (let q = n.j - 1; q >= 0; q--) if (rn[q].m != null) { prev = rn[q].m; break; }
+      word = sylAt(rn, n.j) || '';
+    } else if (idx > 0) prev = a.notes[idx - 1].target;
+    items.push({ m: n.target, prev, word, i: n.i });
+  });
+  if (!items.length) return null;
+  const steps = [];
+  items.forEach(it => {
+    if (spec.prev && it.prev != null && it.prev !== it.m) steps.push({ m: it.prev, b: 1, syl: spec.syl || (it.word ? 'la' : 'la') });
+    steps.push({ m: it.m, b: spec.b, syl: spec.syl || it.word || 'la', focus: true });
+  });
+  // Twice through: once to find it, once to own it.
+  const all = steps.concat(steps.map(s => Object.assign({}, s)));
+  const where = items.map(it => it.word ? '“' + it.word + '” (' + label(it.m) + ')' : label(it.m)).join(', ');
+  return {
+    k, title: spec.title, why: spec.why + ' ' + where + '.', how: spec.how, steps: all, bpm: 72,
+    before: order[0][1], from: isSong ? { id: m.run.song.id, i: items[0].i } : null,
+  };
+}
+function lessonFocusCount(take, L) {
+  const focusM = new Set(L.steps.filter(s => s.focus).map(s => s.m));
+  return take.a.notes.filter(n => focusM.has(n.target) && n.issues.some(i => (i.k === 'skipped' ? 'search' : i.k) === L.k)).length;
+}
+function startLesson(L) {
+  lesson = L;
+  go('warmup');
+  $('#lessonBox').hidden = false; $('#drillCtl').hidden = true; $('#drillHint').hidden = true;
+  $('#lsTitle').textContent = L.title; $('#lsWhy').textContent = L.why; $('#lsHow').textContent = L.how;
+  $('#lsNotes').textContent = 'You\'ll hear it, then sing it back twice: ' + L.steps.slice(0, L.steps.length / 2).map(s => s.syl + ' ' + label(s.m)).join(' · ');
+  $('#v-warmup').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function leaveLesson() { lesson = null; $('#lessonBox').hidden = true; $('#drillCtl').hidden = false; $('#drillHint').hidden = false; }
+function renderCoach(take) {
+  const box = $('#coach'), m = take.meta;
+  let html = '';
+  if (m.lesson) {
+    const L = m.lesson, now = lessonFocusCount(take, L), focusN = L.steps.filter(s => s.focus).length;
+    const good = now === 0;
+    html = '<span data-pip="' + (good ? 'happy' : 'good') + '"></span><div class="tx"><span class="tag">Lesson</span><b>' + esc(L.title) + ': ' + (good ? 'clean!' : now + ' of ' + focusN + ' still to fix') + '</b><p>' +
+      (good ? 'No ' + TIPS[L.k][0].toLowerCase() + ' this time. Take it back into the song.' : 'Closer. Run it once more, slowly, then try the song.') + '</p></div><div class="acts">' +
+      '<button class="btn" data-c="again">Again</button>' + (L.from ? '<button class="btn primary" data-c="song">Back to the song</button>' : '') + '</div>';
+  } else if (m.kind === 'drill' && m.drill && m.drill.ring && m.drill.rings.length) {
+    const r = Math.round(median(m.drill.rings)), hist = LS.get('onpitch.ring', []);
+    if (take.ringIdx == null) { hist.push(r); LS.set('onpitch.ring', hist.slice(-30)); take.ringIdx = Math.min(hist.length, 30) - 1; }
+    const last = LS.get('onpitch.ring', [])[take.ringIdx - 1];
+    html = '<span data-pip="' + (last == null || r >= last ? 'good' : 'almost') + '"></span><div class="tx"><span class="tag">Ring</span><b>Ring score ' + r + (last != null ? ' (last time ' + last + ')' : '') + '</b><p>' +
+      (last == null ? 'That\'s your baseline. Aim to raise it: brighter, buzzier “nyah”, smile slightly, feel the buzz behind your nose.' : r > last ? 'More forward than last time. Keep that buzz when you go back to your song.' : 'A little less ring than last time. Exaggerate the “ny” and keep the sound bright.') + '</p></div>';
+  } else {
+    const L = planLesson(take);
+    if (L) {
+      take.plan = L;
+      html = '<span data-pip="idle"></span><div class="tx"><span class="tag">Pip\'s lesson</span><b>' + esc(L.title) + '</b><p>' + esc(L.why) + ' A two-minute exercise on just those notes.</p></div>' +
+        '<div class="acts"><button class="btn primary" data-c="start">Start lesson</button></div>';
+    }
+  }
+  box.hidden = !html; box.innerHTML = html;
+  $$('[data-pip]', box).forEach(el => { el.innerHTML = PIP; el.dataset.mood = el.dataset.pip; });
+  box.onclick = e => {
+    const c = e.target.closest('[data-c]'); if (!c) return;
+    if (c.dataset.c === 'start') startLesson(take.plan);
+    else if (c.dataset.c === 'again') { startLesson(m.lesson); startDrill(); }
+    else if (c.dataset.c === 'song') { const L = m.lesson; leaveLesson(); openPractice(L.from.id); practiceLineOf(L.from.i); }
+  };
+}
 function drillHint() {
   const mode = $('#drillSyl').value, p = PATTERNS[$('#drillPattern').value];
-  $('#drillHint').textContent = 'You\'ll sing: ' + p.deg.map(d => sylOf(d, mode)).join(' ') + (mode === 'hum' ? ' (hum or lip trill)' : '');
+  $('#drillHint').textContent = p.ring ? 'Sing “nyah” bright and buzzy, like a cheeky kid. Pip scores the ring (forward resonance) against your own past runs.'
+    : 'You\'ll sing: ' + p.deg.map(d => sylOf(d, mode)).join(' ') + (mode === 'hum' ? ' (hum or lip trill)' : '');
 }
 async function startDrill() {
   if (!(await ensureMic())) return;
-  const p = PATTERNS[$('#drillPattern').value], tonic = +$('#drillTonic').value;
-  const beat = 60 / +$('#drillBpm').value, nd = beat * (p.beats || 1);
+  const L = lesson;
+  const p = L ? null : PATTERNS[$('#drillPattern').value], tonic = +$('#drillTonic').value;
+  const beat = 60 / (L ? L.bpm : +$('#drillBpm').value);
+  const mode = $('#drillSyl').value;
+  // Each step: pitch, length in beats, syllable, and whether it's a note being worked on.
+  const steps = L ? L.steps : p.deg.map(d => ({ m: tonic + d, b: p.beats || 1, syl: sylOf(d, mode, p) }));
   let t = ctx.currentTime + 0.25;
   const nodes = [], listen = [], sing = [];
-  const mode = $('#drillSyl').value;
-  for (const d of p.deg) { listen.push({ m: tonic + d, s: t, e: t + nd, syl: sylOf(d, mode) }); nodes.push(playTone(tonic + d, t, nd * 0.9)); t += nd; }
+  for (const st of steps) { const nd = st.b * beat; listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus }); nodes.push(playTone(st.m, t, nd * 0.9)); t += nd; }
   t += beat;
   // Count 1-2-3-4 on the beat; the first note lands on the next downbeat.
   const clicks = [0, 1, 2, 3].map(i => t + i * beat);
   clicks.forEach((c, i) => nodes.push(click(c, i === 0)));
   const singStart = t + 4 * beat;
   t = singStart;
-  const guide = $('#drillGuide').checked;
-  for (const d of p.deg) {
-    sing.push({ m: tonic + d, s: t, e: t + nd, syl: sylOf(d, mode) });
-    if (guide) nodes.push(playTone(tonic + d, t, nd * 0.9, 0.25));
+  const guide = !L && $('#drillGuide').checked;
+  for (const st of steps) {
+    const nd = st.b * beat;
+    sing.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
+    if (guide) nodes.push(playTone(st.m, t, nd * 0.9, 0.25));
     t += nd;
   }
-  drill = { listen, sing, all: listen.concat(sing), nodes, clicks, singStart, end: t, beat, msg: 'Listen…' };
+  drill = { listen, sing, all: listen.concat(sing), nodes, clicks, singStart, end: t, beat, msg: 'Listen…', lesson: L, ring: !!(p && p.ring) || !!(L && L.ring), rings: [] };
   quietUntil = clicks[0];
   $('#drillGo').textContent = 'Stop';
+}
+// "Ring": energy at 2–4 kHz (where forward, twangy resonance shows up) against the
+// body of the voice at 100 Hz–1 kHz. A comparison with yourself, not an absolute measure.
+let fbuf = null;
+function ringOf() {
+  if (!fbuf || fbuf.length !== analyser.frequencyBinCount) fbuf = new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(fbuf);
+  const hz = ctx.sampleRate / analyser.fftSize, band = (a, b) => { let e = 0; for (let i = Math.round(a / hz); i <= Math.round(b / hz); i++) e += Math.pow(10, fbuf[i] / 10); return e; };
+  const db = 10 * Math.log10(band(2000, 4000) / Math.max(1e-12, band(100, 1000)));
+  return clamp(Math.round((db + 36) * 100 / 30), 0, 100);
 }
 function drillTarget(t) {
   if (!drill) return null;
@@ -1641,7 +1764,7 @@ function stepDrill(t) {
   else if (th < d.singStart) d.msg = 'Get ready';
   else if (th < d.end) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = n ? 'Sing “' + n.syl + '” · ' + label(n.m) : ''; }
   else d.msg = 'Done';
-  if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true }); }
+  if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true, lesson: d.lesson, drill: d }); }
   if (t - lag() > d.end + 0.3) endDrill();
 }
 function endDrill() {
@@ -2735,6 +2858,7 @@ function applyImport(res, part) {
   emsg(n + ' notes' + (ed.song.notes.some(hasWord) ? ' and words' : '') + ' imported, in ' + keyName(key) + '. Tap any note to check it.');
 }
 $('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab()) toast('Play the video and sing along.'); });
+$('#lsLeave').addEventListener('click', leaveLesson);
 $('#tYtForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#tYt').value.trim(); if (!v) { unmountYT($('#tVideo')); return; }
@@ -2812,6 +2936,7 @@ function go(v) {
   view = v;
   if (v !== 'practice') unmountYT($('#pVideo'));
   if (v !== 'tuner') { unmountYT($('#tVideo')); $('#tHearRow').hidden = true; }
+  if (v !== 'warmup' && lesson) leaveLesson();
   if (v !== 'tuner' && v !== 'edit' && refAn) unhearTab();
   if (v !== 'edit') unmountYT($('#eVideo'));
   $$('.view').forEach(s => { s.hidden = s.id !== 'v-' + v; });
