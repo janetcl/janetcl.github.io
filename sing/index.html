@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>On Pitch · sing in tune</title>
+<meta name="description" content="Sing into your microphone and see, in real time, whether you're flat, sharp or on pitch. Record a take and hear it back with your pitch drawn over it.">
+<meta property="og:title" content="On Pitch">
+<meta property="og:description" content="Real-time pitch feedback for singers. Runs in your browser; nothing is uploaded.">
+<meta property="og:url" content="https://janetlee.me/sing/">
+<meta name="theme-color" content="#FAFAF7">
+<link rel="icon" type="image/png" sizes="32x32" href="/files/favicon-32.png">
+<link rel="apple-touch-icon" href="/files/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Reenie+Beanie&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #FAFAF7; --ink: #1B1B1B; --ink-soft: #4C4C48; --ink-faint: #8A8A84;
+    --pen: #2442C9; --peach: #FFC2A3; --wash: #EEF0FA; --white: #fff;
+    --line: rgba(27,27,27,.10);
+    --good: #1E9B67; --flat: #2442C9; --sharp: #E0622A;
+    --sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+    --hand: 'Reenie Beanie', cursive;
+    --lift: 0 2px 4px rgba(27,27,27,.06), 0 12px 28px rgba(27,27,27,.08);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+  header.top { display: flex; align-items: baseline; gap: 10px; padding-top: calc(env(safe-area-inset-top) + 20px); padding-bottom: 8px; }
+  .wordmark { font-family: var(--hand); font-size: 34px; color: var(--pen); text-decoration: none; line-height: 1; }
+  .crumb { color: var(--ink-faint); font-size: 15px; }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; letter-spacing: -0.02em; margin: 28px 0 12px; font-weight: 650; }
+  h2 { font-size: 24px; letter-spacing: -0.01em; margin: 0 0 14px; font-weight: 650; }
+  h3 { font-size: 17px; margin: 26px 0 10px; font-weight: 650; }
+  p { margin: 0 0 12px; }
+  .lede { font-size: 18px; color: var(--ink-soft); max-width: 640px; }
+  .fine { color: var(--ink-faint); font-size: 14px; }
+  .error { color: #B3261E; font-weight: 550; }
+  [hidden] { display: none !important; }
+
+  button, select, input { font: inherit; color: inherit; }
+  .btn { appearance: none; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 10px 18px; font-weight: 600; cursor: pointer; transition: transform .1s ease, background .15s ease; }
+  .btn:hover { background: var(--wash); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; }
+  .btn.primary { background: var(--pen); color: #fff; border-color: var(--pen); }
+  .btn.primary:hover { background: #16298A; }
+  .btn.rec { background: #fff; }
+  .btn.rec .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #D7263D; margin-right: 8px; vertical-align: 0; }
+  .btn.rec.on { background: #D7263D; color: #fff; border-color: #D7263D; }
+  .btn.rec.on .dot { background: #fff; border-radius: 2px; }
+  .btn.small { padding: 6px 12px; font-size: 14px; }
+  select { appearance: none; border: 1px solid var(--line); background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%234C4C48'/%3E%3C/svg%3E") no-repeat right 12px center; border-radius: 10px; padding: 8px 32px 8px 12px; }
+  label.inline { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 15px; }
+
+  .card { background: var(--white); border-radius: 18px; box-shadow: var(--lift); padding: clamp(16px, 3vw, 24px); margin: 18px 0; }
+
+  .modes { display: inline-flex; background: var(--wash); border-radius: 999px; padding: 4px; gap: 2px; max-width: 100%; }
+  .modes button { border: 0; background: none; border-radius: 999px; padding: 8px 16px; font-weight: 600; color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+  .modes button[aria-selected="true"] { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-top: 14px; min-height: 42px; }
+  .controls .hint { flex-basis: 100%; margin: 0; }
+
+  .tuner { display: grid; grid-template-columns: auto 1fr; gap: 6px 24px; align-items: center; margin-top: 18px; }
+  .readout { min-width: 120px; text-align: center; }
+  .note { font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -0.03em; }
+  .note sub { font-size: 26px; font-weight: 600; vertical-align: baseline; margin-left: 1px; color: var(--ink-soft); }
+  .hz { color: var(--ink-faint); font-size: 13px; font-variant-numeric: tabular-nums; min-height: 20px; }
+  .meter { position: relative; height: 54px; }
+  .meter .track { position: absolute; left: 0; right: 0; top: 18px; height: 18px; border-radius: 9px; background: linear-gradient(90deg, rgba(36,66,201,.20), rgba(36,66,201,.04) 45%, rgba(224,98,42,.04) 55%, rgba(224,98,42,.20)); }
+  .meter .zone { position: absolute; top: 18px; height: 18px; background: rgba(30,155,103,.28); border-radius: 4px; left: 50%; transform: translateX(-50%); }
+  .meter .needle { position: absolute; top: 10px; width: 4px; height: 34px; margin-left: -2px; border-radius: 2px; background: var(--ink-faint); left: 50%; transition: background .15s; }
+  .meter .ticks { position: absolute; left: 0; right: 0; top: 38px; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .meter .ends { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
+  .meter .ends span:first-child { color: var(--flat); } .meter .ends span:last-child { color: var(--sharp); }
+  .status { grid-column: 1 / -1; font-size: 20px; font-weight: 650; min-height: 32px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  .status .streak { font-size: 14px; font-weight: 500; color: var(--good); }
+  .level { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--wash); vertical-align: middle; overflow: hidden; }
+  .level i { display: block; height: 100%; width: 0; background: var(--ink-faint); transition: width .08s; }
+
+  canvas { display: block; width: 100%; border-radius: 12px; background: #FCFCFA; border: 1px solid var(--line); touch-action: manipulation; }
+  #trace { height: 260px; margin-top: 16px; }
+  #takeCanvas { height: 220px; cursor: pointer; }
+
+  .recbar { display: flex; align-items: center; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
+  .recbar .time { font-variant-numeric: tabular-nums; color: var(--ink-soft); min-width: 48px; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--ink-soft); margin-left: auto; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .stat { background: var(--paper); border-radius: 14px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; }
+  .stat span { font-size: 14px; color: var(--ink-soft); }
+  .player { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .player .time { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+  .player a { color: var(--pen); font-size: 15px; margin-left: auto; }
+
+  ol.pointers { list-style: none; padding: 0; margin: 0; }
+  ol.pointers li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  ol.pointers .num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--peach); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  ol.pointers .when { font-variant-numeric: tabular-nums; color: var(--ink-faint); font-size: 14px; min-width: 44px; }
+  ol.pointers .what { flex: 1; min-width: 180px; }
+  ol.pointers .what b { margin-right: 6px; }
+  ol.pointers .acts { display: flex; gap: 6px; }
+  .tip { background: var(--paper); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+  .tip b { display: block; margin-bottom: 4px; }
+  .tip p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+  .takes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .takes button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .good-note { color: var(--good); font-weight: 600; }
+
+  details.settings summary { cursor: pointer; font-weight: 650; }
+  details.settings .row { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 14px; }
+  details.settings .row > span:first-child { min-width: 150px; color: var(--ink-soft); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; background: var(--white); padding: 7px 12px; cursor: pointer; font-size: 14px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  input[type=number] { width: 84px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; background: var(--white); }
+  input[type=range] { width: 180px; accent-color: var(--pen); }
+
+  .about { color: var(--ink-soft); font-size: 15px; margin: 32px 0 48px; }
+  .about h3 { color: var(--ink); }
+  .about ul { padding-left: 20px; margin: 0 0 12px; }
+
+  @media (max-width: 560px) {
+    .tuner { grid-template-columns: 1fr; }
+    .note { font-size: 54px; }
+    #trace { height: 220px; }
+    .legend { margin-left: 0; }
+    .modes button { padding: 8px 11px; font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <a class="wordmark" href="/">janet lee</a><span class="crumb">/ sing</span>
+</header>
+
+<main class="wrap">
+  <section id="intro">
+    <h1>Sing, and see where you land.</h1>
+    <p class="lede">On Pitch listens while you sing and tells you, as you sing, whether you're flat, sharp or right on the note. Record a take to hear it back with your pitch drawn over it, and get pointers on the exact notes to fix.</p>
+    <p><button id="start" class="btn primary">Turn on the microphone</button></p>
+    <p class="fine">Your voice stays in this browser tab. Nothing is uploaded or saved anywhere.</p>
+    <p id="micError" class="error" hidden></p>
+  </section>
+
+  <section id="app" class="card" hidden>
+    <div class="modes" role="tablist" aria-label="Practice mode">
+      <button role="tab" data-mode="free" aria-selected="true">Free singing</button>
+      <button role="tab" data-mode="match" aria-selected="false">Match a note</button>
+      <button role="tab" data-mode="drill" aria-selected="false">Scale drill</button>
+    </div>
+
+    <div class="controls" data-for="free">
+      <label class="inline">Key
+        <select id="freeKey"></select>
+      </label>
+      <p class="hint fine">Sing anything. Pick the song's key and On Pitch judges you against the notes of that key, so a flat E in C major reads as a flat E, not a sharp E♭.</p>
+    </div>
+    <div class="controls" data-for="match" hidden>
+      <label class="inline">Note
+        <select id="matchNote"></select>
+      </label>
+      <button id="playMatch" class="btn small">▶ Hear it</button>
+      <label class="inline"><input type="checkbox" id="anyOctave" checked> Any octave</label>
+      <p class="hint fine">Listen, then sing the note and hold it. Try to keep the needle in the green for four slow counts.</p>
+    </div>
+    <div class="controls" data-for="drill" hidden>
+      <label class="inline">Exercise
+        <select id="drillPattern"></select>
+      </label>
+      <label class="inline">Start on
+        <select id="drillTonic"></select>
+      </label>
+      <label class="inline">Speed
+        <select id="drillBpm">
+          <option value="50">Slow</option>
+          <option value="70" selected>Medium</option>
+          <option value="96">Quick</option>
+        </select>
+      </label>
+      <label class="inline"><input type="checkbox" id="drillGuide"> Play along with me <span class="fine">(headphones)</span></label>
+      <button id="drillGo" class="btn primary small">Start drill</button>
+      <p class="hint fine">You'll hear the exercise once, then two clicks, then it's your turn. The drill records itself so you can review it. Lower voices: start around C3. Higher voices: around C4.</p>
+    </div>
+
+    <div class="tuner">
+      <div class="readout">
+        <div id="note" class="note">–</div>
+        <div id="hz" class="hz"></div>
+      </div>
+      <div class="meter" aria-hidden="true">
+        <div class="ends"><span>♭ flat</span><span>sharp ♯</span></div>
+        <div class="track"></div>
+        <div class="zone" id="zone"></div>
+        <div class="needle" id="needle"></div>
+        <div class="ticks"><span>−50¢</span><span>−25</span><span>0</span><span>+25</span><span>+50¢</span></div>
+      </div>
+      <div class="status" aria-live="polite"><span id="status">Sing a note</span><span id="streak" class="streak"></span></div>
+    </div>
+
+    <canvas id="trace" aria-label="Your pitch over the last few seconds"></canvas>
+
+    <div class="recbar">
+      <button id="rec" class="btn rec"><span class="dot"></span><span class="lbl">Record a take</span></button>
+      <span id="recTime" class="time"></span>
+      <span class="fine">mic <span class="level"><i id="level"></i></span></span>
+      <div class="legend"><span><i style="background:var(--good)"></i>on pitch</span><span><i style="background:var(--flat)"></i>flat</span><span><i style="background:var(--sharp)"></i>sharp</span></div>
+    </div>
+    <p id="noRecorder" class="fine" hidden>This browser can't record audio, so takes will show your pitch but can't be played back.</p>
+  </section>
+
+  <section id="review" class="card" hidden>
+    <h2 id="takeTitle">Take 1</h2>
+    <div class="stats" id="stats"></div>
+    <canvas id="takeCanvas" aria-label="Pitch of this take. Click to play from that point."></canvas>
+    <div class="player">
+      <button id="play" class="btn small">▶ Play</button>
+      <span id="playTime" class="time">0:00.0</span>
+      <span class="fine">Click the graph to jump.</span>
+      <a id="download" download>Download audio</a>
+    </div>
+    <audio id="audio" preload="auto"></audio>
+
+    <h3>Where to look</h3>
+    <ol class="pointers" id="pointers"></ol>
+    <h3 id="tipsTitle">What to work on</h3>
+    <div id="tips"></div>
+    <p class="fine">General coaching, not a substitute for a voice teacher.</p>
+    <div class="takes" id="takes"></div>
+  </section>
+
+  <details class="settings card" id="settings">
+    <summary>Settings</summary>
+    <div class="row"><span>How strict</span>
+      <div class="seg" id="tolSeg">
+        <button data-tol="10">Strict ±10¢</button><button data-tol="20">Normal ±20¢</button><button data-tol="35">Relaxed ±35¢</button>
+      </div>
+    </div>
+    <div class="row"><span>Tuning (A4)</span><label class="inline"><input type="number" id="a4" min="400" max="480" step="1"> Hz</label><span class="fine">440 is standard. Some choirs and older recordings use 442 or 432.</span></div>
+    <div class="row"><span>Mic sensitivity</span><input type="range" id="gate" min="0" max="100"><span class="fine">Turn it down if room noise shows up as pitch.</span></div>
+  </details>
+
+  <section class="about">
+    <h3>How to get good readings</h3>
+    <ul>
+      <li>Sing one voice at a time, in a quiet room, about an arm's length from the mic.</li>
+      <li>Use headphones for "Play along", or the guide tone will leak into the mic.</li>
+      <li>Hold vowels ("ah", "oo", "ee"). Consonants and breathy sounds have no clear pitch, so the line breaks there; that's expected.</li>
+      <li>¢ is cents: 100 cents is one semitone. Most listeners hear ±20¢ as "in tune"; trained ears notice ±10¢.</li>
+    </ul>
+    <h3>What the pointers mean</h3>
+    <ul>
+      <li><b>Flat / sharp</b>: the settled part of the note sat below or above the target.</li>
+      <li><b>Scooped</b>: you started well below and slid up into the note.</li>
+      <li><b>Sank / crept up</b>: on a long note, the pitch drifted as you held it.</li>
+      <li><b>Wavered</b>: the pitch wobbled irregularly. A regular, even vibrato is recognised and not counted against you.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+// ---------- music helpers ----------
+const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+
+const settings = Object.assign({ tol: 20, a4: 440, sens: 60 },
+  (() => { try { return JSON.parse(localStorage.getItem('onpitch') || '{}'); } catch (e) { return {}; } })());
+const saveSettings = () => { try { localStorage.setItem('onpitch', JSON.stringify(settings)); } catch (e) {} };
+// Sensitivity 0..100 maps to an RMS gate from 0.05 (deaf) down to 0.002 (very sensitive).
+const gate = () => 0.05 * Math.pow(0.002 / 0.05, settings.sens / 100);
+
+const toMidi = f => 69 + 12 * Math.log2(f / settings.a4);
+const toHz = m => settings.a4 * Math.pow(2, (m - 69) / 12);
+const pcOf = m => ((Math.round(m) % 12) + 12) % 12;
+const name = m => NAMES[pcOf(m)];
+const octave = m => Math.floor(Math.round(m) / 12) - 1;
+const label = m => name(m) + octave(m);
+const labelHTML = m => name(m) + '<sub>' + octave(m) + '</sub>';
+const fmtT = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+const median = a => { if (!a.length) return NaN; const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN;
+const std = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+const COL = { good: '#1E9B67', flat: '#2442C9', sharp: '#E0622A', ink: '#1B1B1B', faint: '#8A8A84' };
+const colFor = c => Math.abs(c) <= settings.tol ? COL.good : c < 0 ? COL.flat : COL.sharp;
+
+// ---------- pitch detection (YIN) ----------
+// de Cheveigné & Kawahara (2002). Returns frequency in Hz, or null for silence/noise.
+let yinD = null;
+function detect(buf, sr) {
+  let rms = 0;
+  for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  if (rms < gate()) return { rms, hz: null };
+  const tauMin = Math.floor(sr / 1100);
+  const tauMax = Math.min(Math.floor(sr / 70), buf.length >> 1);
+  const W = buf.length - tauMax;
+  if (!yinD || yinD.length < tauMax + 1) yinD = new Float32Array(tauMax + 1);
+  const d = yinD;
+  d[0] = 1;
+  let run = 0;
+  for (let tau = 1; tau <= tauMax; tau++) {
+    let s = 0;
+    for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; }
+    run += s;
+    d[tau] = run ? s * tau / run : 1;
+  }
+  let tau = -1;
+  for (let t = tauMin; t < tauMax; t++) {
+    if (d[t] < 0.15) { while (t + 1 < tauMax && d[t + 1] < d[t]) t++; tau = t; break; }
+  }
+  if (tau < 0) return { rms, hz: null };
+  let better = tau;
+  const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+  if (den) better = tau + (a - c) / (2 * den);
+  return { rms, hz: sr / better };
+}
+
+// ---------- state ----------
+let ctx, analyser, stream, buf, out;
+let mode = 'free';
+const live = [];          // recent frames: {t, midi, target, cents}
+let hist = [];            // last few raw readings, for a median filter
+let freeTarget = null, lastVoicedT = -1;
+let quietUntil = 0;       // ignore the mic while our own reference tone plays
+let needle = 0, streakStart = null;
+let rec = null;           // the take being recorded
+let drill = null;         // the running drill
+const takes = [];
+let shown = null;         // take shown in review
+let viewCenter = 60;
+
+const recMime = (window.MediaRecorder && ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t))) || '';
+
+// ---------- controls setup ----------
+function fillSelects() {
+  const fk = $('#freeKey');
+  fk.add(new Option('Any note (chromatic)', ''));
+  NAMES.forEach((n, i) => fk.add(new Option(n + ' major', 'M' + i)));
+  NAMES.forEach((n, i) => fk.add(new Option(n + ' minor', 'm' + i)));
+  const mn = $('#matchNote');
+  for (let m = 40; m <= 84; m++) mn.add(new Option(label(m), m));
+  mn.value = 57;
+  const dt = $('#drillTonic');
+  for (let m = 45; m <= 72; m++) dt.add(new Option(label(m), m));
+  dt.value = 55;
+  const dp = $('#drillPattern');
+  Object.entries(PATTERNS).forEach(([k, p]) => dp.add(new Option(p.name, k)));
+}
+const PATTERNS = {
+  five:    { name: '5-note scale (1 2 3 4 5 4 3 2 1)', deg: [0, 2, 4, 5, 7, 5, 4, 2, 0] },
+  major:   { name: 'Major scale, up and down', deg: [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0] },
+  arp:     { name: 'Arpeggio (1 3 5 8 5 3 1)', deg: [0, 4, 7, 12, 7, 4, 0] },
+  thirds:  { name: 'Thirds (1 3 2 4 3 5 4 2 1)', deg: [0, 4, 2, 5, 4, 7, 5, 2, 0] },
+  long:    { name: 'Long tones (hold each 4 beats)', deg: [0, 2, 4, 5, 7], beats: 4 },
+  minor:   { name: 'Minor 5-note (1 2 ♭3 4 5 4 ♭3 2 1)', deg: [0, 2, 3, 5, 7, 5, 3, 2, 0] },
+};
+
+function nearestInKey(midi) {
+  const k = $('#freeKey').value;
+  if (!k) return Math.round(midi);
+  const tonic = +k.slice(1), set = (k[0] === 'M' ? MAJOR : MINOR).map(d => (tonic + d) % 12);
+  let best = Math.round(midi), bd = Infinity;
+  for (let n = Math.floor(midi) - 2; n <= Math.ceil(midi) + 2; n++) {
+    if (set.includes(((n % 12) + 12) % 12) && Math.abs(midi - n) < bd) { bd = Math.abs(midi - n); best = n; }
+  }
+  return best;
+}
+
+// ---------- sound out ----------
+function playTone(m, when, dur, vol = 0.45) {
+  const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = 'triangle'; o.frequency.value = toHz(m);
+  f.type = 'lowpass'; f.frequency.value = 2400;
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(vol, when + 0.02);
+  g.gain.setValueAtTime(vol, Math.max(when + 0.03, when + dur - 0.07));
+  g.gain.linearRampToValueAtTime(0, when + dur);
+  o.connect(f); f.connect(g); g.connect(out);
+  o.start(when); o.stop(when + dur + 0.02);
+  return o;
+}
+function click(when, accent) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = accent ? 1600 : 1100;
+  g.gain.setValueAtTime(0.5, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
+  o.connect(g); g.connect(out); o.start(when); o.stop(when + 0.06);
+  return o;
+}
+function hear(m, dur = 1.1) {
+  const t = ctx.currentTime + 0.03;
+  playTone(m, t, dur);
+  quietUntil = Math.max(quietUntil, t + dur + 0.12);
+}
+
+// ---------- mic ----------
+async function startMic() {
+  $('#micError').hidden = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    const msg = e && e.name === 'NotAllowedError'
+      ? 'The microphone was blocked. Allow it in your browser\'s site settings, then try again.'
+      : 'Couldn\'t open a microphone (' + (e && e.name || e) + ').';
+    $('#micError').textContent = msg; $('#micError').hidden = false;
+    return;
+  }
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.resume();
+  const src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  src.connect(analyser);
+  buf = new Float32Array(analyser.fftSize);
+  out = ctx.createGain(); out.gain.value = 0.6; out.connect(ctx.destination);
+  $('#intro').hidden = true;
+  $('#app').hidden = false;
+  if (!window.MediaRecorder) $('#noRecorder').hidden = false;
+  updateZone();
+  requestAnimationFrame(loop);
+}
+
+// ---------- main loop ----------
+function targetFor(midi, t) {
+  if (mode === 'drill') {
+    if (!drill) return null;
+    const n = drill.sing.find(n => t >= n.s && t < n.e);
+    return n ? n.m : null;
+  }
+  if (midi == null) return null;
+  if (mode === 'match') {
+    let tg = +$('#matchNote').value;
+    if ($('#anyOctave').checked) tg += 12 * Math.round((midi - tg) / 12);
+    return tg;
+  }
+  // Free: stick with the current note while the voice stays near it, so a flat
+  // note reads as flat rather than flipping to the note below.
+  if (freeTarget != null && Math.abs(midi - freeTarget) < 0.7 && t - lastVoicedT < 0.25) return freeTarget;
+  freeTarget = nearestInKey(midi);
+  return freeTarget;
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  analyser.getFloatTimeDomainData(buf);
+  const t = ctx.currentTime;
+  const r = detect(buf, ctx.sampleRate);
+  $('#level').style.width = Math.min(100, r.rms / 0.15 * 100) + '%';
+  $('#level').style.background = r.rms >= gate() ? COL.good : COL.faint;
+
+  const ownTone = t < quietUntil;
+  const raw = (!ownTone && r.hz) ? toMidi(r.hz) : null;
+  hist.push(raw); if (hist.length > 5) hist.shift();
+  const voiced = hist.filter(x => x != null);
+  const midi = (raw != null && voiced.length >= 3) ? median(voiced) : null;
+
+  const target = targetFor(midi, t);
+  if (midi != null) lastVoicedT = t;
+  const cents = (midi != null && target != null) ? (midi - target) * 100 : null;
+  const p = { t, midi, target, cents };
+  live.push(p);
+  while (live.length && live[0].t < t - 14) live.shift();
+
+  if (rec) {
+    rec.points.push({ t: t - rec.t0, midi, target, cents });
+    $('#recTime').textContent = fmtT(t - rec.t0);
+    if (t - rec.t0 > 180) stopRec();
+  }
+
+  if (drill) stepDrill(t);
+  updateTuner(p, ownTone);
+  drawTrace(t);
+}
+
+function updateTuner(p, ownTone) {
+  const noteEl = $('#note'), st = $('#status');
+  const shownTarget = p.target != null ? p.target : (mode === 'match' ? +$('#matchNote').value : null);
+  if (p.cents == null) {
+    needle *= 0.85;
+    $('#needle').style.background = COL.faint;
+    noteEl.style.color = COL.faint;
+    if (shownTarget != null) noteEl.innerHTML = labelHTML(shownTarget);
+    else if (p.midi == null && !noteEl.dataset.keep) noteEl.textContent = '–';
+    $('#hz').textContent = '';
+    streakStart = null; $('#streak').textContent = '';
+    if (drill) st.textContent = drill.msg;
+    else if (ownTone) st.textContent = 'Listen…';
+    else st.textContent = mode === 'match' ? 'Now sing it' : 'Sing a note';
+    $('#needle').style.left = (50 + needle) + '%';
+    return;
+  }
+  const c = p.cents;
+  needle += (clamp(c, -50, 50) / 50 * 50 - needle) * 0.35;
+  $('#needle').style.left = (50 + needle) + '%';
+  const col = colFor(c);
+  $('#needle').style.background = col;
+  noteEl.style.color = col;
+  noteEl.innerHTML = labelHTML(p.target);
+  $('#hz').textContent = toHz(p.midi).toFixed(1) + ' Hz · ' + (c >= 0 ? '+' : '−') + Math.abs(Math.round(c)) + '¢';
+
+  let msg;
+  const a = Math.abs(Math.round(c));
+  if (Math.abs(c) >= 80) {
+    msg = 'You\'re on ' + label(p.midi) + ' · aim ' + (c < 0 ? 'higher ↑' : 'lower ↓');
+  } else if (Math.abs(c) <= settings.tol) {
+    msg = 'On pitch ✓';
+  } else if (c < 0) {
+    msg = (a > 35 ? 'Flat' : 'A little flat') + ' by ' + a + '¢ · lift ↑';
+  } else {
+    msg = (a > 35 ? 'Sharp' : 'A little sharp') + ' by ' + a + '¢ · ease ↓';
+  }
+  st.textContent = drill ? drill.msg + ' · ' + msg : msg;
+
+  if (Math.abs(c) <= settings.tol) {
+    if (streakStart == null) streakStart = p.t;
+    const held = p.t - streakStart;
+    $('#streak').textContent = held >= 0.6 ? 'held ' + held.toFixed(1) + 's' : '';
+  } else { streakStart = null; $('#streak').textContent = ''; }
+}
+
+// ---------- canvas helpers ----------
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const g = cv.getContext('2d');
+  g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, r.width, r.height);
+  return { g, W: r.width, H: r.height };
+}
+function drawLanes(g, W, H, lo, hi, yOf) {
+  g.font = '11px ' + getComputedStyle(document.body).fontFamily;
+  g.textBaseline = 'middle';
+  for (let m = Math.floor(lo); m <= Math.ceil(hi); m++) {
+    const y = yOf(m), black = [1, 3, 6, 8, 10].includes(pcOf(m));
+    if (black) {
+      const h = yOf(m - 0.5) - yOf(m + 0.5);
+      g.fillStyle = 'rgba(27,27,27,.025)'; g.fillRect(0, y - h / 2, W, h);
+    }
+    g.strokeStyle = pcOf(m) === 0 ? 'rgba(27,27,27,.16)' : 'rgba(27,27,27,.06)';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(34, y); g.lineTo(W, y); g.stroke();
+    if (yOf(m - 1) - y >= 11 || pcOf(m) === 0) {
+      g.fillStyle = pcOf(m) === 0 ? COL.ink : COL.faint;
+      g.fillText(label(m), 6, y);
+    }
+  }
+}
+function drawBar(g, x0, x1, m, yOf, tol, alpha, withLabel) {
+  const semi = yOf(m - 0.5) - yOf(m + 0.5);
+  const half = Math.max(2, semi * tol / 100);
+  g.globalAlpha = alpha;
+  g.fillStyle = 'rgba(30,155,103,.16)';
+  g.fillRect(x0, yOf(m) - half, x1 - x0, half * 2);
+  g.strokeStyle = 'rgba(30,155,103,.65)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(x0, yOf(m)); g.lineTo(x1, yOf(m)); g.stroke();
+  if (withLabel && x1 - x0 > 26) {
+    g.fillStyle = 'rgba(30,155,103,.9)';
+    g.fillText(label(m), x0 + 4, yOf(m) - half - 7);
+  }
+  g.globalAlpha = 1;
+}
+function drawLine(g, pts, xOf, yOf, maxGap) {
+  g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    if (a.midi == null || b.midi == null || b.t - a.t > maxGap) continue;
+    g.strokeStyle = b.cents == null ? COL.faint : colFor(b.cents);
+    g.beginPath(); g.moveTo(xOf(a.t), yOf(a.midi)); g.lineTo(xOf(b.t), yOf(b.midi)); g.stroke();
+  }
+}
+// Collapse consecutive frames with the same target into bars.
+function runsOf(pts) {
+  const runs = []; let cur = null;
+  for (const p of pts) {
+    if (p.target == null || (p.midi == null && !drill)) { cur = null; continue; }
+    if (cur && cur.m === p.target && p.t - cur.e < 0.3) cur.e = p.t;
+    else { cur = { m: p.target, s: p.t, e: p.t }; runs.push(cur); }
+  }
+  return runs;
+}
+
+function drawTrace(now) {
+  const { g, W, H } = fit($('#trace'));
+  const nowX = drill ? W * 0.55 : W * 0.86;
+  const pps = (nowX - 34) / 6;
+  const xOf = t => nowX + (t - now) * pps;
+  // keep the view centred on what's being sung (or the target)
+  const recent = live.filter(p => p.t > now - 2 && p.midi != null).map(p => p.midi);
+  let want = recent.length ? median(recent) : null;
+  if (drill) { const n = drill.all.find(n => n.e > now) || drill.all[drill.all.length - 1]; want = n.m; }
+  else if (mode === 'match' && want == null) want = +$('#matchNote').value;
+  if (want != null) viewCenter += (want - viewCenter) * 0.06;
+  const span = 13, semi = H / span;
+  const yOf = m => H / 2 - (m - viewCenter) * semi;
+  drawLanes(g, W, H, viewCenter - span / 2 - 1, viewCenter + span / 2 + 1, yOf);
+
+  if (drill) {
+    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, 0.35, true);
+    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, 1, true);
+  } else {
+    for (const r of runsOf(live)) drawBar(g, Math.max(34, xOf(r.s)), Math.max(34, xOf(r.e)), r.m, yOf, settings.tol, 1, false);
+  }
+  drawLine(g, live, xOf, yOf, 0.12);
+  g.strokeStyle = 'rgba(27,27,27,.25)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
+  const last = live[live.length - 1];
+  if (last && last.midi != null) {
+    g.fillStyle = last.cents == null ? COL.faint : colFor(last.cents);
+    g.beginPath(); g.arc(nowX, yOf(last.midi), 5, 0, Math.PI * 2); g.fill();
+  }
+}
+
+// ---------- recording ----------
+function startRec(targets) {
+  if (rec) return;
+  const r = { t0: ctx.currentTime, points: [], chunks: [], mode, tol: settings.tol, targets: targets || null, key: $('#freeKey').value };
+  if (window.MediaRecorder) {
+    try {
+      r.mr = new MediaRecorder(stream, recMime ? { mimeType: recMime } : undefined);
+      r.mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+      r.mr.onstop = () => finishTake(r);
+      r.mr.start();
+    } catch (e) { r.mr = null; }
+  }
+  rec = r;
+  const b = $('#rec'); b.classList.add('on'); $('.lbl', b).textContent = 'Stop';
+}
+function stopRec() {
+  if (!rec) return;
+  const r = rec; rec = null;
+  r.duration = ctx.currentTime - r.t0;
+  const b = $('#rec'); b.classList.remove('on'); $('.lbl', b).textContent = 'Record a take';
+  $('#recTime').textContent = '';
+  if (r.mr && r.mr.state !== 'inactive') r.mr.stop(); else finishTake(r);
+}
+function finishTake(r) {
+  if (r.duration < 0.5) return;
+  const take = {
+    n: takes.length + 1, duration: r.duration, points: r.points, tol: r.tol, mode: r.mode,
+    targets: r.targets ? r.targets.map(n => ({ m: n.m, s: n.s - r.t0, e: n.e - r.t0 })) : null,
+  };
+  if (r.chunks.length) {
+    const blob = new Blob(r.chunks, { type: (r.mr && r.mr.mimeType) || recMime || 'audio/webm' });
+    take.url = URL.createObjectURL(blob);
+    take.ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
+  }
+  take.a = analyze(take);
+  takes.push(take);
+  showTake(take, true);
+}
+
+// ---------- analysis ----------
+function analyze(take) {
+  const tol = take.tol, P = take.points;
+  const voiced = P.filter(p => p.cents != null);
+  const inTune = voiced.filter(p => Math.abs(p.cents) <= tol).length;
+
+  // Split into sung notes: unbroken runs of voice on one target.
+  const segs = []; let cur = null;
+  for (const p of P) {
+    if (p.cents == null) { if (cur && p.t - cur.last > 0.15) { segs.push(cur); cur = null; } continue; }
+    // A quick slide that started near the next note down (or up) is this note's
+    // attack, not a note of its own: re-measure it against this target so scoops show.
+    if (cur && p.target !== cur.target && p.t - cur.last <= 0.15 && cur.last - cur.t0 < 0.3 && Math.abs(p.target - cur.target) <= 2) {
+      cur.pts = cur.pts.map(q => Object.assign({}, q, { target: p.target, cents: (q.midi - p.target) * 100 }));
+      cur.target = p.target;
+      cur.pts.push(p); cur.last = p.t;
+      continue;
+    }
+    if (!cur || p.target !== cur.target || p.t - cur.last > 0.15) {
+      if (cur) segs.push(cur);
+      cur = { target: p.target, t0: p.t, last: p.t, pts: [] };
+    }
+    cur.pts.push(p); cur.last = p.t;
+  }
+  if (cur) segs.push(cur);
+
+  const notes = [];
+  for (const s of segs) {
+    const dur = s.last - s.t0;
+    if (dur < 0.25) continue;
+    const settle = Math.min(0.15, dur * 0.25);
+    const body = s.pts.filter(p => p.t >= s.t0 + settle).map(p => p.cents);
+    if (body.length < 4) continue;
+    const onsetPts = s.pts.filter(p => p.t < s.t0 + 0.1).map(p => p.cents);
+    const med = median(body), sd = std(body), onset = onsetPts.length ? mean(onsetPts) : med;
+    let drift = 0;
+    if (dur >= 0.9) { const k = Math.max(2, Math.floor(body.length / 3)); drift = mean(body.slice(-k)) - mean(body.slice(0, k)); }
+    // Vibrato: regular swings of 4–8 per second. Count crossings with hysteresis so jitter doesn't count.
+    const h = Math.max(4, sd * 0.5); let state = 0, zc = 0;
+    for (const c of body) {
+      const dv = c - med;
+      if (dv > h && state !== 1) { if (state === -1) zc++; state = 1; }
+      else if (dv < -h && state !== -1) { if (state === 1) zc++; state = -1; }
+    }
+    const rate = zc / 2 / Math.max(0.1, dur - settle);
+    const vibrato = dur >= 0.7 && sd >= 10 && sd <= 70 && rate >= 4 && rate <= 8.5;
+
+    const issues = [];
+    if (Math.abs(med) >= 80) issues.push({ k: 'wrong', c: Math.round(med) });
+    else if (Math.abs(med) > tol) issues.push({ k: med < 0 ? 'flat' : 'sharp', c: Math.round(Math.abs(med)) });
+    if (Math.abs(med) < 80) {
+      if (onset < med - 35 && onset < -tol) issues.push({ k: 'scoop', c: Math.round(med - onset) });
+      else if (onset > med + 35 && onset > tol) issues.push({ k: 'high', c: Math.round(onset - med) });
+      const dl = Math.max(tol, 15);
+      if (drift <= -dl) issues.push({ k: 'sank', c: Math.round(-drift) });
+      else if (drift >= dl) issues.push({ k: 'rose', c: Math.round(drift) });
+      if (!vibrato && sd > Math.max(18, tol)) issues.push({ k: 'unsteady', c: Math.round(sd) });
+    }
+    const inT = s.pts.filter(p => Math.abs(p.cents) <= tol).length / s.pts.length;
+    notes.push({ target: s.target, t0: s.t0, t1: s.last, med, sd, inT, vibrato, issues });
+  }
+
+  // Drill: notes that were never really sung.
+  if (take.targets) {
+    for (const n of take.targets) {
+      const inside = P.filter(p => p.t >= n.s && p.t < n.e);
+      const v = inside.filter(p => p.cents != null).length;
+      if (inside.length && v / inside.length < 0.25) notes.push({ target: n.m, t0: n.s, t1: n.e, issues: [{ k: 'missed' }], missed: true });
+    }
+    notes.sort((a, b) => a.t0 - b.t0);
+  }
+
+  const clipped = voiced.map(p => clamp(p.cents, -60, 60));
+  const bias = clipped.length ? median(clipped) : 0;
+  const steady = notes.filter(n => !n.missed && !n.vibrato).map(n => n.sd);
+  const counts = {};
+  notes.forEach(n => n.issues.forEach(i => { counts[i.k] = (counts[i.k] || 0) + 1; }));
+  return {
+    pct: voiced.length ? inTune / voiced.length : 0,
+    voicedSec: voiced.length ? voiced.length * (take.duration / Math.max(1, P.length)) : 0,
+    bias, steadiness: steady.length ? median(steady) : null,
+    notes, counts,
+    clean: notes.filter(n => !n.issues.length).length,
+    vibratoNotes: notes.filter(n => n.vibrato).length,
+  };
+}
+
+const TIPS = {
+  flat: ['Running flat', 'Flat singing is more often a breath and placement problem than an ear problem. Keep air moving all the way to the end of the phrase, keep the vowel bright and forward (closer to "ee" than "uh"), and think of the note as sitting slightly higher than you expect. Drill: match a note and hold it for four counts with the needle in the green.'],
+  sharp: ['Pushing sharp', 'Sharpness usually comes from extra pressure or tension, especially on loud or high notes. Sing that passage a little softer, loosen the jaw and tongue, and let the note sit instead of reaching up for it.'],
+  scoop: ['Scooping into notes', 'You start below the note and slide up to it. Hear the note in your head before you sing it, then aim for its centre from the first instant. Practise starting notes cleanly on "nee" or "mee" in the Scale drill at Slow speed.'],
+  high: ['Landing high', 'You start above the note and settle down onto it. Imagine the pitch first and begin a little lighter, so you arrive on it rather than overshoot.'],
+  sank: ['Sinking on long notes', 'Pitch dropping as you hold a note usually means breath support is fading. Take a fuller, low breath, keep the ribs open as you sing, and plan your breaths so you\'re not running out at the end of the phrase. Long tones in the Scale drill are the right exercise.'],
+  rose: ['Creeping up on long notes', 'Pitch rising through a held note usually comes from building pressure. Keep the volume even and think "release" rather than "squeeze" as you sustain.'],
+  unsteady: ['Wavering pitch', 'The pitch wobbles without settling into a regular vibrato. Steady, low breathing helps more than trying to hold the throat still. Long tones at medium volume, watching the line flatten out, are the fix.'],
+  wrong: ['Wrong notes', 'Some notes landed a semitone or more away. That\'s the interval being misjudged rather than tuning. Play the passage, sing it slowly on one vowel, and check each step against the bars before speeding up.'],
+  missed: ['Missed notes', 'Some notes weren\'t heard. Try the Slow speed, sing a bit louder, or move closer to the mic. If the mic level bar stays grey while you sing, raise the sensitivity in Settings.'],
+};
+
+function describe(i) {
+  switch (i.k) {
+    case 'flat': return i.c + '¢ flat';
+    case 'sharp': return i.c + '¢ sharp';
+    case 'scoop': return 'scooped up ' + i.c + '¢ into it';
+    case 'high': return 'came in ' + i.c + '¢ high';
+    case 'sank': return 'sank ' + i.c + '¢ while holding';
+    case 'rose': return 'crept up ' + i.c + '¢ while holding';
+    case 'unsteady': return 'wavered ±' + i.c + '¢';
+    case 'missed': return 'not heard';
+    case 'wrong': { const s = Math.round(Math.abs(i.c) / 100); return 'about ' + s + ' semitone' + (s > 1 ? 's ' : ' ') + (i.c < 0 ? 'low' : 'high') + ' (wrong note?)'; }
+  }
+}
+
+// ---------- review ----------
+const audio = $('#audio');
+let stopAt = null;
+
+function showTake(take, scroll) {
+  shown = take;
+  const a = take.a;
+  $('#review').hidden = false;
+  $('#takeTitle').textContent = 'Take ' + take.n + ' · ' + ({ free: 'free singing', match: 'match a note', drill: 'scale drill' }[take.mode]);
+
+  const pct = Math.round(a.pct * 100);
+  const biasTxt = Math.abs(a.bias) < 5 ? 'Centred' : Math.round(Math.abs(a.bias)) + '¢ ' + (a.bias < 0 ? 'flat' : 'sharp');
+  const sung = a.notes.filter(n => !n.missed).length;
+  const steadyTxt = a.steadiness == null ? '–' : '±' + Math.round(a.steadiness) + '¢';
+  $('#stats').innerHTML = [
+    [pct + '%', 'of the time on pitch (±' + take.tol + '¢)'],
+    [biasTxt, 'overall tendency'],
+    [a.clean + ' / ' + a.notes.length, 'notes with nothing to fix'],
+    [steadyTxt, 'typical wobble on held notes' + (a.vibratoNotes ? ' · vibrato on ' + a.vibratoNotes : '')],
+  ].map(([b, s]) => '<div class="stat"><b>' + b + '</b><span>' + s + '</span></div>').join('');
+  if (!sung) $('#stats').insertAdjacentHTML('beforeend', '<p class="fine" style="grid-column:1/-1">No clear notes were picked up. Sing a held vowel, or raise mic sensitivity in Settings.</p>');
+
+  // pointers
+  const flagged = a.notes.filter(n => n.issues.length);
+  flagged.forEach((n, i) => { n.num = i + 1; });
+  const ol = $('#pointers');
+  ol.innerHTML = '';
+  if (!flagged.length) {
+    ol.innerHTML = '<li><span class="good-note">' + (a.notes.length ? 'Every note landed within ±' + take.tol + '¢. Try Strict in Settings for a tougher check.' : 'Nothing to point at yet.') + '</span></li>';
+  }
+  flagged.slice(0, 30).forEach(n => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="num">' + n.num + '</span><span class="when">' + fmtT(n.t0) + '</span>' +
+      '<span class="what"><b>' + label(n.target) + '</b>' + n.issues.map(describe).join(', ') + '</span>' +
+      '<span class="acts">' + (take.url ? '<button class="btn small" data-act="me">▶ Me</button>' : '') + '<button class="btn small" data-act="note">♪ Note</button></span>';
+    li.addEventListener('click', e => {
+      const act = e.target.closest('button') && e.target.closest('button').dataset.act;
+      if (act === 'me') playRange(n.t0 - 0.4, n.t1 + 0.3);
+      else if (act === 'note') hear(n.target, 1.2);
+    });
+    ol.appendChild(li);
+  });
+  if (flagged.length > 30) ol.insertAdjacentHTML('beforeend', '<li class="fine">…and ' + (flagged.length - 30) + ' more.</li>');
+
+  // tips: the two most frequent problems
+  const top = Object.entries(a.counts).sort((x, y) => y[1] - x[1]).slice(0, 2);
+  $('#tipsTitle').hidden = !top.length;
+  $('#tips').innerHTML = top.map(([k, c]) => '<div class="tip"><b>' + TIPS[k][0] + ' <span class="fine">· ' + c + ' note' + (c > 1 ? 's' : '') + '</span></b><p>' + TIPS[k][1] + '</p></div>').join('');
+
+  // audio
+  if (take.url) {
+    audio.src = take.url;
+    $('#play').disabled = false;
+    const dl = $('#download'); dl.hidden = false; dl.href = take.url; dl.download = 'on-pitch-take-' + take.n + '.' + take.ext;
+  } else {
+    audio.removeAttribute('src'); $('#play').disabled = true; $('#download').hidden = true;
+  }
+  $('#play').textContent = '▶ Play';
+  $('#playTime').textContent = fmtT(0) + ' / ' + fmtT(take.duration);
+
+  // take chips
+  $('#takes').innerHTML = takes.length > 1 ? takes.map(t => '<button class="btn small" data-n="' + t.n + '" aria-pressed="' + (t === take) + '">Take ' + t.n + ' · ' + Math.round(t.a.pct * 100) + '%</button>').join('') : '';
+  drawTake();
+  if (scroll) $('#review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function takeGeom(W) {
+  const t = shown, L = 34, R = 10;
+  const xOf = s => L + s / Math.max(0.5, t.duration) * (W - L - R);
+  const tOf = x => (x - L) / (W - L - R) * t.duration;
+  return { xOf, tOf };
+}
+
+function drawTake() {
+  if (!shown) return;
+  const t = shown, { g, W, H } = fit($('#takeCanvas'));
+  const ms = t.points.filter(p => p.midi != null).map(p => p.midi)
+    .concat(t.a.notes.map(n => n.target), (t.targets || []).map(n => n.m));
+  let lo = ms.length ? Math.min(...ms) : 57, hi = ms.length ? Math.max(...ms) : 69;
+  if (hi - lo < 7) { const c = (hi + lo) / 2; lo = c - 3.5; hi = c + 3.5; }
+  lo -= 1.2; hi += 1.2;
+  const yOf = m => H - 8 - (m - lo) / (hi - lo) * (H - 22);
+  const { xOf } = takeGeom(W);
+  drawLanes(g, W, H, lo, hi, yOf);
+  const bars = t.targets || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
+  for (const b of bars) drawBar(g, xOf(b.s), xOf(b.e), b.m, yOf, t.tol, 1, false);
+  drawLine(g, t.points, xOf, yOf, 0.12);
+  // numbered markers above flagged notes
+  g.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const n of t.a.notes) {
+    if (!n.num) continue;
+    const x = Math.max(44, xOf(n.t0)), y = Math.max(10, yOf(n.target + 0.5) - 12);
+    g.fillStyle = '#FFC2A3'; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = COL.ink; g.fillText(n.num, x, y + 0.5);
+  }
+  g.textAlign = 'left';
+  if (audio.src && t.url) {
+    const x = xOf(audio.currentTime);
+    g.strokeStyle = COL.ink; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+  }
+}
+
+function playRange(a, b) {
+  if (!shown || !shown.url) return;
+  audio.currentTime = clamp(a, 0, shown.duration);
+  stopAt = b;
+  audio.play();
+}
+function tick() {
+  if (audio.paused) return;
+  if (stopAt != null && audio.currentTime >= stopAt) { audio.pause(); stopAt = null; }
+  $('#playTime').textContent = fmtT(audio.currentTime) + ' / ' + fmtT(shown.duration);
+  drawTake();
+  requestAnimationFrame(tick);
+}
+audio.addEventListener('play', () => { $('#play').textContent = '❚❚ Pause'; requestAnimationFrame(tick); });
+audio.addEventListener('pause', () => { $('#play').textContent = '▶ Play'; drawTake(); });
+audio.addEventListener('ended', () => { stopAt = null; });
+$('#play').addEventListener('click', () => { stopAt = null; audio.paused ? audio.play() : audio.pause(); });
+$('#takeCanvas').addEventListener('click', e => {
+  if (!shown || !shown.url) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const { tOf } = takeGeom(r.width);
+  stopAt = null;
+  audio.currentTime = clamp(tOf(e.clientX - r.left), 0, shown.duration);
+  audio.play();
+});
+$('#takes').addEventListener('click', e => {
+  const b = e.target.closest('button[data-n]');
+  if (b) { audio.pause(); showTake(takes[+b.dataset.n - 1], false); }
+});
+
+// ---------- drill ----------
+function startDrill() {
+  const p = PATTERNS[$('#drillPattern').value];
+  const tonic = +$('#drillTonic').value;
+  const beat = 60 / +$('#drillBpm').value;
+  const nd = beat * (p.beats || 1);
+  let t = ctx.currentTime + 0.25;
+  const nodes = [], listen = [], sing = [];
+  for (const d of p.deg) { listen.push({ m: tonic + d, s: t, e: t + nd }); nodes.push(playTone(tonic + d, t, nd * 0.9)); t += nd; }
+  t += beat;
+  const countIn = t;
+  nodes.push(click(t, true), click(t + beat, false));
+  t += beat * 2;
+  const singStart = t;
+  const guide = $('#drillGuide').checked;
+  for (const d of p.deg) {
+    sing.push({ m: tonic + d, s: t, e: t + nd });
+    if (guide) nodes.push(playTone(tonic + d, t, nd * 0.9, 0.25));
+    t += nd;
+  }
+  drill = { listen, sing, all: listen.concat(sing), nodes, countIn, singStart, end: t, beat, msg: 'Listen…' };
+  // Our own tones would read as singing during the listen part.
+  quietUntil = countIn;
+  $('#drillGo').textContent = 'Stop drill';
+  $('#rec').disabled = true;
+}
+function stepDrill(t) {
+  const d = drill;
+  if (t < d.countIn) d.msg = 'Listen…';
+  else if (t < d.singStart) d.msg = 'Ready… ' + (t < d.countIn + d.beat ? '2' : '1');
+  else if (t < d.end) { const n = d.sing.find(n => t >= n.s && t < n.e); d.msg = 'Sing ' + (n ? label(n.m) : ''); }
+  else d.msg = 'Done';
+  if (!rec && !d.recording && t >= d.singStart - 0.4) { d.recording = true; startRec(d.sing); }
+  if (t > d.end + 0.5) endDrill();
+}
+function endDrill() {
+  if (!drill) return;
+  drill.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+  quietUntil = 0;
+  drill = null;
+  if (rec) stopRec();
+  $('#drillGo').textContent = 'Start drill';
+  $('#rec').disabled = false;
+}
+
+// ---------- wiring ----------
+function setMode(m) {
+  if (drill) endDrill();
+  if (rec) stopRec();
+  mode = m; freeTarget = null;
+  $$('.modes button').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === m));
+  $$('.controls').forEach(c => { c.hidden = c.dataset.for !== m; });
+  $('#note').textContent = '–';
+}
+$$('.modes button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#start').addEventListener('click', startMic);
+$('#rec').addEventListener('click', () => rec ? stopRec() : startRec());
+$('#playMatch').addEventListener('click', () => hear(+$('#matchNote').value, 1.4));
+$('#matchNote').addEventListener('change', () => hear(+$('#matchNote').value, 1.4));
+$('#drillGo').addEventListener('click', () => drill ? endDrill() : startDrill());
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || !ctx || /INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName) || drill) return;
+  e.preventDefault();
+  rec ? stopRec() : startRec();
+});
+
+function updateZone() {
+  $('#zone').style.width = (settings.tol / 50 * 50) + '%';
+  $$('#tolSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.tol === settings.tol));
+}
+$$('#tolSeg button').forEach(b => b.addEventListener('click', () => {
+  settings.tol = +b.dataset.tol; saveSettings(); updateZone();
+  if (shown) { shown.tol = settings.tol; shown.a = analyze(shown); showTake(shown, false); }
+}));
+$('#a4').value = settings.a4;
+$('#a4').addEventListener('change', e => { const v = clamp(+e.target.value || 440, 400, 480); settings.a4 = v; e.target.value = v; saveSettings(); });
+$('#gate').value = settings.sens;
+$('#gate').addEventListener('input', e => { settings.sens = +e.target.value; saveSettings(); });
+window.addEventListener('resize', drawTake);
+
+fillSelects();
+updateZone();
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  $('#start').disabled = true;
+  $('#micError').textContent = 'This browser can\'t use the microphone here. Open the page over https in a current Chrome, Safari, Firefox or Edge.';
+  $('#micError').hidden = false;
+}
+})();
+</script>
+</body>
+</html>
