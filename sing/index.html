@@ -589,9 +589,10 @@
       <p class="fine" id="tWordsMsg" style="margin:8px 0 0" hidden></p>
       <p class="fine" id="tAlongMsg" style="margin:4px 0 0"></p>
       <div id="tWords" hidden style="margin-top:10px">
-        <p class="fine" style="margin:0 0 6px">Pip finds the words by itself when it can. To use your own, paste them here, one line per line.</p>
+        <div class="row" style="margin:0 0 10px"><button class="btn small primary" id="tWordsHear">👂 Let Pip hear the words</button><button class="btn small" id="tWordsFind">Look the words up again</button></div>
+        <p class="fine" style="margin:0 0 6px">Or paste your own, one line per line.</p>
         <textarea id="tWordsText" rows="6" placeholder="Paste the lyrics here, one line per line"></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn small primary" id="tWordsUse">Use these words</button><button class="btn small" id="tWordsFind">Look the words up again</button><button class="btn small" id="tClear">Clear the tune and words</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear the tune and words</button></div>
       </div>
     </div>
     </div>
@@ -1179,6 +1180,7 @@ function vtSync(t, k) {
 }
 function vtWordsMsg() {
   if (vt.look === 'busy') return 'Looking up the words…';
+  if (vt.auto) return asr ? 'Pip writes down the words it hears. With a full band it can mishear some.' : 'Press “Match the singer” and Pip writes down the words it hears.';
   if (!vt.lines.length) return refAn && asrOK() ? 'No lyrics found for this video: Pip shows the words it hears as they\'re sung.' : vt.look === 'none' ? 'No lyrics found: “Match the singer” shows the words as they\'re sung.' : '';
   const from = vt.src ? 'Words: ' + vt.src + '. ' : '';
   if (vt.timed) return from + 'They follow the video.';
@@ -1196,7 +1198,7 @@ function cleanTitle(t) {
 }
 const simW = (a, b) => { const A = new Set(normW(a)), B = normW(b); if (!A.size || !B.length) return 0; return B.filter(w => A.has(w)).length / Math.max(A.size, B.length); };
 async function vtFindWords(pl, hint, again) {
-  if (!vt || (!again && (vt.lines.length || vt.look))) return;
+  if (!vt || (!again && (vt.lines.length || vt.look || vt.auto))) return;
   if (again) { vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = false; vt.src = ''; vt.look = null; vtCalc(); vt.lyKey = null; }
   let d = {}; try { d = pl.getVideoData ? pl.getVideoData() || {} : {}; } catch (e) {}
   const title = cleanTitle(d.title || hint || ''), author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, ''));
@@ -3578,6 +3580,15 @@ $('#tShift').addEventListener('change', () => {
 $('#tTune').addEventListener('change', () => { if (!vt) return; vtStopTune(); if ($('#tTune').checked && !vt.notes.length) toast('Pip needs to learn the tune first: turn on Match the singer and play the video.'); });
 $('#tVol').addEventListener('input', () => { if (tabPlay) { applyShift(); return; } const pl = $('#tVideo')._pl; try { pl.setVolume(+$('#tVol').value); if (+$('#tVol').value > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} });
 $('#tWordsBtn').addEventListener('click', () => { $('#tWords').hidden = !$('#tWords').hidden; if (!$('#tWords').hidden) $('#tWordsText').focus(); });
+$('#tWordsHear').addEventListener('click', async () => {
+  if (!vt) return;
+  vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = true; vt.src = ''; vt.look = 'none';
+  $('#tWordsText').value = ''; vt.dirty = true; vtCalc(); vt.lyKey = null; vtSave(); $('#tWords').hidden = true;
+  if (!asrOK()) { toast('Hearing the words needs Chrome or Edge 135 or newer on a computer.'); vtMsg(); return; }
+  if (!refAn) { toast('Share this tab\'s sound so Pip can hear the words.'); await hearTab(vt.shift !== 0); }
+  asrStart(); vtMsg();
+  if (refAn) toast('Play the video: the words appear as they\'re sung.');
+});
 $('#tWordsFind').addEventListener('click', () => {
   if (!vt) return;
   $('#tWords').hidden = true;
