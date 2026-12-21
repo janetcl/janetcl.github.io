@@ -1119,7 +1119,9 @@ function vtLyrics(v) {
   const has = (vt.lines.length && vt.segs.length) || live || heard;
   $('#lyrics').hidden = !has;
   if (!has) return;
-  let i = -1; vt.segs.forEach((sg, n) => { if (sg.t <= v + 0.25) i = n; });
+  // Show each line a moment before it's sung, so you can read what's coming.
+  const lead = vt.timed ? 0.4 : 1.0;
+  let i = -1; vt.segs.forEach((sg, n) => { if (sg.t <= v + lead) i = n; });
   let sg = vt.segs[i];
   // Lines placed by listening: once a line should be over, don't leave it up; show the next one coming.
   const over = sg && !vt.timed && !vt.auto && !vt.segs[i + 1] && v > sg.t + sg.words.length * 0.6 + 3;
@@ -1127,7 +1129,8 @@ function vtLyrics(v) {
   const ws = sg ? sg.words : [];
   let j = -1; ws.forEach((w, n) => { if (w.t <= v + 0.1) j = n; });
   // With no lyrics, show what Pip is hearing as it hears it.
-  if (live && (!vt.lines.length || vt.auto)) {
+  const covered = sg && v < sg.t + sg.words.length * 0.6 + 3;
+  if (live && (!vt.lines.length || (vt.auto && !covered))) {
     if (vt.lyKey === 'live:' + live) return;
     vt.lyKey = 'live:' + live; $('#lyCur').textContent = live; $('#lyNext').textContent = ''; return;
   }
@@ -1173,14 +1176,15 @@ function vtTap() {
   const k = vt.sync.length && vt.segs[i] ? Math.min(vt.lines.length - 1, vt.segs[i].k + 1) : Math.max(0, i + 1);
   vtSync(v, k);
 }
-function vtSync(t, k) {
-  vt.sync = vt.sync.filter(x => Math.abs(x.t - t) > 2.2);
+function vtSync(t, k, gap = 2.2) {
+  vt.sync = vt.sync.filter(x => Math.abs(x.t - t) > gap);
   vt.sync.push({ t, k }); vt.sync.sort((a, b) => a.t - b.t);
   vt.dirty = true; vtCalc(); vt.lyKey = null;
 }
 function vtWordsMsg() {
   if (vt.look === 'busy') return 'Looking up the words…';
-  if (vt.auto) return asr ? 'Pip writes down the words it hears. With a full band it can mishear some.' : 'Press “Match the singer” and Pip writes down the words it hears.';
+  if (vt.auto && vt.sync.length >= 3) return 'Pip has written down ' + vt.sync.length + ' lines. From the second play on, each line shows a second before it\'s sung, with the next one underneath. Scrub back to try.' + (asr ? ' New parts are written as they play.' : '');
+  if (vt.auto) return asr ? 'Pip writes down the words as they\'re sung. Words appear a moment late on this first play; play it again and they show ahead of time.' : 'Press “Match the singer” and Pip writes down the words it hears.';
   if (!vt.lines.length) return refAn && asrOK() ? 'No lyrics found for this video: Pip shows the words it hears as they\'re sung.' : vt.look === 'none' ? 'No lyrics found: “Match the singer” shows the words as they\'re sung.' : '';
   const from = vt.src ? 'Words: ' + vt.src + '. ' : '';
   if (vt.timed) return from + 'They follow the video.';
@@ -1276,7 +1280,8 @@ function asrHeard(a, e) {
     // No lyrics: the words Pip hears become the lyrics, line by line.
     a._caption = txt;
     if (fin) {
-      vt.auto = true; vt.lines.push({ text: txt }); vtSync(a._u, vt.lines.length - 1);
+      // Already written down on an earlier play: keep that line (it shows ahead of time now).
+      if (!vt.sync.some(x => Math.abs(x.t - a._u) < 1.2)) { vt.auto = true; vt.lines.push({ text: txt }); vtSync(a._u, vt.lines.length - 1, 1.2); }
       if (vt.lines.length > 400) vt.lines.splice(0, 100);
       a._caption = ''; a._u = null;
     }
