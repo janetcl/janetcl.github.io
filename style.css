@@ -524,3 +524,9 @@ body { transition: background-color 300ms ease-out, color 300ms ease-out; }
   .polaroid { max-width: 240px; min-width: 0; }
   .polaroid__note { font-size: 28px; }
 }
+
+/* Follow @cutlinehoops, under the Cutline feature */
+.feature:has(+ .feature__follow) { margin-bottom: 18px; }
+.feature__follow { --feature-w: min(1480px, calc(100vw - 2 * var(--gutter))); margin: 0 calc((100% - var(--feature-w)) / 2) clamp(56px, 7vw, 88px); padding: 0 clamp(24px, 3.5vw, 48px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; color: var(--ink-soft); }
+.feature__follow a { color: var(--pen); font-weight: 600; text-decoration: none; }
+.feature__follow a:hover { color: var(--pen-dark); text-decoration: underline; }
