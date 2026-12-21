@@ -381,7 +381,8 @@
           <label class="inline">First sung note at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label>
           <button class="btn small" id="eYtNow">Use the video's current time</button>
         </div>
-        <p class="fine" style="margin:10px 0 0">Pip can't read notes from a video. Play it out loud and choose Sing it, or tap the notes in below.</p>
+        <div class="row" style="margin-top:10px"><button class="btn primary small" id="eYtLearn">🎧 Learn the tune from the video</button>
+        <span class="fine">Chrome or Edge on a computer. Works best when the singer is clear: solo voice, light backing.</span></div>
       </div>
       <div class="panel" id="tabPanel" hidden>
         <textarea id="tabText" rows="9" placeholder="Paste guitar tab&#10;e|-----------------|&#10;B|--1-1-8-8-10-10-8|&#10;&#10;or a chord sheet (chords above the words)"></textarea>
@@ -481,6 +482,7 @@
       <button class="btn" id="tYtGo">Add video</button>
     </form>
     <div class="videobox" id="tVideo" hidden></div>
+    <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn" id="tHear">🎧 Match the singer</button><span class="fine" id="tHearHint"></span></div>
     <div class="card">
       <div class="row">
         <div class="seg" id="tMode">
@@ -734,6 +736,39 @@ async function ensureMic() {
   if (!looping) { looping = true; requestAnimationFrame(loop); }
   return true;
 }
+// Hearing the video: Chrome and Edge can share this tab's sound (including the
+// YouTube player) as a second input, analysed separately from the mic.
+let tabStream = null, refAn = null, refBuf = null, refMed = [], refMidi = null;
+async function hearTab() {
+  if (refAn) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { toast('This browser can\'t share tab audio. Use Chrome or Edge on a computer.'); return false; }
+  if (!(await ensureMic())) return false;
+  let st;
+  try {
+    st = await navigator.mediaDevices.getDisplayMedia({
+      video: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude',
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+    });
+  } catch (e) { toast('Sharing was cancelled.'); return false; }
+  st.getVideoTracks().forEach(t => t.stop());
+  if (!st.getAudioTracks().length) { toast('No sound was shared. Choose this tab and turn on “Share tab audio”.'); return false; }
+  tabStream = st;
+  const src = ctx.createMediaStreamSource(st);
+  refAn = ctx.createAnalyser(); refAn.fftSize = 2048; src.connect(refAn);
+  refBuf = new Float32Array(refAn.fftSize); refMed = []; refMidi = null;
+  st.getAudioTracks()[0].addEventListener('ended', unhearTab);
+  hearUI();
+  return true;
+}
+function unhearTab() {
+  if (tabStream) tabStream.getTracks().forEach(t => t.stop());
+  tabStream = null; refAn = null; refMidi = null; refMed = [];
+  hearUI();
+}
+function hearUI() {
+  const b = $('#tHear'); if (b) b.textContent = refAn ? 'Stop matching the singer' : '🎧 Match the singer';
+  const h = $('#tHearHint'); if (h) h.textContent = refAn ? 'Pip hears the video now: your note is checked against the singer\'s, in your own octave.' : 'Chrome or Edge on a computer: Pip listens to the video and checks you against the singer.';
+}
 function showError(msg) { const e = $('#micError'); e.textContent = msg; e.hidden = false; e.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -921,8 +956,16 @@ function loop() {
   const raw = (!ownTone && r.hz) ? toMidi(r.hz) : null;
   medBuf.push(raw); if (medBuf.length > 5) medBuf.shift();
   const vv = medBuf.filter(x => x != null);
-  const midi = (raw != null && vv.length >= 3) ? median(vv) : null;
+  let midi = (raw != null && vv.length >= 3) ? median(vv) : null;
 
+  if (refAn) {
+    refAn.getFloatTimeDomainData(refBuf);
+    const rr = detect(refBuf, ctx.sampleRate);
+    refMed.push(rr.hz ? toMidi(rr.hz) : null); if (refMed.length > 5) refMed.shift();
+    const rv = refMed.filter(x => x != null);
+    refMidi = (rr.hz && rv.length >= 3) ? median(rv) : null;
+  }
+  if (capFrames && capFrames.video) midi = refMidi;
   let target = null, idx = null, pos = null;
   if (act === 'song' && run) ({ target, idx, pos } = songFrame(t));
   else if (act === 'drill') target = drillTarget(t);
@@ -954,6 +997,12 @@ function nearestInKey(midi, k) {
   return best;
 }
 function freeOrMatch(midi, t) {
+  if (act === 'tuner' && tmode === 'free' && refAn) {
+    // Match the singer: their note, moved to the octave you're singing in.
+    if (midi == null || refMidi == null) return null;
+    const r = Math.round(refMidi);
+    return r + 12 * Math.round((midi - r) / 12);
+  }
   if (midi == null) return null;
   if (act === 'tuner' && tmode === 'match') {
     let tg = +$('#matchNote').value;
@@ -974,7 +1023,7 @@ function updateTuner(p, ownTone) {
     if (act === 'tuner' && tmode === 'match') shownTarget = +$('#matchNote').value;
     else if (act === 'song' && run) { const n = run.mode === 'wait' ? run.notes[run.k] : run.notes.find(n => n.m != null && n.b1 > (run.pos || 0)); if (n) shownTarget = n.m; }
   }
-  const prefix = run ? run.msg : drill ? drill.msg : '';
+  const prefix = run ? run.msg : drill ? drill.msg : (act === 'tuner' && refAn) ? (refMidi != null ? 'Singer on ' + label(Math.round(refMidi)) : 'Singer resting') : '';
   if (p.cents == null) {
     needle *= 0.85;
     $('#needle').style.background = COL.faint;
@@ -2525,9 +2574,16 @@ $('#capGo').addEventListener('click', async () => {
   $('#capStatus').textContent = 'Listening… slowly, one note at a time.';
 });
 function endCapture() { capFrames = null; act = null; $('#stageHome').appendChild($('#stage')); $('#capPanel').hidden = true; $('#capGo').disabled = false; }
-$('#capCancel').addEventListener('click', endCapture);
+$('#capCancel').addEventListener('click', () => { if (capFrames && capFrames.video) { try { capFrames.pl.pauseVideo(); } catch (e) {} unhearTab(); } endCapture(); });
 $('#capDone').addEventListener('click', () => {
-  const res = transcribe(capFrames || []);
+  const fr = capFrames || [];
+  if (fr.video) {
+    try { fr.pl.pauseVideo(); } catch (e) {}
+    const first = fr.find(f => f.midi != null);
+    if (first && parseT($('#eYtStart').value) === 0) { try { $('#eYtStart').value = fmtT(Math.max(0, fr.pl.getCurrentTime() - (ctx.currentTime - first.t))); } catch (e) {} }
+    unhearTab();
+  }
+  const res = transcribe(fr);
   endCapture();
   if (!res.notes.length) { $('#eMsg').textContent = 'Pip didn\'t catch any clear notes. Try again a little louder and slower, or tap them in.'; return; }
   pushUndo();
@@ -2678,11 +2734,12 @@ function applyImport(res, part) {
   const n = ed.song.notes.filter(x => x.m != null).length;
   emsg(n + ' notes' + (ed.song.notes.some(hasWord) ? ' and words' : '') + ' imported, in ' + keyName(key) + '. Tap any note to check it.');
 }
+$('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab()) toast('Play the video and sing along.'); });
 $('#tYtForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#tYt').value.trim(); if (!v) { unmountYT($('#tVideo')); return; }
   const id = ytId(v);
-  if (id) { mountYT($('#tVideo'), id, ytT(v) || 0); $('#tYt').value = ''; $('#tYt').placeholder = 'Paste another link to switch videos'; toast('Wear headphones so Pip hears only you.'); return; }
+  if (id) { mountYT($('#tVideo'), id, ytT(v) || 0); $('#tHearRow').hidden = false; hearUI(); $('#tYt').value = ''; $('#tYt').placeholder = 'Paste another link to switch videos'; toast('Wear headphones so Pip hears only you.'); return; }
   window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(v), '_blank', 'noopener');
   toast('Copy the video\'s link from YouTube and paste it here.');
 });
@@ -2693,6 +2750,16 @@ $('#eYt').addEventListener('change', () => {
   const t = ytT(u); if (t != null) $('#eYtStart').value = fmtT(t);
   mountYT($('#eVideo'), id, parseT($('#eYtStart').value));
   if (id) emsg('Video added. Scrub to where the singing starts and press “Use the video\'s current time”.');
+});
+$('#eYtLearn').addEventListener('click', async () => {
+  const pl = $('#eVideo')._pl;
+  if (!pl || !pl.playVideo) { emsg('Add a YouTube link first.'); return; }
+  if (!(await hearTab())) return;
+  capFrames = []; capFrames.video = true; capFrames.pl = pl; act = 'capture'; freeTarget = null; live.length = 0;
+  $('#capPanel').hidden = false; $('#capGo').disabled = true;
+  mountStage('capture');
+  $('#capStatus').textContent = 'Listening to the video… press Done at the end of the part you want.';
+  try { pl.seekTo(Math.max(0, parseT($('#eYtStart').value) - 0.5), true); pl.playVideo(); } catch (e) {}
 });
 $('#eYtNow').addEventListener('click', () => {
   const pl = $('#eVideo')._pl;
@@ -2744,7 +2811,8 @@ function go(v) {
   audio.pause();
   view = v;
   if (v !== 'practice') unmountYT($('#pVideo'));
-  if (v !== 'tuner') unmountYT($('#tVideo'));
+  if (v !== 'tuner') { unmountYT($('#tVideo')); $('#tHearRow').hidden = true; }
+  if (v !== 'tuner' && v !== 'edit' && refAn) unhearTab();
   if (v !== 'edit') unmountYT($('#eVideo'));
   $$('.view').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   $('#review').hidden = true;
