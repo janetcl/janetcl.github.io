@@ -136,6 +136,7 @@
   ul.notes li { color: var(--label-2); font-size: 16px; padding-left: 22px; position: relative; }
   ul.notes li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 6px; height: 6px;
                         border-radius: 50%; background: var(--label-3); }
+  .hostlink { color: var(--label-2); }
   footer { margin: clamp(48px, 6vw, 80px) 0 0; padding: 22px 0 calc(env(safe-area-inset-bottom) + 28px);
            border-top: 1px solid var(--line); color: var(--label-3); font-size: 14px; }
 
@@ -221,7 +222,7 @@
     <li data-t="k4"></li>
   </ul>
 
-  <footer data-t="foot"></footer>
+  <footer><span data-t="foot"></span> · <a class="hostlink" href="https://janetcl--passage-front.us-east.modal.run/host" data-t="hostLink"></a></footer>
 </div>
 
 <script>
@@ -254,6 +255,7 @@ const TEXT = {
     k3: "In the room, use headphones so the voice doesn't disturb the people around you. At home, speakers are fine.",
     k4: "No sign-up and no app. It runs in any up-to-date web browser.",
     foot: "Passage · live translation",
+    hostLink: "Running a service? Start it here",
     theme: "Switch between light and dark",
   },
   es: {
@@ -275,6 +277,7 @@ const TEXT = {
     k3: "Si estás en el lugar, usa audífonos para no molestar a quienes están a tu alrededor. En casa, los altavoces están bien.",
     k4: "No necesitas registrarte ni instalar nada. Funciona en cualquier navegador actualizado.",
     foot: "Passage · traducción en vivo",
+    hostLink: "¿Diriges un servicio? Inícialo aquí",
     theme: "Cambiar entre modo claro y oscuro",
   },
   zh: {
@@ -296,6 +299,7 @@ const TEXT = {
     k3: "在现场请使用耳机，以免打扰身边的人。在家可以直接用扬声器。",
     k4: "无需注册，也无需安装应用，用任何新版浏览器即可。",
     foot: "Passage · 实时翻译",
+    hostLink: "负责聚会？在这里开始",
     theme: "切换浅色或深色",
   },
 };
@@ -383,7 +387,16 @@ const show = (id) => {
   for (const s of ["checking", "live", "offline"]) document.getElementById(s).hidden = s !== id;
 };
 
+// The cloud server (Modal) is the usual home; its front door answers this
+// check cheaply without waking the GPU. The Mac, announced through
+// backend.json by scripts/go_live.sh, is the fallback.
+const CLOUD = "https://janetcl--passage-front.us-east.modal.run";
+
 async function backend() {
+  try {
+    const res = await fetch(CLOUD + "/status", { cache: "no-store" });
+    if ((await res.json()).live) return CLOUD;
+  } catch (e) {}
   try {
     const res = await fetch("backend.json?" + Date.now(), { cache: "no-store" });
     const info = await res.json();
