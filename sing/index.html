@@ -360,6 +360,7 @@
         <label class="inline">Key <select id="pKey"></select></label>
         <label class="inline"><input type="checkbox" id="pGuide"> <span id="pGuideLbl"></span></label>
         <label class="inline" id="pBackLbl"><input type="checkbox" id="pBack"> Backing chords</label>
+        <label class="inline" id="pMetroLbl"><input type="checkbox" class="metroBox"> Metronome</label>
         <label class="inline" id="pYtLbl" hidden><input type="checkbox" id="pYt" checked> Sing with the video</label>
       </div>
       </details>
@@ -483,6 +484,7 @@
           <select id="drillSyl"><option value="solfege">Do re mi</option><option value="num">Numbers (1 2 3)</option><option value="ah">“Ah”</option><option value="hum">Hum or lip trill</option></select>
         </label>
         <label class="inline"><input type="checkbox" id="drillGuide"> Play along <span class="fine">(headphones)</span></label>
+        <label class="inline"><input type="checkbox" class="metroBox"> Metronome</label>
       </div>
       <p class="fine" id="drillHint" style="margin:10px 0 0"></p>
       <div class="gorow"><button id="drillGo" class="btn primary big">Start</button></div>
@@ -611,7 +613,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({ tol: 20, a4: 440, sens: 60, nudge: 0, backing: true }, LS.get('onpitch', {}));
+const settings = Object.assign({ tol: 20, a4: 440, sens: 60, nudge: 0, backing: true, metro: false }, LS.get('onpitch', {}));
 const saveSettings = () => LS.set('onpitch', settings);
 const gate = () => 0.05 * Math.pow(0.002 / 0.05, settings.sens / 100);
 
@@ -841,10 +843,10 @@ function playTone(m, when, dur, vol = 0.45) {
   o.start(when); o.stop(when + dur + 0.02);
   return o;
 }
-function click(when, accent) {
+function click(when, accent, vol = 0.55) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = accent ? 1600 : 1150;
-  g.gain.setValueAtTime(0.55, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
+  g.gain.setValueAtTime(vol, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
   o.connect(g); g.connect(out); o.start(when); o.stop(when + 0.06);
   return o;
 }
@@ -1743,6 +1745,7 @@ async function startDrill() {
     if (guide) nodes.push(playTone(st.m, t, nd * 0.9, 0.25));
     t += nd;
   }
+  if (settings.metro) for (let i = 0, c = singStart; c < t - 0.01; i++, c += beat) nodes.push(click(c, i % 4 === 0, 0.3));
   drill = { listen, sing, all: listen.concat(sing), nodes, clicks, singStart, end: t, beat, msg: 'Listen…', lesson: L, ring: !!(p && p.ring) || !!(L && L.ring), rings: [] };
   quietUntil = clicks[0];
   $('#drillGo').textContent = 'Stop';
@@ -1835,6 +1838,7 @@ function syncPracticeControls() {
   $('#pBackLbl').hidden = pr.mode !== 'along'; $('#pBack').checked = settings.backing;
   const vid = pr.song && pr.song.yt && $('#pYt').checked && pr.mode === 'along';
   $('#pBackLbl').hidden = pr.mode !== 'along' || vid;
+  $('#pMetroLbl').hidden = pr.mode !== 'along' || vid;
   $('#pGuide').closest('label').hidden = vid;
   $('#pModeHint').textContent = vid ? 'Sing with the video. Wear headphones.'
     : pr.mode === 'along' ? 'Pip plays your first note and counts you in. Wear headphones.'
@@ -1987,6 +1991,10 @@ async function startRun() {
     R.startT = firstAt - notes[0].b0 * beatSec;
     if (settings.backing) nodes.push(...scheduleBacking(R, M, key));
     R.end = R.startT + notes[notes.length - 1].b1 * beatSec;
+    if (settings.metro) {
+      const pul = M.pulse * beatSec, n0 = R.clicks.length;
+      for (let i = n0, c = c0 + n0 * pul; c < R.end - 0.01; i++, c += pul) nodes.push(click(c, i % per === 0, 0.3));
+    }
     if (guide) notes.forEach(n => { if (n.m != null) nodes.push(playTone(n.m, R.startT + n.b0 * beatSec, n.d * beatSec * 0.92, 0.22)); });
   } else {
     R.k = notes.indexOf(first); R.startT = t + 1.7; R.arrived = t + 1.7; R.held = null; R.first = []; R.firstT = null;
@@ -2865,6 +2873,7 @@ function applyImport(res, part) {
 }
 $('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else if (await hearTab()) toast('Play the video and sing along.'); });
 $('#lsLeave').addEventListener('click', leaveLesson);
+$$('.metroBox').forEach(b => { b.checked = settings.metro; b.addEventListener('change', () => { settings.metro = b.checked; saveSettings(); $$('.metroBox').forEach(x => { x.checked = settings.metro; }); }); });
 $('#tYtForm').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#tYt').value.trim(); if (!v) { unmountYT($('#tVideo')); return; }
