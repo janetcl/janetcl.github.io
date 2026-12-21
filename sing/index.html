@@ -260,6 +260,9 @@
   .coach .tx b { display: block; font: 650 19px var(--round); margin: 4px 0 2px; }
   .coach .tx p { margin: 0; color: var(--ink-soft); }
   .coach .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .centhelp { margin-top: 8px; }
+  .centhelp summary { cursor: pointer; color: var(--ink-faint); font-size: 14.5px; width: max-content; }
+  .centhelp p { margin: 6px 0 0; font-size: 15.5px; color: var(--ink-soft); max-width: 720px; }
   /* wide screens: use the room */
   .egrid { display: block; }
   .pgrid { display: flex; flex-direction: column; }
@@ -573,6 +576,9 @@
     <span class="fine">mic <span class="level"><i id="level"></i></span></span>
     <div class="legend"><span><i style="background:var(--good)"></i>on pitch</span><span><i style="background:var(--flat)"></i>flat</span><span><i style="background:var(--sharp)"></i>sharp</span></div>
   </div>
+  <details class="centhelp"><summary>What's a ¢?</summary>
+    <p>A cent (¢) is a tiny step of pitch: 100¢ makes one half step, like C to C♯ on a piano. <b>−30¢</b> means you're 30¢ below the note (flat); <b>+30¢</b> means above it (sharp). Within ±20¢ sounds in tune to most ears; ±50¢ is halfway to the next note, and clearly off.</p>
+  </details>
 </div></div>
 
 <div class="toast" id="toast" hidden></div>
