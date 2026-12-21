@@ -28,56 +28,56 @@
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 940px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
   [hidden] { display: none !important; }
   h1, h2, h3, .round { font-family: var(--round); font-weight: 650; letter-spacing: -0.02em; }
   h1 { font-size: clamp(34px, 5.6vw, 50px); line-height: 1.04; letter-spacing: -0.035em; margin: 0 0 14px; font-weight: 650; }
-  h2 { font-size: 28px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.025em; }
-  h3 { font-size: 17px; margin: 24px 0 10px; }
+  h2 { font-size: 34px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.025em; }
+  h3 { font-size: 20px; margin: 24px 0 10px; }
   p { margin: 0 0 12px; }
   a { color: var(--brand); }
-  .fine { color: var(--ink-faint); font-size: 14px; }
+  .fine { color: var(--ink-faint); font-size: 15.5px; }
   .soft { color: var(--ink-soft); }
 
   /* header */
   header.top { display: flex; align-items: center; gap: 12px; padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 6px; flex-wrap: wrap; }
   .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; }
-  .logo .pip { width: 40px; height: 40px; }
-  .logo b { font-family: var(--round); font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
-  .by { color: var(--ink-faint); font-size: 14px; text-decoration: none; }
+  .logo .pip { width: 46px; height: 46px; }
+  .logo b { font-family: var(--round); font-size: 27px; font-weight: 700; letter-spacing: -0.03em; }
+  .by { color: var(--ink-faint); font-size: 15px; text-decoration: none; }
   .by:hover { color: var(--brand); }
   nav.tabs { margin-left: auto; display: flex; gap: 4px; background: var(--white); border-radius: 999px; padding: 4px; box-shadow: var(--lift); }
-  nav.tabs button { border: 0; background: none; border-radius: 999px; padding: 7px 15px; font: 600 14px var(--round); color: var(--ink-soft); cursor: pointer; }
+  nav.tabs button { border: 0; background: none; border-radius: 999px; padding: 9px 20px; font: 600 16px var(--round); color: var(--ink-soft); cursor: pointer; }
   nav.tabs button[aria-current="page"] { background: var(--brand); color: #fff; }
 
   /* controls */
   button, select, input, textarea { font: inherit; color: inherit; }
-  .btn { appearance: none; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 9px 18px; font: 600 14.5px var(--round); cursor: pointer; transition: transform .1s ease, background .15s ease, border-color .15s; white-space: nowrap; }
+  .btn { appearance: none; border: 1px solid var(--line); background: var(--white); border-radius: 999px; padding: 10px 20px; font: 600 16px var(--round); cursor: pointer; transition: transform .1s ease, background .15s ease, border-color .15s; white-space: nowrap; }
   .btn:hover { border-color: var(--brand); }
   .btn:active { transform: scale(.96); }
   .btn:disabled { opacity: .45; cursor: default; transform: none; border-color: var(--line); }
   .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
   .btn.primary:hover { background: var(--brand-dark); }
-  .btn.big { padding: 12px 24px; font-size: 16px; }
-  .btn.small { padding: 6px 13px; font-size: 14px; }
+  .btn.big { padding: 14px 28px; font-size: 18px; }
+  .btn.small { padding: 7px 15px; font-size: 15px; }
   .btn.ghost { border-color: transparent; background: transparent; color: var(--brand); }
   .btn.rec .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #E5484D; margin-right: 8px; }
   .btn.rec.on { background: #E5484D; color: #fff; border-color: #E5484D; }
   .btn.rec.on .dot { background: #fff; border-radius: 2px; }
-  select, input[type=text], input[type=number], textarea { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 8px 12px; }
+  select, input[type=text], input[type=number], textarea { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 9px 13px; }
   select { appearance: none; max-width: 100%; padding-right: 32px; background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%235E5468'/%3E%3C/svg%3E") no-repeat right 12px center; }
   textarea { width: 100%; resize: vertical; line-height: 1.5; }
   input[type=text] { width: 100%; }
-  label.inline { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 15px; }
+  label.inline { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: 16.5px; }
   label.inline { max-width: 100%; }
   label.inline select { min-width: 0; }
   .seg { display: inline-flex; background: var(--wash); border-radius: 999px; padding: 3px; gap: 2px; }
-  .seg button { border: 0; background: none; border-radius: 999px; padding: 7px 14px; font: 600 13.5px var(--round); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+  .seg button { border: 0; background: none; border-radius: 999px; padding: 8px 16px; font: 600 15.5px var(--round); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
   .seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
   input[type=range] { width: 180px; accent-color: var(--brand); }
   .row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
-  .card { background: var(--white); border-radius: 22px; box-shadow: var(--lift); padding: clamp(16px, 3vw, 26px); margin: 18px 0; }
+  .card { background: var(--white); border-radius: 22px; box-shadow: var(--lift); padding: clamp(18px, 2.6vw, 32px); margin: 18px 0; }
   .back { display: inline-block; margin: 18px 0 4px; color: var(--ink-soft); text-decoration: none; font-weight: 600; cursor: pointer; background: none; border: 0; padding: 0; }
   .back:hover { color: var(--brand); }
   .banner { background: #FFE8E6; color: #9B1C14; border-radius: 14px; padding: 12px 16px; margin-top: 16px; font-weight: 550; }
@@ -98,19 +98,19 @@
   @keyframes hop { 50% { transform: translateY(-8px); } }
   @keyframes notes { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }
   .pipsays { display: flex; align-items: center; gap: 14px; }
-  .bubble { background: var(--sun-soft); border-radius: 16px 16px 16px 4px; padding: 10px 16px; font: 550 16px var(--round); }
+  .bubble { background: var(--sun-soft); border-radius: 16px 16px 16px 4px; padding: 10px 16px; font: 550 18px var(--round); }
 
   /* library */
   .hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; margin: 26px 0 10px; }
   .hero .pip { width: clamp(120px, 20vw, 180px); height: auto; }
-  .lede { font-size: 18px; color: var(--ink-soft); max-width: 520px; letter-spacing: -0.005em; }
+  .lede { font-size: 21px; color: var(--ink-soft); max-width: 640px; letter-spacing: -0.005em; }
   ul.songs { list-style: none; padding: 0; margin: 0; }
-  ul.songs .sub { font: 600 12px var(--round); color: var(--ink-faint); margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
+  ul.songs .sub { font: 600 13.5px var(--round); color: var(--ink-faint); margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
   .song { display: flex; gap: 14px; align-items: center; background: var(--white); border-radius: 18px; padding: 16px 18px; margin-bottom: 10px; box-shadow: var(--lift); flex-wrap: wrap; }
   .song__main { flex: 1; min-width: 200px; }
-  .song__main b { display: block; font: 650 18px var(--round); letter-spacing: -0.015em; }
+  .song__main b { display: block; font: 650 21px var(--round); letter-spacing: -0.015em; }
   .song__acts { display: flex; gap: 8px; }
-  .badge { display: inline-block; margin-top: 4px; background: var(--wash); color: var(--brand-dark); border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 600; }
+  .badge { display: inline-block; margin-top: 4px; background: var(--wash); color: var(--brand-dark); border-radius: 999px; padding: 2px 11px; font-size: 14px; font-weight: 600; }
   .song.add { background: var(--sun-soft); box-shadow: none; }
 
   /* practice */
@@ -120,8 +120,8 @@
   ul.watch .ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; background: var(--wash); }
   ul.watch .ic.hist { background: #FFE6DA; }
   ul.watch .tx { flex: 1; min-width: 200px; }
-  ul.watch .tx b { display: block; font-weight: 650; }
-  ul.watch .tx span { color: var(--ink-soft); font-size: 14.5px; }
+  ul.watch .tx b { display: block; font-weight: 650; font-size: 18px; }
+  ul.watch .tx span { color: var(--ink-soft); font-size: 16px; }
   .gorow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 4px; }
 
   /* stage */
@@ -129,20 +129,20 @@
   .stage__top { display: grid; grid-template-columns: 74px 110px 1fr; gap: 6px 18px; align-items: center; }
   .stage__top .pip { width: 74px; height: 74px; }
   .readout { text-align: center; }
-  .note { font: 650 52px/1 var(--round); letter-spacing: -0.04em; }
-  .note sub { font-size: 24px; vertical-align: baseline; color: var(--ink-soft); margin-left: 1px; }
-  .hz { color: var(--ink-faint); font-size: 13px; font-variant-numeric: tabular-nums; min-height: 20px; }
+  .note { font: 650 64px/1 var(--round); letter-spacing: -0.04em; }
+  .note sub { font-size: 30px; vertical-align: baseline; color: var(--ink-soft); margin-left: 1px; }
+  .hz { color: var(--ink-faint); font-size: 14.5px; font-variant-numeric: tabular-nums; min-height: 20px; }
   .meter { position: relative; height: 54px; }
   .meter .track { position: absolute; left: 0; right: 0; top: 18px; height: 18px; border-radius: 9px; background: linear-gradient(90deg, rgba(47,123,240,.22), rgba(47,123,240,.04) 45%, rgba(240,117,42,.04) 55%, rgba(240,117,42,.22)); }
   .meter .zone { position: absolute; top: 18px; height: 18px; background: rgba(31,169,113,.30); border-radius: 5px; left: 50%; transform: translateX(-50%); }
   .meter .needle { position: absolute; top: 10px; width: 5px; height: 34px; margin-left: -2.5px; border-radius: 3px; background: var(--ink-faint); left: 50%; }
-  .meter .ticks { position: absolute; left: 0; right: 0; top: 38px; display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-  .meter .ends { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; font: 600 13px var(--round); }
+  .meter .ticks { position: absolute; left: 0; right: 0; top: 38px; display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .meter .ends { position: absolute; left: 0; right: 0; top: -2px; display: flex; justify-content: space-between; font: 600 14.5px var(--round); }
   .meter .ends span:first-child { color: var(--flat); } .meter .ends span:last-child { color: var(--sharp); }
-  .status { font: 600 19px var(--round); letter-spacing: -0.01em; min-height: 34px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
-  .streak { font-size: 15px; color: var(--good); }
+  .status { font: 600 23px var(--round); letter-spacing: -0.01em; min-height: 34px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
+  .streak { font-size: 17px; color: var(--good); }
   .lyrics { margin: 10px 0 4px; text-align: center; min-height: 64px; }
-  .lyrics .cur { font: 600 clamp(22px, 4vw, 30px)/1.3 var(--round); letter-spacing: -0.02em; }
+  .lyrics .cur { font: 600 clamp(24px, 3.4vw, 42px)/1.3 var(--round); letter-spacing: -0.02em; }
   .lyrics .cur span { color: var(--ink-faint); border-radius: 6px; transition: color .15s, background .15s; }
   .lyrics .cur span.now { color: var(--ink); background: var(--sun-soft); }
   .lyrics .cur span.good { color: var(--good); }
@@ -150,17 +150,17 @@
   .lyrics .cur span.sharp { color: var(--sharp); }
   .lyrics .cur span.miss { color: #C9C2CF; text-decoration: line-through; }
   .lyrics .cur span.slow { color: var(--sharp); }
-  .lyrics .next { color: var(--ink-faint); font-size: 16px; }
+  .lyrics .next { color: var(--ink-faint); font-size: clamp(17px, 1.8vw, 21px); }
   .lane { position: relative; margin-top: 10px; }
   canvas { display: block; width: 100%; border-radius: 16px; background: #FFFDF8; border: 1.5px solid var(--line); touch-action: manipulation; }
   #trace { height: 260px; }
-  .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 88px var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
+  .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(88px, 11vw, 136px) var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
   .count.pop { animation: pop .35s ease-out; }
   @keyframes pop { from { transform: scale(1.5); opacity: .3; } to { transform: scale(1); opacity: 1; } }
   .stagebar { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
   .level { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--wash); vertical-align: middle; overflow: hidden; }
   .level i { display: block; height: 100%; width: 0; background: var(--ink-faint); }
-  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--ink-soft); margin-left: auto; }
+  .legend { display: flex; gap: 14px; font-size: 14.5px; color: var(--ink-soft); margin-left: auto; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
   .waitbar { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
 
@@ -168,12 +168,12 @@
   #takeCanvas { height: 220px; cursor: pointer; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0 18px; }
   .stat { background: var(--paper); border-radius: 16px; padding: 14px 16px; }
-  .stat b { display: block; font: 650 26px/1.15 var(--round); letter-spacing: -0.03em; }
-  .stat span { font-size: 14px; color: var(--ink-soft); }
+  .stat b { display: block; font: 650 32px/1.15 var(--round); letter-spacing: -0.03em; }
+  .stat span { font-size: 15.5px; color: var(--ink-soft); }
   .sheet { display: flex; flex-wrap: wrap; gap: 6px 4px; margin-bottom: 16px; }
   .sheet .lb { flex-basis: 100%; height: 4px; }
-  .sheet button { border: 0; border-radius: 9px; padding: 4px 8px; font: 600 14.5px var(--round); cursor: pointer; background: var(--paper); color: var(--ink-faint); line-height: 1.2; text-align: center; }
-  .sheet button small { display: block; font: 500 11px var(--sans); opacity: .85; }
+  .sheet button { border: 0; border-radius: 9px; padding: 5px 9px; font: 600 16.5px var(--round); cursor: pointer; background: var(--paper); color: var(--ink-faint); line-height: 1.2; text-align: center; }
+  .sheet button small { display: block; font: 500 12.5px var(--sans); opacity: .85; }
   .sheet .good { background: #DDF5EA; color: #11774E; }
   .sheet .flat { background: #DFEBFF; color: #1F5BBD; }
   .sheet .sharp { background: #FFE7D7; color: #B4501A; }
@@ -181,17 +181,17 @@
   .sheet .miss { background: #EFEAF2; color: #9A90A3; text-decoration: line-through; }
   .player { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
   .player .time { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
-  .player a { font-size: 15px; margin-left: auto; }
+  .player a { font-size: 16px; margin-left: auto; }
   ol.pointers { list-style: none; padding: 0; margin: 0; }
   ol.pointers li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-  ol.pointers .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--sun); font: 700 13px var(--round); display: grid; place-items: center; }
-  ol.pointers .when { font-variant-numeric: tabular-nums; color: var(--ink-faint); font-size: 14px; min-width: 44px; }
+  ol.pointers .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--sun); font: 700 14px var(--round); display: grid; place-items: center; }
+  ol.pointers .when { font-variant-numeric: tabular-nums; color: var(--ink-faint); font-size: 15.5px; min-width: 48px; }
   ol.pointers .what { flex: 1; min-width: 180px; }
   ol.pointers .what b { margin-right: 6px; }
   ol.pointers .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .tip { background: var(--wash); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; }
-  .tip b { display: block; margin-bottom: 4px; font-weight: 650; font-size: 15.5px; }
-  .tip p { margin: 0; color: var(--ink-soft); font-size: 15px; }
+  .tip b { display: block; margin-bottom: 4px; font-weight: 650; font-size: 17px; }
+  .tip p { margin: 0; color: var(--ink-soft); font-size: 16px; }
   .takes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   .takes button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .good-note { color: var(--good); font-weight: 600; }
@@ -204,8 +204,8 @@
   .step h3 { margin: 0; }
   .nrow { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; background: var(--paper); border-radius: 16px; min-height: 72px; align-items: flex-start; }
   .nrow .lb { flex-basis: 100%; height: 0; }
-  .nchip { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 5px 6px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font: 600 15px var(--round); line-height: 1.15; }
-  .nchip small { font: 500 12px var(--sans); color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nchip { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 5px 6px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font: 600 17px var(--round); line-height: 1.15; }
+  .nchip small { font: 500 13.5px var(--sans); color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nchip.rest { color: var(--ink-faint); background: transparent; border-style: dashed; }
   .nchip[aria-selected="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(108,77,246,.22); }
   .nchip.br::after { content: '↵'; font-size: 11px; color: var(--ink-faint); }
@@ -213,16 +213,16 @@
   .etools .sep { width: 1px; height: 24px; background: var(--line); }
   .kbdwrap { display: flex; align-items: stretch; gap: 6px; margin-top: 10px; }
   .kbd { position: relative; flex: 1; height: 140px; display: flex; user-select: none; -webkit-user-select: none; }
-  .kbd .w { flex: 1; background: #fff; border: 1.5px solid #D9D3DF; border-radius: 0 0 10px 10px; margin-right: -1.5px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 11px; color: var(--ink-faint); cursor: pointer; }
+  .kbd .w { flex: 1; background: #fff; border: 1.5px solid #D9D3DF; border-radius: 0 0 10px 10px; margin-right: -1.5px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 12.5px; color: var(--ink-faint); cursor: pointer; }
   .kbd .b { position: absolute; top: 0; height: 60%; background: var(--ink); border-radius: 0 0 7px 7px; cursor: pointer; z-index: 1; }
   .kbd .w:active, .kbd .w.hit { background: var(--sun-soft); }
   .kbd .b:active, .kbd .b.hit { background: var(--brand); }
   .kbdwrap .oct { width: 40px; }
   .capture { background: var(--sun-soft); border-radius: 18px; padding: 16px; margin-top: 12px; }
   .panel { background: var(--paper); border-radius: 16px; padding: 14px; margin-top: 12px; }
-  #tabText { font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; width: 100%; }
+  #tabText { font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; width: 100%; }
   .sheetview { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
-  .sheetview .bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .sheetview .bar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 15.5px; }
   .sheetview img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; }
   .sheetview iframe { display: block; width: 100%; height: 75vh; border: 0; }
   .links { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 2px 0 0; }
@@ -231,14 +231,45 @@
   .msg { margin-top: 10px; font-weight: 550; color: var(--brand-dark); min-height: 1.5em; }
 
   /* settings & about */
-  details.settings summary { cursor: pointer; font: 600 16px var(--round); }
+  details.settings summary { cursor: pointer; font: 600 18px var(--round); }
   details.settings .row { margin-top: 14px; }
   details.settings .row > span:first-child { min-width: 150px; color: var(--ink-soft); }
   .tolseg button { padding: 7px 12px; }
-  .about { color: var(--ink-soft); font-size: 15px; margin: 30px 0 56px; }
+  .about { color: var(--ink-soft); font-size: 16.5px; margin: 30px 0 56px; }
   .about h3 { color: var(--ink); }
   .about ul { padding-left: 20px; margin: 0 0 12px; }
 
+  .videobox { border-radius: 16px; overflow: hidden; background: #000; margin-top: 18px; box-shadow: var(--lift); }
+  .videobox .yt { position: relative; aspect-ratio: 16 / 9; }
+  .videobox .yt > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .pside .videobox { margin-top: 0; margin-bottom: 18px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 16px; padding: 14px 16px; cursor: pointer; transition: border-color .15s, transform .1s; }
+  .tile:hover { border-color: var(--brand); }
+  .tile:active { transform: scale(.98); }
+  .tile b { display: block; font: 650 17px var(--round); }
+  .tile span { display: block; color: var(--ink-faint); font-size: 14.5px; margin-top: 2px; }
+  details.opts { margin-top: 14px; }
+  details.opts summary { cursor: pointer; font: 600 16px var(--round); color: var(--ink-soft); }
+  #v-practice .gorow { display: none; }
+  /* wide screens: use the room */
+  .egrid { display: block; }
+  .pgrid { display: flex; flex-direction: column; }
+  .pgrid #practiceCard { order: -1; }
+  @media (min-width: 1080px) {
+    ul.songs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    ul.songs > :not(.song), ul.songs > .song.add { grid-column: 1 / -1; }
+    .pgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 22px; align-items: start; }
+    .pgrid #practiceCard { grid-column: 1; grid-row: 1; order: 0; }
+    .pgrid .pside { grid-column: 2; grid-row: 1; position: sticky; top: 16px; }
+    .pside .card { margin-top: 0; }
+    .easide .videobox { position: sticky; top: 16px; }
+    .pwatch ul.watch li { flex-wrap: wrap; }
+    .egrid:has(#eSheet:not([hidden]), #eVideo:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 22px; align-items: start; }
+    .easide .sheetview { position: sticky; top: 16px; margin-top: 18px; }
+    .easide .sheetview iframe { height: calc(100vh - 90px); }
+    .easide .sheetview img { max-height: calc(100vh - 90px); }
+  }
   @media (max-width: 640px) {
     nav.tabs { margin-left: 0; width: 100%; justify-content: space-between; }
     nav.tabs button { flex: 1; padding: 8px 6px; }
@@ -273,8 +304,7 @@
     <div class="hero">
       <div>
         <h1>Learn your song,<br>note by note.</h1>
-        <p class="lede">See the tricky notes before you sing, then find out exactly which words were flat or sharp.</p>
-        <p class="fine">Runs in your browser. Nothing is uploaded.</p>
+        <p class="lede">Pick a song and sing. Pip shows you which words were flat or sharp.</p>
       </div>
       <span data-pip="sing"></span>
     </div>
@@ -289,9 +319,13 @@
     <div class="links" id="pLinks"></div>
     <div class="sheetview" id="pSheet" hidden></div>
 
-    <div class="card">
+    <div class="pgrid">
+    <div class="pside">
+    <div class="videobox" id="pVideo" hidden></div>
+    <div class="card pwatch">
       <h3 style="margin-top:0">Watch for</h3>
       <ul class="watch" id="watchList"></ul>
+    </div>
     </div>
 
     <div class="card" id="practiceCard">
@@ -300,22 +334,26 @@
           <button data-mode="along" aria-pressed="true">Sing along</button>
           <button data-mode="wait" aria-pressed="false">Note by note</button>
         </div>
-        <label class="inline">Part <select id="pPart"></select></label>
+        <span style="flex:1"></span>
+        <button id="pHear" class="btn">▶ Listen</button>
+        <button id="pGo" class="btn primary big">Start</button>
       </div>
+      <p class="fine" id="pModeHint" style="margin:12px 0 0"></p>
+      <details class="opts">
+        <summary>Options <span class="fine" id="pOptSum"></span></summary>
       <div class="row" style="margin-top:12px">
+        <label class="inline">Part <select id="pPart"></select></label>
         <label class="inline">Speed
           <select id="pSpeed"><option value="0.6">Slow (60%)</option><option value="0.8">Steady (80%)</option><option value="1" selected>Full speed</option></select>
         </label>
         <label class="inline">Key <select id="pKey"></select></label>
         <label class="inline"><input type="checkbox" id="pGuide"> <span id="pGuideLbl"></span></label>
         <label class="inline" id="pBackLbl"><input type="checkbox" id="pBack"> Backing chords</label>
+        <label class="inline" id="pYtLbl" hidden><input type="checkbox" id="pYt" checked> Sing with the video</label>
       </div>
-      <p class="fine" id="pModeHint" style="margin:10px 0 0"></p>
-      <div class="gorow">
-        <button id="pGo" class="btn primary big">Start</button>
-        <button id="pHear" class="btn">▶ Listen</button>
-      </div>
+      </details>
       <div class="host" data-stage="song"></div>
+    </div>
     </div>
   </section>
 
@@ -323,31 +361,32 @@
   <section id="v-edit" class="view" hidden>
     <button class="back" data-go="library">← All songs</button>
     <h2 id="eHead">Add your song</h2>
-    <p class="fine">Saved in this browser only.</p>
 
-    <div class="card">
+    <div class="egrid">
+    <div class="card ecard">
       <label class="field"><span>Song name</span><input type="text" id="eTitle" placeholder="e.g. My solo for Sunday" maxlength="80"></label>
-      <div class="row field">
-        <label class="inline">Key <select id="eKey"></select></label>
-        <button class="btn small ghost" id="eDetect">Detect</button>
-        <label class="inline" style="flex:1;min-width:240px">Link <input type="text" id="eLink" placeholder="Tab or sheet music page (optional)"></label>
-      </div>
 
-      <div class="step"><i>1</i><h3>Put in the tune</h3></div>
-      <p class="soft">Upload a score, paste a tab, or sing it to Pip. Or tap the notes in below.</p>
-      <div class="row">
-        <button class="btn primary" id="eUpload">⬆ Upload sheet music</button>
-        <input type="file" id="eFile" accept=".musicxml,.xml,.mxl,.mid,.midi,.kar,.pdf,image/*" hidden>
-        <button class="btn" id="tabGo">Paste a tab or chords</button>
-        <button id="capGo" class="btn">● Let Pip listen</button>
+      <div class="step"><i>1</i><h3>Where's the tune from?</h3></div>
+      <div class="tiles">
+        <button class="tile" id="eUpload"><b>Sheet music</b><span>MusicXML, MIDI, PDF or photo</span></button>
+        <button class="tile" id="tabGo"><b>Tab or chords</b><span>Paste the text</span></button>
+        <button class="tile" id="ytGo"><b>YouTube</b><span>Sing along with a video</span></button>
+        <button class="tile" id="capGo"><b>Sing it</b><span>Pip writes it down</span></button>
       </div>
-      <p class="fine" style="margin-top:8px">MusicXML or MIDI: Pip reads the notes, words and key. PDF or photo: kept here to read from while you tap the notes in.</p>
+      <input type="file" id="eFile" accept=".musicxml,.xml,.mxl,.mid,.midi,.kar,.pdf,image/*" hidden>
       <div class="panel row" id="partPick" hidden><span>Which part is the melody?</span><select id="partSel"></select><button class="btn primary small" id="partUse">Use this part</button></div>
+      <div class="panel" id="ytPanel" hidden>
+        <label class="field"><span>YouTube link</span><input type="text" id="eYt" placeholder="youtube.com/watch?v=… (the song, or a karaoke version)"></label>
+        <div class="row" style="margin-top:10px">
+          <label class="inline">First sung note at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label>
+          <button class="btn small" id="eYtNow">Use the video's current time</button>
+        </div>
+        <p class="fine" style="margin:10px 0 0">Pip can't read notes from a video. Play it out loud and choose Sing it, or tap the notes in below.</p>
+      </div>
       <div class="panel" id="tabPanel" hidden>
         <textarea id="tabText" rows="9" placeholder="Paste guitar tab&#10;e|-----------------|&#10;B|--1-1-8-8-10-10-8|&#10;&#10;or a chord sheet (chords above the words)"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn primary small" id="tabUse">Import</button><button class="btn small" id="tabCancel">Cancel</button></div>
       </div>
-      <div class="sheetview" id="eSheet" hidden></div>
       <div class="capture" id="capPanel" hidden>
         <div class="row"><b class="round" id="capStatus">Listening…</b><span style="flex:1"></span><button id="capDone" class="btn primary small">Done</button><button id="capCancel" class="btn small">Cancel</button></div>
         <div class="host" data-stage="capture"></div>
@@ -355,7 +394,7 @@
       <div class="msg" id="eMsg"></div>
 
       <div class="nrow" id="eNotes"></div>
-      <div class="etools">
+      <div class="etools" id="eTools">
         <button class="btn small" id="eUp" title="Raise the selected note">↑ Higher</button>
         <button class="btn small" id="eDown" title="Lower the selected note">↓ Lower</button>
         <span class="sep"></span>
@@ -376,19 +415,29 @@
         <button class="btn small oct" id="kHi" title="Higher octave">›</button>
       </div>
 
-      <div class="step"><i>2</i><h3>Add the words <span class="fine">optional</span></h3></div>
+      <div class="step"><i>2</i><h3>Words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
-      <p class="fine">Hyphens split syllables. One line per phrase. Use _ to hold a word over a note.</p>
+      <p class="fine">Split syllables with hyphens: A-ma-zing.</p>
       <button class="btn" id="eFit">Fit words to the notes</button>
 
-      <div class="step"><i>3</i><h3>How fast</h3></div>
+      <div class="step"><i>3</i><h3>Tempo</h3></div>
       <div class="row">
         <label class="inline"><input type="number" id="eBpm" min="30" max="240" step="1" style="width:90px"> beats per minute</label>
-        <label class="inline">Time <select id="eTime"></select></label>
-        <label class="inline">First note on beat <select id="ePick"></select></label>
+        
         <button class="btn small" id="eTap">Tap the beat</button>
         <button class="btn small ghost" id="ePlayAll">▶ Play</button>
       </div>
+
+      <details class="opts" style="margin-top:20px">
+        <summary>More details</summary>
+        <div class="row" style="margin-top:12px">
+          <label class="inline">Key <select id="eKey"></select></label>
+          <button class="btn small ghost" id="eDetect">Detect</button>
+          <label class="inline">Time <select id="eTime"></select></label>
+        <label class="inline">First note on beat <select id="ePick"></select></label>
+        </div>
+        <label class="inline" style="margin-top:12px;width:100%">Link <input type="text" id="eLink" placeholder="Tab or sheet music page"></label>
+      </details>
 
       <div class="gorow" style="margin-top:26px">
         <button class="btn primary big" id="eSave">Save</button>
@@ -397,12 +446,14 @@
         <button class="btn ghost" id="eDelete" style="color:#C4352D">Delete song</button>
       </div>
     </div>
+    <aside class="easide"><div class="videobox" id="eVideo" hidden></div><div class="sheetview" id="eSheet" hidden></div></aside>
+    </div>
   </section>
 
   <!-- ===== Warm-ups ===== -->
   <section id="v-warmup" class="view" hidden>
     <h2 style="margin-top:22px">Warm-ups</h2>
-    <p class="soft">Listen, count in, sing.</p>
+    <p class="soft">Pip plays it, counts you in, then you sing it back.</p>
     <div class="card">
       <div class="row">
         <label class="inline">Exercise <select id="drillPattern"></select></label>
@@ -424,7 +475,12 @@
   <!-- ===== Tuner ===== -->
   <section id="v-tuner" class="view" hidden>
     <h2 style="margin-top:22px">Tuner</h2>
-    <p class="soft">Sing anything. Record a take for pointers.</p>
+    <p class="soft">Sing anything, on its own or with a YouTube video. Record a take for pointers.</p>
+    <form class="row" id="tYtForm" style="margin-bottom:4px">
+      <input type="text" id="tYt" placeholder="Paste a YouTube link, or type a song to search" style="flex:1;min-width:240px">
+      <button class="btn" id="tYtGo">Add video</button>
+    </form>
+    <div class="videobox" id="tVideo" hidden></div>
     <div class="card">
       <div class="row">
         <div class="seg" id="tMode">
@@ -477,12 +533,7 @@
   </details>
 
   <section class="about">
-    <h3>For good readings</h3>
-    <ul>
-      <li>Quiet room, one voice, an arm's length from the mic.</li>
-      <li>Headphones whenever Pip plays along.</li>
-      <li>Hold your vowels. 100¢ (cents) is a semitone; ±20¢ sounds in tune to most ears.</li>
-    </ul>
+    <p>Best results: headphones, a quiet room, and your device at arm's length. Your songs and recordings stay in this browser.</p>
   </section>
 </main>
 
@@ -992,7 +1043,7 @@ function fit(cv) {
 }
 const FONT = () => getComputedStyle(document.body).fontFamily;
 function drawLanes(g, W, H, lo, hi, yOf) {
-  g.font = '11px ' + FONT(); g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.font = '13px ' + FONT(); g.textBaseline = 'middle'; g.textAlign = 'left';
   for (let m = Math.floor(lo); m <= Math.ceil(hi); m++) {
     const y = yOf(m);
     if ([1, 3, 6, 8, 10].includes(pcOf(m))) {
@@ -1014,7 +1065,7 @@ function drawBar(g, x0, x1, m, yOf, tol, opt = {}) {
   g.strokeStyle = opt.stroke || 'rgba(31,169,113,.65)'; g.lineWidth = opt.now ? 2.5 : 1.5;
   g.beginPath(); g.moveTo(x0 + 2, y); g.lineTo(x1 - 2, y); g.stroke();
   if (opt.text) {
-    g.font = (opt.now ? '600 13px ' : '12px ') + FONT(); g.textBaseline = 'top'; g.textAlign = 'left';
+    g.font = (opt.now ? '600 15px ' : '13.5px ') + FONT(); g.textBaseline = 'top'; g.textAlign = 'left';
     g.fillStyle = opt.now ? COL.ink : '#6E6478';
     g.fillText(opt.text, x0 + 2, y + half + 3);
   }
@@ -1437,7 +1488,7 @@ function drawTake() {
   const bars = t.bars || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
   for (const b of bars) drawBar(g, xOf(b.s), xOf(b.e), b.m, yOf, t.tol);
   drawLine(g, t.points, p => xOf(p.t), yOf, 0.12, t.tol);
-  g.font = '600 11px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '600 13px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const n of t.a.notes) {
     if (!n.num) continue;
     const x = Math.max(44, xOf(n.t0)), y = Math.max(10, yOf(n.target + 0.5) - 12);
@@ -1502,7 +1553,7 @@ const SYL_HINT = {
 const sylOf = (d, mode) => mode === 'solfege' ? SOLF[d] : mode === 'num' ? NUMS[d] : mode === 'ah' ? 'ah' : 'mm';
 function drillHint() {
   const mode = $('#drillSyl').value, p = PATTERNS[$('#drillPattern').value];
-  $('#drillHint').textContent = SYL_HINT[mode] + ' This run: ' + p.deg.map(d => sylOf(d, mode)).join(' ') + '. Low voices start around C3, high voices around C4.';
+  $('#drillHint').textContent = 'You\'ll sing: ' + p.deg.map(d => sylOf(d, mode)).join(' ') + (mode === 'hum' ? ' (hum or lip trill)' : '');
 }
 async function startDrill() {
   if (!(await ensureMic())) return;
@@ -1583,6 +1634,8 @@ function openPractice(id) {
   fillKeySelect(s);
   renderSheet('#pSheet', null);
   const link = safeLink(s.link);
+  $('#pYtLbl').hidden = !s.yt; $('#pYt').checked = true;
+  if (s.yt) mountYT($('#pVideo'), s.yt, s.ytStart || 0); else unmountYT($('#pVideo'));
   $('#pLinks').innerHTML = (link ? '<a class="btn small" href="' + esc(link) + '" target="_blank" rel="noopener">Open tab ↗</a>' : '') + (s.sheet ? '<button class="btn small" id="pSheetBtn">Show sheet music</button>' : '');
   if (s.sheet) $('#pSheetBtn').addEventListener('click', async e => {
     const box = $('#pSheet');
@@ -1602,9 +1655,17 @@ function syncPracticeControls() {
   $('#pGuide').checked = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
   $('#pGuideLbl').textContent = pr.mode === 'along' ? 'Play the melody' : 'Play each note first';
   $('#pBackLbl').hidden = pr.mode !== 'along'; $('#pBack').checked = settings.backing;
-  $('#pModeHint').textContent = pr.mode === 'along'
-    ? 'You\'ll hear the key, your first note, then a count-in. Sing each word as it reaches the line. Headphones keep the backing out of the mic.'
+  const vid = pr.song && pr.song.yt && $('#pYt').checked && pr.mode === 'along';
+  $('#pBackLbl').hidden = pr.mode !== 'along' || vid;
+  $('#pGuide').closest('label').hidden = vid;
+  $('#pModeHint').textContent = vid ? 'Sing with the video. Wear headphones.'
+    : pr.mode === 'along' ? 'Pip plays your first note and counts you in. Wear headphones.'
     : 'Pip waits on each note until you hold it in tune.';
+  const sum = [];
+  if (pr.part !== 'all') sum.push('Line ' + (+pr.part + 1));
+  if (pr.mode === 'along' && pr.speed !== 1) sum.push(Math.round(pr.speed * 100) + '%');
+  if (pr.tr) sum.push((pr.tr > 0 ? '+' : '−') + Math.abs(pr.tr));
+  $('#pOptSum').textContent = sum.length ? '· ' + sum.join(' · ') : '';
   $('#pPart').value = pr.part;
   $('#pSpeed').value = String(pr.speed);
   $('#pSpeed').disabled = pr.mode === 'wait';
@@ -1638,7 +1699,7 @@ function renderWatch() {
     if (Math.abs(d) >= 5 && !seen.has(key)) { seen.add(key); jumps.push({ a, b, d, times: sung.filter((x, q) => q > 0 && sung[q - 1].m === a.m && x.m === b.m).length }); }
   }
   jumps.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 2).forEach(j => {
-    list.push({ ic: j.d > 0 ? '⤴' : '⤵', b: 'Leap ' + (j.d > 0 ? 'up' : 'down') + ' a ' + intervalName(j.d),
+    list.push({ ic: j.d > 0 ? '⤴' : '⤵', b: 'Leap ' + (j.d > 0 ? 'up' : 'down') + (/^[aeiou]/i.test(intervalName(j.d)) ? ' an ' : ' a ') + intervalName(j.d),
       sub: noteWord(notes, j.a.i, tr) + ' → ' + noteWord(notes, j.b.i, tr) + (j.times > 1 ? ' · ' + j.times + ' times' : ''),
       play: () => hearPair(j.a.m + tr, j.b.m + tr), line: lineIdx(j.b.i) });
   });
@@ -1725,7 +1786,20 @@ async function startRun() {
     partName: partRange()[2], cur: null, shownLine: -1,
     startBeat: pr.song.notes.slice(0, notes[0].i).reduce((a, n) => a + n.d, 0),
   };
-  if (pr.mode === 'along') {
+  const pl = $('#pVideo')._pl;
+  if (pr.mode === 'along' && s.yt && $('#pYt').checked && pl && pl.seekTo) {
+    // Video mode: the video sets the clock, so no clicks or backing. Pip follows video time.
+    const rates = (pl.getAvailablePlaybackRates && pl.getAvailablePlaybackRates()) || [1];
+    const rate = rates.reduce((a, r) => Math.abs(r - pr.speed) < Math.abs(a - pr.speed) ? r : a, 1);
+    R.beatSec = 60 / (s.bpm * rate); R.rate = rate; R.yt = pl; R.ytStart = s.ytStart || 0;
+    const per = Math.max(1, Math.round(M.bar / M.pulse)), bars = per < 3 ? 2 : 1;
+    R.countN = bars * per + Math.floor(barPos(R.startBeat, M) / M.pulse + 1e-6); R.per = per; R.pulse = M.pulse;
+    R.countLabels = Array.from({ length: R.countN }, (_, i) => i % per + 1);
+    const lead = Math.max(3, (R.countN * M.pulse) * R.beatSec + 1.5);
+    pl.setPlaybackRate(rate); pl.seekTo(Math.max(0, R.ytStart - lead * rate), true); pl.playVideo();
+    R.startT = t + 60; ytSync(R, t);
+    if (pr.tr) toast('The video stays in its original key.');
+  } else if (pr.mode === 'along') {
     // Count a full bar in the song's time (two if it's only 2 clicks long), then the beats up to the first note.
     const per = Math.max(1, Math.round(M.bar / M.pulse)), bars = per < 3 ? 2 : 1;
     const c0 = t + 2.0, firstAt = c0 + (bars * M.bar + barPos(R.startBeat, M)) * beatSec;
@@ -1744,8 +1818,22 @@ async function startRun() {
   $('#waitbar').hidden = pr.mode !== 'wait';
   renderLyrics(R);
 }
+// Keep the run's clock on the video's: works through pauses, seeks and buffering.
+function ytSync(R, t) {
+  let st = -1; try { st = R.yt.getPlayerState(); } catch (e) { return; }
+  if (st === 1 || st === 2 || st === 3) {
+    const vt = R.yt.getCurrentTime();
+    R.startT = t - lag() - (vt - R.ytStart) / R.rate - R.notes[0].b0 * 0;
+  }
+  const firstAt = R.startT + R.notes[0].b0 * R.beatSec;
+  R.clicks = R.countLabels.map((_, i) => firstAt - (R.countN - i) * R.pulse * R.beatSec);
+  R.end = R.startT + R.notes[R.notes.length - 1].b1 * R.beatSec;
+  if (st === 0 && R.started) endRun();
+  if (st === 1) R.started = true;
+}
 function songFrame(t) {
   const R = run;
+  if (R.yt) ytSync(R, t);
   let pos, k = null;
   if (R.mode === 'along') {
     pos = (t - lag() - R.startT) / R.beatSec;
@@ -1808,6 +1896,7 @@ function advance(skipped) {
 }
 function endRun() {
   if (!run) return;
+  if (run.yt) { try { run.yt.pauseVideo(); } catch (e) {} }
   run.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
   quietUntil = 0; lastRun = run; run = null;
   setCount(0, null, null);
@@ -1860,7 +1949,7 @@ function renderLibrary() {
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
   $('#songList').innerHTML =
-    '<li class="song add"><div class="song__main"><b>Learning a song?</b><span class="soft">Upload sheet music or a tab, sing it, or tap in the tune.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
+    '<li class="song add"><div class="song__main"><b>Add your own song</b><span class="soft">From sheet music, a tab, YouTube, or by singing it.</span></div><div class="song__acts"><button class="btn primary" data-add>＋ Add your song</button></div></li>' +
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
     '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
 }
@@ -2224,6 +2313,56 @@ function renderSheet(sel, rec, editable) {
 const safeLink = u => { u = (u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
 
 // ===================================================================
+// YouTube: the video plays the song; Pip follows its clock.
+// ===================================================================
+function ytId(u) {
+  u = (u || '').trim();
+  if (/^[\w-]{11}$/.test(u)) return u;
+  try {
+    const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u);
+    const h = x.hostname.replace(/^(www|m|music)\./, '');
+    if (h === 'youtu.be') return /^\/([\w-]{11})/.test(x.pathname) ? x.pathname.slice(1, 12) : '';
+    if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+      const v = x.searchParams.get('v'); if (v && /^[\w-]{11}$/.test(v)) return v;
+      const m = x.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/); if (m) return m[2];
+    }
+  } catch (e) {}
+  return '';
+}
+function ytT(u) { try { const t = new URL(/^https?:/i.test(u) ? u : 'https://' + u).searchParams.get('t'); if (!t) return null; const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : null; } catch (e) { return null; } }
+const parseT = v => { v = String(v || '').trim(); const m = v.match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (+m[1] || 0) * 60 + +m[2] : 0; };
+let ytLoad = null;
+function loadYT() {
+  if (window.YT && YT.Player) return Promise.resolve(YT);
+  return ytLoad || (ytLoad = new Promise((res, rej) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (prev) prev(); res(YT); };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = () => { ytLoad = null; rej(new Error('YouTube didn\'t load')); };
+    document.head.appendChild(sc);
+  }));
+}
+// Put a player in box; resolves with the player once it's ready.
+async function mountYT(box, id, start) {
+  if (box._pl) { try { box._pl.destroy(); } catch (e) {} box._pl = null; }
+  if (!id) { box.hidden = true; box.innerHTML = ''; return null; }
+  box.hidden = false; box.innerHTML = '<div class="yt"><div></div></div>';
+  const want = id + '@' + start; box._want = want;
+  try {
+    const Y = await loadYT();
+    if (box._want !== want) return null;
+    return await new Promise(res => {
+      box._pl = new Y.Player(box.querySelector('.yt div'), {
+        videoId: id, host: 'https://www.youtube-nocookie.com',
+        playerVars: { start: Math.floor(start || 0), playsinline: 1, rel: 0 },
+        events: { onReady: e => res(e.target) },
+      });
+    });
+  } catch (e) { box.innerHTML = '<p class="fine" style="color:#fff;padding:14px;margin:0">The video couldn\'t load here. Check your connection.</p>'; return null; }
+}
+function unmountYT(box) { if (box._pl) { try { box._pl.destroy(); } catch (e) {} box._pl = null; } box._want = null; box.hidden = true; box.innerHTML = ''; }
+
+// ===================================================================
 // Songs: editor
 // ===================================================================
 const ed = { song: null, sel: -1, len: 1, base: 60, undo: [], orig: '', sheet: null, sheetChanged: false, imp: null };
@@ -2266,6 +2405,10 @@ function openEditor(id) {
   ed.sheet = null; ed.sheetChanged = false; ed.imp = null;
   $('#partPick').hidden = true; $('#tabPanel').hidden = true;
   renderSheet('#eSheet', null, true);
+  $('#eYt').value = ed.song.yt ? 'https://youtu.be/' + ed.song.yt : '';
+  $('#eYtStart').value = fmtT(ed.song.ytStart || 0);
+  $('#ytPanel').hidden = !ed.song.yt;
+  if (ed.song.yt) mountYT($('#eVideo'), ed.song.yt, ed.song.ytStart || 0); else unmountYT($('#eVideo'));
   go('edit');
   if (s && s.sheet) IDB.get(s.id).then(rec => { if (ed.song && ed.song.id === s.id && !ed.sheetChanged) { ed.sheet = rec; renderSheet('#eSheet', rec, true); } }).catch(() => {});
   renderNotes(); renderKbd();
@@ -2279,6 +2422,7 @@ function wordsOf(notes) {
   return (out + line.trim().replace(/\s+/g, ' ')).trim();
 }
 function renderNotes() {
+  $('#eTools').hidden = !ed.song.notes.length;
   const box = $('#eNotes'), N = ed.song.notes;
   if (!N.length) { box.innerHTML = '<span class="fine" style="padding:12px">No notes yet. Let Pip listen, or tap the keyboard below.</span>'; return; }
   box.innerHTML = N.map((n, i) =>
@@ -2425,6 +2569,7 @@ $('#eSave').addEventListener('click', () => {
   s.key = $('#eKey').value || '';
   Object.assign(s, readTime());
   s.link = safeLink($('#eLink').value);
+  s.yt = ytId($('#eYt').value) || ''; s.ytStart = s.yt ? parseT($('#eYtStart').value) : 0;
   if (!s.id) { s.id = 'u' + Date.now().toString(36); userSongs.unshift(s); }
   if (ed.sheetChanged) {
     s.sheet = !!ed.sheet;
@@ -2447,7 +2592,7 @@ $('#eDelete').addEventListener('click', () => {
 });
 $('#eShare').addEventListener('click', async () => {
   const s = ed.song;
-  const data = { t: $('#eTitle').value.trim() || 'My song', b: +$('#eBpm').value || 90, k: $('#eKey').value || '', u: safeLink($('#eLink').value), p: readTime().pulse, m: [readTime().bar, readTime().pickup], n: s.notes.map(n => [n.m, n.d, n.l || '', n.br ? 1 : 0]) };
+  const data = { t: $('#eTitle').value.trim() || 'My song', b: +$('#eBpm').value || 90, k: $('#eKey').value || '', u: safeLink($('#eLink').value), p: readTime().pulse, m: [readTime().bar, readTime().pickup], y: ytId($('#eYt').value) ? [ytId($('#eYt').value), parseT($('#eYtStart').value)] : undefined, n: s.notes.map(n => [n.m, n.d, n.l || '', n.br ? 1 : 0]) };
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
   const url = location.origin + location.pathname + '#song=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -2461,7 +2606,7 @@ function importFromHash() {
   try {
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const song = { id: 'u' + Date.now().toString(36), title: String(data.t).slice(0, 80), bpm: clamp(+data.b || 90, 30, 240), pulse: [1, 1.5, 2, 3].includes(+data.p) ? +data.p : 1, key: /^[Mm]([0-9]|1[01])$/.test(data.k || '') ? data.k : '', link: safeLink(data.u), bar: Array.isArray(data.m) ? clamp(+data.m[0] || 4, 1, 12) : undefined, pickup: Array.isArray(data.m) ? clamp(+data.m[1] || 0, 0, 11) : 0,
+    const song = { id: 'u' + Date.now().toString(36), title: String(data.t).slice(0, 80), bpm: clamp(+data.b || 90, 30, 240), pulse: [1, 1.5, 2, 3].includes(+data.p) ? +data.p : 1, key: /^[Mm]([0-9]|1[01])$/.test(data.k || '') ? data.k : '', link: safeLink(data.u), bar: Array.isArray(data.m) ? clamp(+data.m[0] || 4, 1, 12) : undefined, yt: Array.isArray(data.y) ? ytId(String(data.y[0])) : '', ytStart: Array.isArray(data.y) ? clamp(+data.y[1] || 0, 0, 36000) : 0, pickup: Array.isArray(data.m) ? clamp(+data.m[1] || 0, 0, 11) : 0,
       notes: data.n.map(x => ({ m: x[0] == null ? null : clamp(+x[0], 24, 108), d: clamp(+x[1] || 1, 0.25, 16), l: String(x[2] || '').slice(0, 30), br: !!x[3] })) };
     if (!song.notes.length || !confirm('Add “' + song.title + '” to your songs?')) return false;
     userSongs.unshift(song); LS.set('onpitch.songs', userSongs);
@@ -2533,6 +2678,27 @@ function applyImport(res, part) {
   const n = ed.song.notes.filter(x => x.m != null).length;
   emsg(n + ' notes' + (ed.song.notes.some(hasWord) ? ' and words' : '') + ' imported, in ' + keyName(key) + '. Tap any note to check it.');
 }
+$('#tYtForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#tYt').value.trim(); if (!v) { unmountYT($('#tVideo')); return; }
+  const id = ytId(v);
+  if (id) { mountYT($('#tVideo'), id, ytT(v) || 0); $('#tYt').value = ''; $('#tYt').placeholder = 'Paste another link to switch videos'; toast('Wear headphones so Pip hears only you.'); return; }
+  window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(v), '_blank', 'noopener');
+  toast('Copy the video\'s link from YouTube and paste it here.');
+});
+$('#ytGo').addEventListener('click', () => { $('#ytPanel').hidden = !$('#ytPanel').hidden; if (!$('#ytPanel').hidden) $('#eYt').focus(); });
+$('#eYt').addEventListener('change', () => {
+  const u = $('#eYt').value, id = ytId(u);
+  if (u.trim() && !id) { emsg('That doesn\'t look like a YouTube video link.'); return; }
+  const t = ytT(u); if (t != null) $('#eYtStart').value = fmtT(t);
+  mountYT($('#eVideo'), id, parseT($('#eYtStart').value));
+  if (id) emsg('Video added. Scrub to where the singing starts and press “Use the video\'s current time”.');
+});
+$('#eYtNow').addEventListener('click', () => {
+  const pl = $('#eVideo')._pl;
+  if (!pl || !pl.getCurrentTime) { emsg('Add a YouTube link first.'); return; }
+  $('#eYtStart').value = fmtT(pl.getCurrentTime());
+});
 $('#tabGo').addEventListener('click', () => { $('#tabPanel').hidden = !$('#tabPanel').hidden; if (!$('#tabPanel').hidden) $('#tabText').focus(); });
 $('#tabCancel').addEventListener('click', () => { $('#tabPanel').hidden = true; });
 $('#tabUse').addEventListener('click', () => {
@@ -2577,6 +2743,9 @@ function go(v) {
   stopPlaying();
   audio.pause();
   view = v;
+  if (v !== 'practice') unmountYT($('#pVideo'));
+  if (v !== 'tuner') unmountYT($('#tVideo'));
+  if (v !== 'edit') unmountYT($('#eVideo'));
   $$('.view').forEach(s => { s.hidden = s.id !== 'v-' + v; });
   $('#review').hidden = true;
   const tab = { library: 'songs', practice: 'songs', edit: 'songs', warmup: 'warmup', tuner: 'tuner' }[v];
@@ -2596,6 +2765,7 @@ $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go))
 $('#pMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; pr.mode = b.dataset.mode; lastRun = null; syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0); });
 $('#pPart').addEventListener('change', e => { pr.part = e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
 $('#pSpeed').addEventListener('change', e => { pr.speed = +e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
+$('#pYt').addEventListener('change', syncPracticeControls);
 $('#pBack').addEventListener('change', e => { settings.backing = e.target.checked; saveSettings(); });
 $('#pGuide').addEventListener('change', e => { if (pr.mode === 'along') pr.guideAlong = e.target.checked; else pr.guideWait = e.target.checked; });
 $('#pKey').addEventListener('change', e => {
