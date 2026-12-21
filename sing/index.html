@@ -123,6 +123,10 @@
   ul.songs .sub { font: 600 13.5px var(--round); color: var(--ink-faint); margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
   .song { display: flex; gap: 14px; align-items: center; background: var(--white); border-radius: 18px; padding: 16px 18px; margin-bottom: 10px; box-shadow: var(--lift); flex-wrap: wrap; }
   .song__main { flex: 1; min-width: 200px; }
+  .song__main .fine { display: block; }
+  .song__main .by { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-faint); font-size: 13.5px; }
+  .song__main .badge { margin-top: 6px; display: inline-block; }
+  @media (max-width: 560px) { .song__main { min-width: 100%; } .song__acts { width: 100%; display: flex; gap: 8px; } .song__acts .btn.primary { flex: 1; } }
   .song__main b { display: block; font: 650 21px var(--round); letter-spacing: -0.015em; }
   .song__acts { display: flex; gap: 8px; }
   .badge { display: inline-block; margin-top: 4px; background: var(--wash); color: var(--brand-dark); border-radius: 999px; padding: 2px 11px; font-size: 14px; font-weight: 600; }
@@ -252,9 +256,33 @@
   .msg { margin-top: 10px; font-weight: 550; color: var(--brand-dark); min-height: 1.5em; }
 
   /* settings & about */
-  .gear { border: 0; background: var(--white); box-shadow: var(--lift); border-radius: 999px; width: 46px; height: 46px; font-size: 21px; cursor: pointer; color: var(--ink-soft); flex: none; }
+  .gear { border: 0; background: var(--white); box-shadow: var(--lift); border-radius: 999px; width: 52px; height: 52px; display: grid; place-items: center; cursor: pointer; color: var(--ink-soft); flex: none; transition: color .15s, transform .3s; }
+  .gear svg { width: 26px; height: 26px; }
+  .gear:hover svg { transform: rotate(30deg); transition: transform .3s; }
   .gear:hover, .gear[aria-expanded="true"] { color: var(--brand); }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 10px; }
   .scrim { position: fixed; inset: 0; background: rgba(43,34,56,.28); z-index: 40; }
+  .rangebox { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(43,34,56,.34); padding: 16px; }
+  .rangebox[hidden] { display: none; }
+  .rcard { position: relative; width: min(520px, 100%); background: var(--white); border-radius: 24px; box-shadow: var(--lift); padding: 26px 28px 24px; text-align: center; }
+  .rcard .x { position: absolute; top: 14px; right: 14px; }
+  .rcard [data-pip] { display: block; width: 96px; margin: 0 auto 6px; }
+  .rcard h2 { margin: 4px 0 8px; }
+  .rcard p { margin: 0 auto 10px; max-width: 42ch; }
+  .rcard .big { font-size: 64px; font-weight: 800; line-height: 1.05; margin: 10px 0 4px; color: var(--brand); min-height: 68px; }
+  .rcard .hold { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px auto 14px; max-width: 260px; }
+  .rcard .hold i { display: block; height: 100%; width: 0; background: var(--good); transition: width .1s linear; }
+  .rcard .acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .rcard .steps { display: flex; gap: 6px; justify-content: center; margin-bottom: 6px; }
+  .rcard .steps i { width: 28px; height: 5px; border-radius: 9px; background: var(--line); }
+  .rcard .steps i.on { background: var(--brand); }
+  .rcard select { margin: 0 6px; }
+  .fitcta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px; border-radius: 16px; background: var(--sun-soft); }
+  .fitcta[hidden] { display: none; }
+  .fitline { margin: -4px 0 14px; padding: 8px 12px; border-radius: 12px; background: #EEF8F2; color: var(--ink-soft, var(--ink)); font-size: 14.5px; display: inline-block; }
+  .fitline[hidden] { display: none; }
+  .badge.fit { background: #E2F4EA; color: #1F7A4A; }
+  .badge.stretch { background: #FDEBDD; color: #A4511C; }
   .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 41; background: var(--white); box-shadow: -12px 0 40px rgba(43,34,56,.18); padding: calc(env(safe-area-inset-top) + 22px) 26px 26px; overflow-y: auto; }
   .drawer h2 { margin: 0; }
   .drawer .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
@@ -343,7 +371,8 @@
   @media (max-width: 640px) {
     nav.tabs { margin-left: 0; width: 100%; justify-content: space-between; }
     nav.tabs { order: 5; }
-    .gear { margin-left: auto; width: 42px; height: 42px; }
+    .gear { margin-left: auto; width: 46px; height: 46px; }
+    .gear svg { width: 24px; height: 24px; }
     nav.tabs button { flex: 1; padding: 8px 6px; }
     .hero { grid-template-columns: 1fr; }
     .hero .pip { order: -1; width: 110px; }
@@ -366,7 +395,7 @@
     <button data-tab="warmup">Warm-ups</button>
     <button data-tab="tuner">Tuner</button>
   </nav>
-  <button class="gear" id="setOpen" aria-label="Settings" aria-expanded="false" title="Settings">⚙︎</button>
+  <button class="gear" id="setOpen" aria-label="Settings" aria-expanded="false" title="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </header>
 
 <main class="wrap">
@@ -378,10 +407,11 @@
       <div>
         <h1>Learn your song,<br>note by note.</h1>
         <p class="lede">Pick a song and sing. Pip shows you which words were flat or sharp.</p>
+        <div class="fitcta" id="rangeCta" hidden><span><b>New here?</b> Find your range in 30 seconds, and every song opens in a key that fits your voice.</span><button class="btn small primary" data-range>Find my range</button></div>
         <div class="starts">
           <button class="start primary" data-add><b>＋ Add your song</b><span>Sheet music, a tab, YouTube, or sing it</span></button>
           <button class="start" data-go="warmup"><b>Warm up</b><span>A few minutes of scales and drills</span></button>
-          <button class="start" data-go="tuner"><b>Sing along</b><span>Any YouTube video, with live pitch</span></button>
+          <button class="start" data-go="tuner"><b>Sing with YouTube</b><span>Any video, with live pitch and key change</span></button>
         </div>
       </div>
       <span data-pip="sing"></span>
@@ -394,6 +424,7 @@
     <button class="back" data-go="library">← All songs</button>
     <h2 id="pTitle"></h2>
     <p class="fine" id="pBy"></p>
+    <p class="fitline" id="pFit" hidden></p>
     <div class="links" id="pLinks"></div>
     <div class="sheetview" id="pSheet" hidden></div>
 
@@ -586,6 +617,7 @@
         <label class="inline">Video volume <input type="range" id="tVol" min="0" max="100" value="100" style="width:120px"></label>
         <button class="btn small ghost" id="tWordsBtn">Edit words</button>
       </div>
+      <p class="fine" id="tFit" style="margin:8px 0 0" hidden></p>
       <p class="fine" id="tWordsMsg" style="margin:8px 0 0" hidden></p>
       <p class="fine" id="tAlongMsg" style="margin:4px 0 0"></p>
       <div id="tWords" hidden style="margin-top:10px">
@@ -644,6 +676,7 @@
     <div class="row"><span>How strict</span>
       <div class="seg tolseg" id="tolSeg"><button data-tol="10">Strict ±10¢</button><button data-tol="20">Normal ±20¢</button><button data-tol="35">Relaxed ±35¢</button></div>
     </div>
+    <div class="row"><span>Your range</span><b id="setRange" style="font-weight:650"></b><button class="btn small" data-range>Check it</button></div>
     <div class="row"><span>Tuning (A4)</span><label class="inline"><input type="number" id="a4" min="400" max="480" step="1" style="width:84px"> Hz</label></div>
     <div class="row"><span>Mic sensitivity</span><input type="range" id="gate" min="0" max="100"><span class="fine">Lower it if room noise shows as pitch.</span></div>
     <div class="row"><span>Timing nudge</span><input type="range" id="nudge" min="-150" max="250" step="10"><span class="fine" id="nudgeLbl"></span></div>
@@ -678,6 +711,10 @@
     <p>A cent (¢) is a tiny step of pitch: 100¢ makes one half step, like C to C♯ on a piano. <b>−30¢</b> means you're 30¢ below the note (flat); <b>+30¢</b> means above it (sharp). Within ±20¢ sounds in tune to most ears; ±50¢ is halfway to the next note, and clearly off.</p>
   </details>
 </div></div>
+
+<div class="rangebox" id="rangeBox" hidden role="dialog" aria-modal="true" aria-label="Find your range">
+  <div class="rcard"><button class="btn small x" id="rcClose" aria-label="Close">✕</button><div id="rcBody"></div></div>
+</div>
 
 <div class="toast" id="toast" hidden></div>
 
@@ -1142,14 +1179,16 @@ function vtLyrics(v) {
 function vtKeys() {
   const sel = $('#tShift');
   const k = vt.notes.length >= 8 ? detectKey(vt.notes.map(n => ({ m: n.m, d: n.e - n.s }))) : '';
-  const tag = k + '|' + vt.shift;
+  const vf = videoFit();
+  const tag = k + '|' + vt.shift + '|' + (vf ? vf.t : '');
+  renderVideoFit();
   if (vt.keyTag === tag) return;
   vt.keyTag = tag;
   let h = '';
   for (let d = -7; d <= 7; d++) {
     const iv = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + ' · ' + INTERVALS[Math.abs(d)] + (d > 0 ? ' up' : ' down');
     const txt = d === 0 ? 'Original' + (k ? ' (' + keyName(k) + ')' : '') : k ? keyName(shiftKey(k, d)) + ' (' + iv + ')' : iv;
-    h += '<option value="' + d + '"' + (d === vt.shift ? ' selected' : '') + '>' + txt + '</option>';
+    h += '<option value="' + d + '"' + (d === vt.shift ? ' selected' : '') + '>' + txt + (vf && vf.t === d ? ' · fits you' : '') + '</option>';
   }
   sel.innerHTML = h;
 }
@@ -1560,6 +1599,7 @@ function loop() {
   medBuf.push(raw); if (medBuf.length > 5) medBuf.shift();
   const vv = medBuf.filter(x => x != null);
   let midi = (raw != null && vv.length >= 3) ? median(vv) : null;
+  if (rc.on) rcFrame(t, midi);
 
   if (refAn) {
     refAn.getFloatTimeDomainData(refBuf); refR.getFloatTimeDomainData(refBufR);
@@ -2436,7 +2476,8 @@ function openPractice(id) {
     tunerVideo(s.yt, s.ytStart || 0, s.title);
     return;
   }
-  pr.song = s; pr.part = 'all'; pr.tr = (prefs[s.id] && prefs[s.id].tr) || 0;
+  const fit = songFit(s);
+  pr.song = s; pr.part = 'all'; pr.tr = prefs[s.id] && 'tr' in prefs[s.id] ? prefs[s.id].tr : fit ? fit.t : 0;
   lastRun = null;
   $('#pTitle').textContent = s.title;
   $('#pBy').textContent = (s.builtin ? s.by : 'Your song') + (s.key ? ' · ' + keyName(s.key) : '');
@@ -2456,6 +2497,7 @@ function openPractice(id) {
   linesOf(s.notes).forEach(([a, b], i) => { const tx = lineText(s.notes.slice(a, b + 1)); sel.add(new Option('Line ' + (i + 1) + ': ' + (tx.length > 34 ? tx.slice(0, 33) + '…' : tx), i)); });
   $('#pKey').value = pr.tr;
   syncPracticeControls();
+  renderFit();
   go('practice');
   renderWatch();
 }
@@ -2561,7 +2603,8 @@ function fillKeySelect(s) {
     let txt;
     if (s.key) txt = keyName(shiftKey(s.key, t)) + (t === 0 ? ' (as written)' : Math.abs(t) === 12 ? ' · octave ' + (t > 0 ? 'up' : 'down') : ' · ' + shift);
     else txt = t === 0 ? 'Original key' : shift + (Math.abs(t) === 12 ? ' (octave ' + (t > 0 ? 'up' : 'down') + ')' : t > 0 ? ' (higher)' : ' (lower)');
-    pk.add(new Option(txt, t));
+    const f = songFit(s);
+    pk.add(new Option(txt + (f && f.t === t ? ' · fits you' : ''), t));
   }
   pk.value = pr.tr;
 }
@@ -2755,13 +2798,174 @@ function renderLyrics(R) {
 // ===================================================================
 // Songs: library
 // ===================================================================
+// ===================================================================
+// Your range: the lowest and highest notes you can sing comfortably, and keys that fit them.
+// ===================================================================
+const myRange = () => settings.range && settings.range.lo != null ? settings.range : null;
+const spanName = d => { const o = Math.floor(d / 12), r = d % 12; return (o ? o + ' octave' + (o > 1 ? 's' : '') : '') + (o && r ? ' and ' : '') + (r ? r + ' half step' + (r > 1 ? 's' : '') : ''); };
+// The key change that puts a song's notes inside your range. Videos can't move an octave,
+// but you can sing an octave apart from the singer, so for them any octave counts.
+function fitShift(lo, hi, R, max = 12, anyOct = false) {
+  let best = null;
+  for (let t = -max; t <= max; t++) {
+    let over = Infinity;
+    for (const o of anyOct ? [-24, -12, 0, 12, 24] : [0]) {
+      const a = lo + t + o, b = hi + t + o;
+      over = Math.min(over, Math.max(0, R.lo - a) + Math.max(0, b - R.hi));
+    }
+    const sc = over * 10 + Math.abs(t);
+    if (!best || sc < best.sc) best = { t, over, sc };
+  }
+  return best;
+}
+// A song's working range: its real lowest and highest notes.
+function songFit(s) {
+  const R = myRange(), r = rangeOf(s.notes); if (!R || !r) return null;
+  return Object.assign(fitShift(r.lo.m, r.hi.m, R), { lo: r.lo.m, hi: r.hi.m });
+}
+// A video's range from the tune Pip learned, ignoring the odd stray note.
+function videoFit() {
+  const R = myRange(); if (!R || !vt || vt.notes.length < 8) return null;
+  const ms = vt.notes.flatMap(n => Array(Math.max(1, Math.round((n.e - n.s) * 10))).fill(n.m)).sort((a, b) => a - b);
+  const lo = ms[Math.floor(ms.length * 0.03)], hi = ms[Math.ceil(ms.length * 0.97) - 1];
+  return Object.assign(fitShift(lo, hi, R, 7, true), { lo, hi });
+}
+const shiftWords = t => t === 0 ? 'the original key' : Math.abs(t) === 12 ? 'an octave ' + (t > 0 ? 'up' : 'down') : (t > 0 ? 'up ' : 'down ') + Math.abs(t) + ' half step' + (Math.abs(t) > 1 ? 's' : '');
+
+// The range check: mic note, sing low, sing high. Nothing is recorded.
+const rc = { on: false, step: '', vals: [], held: 0, got: null, lo: null, hi: null };
+function rangeOpen() {
+  rc.on = true; rc.lo = null; rc.hi = null;
+  LS.set('onpitch.seenRange', 1);
+  $('#rangeBox').hidden = false; rcShow('intro');
+}
+function rangeClose() { rc.on = false; rc.step = ''; $('#rangeBox').hidden = true; renderRangeBits(); }
+function rcShow(step) {
+  rc.step = step; rc.vals = []; rc.held = 0; rc.got = null;
+  const dots = n => '<div class="steps">' + [1, 2, 3].map(i => '<i' + (i <= n ? ' class="on"' : '') + '></i>').join('') + '</div>';
+  let h = '';
+  if (step === 'intro') h = '<span data-pip="happy"></span><h2>Find your range</h2>' +
+    '<p>About 30 seconds. You sing a low note and a high note, and Pip puts every song in a key that fits your voice.</p>' +
+    '<p class="fine">Pip listens in this browser only. Nothing is recorded or uploaded. Headphones help.</p>' +
+    '<div class="acts"><button class="btn primary big" data-rc="go">Start</button><button class="btn" data-rc="pick">Pick my notes instead</button><button class="btn ghost" data-rc="later">Later</button></div>';
+  else if (step === 'low' || step === 'high') h = dots(step === 'low' ? 1 : 2) + '<span data-pip="listen"></span>' +
+    '<h2>' + (step === 'low' ? 'Sing your lowest easy note' : 'Now your highest easy note') + '</h2>' +
+    '<p>' + (step === 'low' ? 'On “ah”. Slide down until it still feels easy, not a growl, and hold it.' : 'On “ah”. As high as still feels easy, no straining or squeaking, and hold it.') + '</p>' +
+    '<div class="big" id="rcNote">–</div><div class="hold"><i id="rcHold"></i></div><p class="fine" id="rcSays">Listening…</p>' +
+    '<div class="acts" id="rcActs"><button class="btn" data-rc="hear">♪ Hear a note</button></div>';
+  else if (step === 'done') {
+    const R = myRange();
+    h = dots(3) + '<span data-pip="happy"></span><h2>Your range: ' + label(R.lo) + '–' + label(R.hi) + '</h2>' +
+      '<p>' + spanName(R.hi - R.lo) + ' that sit comfortably. Songs now open in a key that fits, and you can always change it.</p>' +
+      (R.hi - R.lo < 7 ? '<p class="fine">That\'s a narrow range. Warmed-up voices usually reach further; check again after a warm-up.</p>' : '') +
+      '<div class="acts"><button class="btn primary" data-rc="close">Done</button><button class="btn" data-rc="go">Check again</button></div>';
+  } else if (step === 'pick') {
+    let opts = ''; for (let m = 36; m <= 84; m++) opts += '<option value="' + m + '">' + label(m) + '</option>';
+    h = '<span data-pip="idle"></span><h2>Your comfortable notes</h2><p>If you know them, pick them here.</p>' +
+      '<p>Lowest <select id="rcLo">' + opts + '</select> Highest <select id="rcHi">' + opts + '</select></p>' +
+      '<div class="acts"><button class="btn primary" data-rc="save">Save</button><button class="btn" data-rc="intro">Back</button></div>';
+  }
+  $('#rcBody').innerHTML = h;
+  $$('[data-pip]', $('#rcBody')).forEach(el => { el.innerHTML = PIP; el.dataset.mood = el.dataset.pip; });
+  if (step === 'pick') { const R = myRange() || { lo: 53, hi: 69 }; $('#rcLo').value = R.lo; $('#rcHi').value = R.hi; }
+}
+// Called each mic frame while the check is open.
+function rcFrame(t, midi) {
+  if (!rc.on || (rc.step !== 'low' && rc.step !== 'high') || rc.got != null) return;
+  rc.vals.push(midi); if (rc.vals.length > 90) rc.vals.shift();
+  if (midi == null) { rc.held = Math.max(0, rc.held - 2); }
+  else {
+    const recent = rc.vals.slice(-12).filter(x => x != null), md = recent.length >= 8 ? median(recent) : null;
+    rc.held = md != null && Math.abs(midi - md) < 0.7 ? rc.held + 1 : Math.max(0, rc.held - 3);
+    $('#rcNote').textContent = label(Math.round(midi));
+  }
+  const need = 70;  // about 1.2 s of a steady note
+  $('#rcHold').style.width = Math.min(100, rc.held / need * 100) + '%';
+  $('#rcSays').textContent = midi == null ? 'Listening…' : rc.held < need ? 'Hold it…' : '';
+  if (rc.held >= need) {
+    const steady = rc.vals.slice(-need).filter(x => x != null);
+    rc.got = Math.round(median(steady)); $('#rcHold').style.width = '100%';
+    const other = rc.step === 'high' ? rc.lo : null;
+    const odd = other != null && rc.got <= other + 2;
+    $('#rcNote').textContent = label(rc.got);
+    $('#rcSays').textContent = odd ? 'That\'s lower than your low note. Try again, a little higher.' : (rc.step === 'low' ? 'Low note: ' : 'High note: ') + label(rc.got);
+    const mood = $('[data-pip]', $('#rcBody')); if (mood) mood.dataset.mood = odd ? 'oops' : 'happy';
+    $('#rcActs').innerHTML = odd ? '<button class="btn primary" data-rc="retry">Try again</button>' :
+      '<button class="btn primary" data-rc="next">' + (rc.step === 'low' ? 'Next: high note' : 'See my range') + '</button><button class="btn" data-rc="retry">Try again</button>';
+  }
+}
+$('#rangeBox').addEventListener('click', async e => {
+  if (e.target === $('#rangeBox')) { rangeClose(); return; }
+  const b = e.target.closest('[data-rc]'); if (!b) return;
+  const c = b.dataset.rc;
+  if (c === 'go') { if (!(await ensureMic())) { rcShow('pick'); toast('No microphone: pick your notes instead.'); return; } rcShow('low'); }
+  else if (c === 'pick') rcShow('pick');
+  else if (c === 'intro') rcShow('intro');
+  else if (c === 'later' || c === 'close') rangeClose();
+  else if (c === 'retry') rcShow(rc.step);
+  else if (c === 'hear') hear(rc.step === 'low' ? 48 : 67, 1);
+  else if (c === 'next') {
+    if (rc.step === 'low') { rc.lo = rc.got; rcShow('high'); }
+    else { rc.hi = rc.got; settings.range = { lo: rc.lo, hi: rc.hi, at: Date.now() }; saveSettings(); rcShow('done'); }
+  } else if (c === 'save') {
+    let lo = +$('#rcLo').value, hi = +$('#rcHi').value; if (hi < lo) [lo, hi] = [hi, lo];
+    if (hi - lo < 3) { toast('Pick notes at least a few steps apart.'); return; }
+    settings.range = { lo, hi, at: Date.now() }; saveSettings(); rcShow('done');
+  }
+});
+$('#rcClose').addEventListener('click', rangeClose);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && rc.on) rangeClose(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-range]'); if (b && !b.closest('#rangeBox')) { if (!$('#settings').hidden) showSettings(false); rangeOpen(); } });
+function renderRangeBits() {
+  const R = myRange();
+  $('#rangeCta').hidden = !!R;
+  $('#setRange').textContent = R ? label(R.lo) + '–' + label(R.hi) : 'Not set';
+  if (view === 'library') renderLibrary();
+  if (view === 'practice' && pr.song) { if (!(prefs[pr.song.id] && 'tr' in prefs[pr.song.id])) { const f = songFit(pr.song); if (f) { pr.tr = f.t; fillKeySelect(pr.song); renderWatch(); syncPracticeControls(); } } renderFit(); }
+  if (vt) { vt.keyTag = null; vtKeys(); vtMsg(); }
+}
+// Practice: say which key Pip picked and why, with a way back.
+function renderFit() {
+  const el = $('#pFit'), s = pr.song; if (!el || !s) return;
+  const R = myRange(), f = songFit(s);
+  if (!R) { el.hidden = false; el.innerHTML = 'Not sure which key? <button class="linkbtn" data-range>Find your range (30 s)</button>'; return; }
+  if (!f) { el.hidden = true; return; }
+  const k = t => s.key ? keyName(shiftKey(s.key, t)) : shiftWords(t);
+  const now = 'This key runs ' + label(f.lo + pr.tr) + '–' + label(f.hi + pr.tr) + '; your range is ' + label(R.lo) + '–' + label(R.hi) + '.';
+  let h;
+  if (pr.tr === f.t) h = (f.t === 0 ? '✓ Fits your voice as written. ' : '✓ Pip picked ' + k(f.t) + (s.key && f.t ? ' (' + shiftWords(f.t) + ')' : '') + ' to fit your voice. ') + now +
+    (f.over ? ' A note or two still reaches past it; go easy there.' : '') + (f.t !== 0 ? ' <button class="linkbtn" data-fit="0">Use the original key</button>' : '');
+  else h = now + ' <button class="linkbtn" data-fit="' + f.t + '">Use ' + k(f.t) + (s.key && f.t ? ' (' + shiftWords(f.t) + ')' : '') + ', which fits you</button>';
+  el.hidden = false; el.innerHTML = h;
+}
+$('#pFit').addEventListener('click', e => {
+  const b = e.target.closest('[data-fit]'); if (!b) return;
+  const pk = $('#pKey'); pk.value = b.dataset.fit; pk.dispatchEvent(new Event('change'));
+});
+// Videos: suggest a key change from the tune Pip learned.
+function renderVideoFit() {
+  const el = $('#tFit'); if (!el || !vt) return;
+  const R = myRange(), f = videoFit();
+  if (!R) { el.hidden = !(vt.notes.length >= 8); el.innerHTML = 'Want a key that fits you? <button class="linkbtn" data-range>Find your range (30 s)</button>'; return; }
+  if (!f) { el.hidden = false; el.textContent = 'Once Pip has learned more of the tune, it suggests a key for your range (' + label(R.lo) + '–' + label(R.hi) + ').'; return; }
+  const what = f.t === 0 ? 'The original key fits your range' : 'Suggested for your range: ' + shiftWords(f.t);
+  el.hidden = false;
+  el.innerHTML = (vt.shift === f.t ? '✓ ' : '') + what + ' (the tune sits ' + label(f.lo) + '–' + label(f.hi) + (f.over ? ', a little wide for you' : '') + ').' +
+    (vt.shift !== f.t ? ' <button class="linkbtn" data-vfit="' + f.t + '">' + (f.t === 0 ? 'Back to the original' : 'Use it') + '</button>' : '');
+}
+$('#tFit').addEventListener('click', e => {
+  const b = e.target.closest('[data-vfit]'); if (!b) return;
+  const sel = $('#tShift'); sel.value = b.dataset.vfit; sel.dispatchEvent(new Event('change'));
+});
+
 function renderLibrary() {
   const card = s => {
     const r = rangeOf(s.notes), n = linesOf(s.notes).length, h = histStore[s.id];
     const last = h && h.runs.length ? h.runs[h.runs.length - 1].pct : null;
     return '<li class="song"><div class="song__main"><b>' + esc(s.title) + '</b><span class="fine">' +
-      (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + (s.builtin ? ' · ' + esc(s.by) : '') + '</span>' +
-      (last != null ? '<br><span class="badge">Last run ' + last + '% on pitch</span>' : '') +
+      (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + '</span>' + (s.builtin ? '<span class="fine by" title="' + esc(s.by) + '">' + esc(s.by) + '</span>' : '') +
+      (() => { const f = songFit(s); if (!f) return ''; const where = f.t === 0 ? '' : s.key ? ' in ' + keyName(shiftKey(s.key, f.t)) : ' ' + shiftWords(f.t); return '<span class="badge ' + (f.over > 1 ? 'stretch' : 'fit') + '">' + (f.over > 1 ? 'A stretch for your range' : f.t === 0 ? 'Fits your voice' : 'Fits you' + where) + '</span>'; })() +
+      (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Last run ' + last + '% on pitch</span>' : '') +
       '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small" data-edit="' + s.id + '">Edit</button>') +
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
@@ -3714,6 +3918,7 @@ function go(v) {
   act = { practice: 'song', warmup: 'drill', tuner: 'tuner' }[v] || null;
   freeTarget = null; live.length = 0;
   if (act) mountStage(act); else $('#stageHome').appendChild($('#stage'));
+  requestAnimationFrame(() => drawStage(ctx ? ctx.currentTime : 0));
   if (v === 'library') renderLibrary();
   if (v === 'practice') { mountStage('song'); requestAnimationFrame(() => drawStage(ctx ? ctx.currentTime : 0)); }
   if (v === 'tuner') ensureMic();
@@ -3740,7 +3945,7 @@ $('#pGuide').addEventListener('change', e => { if (pr.mode === 'along') pr.guide
 $('#pKey').addEventListener('change', e => {
   pr.tr = +e.target.value; lastRun = null;
   prefs[pr.song.id] = { tr: pr.tr }; LS.set('onpitch.prefs', prefs);
-  renderWatch(); syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0);
+  renderWatch(); syncPracticeControls(); renderFit(); drawStage(ctx ? ctx.currentTime : 0);
   const r = rangeOf(runNotes()); if (r) hear(r.lo.m, 0.6);
 });
 $('#pGo').addEventListener('click', () => { if (run) endRun(); else startRun(); });
@@ -3810,6 +4015,8 @@ window.addEventListener('resize', () => { drawTake(); if (act === 'song' && !run
 
 updateZone();
 if (!importFromHash()) go('library');
+renderRangeBits();
+if (!myRange() && !LS.get('onpitch.seenRange', 0) && view === 'library') setTimeout(rangeOpen, 600);
 })();
 </script>
 </body>
