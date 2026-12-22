@@ -27,7 +27,7 @@ function draw() {
   camera.position
     .set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
     .multiplyScalar(40);
-  let y = w <= 620 ? 0.9 : 2.3;
+  let y = w <= 620 && !document.body.classList.contains("training") ? 0.9 : 2.3;
   camera.position.y += y;
   camera.lookAt(0, y, 0);
   camera.updateProjectionMatrix();
@@ -49,7 +49,7 @@ Object.assign(light.shadow.camera, {
 });
 light.shadow.mapSize.set(2048, 2048);
 light.shadow.normalBias = 0.025;
-scene.add(light, new T.HemisphereLight(0xffffff, 0xc2bbff, 1.73));
+scene.add(light, new T.HemisphereLight(0xffffff, 0xdddaca, 1.73));
 const geo = [
   new T.BoxGeometry(),
   new T.SphereGeometry(0.5, 32, 24),
@@ -67,23 +67,25 @@ function mesh(g, m, p, s) {
 }
 const base = mesh(
   geo[0],
-  new T.MeshStandardMaterial({ color: 0xfaf9ff }),
+  new T.MeshStandardMaterial({ color: 0xfffaf0 }),
   [0, -0.25, 0],
   [13, 0.5, 13],
 );
 mesh(
   geo[0],
-  new T.MeshStandardMaterial({ color: 0xa496eb }),
+  new T.MeshStandardMaterial({ color: 0xb49358 }),
   [0, -0.58, 0],
   [12.9, 0.22, 12.9],
 );
-let grid = new T.GridHelper(13, 13, 0xcac3e5, 0xcac3e5);
+let grid = new T.GridHelper(13, 13, 0xcbc5b6, 0xcbc5b6);
 grid.position.y = 0.004;
 scene.add(grid);
 const colors =
-  "ff515d ff9033 ffce24 96df43 27c789 28d4d8 408aff 604ee9 9854ef ef66bc ff939d a56642 ffffff bbbaca 63637a 242039"
+  "c84d39 e88335 f7c448 95ac60 29785a 66b6ad 5897bb 21486a 863f32 cd7969 f0aa90 916143 fffdf6 c2beb1 626e69 202c27"
     .split(" ")
     .map((c) => "#" + c);
+let drawing = false,
+  orbitOnly = false;
 let mode = 0,
   c = 2,
   f = 0,
@@ -136,10 +138,105 @@ const mats = colors.map((color) =>
       }),
   ),
 );
+function knead(pulls) {
+  const g = geo[1].clone(),
+    v = g.attributes.position,
+    point = new T.Vector3();
+  for (const [x, y, z, dx, dy, dz, width] of pulls) {
+    const center = new T.Vector3(x, y, z),
+      delta = new T.Vector3(dx, dy, dz);
+    for (let i = 0; i < v.count; i++) {
+      point.fromBufferAttribute(v, i);
+      const amount = Math.exp(
+        -point.distanceToSquared(center) / (width * width),
+      );
+      point.addScaledVector(delta, amount);
+      v.setXYZ(i, point.x, point.y, point.z);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function lump() {
+  change(() => {
+    objects = [[1, [0, 2.35, 0], [4.7, 4.7, 4.7], 9, 1]];
+  });
+  $("#reset").click();
+}
+function grab(e, hit) {
+  let index = pieces.indexOf(hit.object);
+  if (objects[index]?.[0] !== 1) {
+    if (mode === 1) {
+      start.brush = false;
+      return;
+    }
+    if (objects.length >= 450) return;
+    let p = hit.point.clone().addScaledVector(hit.face.normal, size / 2);
+    index = objects.length;
+    change(() => add(1, p.toArray(), [size, size, size]));
+    start.recorded = true;
+  }
+  const gesture = start;
+  let original = objects[index],
+    at = original[2][0],
+    center = pieces[index].worldToLocal(hit.point.clone());
+  if (gesture.recorded) center.set(0, 0, 0.5);
+  function replace(item) {
+    if (!gesture.recorded) {
+      change(() => (objects[index] = item));
+      gesture.recorded = true;
+    } else {
+      objects[index] = item;
+      sync();
+    }
+  }
+  gesture.pull = (dx, dy) => {
+    if (mode === 1 || !can) return;
+    let pulls = original[5] || [];
+    const width = 0.15 + 0.086 * size;
+    let delta = new T.Vector3(dx, -dy, 0)
+      .applyQuaternion(camera.quaternion)
+      .multiplyScalar((camera.top * 2) / canvas.clientHeight / at)
+      .clampLength(0, width * 0.96);
+    delta.addScaledVector(center.clone().normalize(), delta.length() * 0.35);
+    replace([
+      ...original.slice(0, 5),
+      [...pulls.slice(-63), [...center.toArray(), ...delta.toArray(), width]],
+    ]);
+    success("pull");
+  };
+  // Anchor growth to the starting base, independent of frame rate.
+  const [x, initialY, z] = original[1];
+  const bottom = initialY - at / 2;
+  let begin = performance.now();
+  function grow(now) {
+    if (start !== gesture || gesture.drag || !can) return;
+    let d = Math.min(9, at + Math.max(0, now - begin - 250) * 0.002);
+    if (d > at) {
+      let item = original.slice();
+      item[1] = [x, bottom + d / 2, z];
+      item[2] = [d, d, d];
+      replace(item);
+      original = item;
+      success("grow");
+    }
+    if (d < 9) requestAnimationFrame(grow);
+  }
+  requestAnimationFrame(grow);
+}
 function show() {
-  pieces.forEach((a) => scene.remove(a));
-  pieces = objects.map(([g, p, s, color, finish]) => {
-    let a = mesh(geo[g], mats[color][finish], p, s);
+  pieces.forEach((a) => {
+    scene.remove(a);
+    if (a.userData.clay) a.geometry.dispose();
+  });
+  pieces = objects.map(([g, p, s, color, finish, pulls]) => {
+    let a = mesh(
+      pulls?.length ? knead(pulls) : geo[g],
+      mats[color][finish],
+      p,
+      s,
+    );
+    a.userData.clay = !!pulls?.length;
     a.castShadow = true;
     return a;
   });
@@ -187,6 +284,8 @@ choices(
   ),
   (i) => {
     mode = i;
+    orbitOnly = drawing = false;
+    canvas.style.cursor = i === 2 ? "grab" : "auto";
     $("#extra").innerHTML =
       (i === 1
         ? "<select id=shape><option>Sphere</option><option>Cylinder</option><option>Cone</option><option>Ring</option></select>"
@@ -196,6 +295,37 @@ choices(
           size +
           ">"
         : "");
+    if (i === 1 || i === 2) {
+      const slider = $("#extra input");
+      slider.insertAdjacentHTML(
+        "beforebegin",
+        "<span>" + (i === 2 ? "Width" : "Size") + "</span>",
+      );
+      if (i === 2) {
+        $("#extra").insertAdjacentHTML(
+          "afterbegin",
+          '<div id="gesture"><button class="on">Clay</button><button>Draw</button><button>Orbit</button></div><button id="lump">Fresh clay</button>',
+        );
+        click("lump", () => {
+          lump();
+          $("#gesture button").click();
+        });
+        const buttons = [...$("#gesture").children];
+        buttons.forEach(
+          (b, j) =>
+            (b.onclick = () => {
+              orbitOnly = j === 2;
+              drawing = j === 1;
+              buttons.forEach((x) => x.classList.toggle("on", x === b));
+              $("#hint").textContent = [
+                "Hold to grow · Drag to pull · Fresh clay resets the board",
+                "Drag on a surface to draw a stroke",
+                "Drag to turn · Select Clay to shape",
+              ][j];
+            }),
+        );
+      }
+    }
     if ($("#shape")) {
       $("#shape").selectedIndex = shape - 1;
       $("#shape").onchange = (e) => (shape = e.target.selectedIndex + 1);
@@ -205,8 +335,8 @@ choices(
     $("#hint").textContent =
       [
         "Click to place",
-        "Click to place",
-        "Drag to sculpt · Shift-drag to orbit",
+        "Tap to place · Hold a ball to grow",
+        "Hold to grow · Drag to pull · Fresh clay resets the board",
         "Click to paint",
         "Click to erase",
       ][i] +
@@ -237,7 +367,7 @@ for (let id of ["colors", "finish"])
         ? colors[i]
         : i
           ? "url(" + textures[i].image.toDataURL() + ") center/64px"
-          : "#dad5fa";
+          : "#e0dbcc";
   });
 function change(fn) {
   if (!can) return;
@@ -254,6 +384,7 @@ function sync() {
 }
 click("undo", () => {
   if (can && past.length) {
+    success("undo");
     future.push(objects);
     objects = past.pop();
     sync();
@@ -268,6 +399,7 @@ click("redo", () => {
 });
 click("clearAll", () => change(() => (objects = [])));
 function zoom(n) {
+  success("zoom");
   scale = T.MathUtils.clamp(scale * n, 0.55, 3);
   draw();
 }
@@ -296,12 +428,18 @@ function edit(e) {
   );
   let hit = ray.intersectObjects([...pieces, base], false)[0];
   if (!hit && !plane) return;
+  if (start.brush && !drawing) {
+    if (hit) grab(e, hit);
+    return;
+  }
   if (mode >= 3) {
     let i = pieces.indexOf(hit.object);
     if (i < 0) return;
+    success(mode === 4 ? "erase" : "paint");
     change(() => {
       if (mode === 4) objects.splice(i, 1);
-      else objects[i] = [...objects[i].slice(0, 3), c, f];
+      else
+        objects[i] = [...objects[i].slice(0, 3), c, f, ...objects[i].slice(5)];
     });
     return;
   }
@@ -322,6 +460,19 @@ function edit(e) {
         camera.getWorldDirection(new T.Vector3()),
         p,
       );
+    if (last) {
+      const count = Math.ceil(last.distanceTo(p) / (s * 0.25));
+      for (let j = 1; j < count && objects.length < 449; j++)
+        add(
+          1,
+          last
+            .clone()
+            .lerp(p, j / count)
+            .toArray(),
+          [s, s, s],
+        );
+      success("stroke");
+    }
     last = p;
   }
   const place = () =>
@@ -331,6 +482,7 @@ function edit(e) {
     sync();
   } else {
     change(place);
+    if (mode !== 2) success(mode === 0 ? "voxel" : "shape");
     start.stroke = true;
   }
 }
@@ -341,24 +493,47 @@ canvas.onpointerdown = (e) => {
     y: e.clientY,
     a: az,
     b: el,
-    brush: can && mode === 2 && !e.shiftKey && e.button === 0,
+    brush:
+      !orbitOnly &&
+      can &&
+      (mode === 2 || (mode === 1 && shape === 1)) &&
+      !e.shiftKey &&
+      e.button === 0,
   };
-  if (start.brush) edit(e);
+  if (start.brush) {
+    canvas.style.cursor = "grabbing";
+    edit(e);
+  }
 };
 canvas.onpointermove = (e) => {
   if (!start) return;
-  if (start.brush && can) return edit(e);
+  if (start.brush && can && drawing) return edit(e);
   let dx = e.clientX - start.x,
     dy = e.clientY - start.y;
   if (Math.hypot(dx, dy) > 4) start.drag = true;
+  if (start.pull && mode === 2) {
+    if (start.drag) start.pull(dx, dy);
+    return;
+  }
   if (start.drag) {
+    success("orbit");
     az = start.a - dx * 0.009;
     el = T.MathUtils.clamp(start.b + dy * 0.009, 0.08, 1.54);
     draw();
   }
 };
 canvas.onpointerup = (e) => {
-  if (start && can && !start.drag && !start.brush) edit(e);
+  if (
+    !orbitOnly &&
+    start &&
+    can &&
+    !start.drag &&
+    (!start.brush || (mode === 1 && !start.recorded))
+  ) {
+    start.brush = false;
+    edit(e);
+  }
+  canvas.style.cursor = mode === 2 ? "grab" : "auto";
   start = plane = last = null;
 };
 canvas.onpointercancel = () => (start = plane = last = null);
@@ -369,11 +544,155 @@ function modal(html) {
   article.innerHTML = html;
   dialog.showModal();
 }
-click("help", () =>
+const lessons = [
+  [
+    "Look around",
+    "Drag across the board to turn it. Drag up or down to change your viewing angle.",
+    0,
+    "orbit",
+  ],
+  [
+    "Move closer",
+    "Scroll or use + and − to zoom. The button between them restores the starting view.",
+    0,
+    "zoom",
+  ],
+  [
+    "Stack a block",
+    "Voxel is selected. Tap a grid square to place a cube. Tap its top or side to attach another.",
+    0,
+    "voxel",
+  ],
+  [
+    "Add a shape",
+    "Pick a shape from the menu, adjust Size, then tap the board or a block to set it down.",
+    1,
+    "shape",
+  ],
+  [
+    "Grow the clay",
+    "Hold the ball still for a second. It swells under your hand. Release to stop. Undo reverses the whole gesture.",
+    2,
+    "grow",
+  ],
+  [
+    "Pull a peak",
+    "Grab just inside the top edge and immediately drag upward. Release, then pull again. Width sets how much clay follows your hand.",
+    2,
+    "pull",
+  ],
+  [
+    "See the other side",
+    "Choose Orbit and drag. Switch back to Clay to pull from this angle. Fresh clay replaces the board with one ball. Undo brings it back.",
+    2,
+    "orbit",
+  ],
+  [
+    "Draw a coil",
+    "Choose Draw. Press on the clay and trace a curve. Release to end the stroke. Each stroke follows a flat plane facing you.",
+    2,
+    "stroke",
+  ],
+  [
+    "Paint a piece",
+    "Pick a color and a finish, then tap a piece. Each rounded dab of clay can be painted separately.",
+    3,
+    "paint",
+  ],
+  [
+    "Erase a piece",
+    "Tap a piece to remove it. On a clay stroke this removes just one dab.",
+    4,
+    "erase",
+  ],
+  [
+    "Bring it back",
+    "Press the left curved arrow to undo. The right arrow redoes it. Undo right after drawing to remove a whole stroke.",
+    0,
+    "undo",
+  ],
+];
+let step = -1,
+  saved;
+const guide = document.createElement("aside");
+guide.id = "guide";
+guide.hidden = true;
+$("main").append(guide);
+function success(action) {
+  if (step >= 0 && lessons[step][3] === action) {
+    $("#mark").textContent = "✓ Done";
+    $("#mark").style.color = "#196348";
+  }
+}
+function finish() {
+  if (!saved) return;
+  ({ objects, past, future, az, el, scale, size, shape } = saved);
+  const old = saved;
+  saved = null;
+  step = -1;
+  guide.hidden = true;
+  document.body.classList.remove("training");
+  onresize();
+  $("#tools").children[old.mode].click();
+  $("#colors").children[old.c].click();
+  $("#finish").children[old.f].click();
+  show();
+}
+function teach(n) {
+  if (active) return;
+  if (!saved) {
+    saved = { objects, past, future, az, el, scale, size, shape, mode, c, f };
+    past = [];
+    future = [];
+    objects = objects.slice();
+    $("#reset").click();
+    document.body.classList.add("training");
+    onresize();
+  }
+  step = n;
+  const [title, note, tool] = lessons[n];
+  if (n === 4 || ((n === 5 || n === 6) && !objects.some((a) => a[0] === 1)))
+    lump();
+  $("#tools").children[tool].click();
+  $("#colors").children[[2, 2, 4, 1, 9, 9, 9, 2, 0, 0, 0][n]].click();
+  guide.hidden = false;
+  guide.innerHTML =
+    "<div><small>STUDIO LESSON　" +
+    (n + 1) +
+    " / " +
+    lessons.length +
+    '</small><span role="status" id="mark">Try it</span><button id="exitGuide" aria-label="Exit and restore board">×</button></div><h2>' +
+    title +
+    "</h2><p>" +
+    note +
+    '</p><div><button id="back">← Back</button><button id="clayHelp">Sculpt lesson</button><button class="primary" id="next">' +
+    (n === lessons.length - 1 ? "Finish & restore" : "Next →") +
+    "</button></div>";
+  $("#back").disabled = !n;
+  click("back", () => teach(n - 1));
+  click("next", () => (n === lessons.length - 1 ? finish() : teach(n + 1)));
+  click("exitGuide", finish);
+  click("clayHelp", () => teach(4));
+}
+click("help", () => {
+  if (active)
+    return modal(
+      "<h2>Party rules</h2>Choose a word and build it in 90 seconds. Everyone else can rotate the board and type guesses. Faster guesses earn more points. Keep the host tab open.<p>In Sculpt, hold a ball to grow it or drag to pull the clay. Select Orbit to rotate, then Clay to shape again.</p>",
+    );
+  if (saved) return finish();
   modal(
-    "<h2>How to play</h2>Click a surface to add a block or shape. Drag to orbit and scroll to zoom. In Sculpt, drag to draw a clay stroke and Shift-drag or right-drag to orbit. Paint changes both color and finish.<p>Invite friends and take turns building a secret word. Guess sooner to earn more points. Each player builds once. Keep the host tab open.</p>",
-  ),
-);
+    '<h2>Learn the tools</h2>Practice on a copy of your board. When you leave the lesson, your original build returns.<button class="primary" id="allLessons">Start the walkthrough</button><button id="justClay">Show me how to sculpt</button><p>For a game, choose Play with friends and share the room link. Each player gets 90 seconds to build a secret word.</p>',
+  );
+  click("allLessons", () => {
+    dialog.close();
+    teach(0);
+  });
+  click("justClay", () => {
+    dialog.close();
+    teach(4);
+  });
+});
+$("#play").addEventListener("click", finish, true);
 class Local extends EventTarget {
   on(name, f) {
     this.addEventListener(name, (e) => f(e.detail));
@@ -448,7 +767,7 @@ function lobby() {
   modal(
     "<h2>" +
       (host ? "Play with friends" : "Join room") +
-      '</h2><form id=signup><input required maxlength=16 placeholder="Your name"><button class=purple>' +
+      '</h2><form id=signup><input required maxlength=16 placeholder="Your name"><button class=primary>' +
       (host ? "Create online room" : "Join game") +
       "</button>" +
       (host ? "<button id=local>Practice in two tabs</button>" : "") +
@@ -540,7 +859,7 @@ function details() {
   modal(
     "<h2>Party room</h2><input readonly id=url><button id=copy>Copy invite link</button><p id=list></p>" +
       (host
-        ? "<button class=purple id=start>Start game</button>"
+        ? "<button class=primary id=start>Start game</button>"
         : "Waiting for the host") +
       '<p><a href="./">Leave room</a></p>',
   );
@@ -631,7 +950,19 @@ function handle(id, d) {
           ) &&
           Number.isInteger(a[3]) &&
           Number.isInteger(a[4]) &&
-          mats[a[3]]?.[a[4]],
+          mats[a[3]]?.[a[4]] &&
+          (a.length === 5 ||
+            (a.length === 6 &&
+              a[0] === 1 &&
+              Array.isArray(a[5]) &&
+              a[5].length <= 64 &&
+              a[5].every(
+                (q) =>
+                  Array.isArray(q) &&
+                  q.length === 7 &&
+                  q.every((v) => Number.isFinite(v) && Math.abs(v) < 20) &&
+                  q[6] > 0,
+              ))),
       )
     )
       objects = d.board;
@@ -745,3 +1076,5 @@ setInterval(() => {
   }
 }, 250);
 if (invite) lobby();
+else if (location.search.includes("tutorial"))
+  teach(location.search.includes("sculpt") ? 4 : 0);

@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Roomplay • Design challenge</title><link rel=stylesheet href=app.css>
+<header><strong><span id=logo><i data-lucide=armchair></i></span>Roomplay</strong><select id=apt aria-label="Apartment"><option value=22C>One Manhattan Square · 22C</option><option value=30K>One Manhattan Square · 30K</option><option value=59C>432 Park Avenue · 59C</option><option value=48A>432 Park Avenue · 48A</option></select><section><div><i data-lucide=wallet></i><span>Budget left<b id=cash>$6,500</b></span></div><div><i data-lucide=timer></i><span>Time left<b id=time>15:00</b></span></div></section><button id=submit>Submit design <i data-lucide=arrow-right></i></button></header>
+<main><article id=stage><div id=brief><button id=toggle><i data-lucide=clipboard-list></i> Client brief <small id=count></small><i data-lucide=chevron-down></i></button><div id=details hidden>“I host book club for four. Set up my living room, bedroom, kitchen and bath.” — Maya<div id=goals></div><a id=source target=_blank rel=noopener>StreetEasy</a> · <a id=plan target=_blank rel=noopener>Original floor plan</a><p>Simplified apartment plan. Approximate architecture and illustrative NYC views. <a href="views.txt" target=_blank>Photo credits</a></p></div></div>
+<div id=mapPanel><div><select id=roomChoice aria-label="Choose room"></select><button id=overview title="Whole apartment">All</button></div><svg id=mini aria-label="Floor plan"></svg></div>
+<div id=walk hidden><button data-key=a>←</button><button data-key=w>↑</button><button data-key=s>↓</button><button data-key=d>→</button></div>
+<div id=historyBar><button id=undo title=Undo><i data-lucide=undo-2></i></button><button id=redo title=Redo><i data-lucide=redo-2></i></button></div>
+<div id=hint>Choose an item to start the clock</div>
+<div id=modes><button id=look><i data-lucide=eye></i>First person</button><button id=third><i data-lucide=person-standing></i>Third person</button><button id=layoutMode><i data-lucide=map></i>Floor plan</button></div>
+<div id=styleStrip></div>
+<nav><button id=flat title="Top view">2D</button><button id=home title="Reset view"><i data-lucide=box></i></button><button id=lightMode title="Toggle sunlight"><i data-lucide=sun></i></button><em></em><button id=plus title="Zoom in"><i data-lucide=plus></i></button><b id=percent>100%</b><button id=minus title="Zoom out"><i data-lucide=minus></i></button><em></em><button id=left title="Rotate view left"><i data-lucide=rotate-ccw></i></button><button id=right title="Rotate view right"><i data-lucide=rotate-cw></i></button></nav>
+<div id=edit hidden><span id=info></span><button id=turn title="Rotate item"><i data-lucide=rotate-cw></i></button><button id=removeItem title="Sell item"><i data-lucide=trash-2></i></button><button id=closeEdit title=Deselect><i data-lucide=x></i></button></div></article>
+<aside><h2>Design studio <button id=versions title="Saved versions"><i data-lucide=bookmark></i></button></h2>
+<div id=panels>
+<button><i data-lucide=list></i>In room</button>
+<button class=active><i data-lucide=armchair></i>Furniture</button>
+<button><i data-lucide=image></i>Art</button>
+<button><i data-lucide=palette></i>Colors</button>
+</div>
+<label><i data-lucide=search></i><input placeholder="Search furniture…" type=search id=query></label><div id=tabs></div><div id=grid></div><div id=options hidden></div>
+<button id=saveVersion><i data-lucide=bookmark></i> Save version</button></aside>
+</main>
+<dialog id=modal><h2 id=titleText></h2><div id=report></div><button id=confirm></button> <button id=back>Keep editing</button></dialog><script src=app.js></script>

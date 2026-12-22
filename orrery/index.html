@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Orrery — A celestial atlas</title>
+    <link rel="stylesheet" href="atlas.css" />
+  </head>
+  <body>
+    <canvas id="space"></canvas>
+    <div id="labels"></div>
+    <header>
+      <a id="brand" href="./"
+        ><svg viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="13" />
+          <ellipse
+            cx="24"
+            cy="24"
+            rx="24"
+            ry="7"
+            transform="rotate(-32 24 24)"
+          />
+          <circle fill="currentColor" cx="42" cy="10" r="2.6" /></svg
+        >Orrery</a
+      >
+      <nav>
+        <button id="system" class="active">Solar system</button
+        ><button id="sky">Stars</button>
+      </nav>
+      <button id="about" aria-label="About this model">i</button>
+    </header>
+    <aside id="list"></aside>
+    <div id="modes">
+      <button id="scale">Scale · Compact</button
+      ><button id="paths">Orbits · On</button>
+    </div>
+    <article hidden>
+      <button id="back">← &nbsp; All planets</button><small id="kind"></small>
+      <h1></h1>
+      <p id="copy"></p>
+      <div id="stats"></div>
+      <a id="more" target="_blank" rel="noopener">Explore further ↗</a>
+    </article>
+    <div id="controls">
+      <button id="plus" title="Zoom in">+</button
+      ><button id="home" title="Reset view">◎</button
+      ><button id="minus" title="Zoom out">−</button>
+    </div>
+    <footer>
+      <div id="tip">
+        Drag to orbit　 ·　 Scroll to zoom　 ·　 Select a world
+      </div>
+      <div id="clock">
+        <div id="calendar">
+          <button id="now">● Now</button
+          ><button id="stamp" title="Set date and time"></button>
+        </div>
+        <div id="transport">
+          <button id="reverse" title="Reverse time">«</button
+          ><button id="play" title="Pause or resume">❚❚</button
+          ><button id="forward" title="Advance time">»</button>
+          <select id="speed" aria-label="Time speed">
+            <option value="1">Real time</option>
+            <option value="3600">1 hr / sec</option>
+            <option value="86400">1 day / sec</option>
+            <option value="604800">1 week / sec</option>
+            <option value="2592000">30 days / sec</option>
+            <option value="31557600">1 year / sec</option>
+          </select>
+        </div>
+        <div id="range">
+          1900<input
+            type="range"
+            id="time"
+            aria-label="Timeline"
+            step="0.001"
+          />2100
+        </div>
+      </div>
+    </footer>
+    <dialog id="datebox">
+      <form>
+        <h2>Travel in time</h2>
+        <label
+          >Universal time (UTC)<input
+            type="datetime-local"
+            id="date"
+            min="1900-01-01T00:00"
+            max="2100-12-31T23:59"
+            required /></label
+        ><button>Go to date</button
+        ><button type="button" onclick="this.closest('dialog').close()">
+          Cancel
+        </button>
+      </form>
+    </dialog>
+    <dialog id="info">
+      <button style="float: right" onclick="this.parentElement.close()">
+        Close ×
+      </button>
+      <h2>About Orrery</h2>
+      <p>
+        Choose a world or a star to fly closer. Drag to look around. Scroll,
+        pinch or use + and − to zoom. Select the date to jump to a minute in
+        UTC. The arrows run time backward or forward. Now returns to the live
+        clock.
+      </p>
+      <p>
+        <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>
+        computes geometric heliocentric positions, velocities and rotation axes
+        for the chosen instant. Compact mode rescales each orbit separately.
+        True distance uses one distance scale. Bodies are enlarged in both maps.
+        Lines sample one orbit and are approximate, especially for the outer
+        planets.
+      </p>
+      <p>
+        Close views start on the lit side. Surface maps, sunlight, atmospheric
+        haze, clouds and stellar plasma are illustrations. Weather, map
+        longitude and star surfaces are illustrative. Time travel changes
+        planetary motion, not stellar evolution.
+      </p>
+      <p>
+        Stars use fixed J2000 directions from
+        <a href="https://github.com/ofrohn/d3-celestial">D3-Celestial</a> /
+        XHIP. The sky is a celestial sphere without local horizon, parallax or
+        proper motion. Star distances are approximate.
+      </p>
+      <p>
+        Textures by
+        <a href="https://www.solarsystemscope.com/textures/"
+          >Solar System Scope</a
+        >, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
+        shaded and animated here. Planet facts from
+        <a href="https://science.nasa.gov/solar-system/">NASA</a>. Built with
+        <a href="three-license.txt">Three.js</a>.
+        <a href="catalog-license.txt">Catalog license</a>.
+      </p>
+    </dialog>
+    <script src="astro.js"></script>
+    <script type="module" src="atlas.js"></script>
+  </body>
+</html>
