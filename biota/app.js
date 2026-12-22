@@ -16,8 +16,8 @@ import {
 } from "./shaders.js?v=10";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=10";
-import { DiveScene } from "./diveScene.js?v=10";
+import { OceanStage } from "./creatures3d.js?v=11";
+import { DiveScene } from "./diveScene.js?v=11";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -74,7 +74,9 @@ async function getWildPhotoUrl(speciesId) {
 async function getBestThumbnailUrl(speciesId) {
   const meta = SPECIES_MEDIA[speciesId];
   if (meta?.art) return meta.art;
-  return await getWildPhotoUrl(speciesId);
+  const wild = await getWildPhotoUrl(speciesId);
+  if (wild) return wild;
+  return null;
 }
 
 // ============================================================================
@@ -701,6 +703,10 @@ function renderSiteSpecies(site) {
       </div>
     `;
     const imgEl = btn.querySelector("img");
+    imgEl.style.opacity = "0";
+    imgEl.onload = () => {
+      imgEl.style.opacity = "1";
+    };
     getBestThumbnailUrl(sp.id).then((url) => {
       if (url) imgEl.src = url;
     });

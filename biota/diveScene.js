@@ -463,23 +463,25 @@ void main() {
 
   vec3 col = texture2D(uMap, uv).rgb;
 
+  // Lift reef clarity so sunlit cauliflower corals & sea fans shine vibrantly
+  col = pow(col, vec3(0.92)) * 1.15;
+
   // Live animated RGB prismatic sunlight caustics dancing gently over the coral reef & sand!
-  float reefZone = smoothstep(0.62, 0.14, vUv.y);
+  float reefZone = smoothstep(0.66, 0.10, vUv.y);
   float cR = causticLayer(uv + vec2(0.006, 0.003), uTime);
   float cG = causticLayer(uv, uTime);
   float cB = causticLayer(uv - vec2(0.006, 0.003), uTime);
-  col += vec3(cR * 0.55, cG * 0.92, cB * 0.98) * reefZone * 0.16;
+  col += vec3(cR * 0.55, cG * 0.92, cB * 0.98) * reefZone * 0.20;
 
   // Gentle breathing volumetric sunbeam shimmer in upper water column
-  float upper = smoothstep(0.35, 0.92, vUv.y);
+  float upper = smoothstep(0.38, 0.94, vUv.y);
   float beam = pow(0.5 + 0.5 * sin(vUv.x * 38.0 + vUv.y * 8.0 + uTime * 0.45), 4.0);
-  col += vec3(0.45, 0.95, 0.98) * beam * upper * 0.10;
+  col += vec3(0.45, 0.95, 0.98) * beam * upper * 0.11;
 
   // Seamless feather into the real Gerstner Snell's window overhead and caustic seabed below
-  float topAlpha = smoothstep(1.0, 0.84, vUv.y);
-  float botAlpha = smoothstep(0.0, 0.14, vUv.y);
+  float topAlpha = smoothstep(1.0, 0.86, vUv.y);
+  float botAlpha = smoothstep(0.0, 0.08, vUv.y);
   col = mix(uTopFade, col, topAlpha);
-  col = mix(uBotFade, col, botAlpha);
 
   gl_FragColor = vec4(col, topAlpha * botAlpha);
 }
@@ -610,10 +612,10 @@ export class DiveScene {
         },
       });
       const cyl = new THREE.Mesh(
-        new THREE.CylinderGeometry(16.5, 16.5, 9.6, 64, 1, true),
+        new THREE.CylinderGeometry(14.5, 14.5, 9.4, 64, 1, true),
         this.panoMat
       );
-      cyl.position.y = 0.55;
+      cyl.position.y = 1.95;
       this.decor.add(cyl);
     };
 
