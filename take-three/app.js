@@ -71,9 +71,24 @@
   var WEEKS = { 1: 'Your normal voice', 2: 'Being clear, being funny', 3: 'Slower and softer', 4: 'Characters' };
 
   // ---------- Saved state: notes and choices in localStorage, audio in IndexedDB ----------
-  var KEY = 'take-three', state = { marks: {}, notes: {}, picks: {}, dirs: {}, custom: [], room: null };
+  var KEY = 'take-three', state = { marks: {}, notes: {}, picks: {}, dirs: {}, custom: [], room: null, settings: {} };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  var DEFAULTS = { mic: '', micId: '', count: 3, denoise: false, scroll: false, size: 1, hints: true, even: false, name: '' };
+  function pref(k) { var v = (state.settings || {})[k]; return v === undefined ? DEFAULTS[k] : v; }
+  function setPref(k, v) { state.settings = Object.assign({}, state.settings); state.settings[k] = v; save(); applyPrefs(); }
+  function applyPrefs() { document.documentElement.style.setProperty('--read', pref('size')); document.documentElement.classList.toggle('no-hints', !pref('hints')); }
+  applyPrefs();
+  // The mic is remembered by name, because some browsers give it a new id on every visit.
+  async function mics() {
+    try { return (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'audioinput' && d.label && d.deviceId !== 'default' && d.deviceId !== 'communications'; }); } catch (e) { return []; }
+  }
+  async function micId() {
+    if (!pref('mic')) return '';
+    var m = (await mics()).find(function (d) { return d.label === pref('mic'); });
+    return m ? m.deviceId : pref('micId');
+  }
 
   var takes = {}, dbp = null;
   function db() {
@@ -141,7 +156,7 @@
   function takeName(s, key) { var i = +key.split(':')[1]; return (takes[key] && takes[key].as) || ((s && s.slots) || SLOTS)[i].name; }
   function takeCount(id) { return slotsOf(find(id)).filter(function (_, i) { return takes[id + ':' + i]; }).length; }
   function fmt(db) { return isFinite(db) ? Math.round(db) + ' dB' : 'silent'; }
-  function slug(s) { return s.toLowerCase().replace(/['\u2019.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function slug(s) { return s.normalize('NFKD').toLowerCase().replace(/['\u2019.\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); }
 
   function levelAdvice(peak) {
     if (!(peak > -55)) return ['bad', 'Almost silent. Check that the right microphone is selected.'];
@@ -188,7 +203,7 @@
     if (session) return null;
     stopPlayback();
     var s = session = { done: false }, finish, result = new Promise(function (r) { finish = r; }), timer = null, begun = 0;
-    try { s.mic = await A.openMic(function (p) { vu(p); }); } catch (e) { session = null; throw e; }
+    try { s.mic = await A.openMic(function (p) { vu(p); }, { mic: await micId(), denoise: pref('denoise') }); } catch (e) { session = null; throw e; }
     if (s.done) { s.mic.close(); session = null; return null; }
     s.end = function (keep) {
       if (s.done) return;
@@ -258,11 +273,16 @@
     return h('div', { class: 'strip' }, btn, wave, h('span', { class: 'strip__t' }, clock(t.secs)));
   }
 
-  async function download(key, polished) {
+  async function takeFile(key, polished) {
     var s = find(key.split(':')[0]), buf = await getAudio(key);
+    if (buf instanceof Blob) buf = await buf.arrayBuffer();
     if (polished) { var w = A.unwav(buf); buf = A.wav(A.polish(w.x, w.rate), w.rate); }
-    var url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-    var a = h('a', { href: url, download: slug(s ? s.title : 'take') + '_' + slug(takeName(s, key)) + (polished ? '_leveled' : '') + '.wav' });
+    if (buf instanceof Blob) buf = await buf.arrayBuffer();
+    return { data: buf, name: [pref('name'), s ? s.title : 'take', takeName(s, key), polished ? 'leveled' : ''].map(slug).filter(Boolean).join('_') + '.wav' };
+  }
+  async function download(key, polished) { var f = await takeFile(key, polished); saveFile(new Blob([f.data], { type: 'audio/wav' }), f.name); }
+  function saveFile(blob, name) {
+    var url = URL.createObjectURL(blob), a = h('a', { href: url, download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   }
@@ -379,7 +399,7 @@
   function scriptView(id) {
     var s = find(id); if (!s) return missing();
     var slots; tab = s.pack || (s.week ? 'plan' : 'yours');
-    var err = h('p', { class: 'error', role: 'alert', hidden: true }), rows = h('ol', { class: 'takes' }), sheet = page(s), follow = false;
+    var err = h('p', { class: 'error', role: 'alert', hidden: true }), rows = h('ol', { class: 'takes' }), sheet = page(s), follow = pref('scroll');
     var shuffle = h('button', { class: 'link', type: 'button', onclick: function () {
       var used = slots.map(function (x, i) { return takes[s.id + ':' + i] ? takeName(s, s.id + ':' + i) : x.name; });
       var pool = MOODS.filter(function (m) { return used.indexOf(m.name) < 0; });
@@ -409,7 +429,7 @@
         strip(key),
         h('div', { class: 'take__do' }, h('p', { class: 'take__level ' + a[0] }, a[1]), h('span', null,
           iconBtn('star', picked ? 'Remove from samples' : 'Use as my ' + KINDS[s.slot].toLowerCase() + ' sample', function () { if (picked) delete state.picks[s.slot]; else state.picks[s.slot] = key; save(); draw(); rows.children[i].querySelector('.icon').focus(); }, picked),
-          iconBtn('down', 'Download', function () { download(key, false); }), rec,
+          iconBtn('down', 'Download', function () { download(key, pref('even')); }), rec,
           iconBtn('bin', 'Delete', async function () { if (confirm('Delete this take? You can\u2019t get it back.')) { stopPlayback(); await dropTake(key); draw(); } }))));
     }
     async function go(i) {
@@ -417,7 +437,7 @@
       if (takes[key] && !confirm('Record over your \u201c' + as.name + '\u201d take? The old one will be replaced.')) return;
       sheet.scrollIntoView({ block: 'start' });
       try {
-        var top = scrollY, r = await record({ count: 3, of: s.secs, tip: as.name + ': ' + as.how, onTime: function (t) {
+        var top = scrollY, r = await record({ count: pref('count'), of: s.secs, tip: as.name + ': ' + as.how, onTime: function (t) {
           if (!follow) return;
           var room = Math.max(0, sheet.getBoundingClientRect().bottom + scrollY - innerHeight + 130 - top), f = Math.max(0, Math.min(1, (t / s.secs - 0.12) / 0.8));
           scrollTo({ top: top + room * f, behavior: 'instant' });
@@ -426,7 +446,7 @@
         var m = A.measure(r.x);
         await putTake(key, { secs: r.x.length / r.rate, peak: isFinite(m.peak) ? m.peak : null, rms: isFinite(m.rms) ? m.rms : null, bars: A.bars(r.x, 56), as: as.name, at: Date.now() }, A.wav(r.x, r.rate));
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-        draw(); rows.children[i].scrollIntoView({ block: 'nearest' }); rows.children[i].querySelector('.play').focus();
+        countUp(); draw(); rows.children[i].scrollIntoView({ block: 'nearest' }); rows.children[i].querySelector('.play').focus();
       } catch (e) {
         err.textContent = /Quota/.test(e && e.name) ? 'This device is out of space for recordings. Download and delete some takes, then try again.' : micProblem(e);
         err.hidden = false; err.scrollIntoView({ block: 'center' });
@@ -435,7 +455,7 @@
     draw();
     var note = h('textarea', { id: 'note', rows: 3, placeholder: 'Anything to try next time' }); note.value = state.notes[s.id] || '';
     note.addEventListener('input', function () { state.notes[s.id] = note.value; save(); });
-    var auto = h('input', { type: 'checkbox', onchange: function () { follow = this.checked; } });
+    var auto = h('input', { type: 'checkbox', checked: follow, onchange: function () { follow = this.checked; } });
     return [
       h('a', { class: 'back', href: '#/' }, 'All scripts'),
       h('div', { class: 'title' }, h('h1', { class: 'h1--sm' }, s.title), h('p', null, [s.type, s.level, 'about ' + clock(s.secs)].filter(Boolean).join(' \u00b7 '))),
@@ -549,15 +569,104 @@
           h('li', null, 'Overpaid and asked for some back? It\u2019s a scam. ', L('https://navavoices.org/vo-scams-red-flags/', 'More scams, from NAVA')),
           h('li', null, 'Check contracts for \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), ' you can add.'))))];
   }
+
+  // ---------- Every take in one list ----------
+  function takesView() {
+    var list = h('ul', { class: 'takes takes--all' });
+    function draw() {
+      var keys = Object.keys(takes).filter(function (k) { return find(k.split(':')[0]); }).sort(function (a, b) { return (takes[b].at || 0) - (takes[a].at || 0); });
+      countUp();
+      if (!keys.length) { list.replaceChildren(h('li', { class: 'empty' }, h('p', null, 'Nothing here yet.'), h('a', { class: 'btn', href: '#/' }, 'Pick a script'))); return; }
+      list.replaceChildren.apply(list, keys.map(function (key) {
+        var s = find(key.split(':')[0]), picked = state.picks[s.slot] === key;
+        return h('li', { class: 'take' },
+          h('div', { class: 'take__head' }, h('div', null, h('b', { class: 'tape' }, takeName(s, key)), h('p', null, h('a', { href: '#/script/' + s.id }, s.title))), takes[key].at ? h('time', { class: 'fine' }, new Date(takes[key].at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : null),
+          strip(key),
+          h('div', { class: 'take__do' }, h('p', { class: 'take__level fine' }, picked ? KINDS[s.slot] + ' sample' : ''), h('span', null,
+            iconBtn('star', picked ? 'Remove from samples' : 'Use as my ' + KINDS[s.slot].toLowerCase() + ' sample', function () { if (picked) delete state.picks[s.slot]; else state.picks[s.slot] = key; save(); draw(); }, picked),
+            iconBtn('down', 'Download', function () { download(key, pref('even')); }),
+            iconBtn('bin', 'Delete', async function () { if (confirm('Delete this take? You can\u2019t get it back.')) { stopPlayback(); await dropTake(key); draw(); } }))));
+      }));
+    }
+    draw();
+    return [h('h1', { class: 'h1--sm' }, 'My takes'), list];
+  }
+
+  // ---------- Settings ----------
+  function settingsView() {
+    function item(label, hint, control, id) { return h('div', { class: 'set' }, h('div', null, h('label', { for: id }, label), hint ? h('p', { id: id + '-h' }, hint) : null), control); }
+    function flip(k, label, hint) { return item(label, hint, h('input', { type: 'checkbox', role: 'switch', class: 'switch', id: 's-' + k, 'aria-describedby': hint ? 's-' + k + '-h' : null, checked: pref(k), onchange: function () { setPref(k, this.checked); } }), 's-' + k); }
+    function choose(k, label, opts) {
+      return item(label, '', h('select', { id: 's-' + k, onchange: function () { setPref(k, +this.value); } }, opts.map(function (o) { return h('option', { value: o[0], selected: o[0] === pref(k) }, o[1]); })), 's-' + k);
+    }
+    var mic = h('select', { id: 's-mic', onchange: function () { setPref('micId', this.selectedOptions[0].dataset.id || ''); setPref('mic', this.value); } }), find = h('button', { class: 'link', type: 'button' }, 'Show my mics'), micErr = h('p', { class: 'error', role: 'alert', hidden: true });
+    async function list() {
+      var named = await mics();
+      mic.replaceChildren.apply(mic, [h('option', { value: '' }, 'Whatever my device is using')].concat(named.map(function (d) { return h('option', { value: d.label, 'data-id': d.deviceId, selected: d.label === pref('mic') }, d.label); })));
+      if (pref('mic') && !named.some(function (d) { return d.label === pref('mic'); })) mic.append(h('option', { value: pref('mic'), 'data-id': pref('micId'), selected: true }, pref('mic') + (named.length ? ' (unplugged)' : '')));
+      find.hidden = named.length > 0;
+    }
+    // Browsers hide mic names until you allow the mic once.
+    find.addEventListener('click', async function () {
+      micErr.hidden = true;
+      try { (await A.openMic(function () {})).close(); await list(); mic.focus(); } catch (e) { micErr.textContent = micProblem(e); micErr.hidden = false; }
+    });
+    list();
+    var name = h('input', { id: 's-name', maxlength: 60, autocomplete: 'name', placeholder: 'Your name', oninput: function () { setPref('name', this.value.trim()); } }); name.value = pref('name');
+    var used = h('p', { class: 'fine' }), zip = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('down'), 'Download all'), wipe = h('button', { class: 'btn btn--ghost btn--danger', type: 'button' }, icon('bin'), 'Delete all');
+    async function usage() {
+      var keys = Object.keys(takes), bytes = 0;
+      zip.disabled = wipe.disabled = !keys.length;
+      for (var i = 0; i < keys.length; i++) { var b = await getAudio(keys[i]); if (b) bytes += b.byteLength || b.size || 0; }
+      used.textContent = keys.length ? keys.length + (keys.length === 1 ? ' take, ' : ' takes, ') + (bytes / 1048576).toFixed(1) + ' MB. They\u2019re only in this browser.' : 'No takes yet.';
+    }
+    zip.addEventListener('click', async function () {
+      zip.disabled = true; zip.lastChild.textContent = 'Packing\u2026';
+      try {
+        var files = [], seen = {}, keys = Object.keys(takes);
+        for (var i = 0; i < keys.length; i++) {
+          var f = await takeFile(keys[i], pref('even')), base = f.name.slice(0, -4), n = seen[base] = (seen[base] || 0) + 1;
+          files.push({ name: base + (n > 1 ? '_' + n : '') + '.wav', data: new Uint8Array(f.data) });
+        }
+        saveFile(new Blob(A.zip(files), { type: 'application/zip' }), 'take-three.zip');
+        zip.lastChild.textContent = 'Download all';
+      } catch (e) { zip.lastChild.textContent = 'Didn\u2019t work. Try again'; }
+      zip.disabled = false;
+    });
+    wipe.addEventListener('click', async function () {
+      if (!confirm('Delete every take? You can\u2019t get them back.')) return;
+      stopPlayback(); await tx('readwrite', function (m, a) { m.clear(); a.clear(); }); takes = {}; state.picks = {}; save(); countUp(); usage();
+    });
+    usage();
+    return [h('h1', { class: 'h1--sm' }, 'Settings'), h('div', { class: 'sets' },
+      h('section', null, h('h2', { class: 'h2--sm' }, 'Recording'),
+        h('div', { class: 'set' }, h('div', null, h('label', { for: 's-mic' }, 'Microphone'), find), mic), micErr,
+        choose('count', 'Countdown', [[0, 'None'], [3, '3'], [5, '5'], [10, '10']]),
+        flip('scroll', 'Scroll the script while I record'),
+        flip('denoise', 'Cut background noise', 'Helps in a loud room. Can make your voice sound a bit thin.')),
+      h('section', null, h('h2', { class: 'h2--sm' }, 'Reading'),
+        choose('size', 'Script text', [[0.85, 'Small'], [1, 'Normal'], [1.2, 'Large'], [1.45, 'Huge']]),
+        flip('hints', 'Show highlights and breaths', 'Turn off to read it cold.')),
+      h('section', null, h('h2', { class: 'h2--sm' }, 'Downloads'),
+        item('Name on files', 'Casting people usually want your name in there.', name, 's-name'),
+        flip('even', 'Even out the volume', 'Samples always give you both.')),
+      h('section', null, h('h2', { class: 'h2--sm' }, 'Your recordings'), used, h('div', { class: 'row' }, zip, wipe)))];
+  }
+  function countUp() {
+    var n = new Set(Object.keys(takes).map(function (k) { return k.split(':')[0]; }).filter(find)).size;
+    $('count').textContent = n ? n + ' of ' + all().length + ' scripts recorded' : '';
+  }
+
   function missing() { return [h('h1', { class: 'h1--sm' }, 'Can\u2019t find that script'), h('p', { class: 'lead' }, 'If you added it yourself, it\u2019s only in the browser you used.'), h('a', { class: 'btn', href: '#/' }, 'See all scripts')]; }
 
   function route(first) {
     if (session) { if (session.end) session.end(false); else session.done = true; }
     stopPlayback(); clearInterval(warmTimer);
     var p = location.hash.replace(/^#\/?/, '').split('/'), name = p[0];
-    var out = name === 'script' ? scriptView(p[1]) : name === 'new' ? newView() : name === 'warmup' ? warmView() : name === 'samples' ? samplesView() : name === 'guide' ? guideView() : home();
+    var out = name === 'script' ? scriptView(p[1]) : name === 'new' ? newView() : name === 'warmup' ? warmView() : name === 'samples' ? samplesView() : name === 'guide' ? guideView() : name === 'takes' ? takesView() : name === 'settings' ? settingsView() : home();
     view.replaceChildren.apply(view, out.flat().filter(Boolean));
-    document.querySelectorAll('.top nav a').forEach(function (a) { var on = a.getAttribute('href') === '#/' + (['warmup', 'samples', 'guide'].indexOf(name) >= 0 ? name : ''); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    countUp();
+    document.querySelectorAll('.side nav a').forEach(function (a) { var on = a.getAttribute('href') === '#/' + (['warmup', 'samples', 'guide', 'takes', 'settings'].indexOf(name) >= 0 ? name : ''); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var t = view.querySelector('h1'); document.title = (name && t ? t.textContent + ' · ' : '') + 'Take Three' + (name ? '' : ' · practice voice acting');
     if (first !== true) { scrollTo({ top: 0, behavior: 'instant' }); view.focus({ preventScroll: true }); }
   }
