@@ -3,12 +3,16 @@
 <main><article id=stage><div id=brief><button id=toggle><i data-lucide=clipboard-list></i> Client brief <small id=count></small><i data-lucide=chevron-down></i></button><div id=details hidden>“I host book club for four. Set up my living room, bedroom, kitchen and bath.” — Maya<div id=goals></div><a id=source target=_blank rel=noopener>StreetEasy</a> · <a id=plan target=_blank rel=noopener>Original floor plan</a><p>Simplified apartment plan. Approximate architecture and illustrative NYC views. <a href="views.txt" target=_blank>Photo credits</a></p></div></div>
 <div id=mapPanel><div><select id=roomChoice aria-label="Choose room"></select><button id=overview title="Whole apartment">All</button></div><svg id=mini aria-label="Floor plan"></svg></div>
 <div id=walk hidden><button data-key=a>←</button><button data-key=w>↑</button><button data-key=s>↓</button><button data-key=d>→</button></div>
-<div id=historyBar><button id=undo title=Undo><i data-lucide=undo-2></i></button><button id=redo title=Redo><i data-lucide=redo-2></i></button></div>
+<div id=historyBar><button id=snapshot title="Download room image" aria-label="Download room image"><i data-lucide=camera></i></button><button id=undo title=Undo><i data-lucide=undo-2></i></button><button id=redo title=Redo><i data-lucide=redo-2></i></button></div>
 <div id=hint>Choose an item to start the clock</div>
 <div id=modes><button id=look><i data-lucide=eye></i>First person</button><button id=third><i data-lucide=person-standing></i>Third person</button><button id=layoutMode><i data-lucide=map></i>Floor plan</button></div>
 <div id=styleStrip></div>
 <nav><button id=flat title="Top view">2D</button><button id=home title="Reset view"><i data-lucide=box></i></button><button id=lightMode title="Toggle sunlight"><i data-lucide=sun></i></button><em></em><button id=plus title="Zoom in"><i data-lucide=plus></i></button><b id=percent>100%</b><button id=minus title="Zoom out"><i data-lucide=minus></i></button><em></em><button id=left title="Rotate view left"><i data-lucide=rotate-ccw></i></button><button id=right title="Rotate view right"><i data-lucide=rotate-cw></i></button></nav>
-<div id=edit hidden><span id=info></span><button id=turn title="Rotate item"><i data-lucide=rotate-cw></i></button><button id=removeItem title="Sell item"><i data-lucide=trash-2></i></button><button id=closeEdit title=Deselect><i data-lucide=x></i></button></div></article>
+<button id=grip hidden title="Drag to rotate or tap for 15°" aria-label="Rotate selected piece"><i data-lucide=rotate-cw></i></button>
+<div id=edit hidden>
+<div id=piece><span id=info></span><button id=copyPiece title="Duplicate"><i data-lucide=copy></i></button><button id=removeItem title="Sell item"><i data-lucide=trash-2></i></button><button id=closeEdit title="Deselect"><i data-lucide=x></i></button></div>
+<div id=angleBar><b>Rotate</b><button id=turnBack title="15° left (Q)"><i data-lucide=rotate-ccw></i></button><input type=range min=0 max=360 step=1 id=angleControl aria-label="Rotation in degrees"><button id=turn title="15° right (E)"><i data-lucide=rotate-cw></i></button><output id=degreesOut>0°</output><button id=quarter title="Quarter turn (R)">+90°</button></div></div>
+</article>
 <aside><h2>Design studio <button id=versions title="Saved versions"><i data-lucide=bookmark></i></button></h2>
 <div id=panels>
 <button><i data-lucide=list></i>In room</button>
