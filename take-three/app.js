@@ -2,21 +2,21 @@
   'use strict';
   var A = window.TakeAudio, view = document.getElementById('view'), $ = function (id) { return document.getElementById(id); };
   var SLOTS = [
-    { name: 'Natural', how: 'The way you\u2019d say it to a friend.' },
-    { name: 'Bigger', how: 'More than feels comfortable.' },
-    { name: 'Quieter', how: 'So small it feels like too little.' }
+    { name: 'Natural', how: 'Like you\u2019re talking to a friend.' },
+    { name: 'Bigger', how: 'Go a little overboard.' },
+    { name: 'Quieter', how: 'Almost under your breath.' }
   ];
   var KINDS = { commercial: 'Commercial', narration: 'Narration', character: 'Character' };
   var PACKS = [
-    ['plan', 'Four-week plan', 'Start here. Three to five short scripts a week.'],
-    ['emotions', 'Emotions', 'The same words in different situations, so the feeling comes from what\u2019s happening.'],
-    ['movies', 'Animated movies', 'Original scenes for the kinds of characters you meet in a family film.'],
-    ['epic', 'Epic adventure', 'Young heroes, rivals and mentors, for anyone who grew up on fantasy series.'],
-    ['ads', 'Commercials', 'Four very different sells, from cartoon pirate to a whisper.'],
-    ['yours', 'Your scripts', 'Paste in anything you want to practice.']
+    ['plan', 'Four-week plan', 'Start here if you\u2019re new. A few short scripts each week.'],
+    ['emotions', 'Emotions', 'Say the same line again and again with something different going on, plus a sad one and some grunting.'],
+    ['movies', 'Animated movies', 'A nervous night light, a dragon\u2019s assistant, a grandpa and a hamster.'],
+    ['epic', 'Epic adventure', 'For people who\u2019ve watched Avatar too many times.'],
+    ['ads', 'Commercials', 'A cereal pirate, a fancy car, a trampoline store and a PSA.'],
+    ['yours', 'Your scripts', 'Paste in whatever you want to read.']
   ];
   var tab = 'plan';
-  var WEEKS = { 1: 'Sounding like yourself', 2: 'Clarity and timing', 3: 'Emotion and pace', 4: 'Character' };
+  var WEEKS = { 1: 'Your normal voice', 2: 'Being clear, being funny', 3: 'Slower and softer', 4: 'Characters' };
 
   // ---------- Saved state: notes and choices in localStorage, audio in IndexedDB ----------
   var KEY = 'take-three', state = { marks: {}, notes: {}, picks: {}, custom: [], room: null };
@@ -68,7 +68,7 @@
   function slotsOf(s) { return (s && s.slots) || SLOTS; }
   function takeCount(id) { return slotsOf(find(id)).filter(function (_, i) { return takes[id + ':' + i]; }).length; }
   function fmt(db) { return isFinite(db) ? Math.round(db) + ' dB' : 'silent'; }
-  function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function slug(s) { return s.toLowerCase().replace(/['\u2019.]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
   function levelAdvice(peak) {
     if (!(peak > -55)) return ['bad', 'Almost silent. Check that the right microphone is selected.'];
@@ -79,10 +79,10 @@
     return ['bad', 'Too quiet. Move to about a hand-span from the mic.'];
   }
   function roomAdvice(rms) {
-    if (!isFinite(rms)) return ['warn', 'Pure silence', 'Your mic may be muted, or your browser is removing the background sound. Record a take to check it can hear you.'];
-    if (rms <= -60) return ['good', 'Very quiet', 'This meets the noise limit audiobook platforms ask for.'];
-    if (rms <= -48) return ['good', 'Fine for practice', 'To get quieter, turn off fans and move away from the fridge or window.'];
-    return ['bad', 'Noisy', 'Try a closet full of clothes, close the window, and switch off anything that hums.'];
+    if (!isFinite(rms)) return ['warn', 'No sound at all', 'Your mic might be muted. Try recording something to check.'];
+    if (rms <= -60) return ['good', 'Very quiet', 'Quiet enough for audiobooks.'];
+    if (rms <= -48) return ['good', 'Fine for practice', 'Turning off a fan or moving away from the fridge would help.'];
+    return ['bad', 'Noisy', 'Close the window, turn off anything that hums, or try a closet full of clothes.'];
   }
 
   // ---------- VU meter ----------
@@ -189,7 +189,7 @@
     var s = find(key.split(':')[0]), slot = +key.split(':')[1], buf = await getAudio(key);
     if (polished) { var w = A.unwav(buf); buf = A.wav(A.polish(w.x, w.rate), w.rate); }
     var url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-    var a = h('a', { href: url, download: slug(s ? s.title : 'take') + '_' + slotsOf(s)[slot].name.toLowerCase() + (polished ? '_leveled' : '') + '.wav' });
+    var a = h('a', { href: url, download: slug(s ? s.title : 'take') + '_' + slug(slotsOf(s)[slot].name) + (polished ? '_leveled' : '') + '.wav' });
     document.body.append(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   }
@@ -259,16 +259,16 @@
       });
       else if (tab === 'yours') out.push(h('ul', { class: 'cards' }, state.custom.map(card), h('li', null, h('a', { class: 'card card--add', href: '#/new' }, 'Add a script'))));
       else out.push(h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.pack === tab; }).map(card)));
-      if (tab === 'movies' || tab === 'epic') out.push(h('p', { class: 'fine measure pack__tip' }, 'Want to work on a scene from a film or show you love? ', h('a', { href: '#/new' }, 'Add it as your own script'), ' and keep the recording private. Try the character your way, not as an impression. ', h('a', { href: '#/guide' }, 'How animated films use voices')));
+      if (tab === 'movies' || tab === 'epic') out.push(h('p', { class: 'fine measure pack__tip' }, 'You can also type up a scene from something you love and ', h('a', { href: '#/new' }, 'add it here'), '. Just don\u2019t post the recording, since the script isn\u2019t yours.'));
       list.replaceChildren.apply(list, out);
     }
     show();
     return [
       h('section', { class: 'hero' },
         h('div', { class: 'hero__text' },
-          h('h1', null, 'Say it three ways. Keep the best one.'),
-          h('p', { class: 'lead' }, 'A voice acting booth for total beginners. Pick a script, record three takes, and finish the month with samples you can share.'),
-          h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/script/' + next.id }, (started ? 'Next up: ' : 'Start with ') + next.title), h('a', { class: 'btn btn--ghost', href: '#/guide' }, 'Set up your space'))),
+          h('h1', null, 'Practice voice acting'),
+          h('p', { class: 'lead' }, 'Here are 31 scripts and a recorder. Read one out loud three times, listen back, and keep the take you like. You don\u2019t need any experience or a fancy mic.'),
+          h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/script/' + next.id }, (started ? 'Next: ' : 'Start with ') + next.title), h('a', { class: 'btn btn--ghost', href: '#/guide' }, 'How to set up'))),
         h('div', { class: 'console' }, meter, roomCheck())),
       h('h2', null, 'Scripts'), tabs, list
     ];
@@ -283,7 +283,7 @@
   function roomCheck() {
     var out = h('p', { class: 'room__out' }), btn = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Check my room');
     function show() {
-      if (!state.room) { out.textContent = 'Five seconds of silence tells you if your space is quiet enough.'; return; }
+      if (!state.room) { out.textContent = 'Be quiet for five seconds and I\u2019ll tell you if the room is too noisy.'; return; }
       var r = state.room.rms == null ? -Infinity : state.room.rms, a = roomAdvice(r);
       out.replaceChildren(h('b', { class: a[0] }, a[1] + ' (' + fmt(r) + ')'), ' ' + a[2]); btn.textContent = 'Check again';
     }
@@ -340,7 +340,7 @@
       }
     }
     draw();
-    var note = h('textarea', { id: 'note', rows: 3, placeholder: 'One thing to fix next time' }); note.value = state.notes[s.id] || '';
+    var note = h('textarea', { id: 'note', rows: 3, placeholder: 'Anything to try next time' }); note.value = state.notes[s.id] || '';
     note.addEventListener('input', function () { state.notes[s.id] = note.value; save(); });
     var auto = h('input', { type: 'checkbox', onchange: function () { follow = this.checked; } });
     return [
@@ -349,7 +349,7 @@
       h('div', { class: 'studio' },
         h('div', { class: 'studio__left' }, sheet, s.secs > 40 ? h('label', { class: 'check' }, auto, 'Scroll the script for me while I record') : null),
         h('div', { class: 'studio__right' },
-          h('dl', { class: 'direct' }, h('dt', null, 'You\u2019re talking to'), h('dd', null, s.to || 'Decide on one real person before you start.'), h('dt', null, 'Direction'), h('dd', null, s.note || 'What do you want from them, and what just happened?')),
+          h('dl', { class: 'direct' }, h('dt', null, 'You\u2019re talking to'), h('dd', null, s.to || 'Pick a real person you know.'), h('dt', null, 'Direction'), h('dd', null, s.note || 'Figure out what just happened and why you\u2019re saying this.')),
           h('h2', { class: 'h2--sm' }, 'Your takes'), err, rows,
           h('label', { class: 'label', for: 'note' }, 'Notes'), note,
           String(s.id).charAt(0) === 'c' ? h('button', { class: 'link', type: 'button', onclick: async function () {
@@ -373,16 +373,16 @@
         h('label', { class: 'label', for: 'nt' }, 'Title'), title, h('label', { class: 'label', for: 'nk' }, 'Kind'), kind,
         h('label', { class: 'label', for: 'nw' }, 'Who are you talking to?'), to,
         h('label', { class: 'label', for: 'nx' }, 'Script'), text,
-        h('p', { class: 'fine' }, 'Transcribing an ad you like is great practice. Keep those recordings private, since the script belongs to someone else.'),
+        h('p', { class: 'fine' }, 'If it\u2019s from an ad, a show or a movie, keep the recording to yourself.'),
         h('button', { class: 'btn', type: 'submit' }, 'Save script'))];
   }
 
   var STEPS = [
-    ['Loosen up', 'Roll your shoulders. Massage your jaw. Yawn on purpose, twice.'],
-    ['Lip trills', 'Blow air through loose lips like a horse. Slide from low to high and back down.'],
-    ['Hum and open', 'Hum gently, then open into \u201cmah, may, mee, moh, moo.\u201d'],
-    ['Tongue twisters', '\u201cUnique New York.\u201d \u201cRed leather, yellow leather.\u201d Slow and exact before fast.'],
-    ['Talk to someone', 'Tell an imaginary friend about your day, out loud. That\u2019s the voice to bring to the mic.']
+    ['Loosen up', 'Roll your shoulders, rub your jaw and fake a couple of yawns.'],
+    ['Lip trills', 'Blow through your lips like a horse, going from low to high and back.'],
+    ['Hum and open', 'Hum for a bit, then go \u201cmah, may, mee, moh, moo.\u201d'],
+    ['Tongue twisters', '\u201cUnique New York\u201d and \u201cred leather, yellow leather.\u201d Get them right slowly, then speed up.'],
+    ['Talk to someone', 'Tell an imaginary friend about your day. Try to sound like that when you record.']
   ];
   var warmTimer = null;
   function warmView() {
@@ -396,21 +396,21 @@
       warmTimer = setInterval(function () { left--; big.textContent = clock(left); if (left <= 0) step(at + 1); }, 1000);
     }
     btn.addEventListener('click', function () { step(0); skip.focus(); }); skip.addEventListener('click', function () { step(at + 1); if (at >= STEPS.length) btn.focus(); });
-    return [h('h1', { class: 'h1--sm' }, 'Five-minute warm-up'), h('p', { class: 'lead' }, 'A minute each. Stop if anything hurts, and save shouting and growling for the end of a session.'),
+    return [h('h1', { class: 'h1--sm' }, 'Five-minute warm-up'), h('p', { class: 'lead' }, 'One minute each. Stop if your throat hurts.'),
       h('div', { class: 'warm' }, h('div', { class: 'warm__clock' }, big, h('div', { class: 'row' }, btn, skip), live), h('ol', { class: 'warm__steps' }, lis))];
   }
 
   function samplesView() {
-    var notes = { commercial: 'Natural, like you\u2019re talking to one person.', narration: 'Clear and easy to follow.', character: 'Someone who isn\u2019t you.' };
+    var notes = { commercial: 'An ad where you sound like yourself.', narration: 'A story or an explainer.', character: 'Anybody but you.' };
     return [h('h1', { class: 'h1--sm' }, 'Your samples'),
-      h('p', { class: 'lead' }, 'Three short pieces are enough for volunteer and beginner projects. Put your strongest first, and call them samples, not a demo.'),
+      h('p', { class: 'lead' }, 'Pick one of each to send people. That\u2019s plenty for student films and volunteer projects. A \u201cdemo\u201d usually means a professional one, so call these samples.'),
       h('ul', { class: 'samples' }, Object.keys(KINDS).map(function (k) {
         var key = state.picks[k], s = key && takes[key] && find(key.split(':')[0]);
         if (!s) return h('li', { class: 'sample is-empty' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, notes[k]), h('a', { href: '#/script/' + window.SCRIPTS.find(function (x) { return x.slot === k; }).id }, 'Record one'));
         return h('li', { class: 'sample' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, h('a', { href: '#/script/' + s.id }, s.title), ', ' + slotsOf(s)[+key.split(':')[1]].name.toLowerCase() + ' take'), strip(key),
           h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { download(key, true); } }, 'Download leveled'), h('button', { class: 'link', type: 'button', onclick: function () { download(key, false); } }, 'Original')));
       })),
-      h('p', { class: 'fine measure' }, '\u201cLeveled\u201d removes low rumble, sets the average loudness to about -20 dB and holds peaks under -3 dB. It can\u2019t remove echo or background noise. Recordings live only in this browser, and clearing its data deletes them, so download anything you want to keep.')];
+      h('p', { class: 'fine measure' }, '\u201cLeveled\u201d means the volume is evened out (about -20 dB on average, peaks under -3 dB). It won\u2019t fix echo or background noise. Everything is saved in this browser only, so download the ones you care about.')];
   }
 
   function guideView() {
@@ -419,39 +419,38 @@
       try { var r = await fetch('coach-prompt.txt'); if (!r.ok) throw 0; await navigator.clipboard.writeText(await r.text()); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Couldn\u2019t copy. Open it below.'; }
       setTimeout(function () { copy.textContent = 'Copy the prompt'; }, 2500);
     } }, 'Copy the prompt');
-    return [h('h1', { class: 'h1--sm' }, 'Start from zero'), h('p', { class: 'lead' }, 'Use the microphone you have. A soft, quiet room does more for your sound than an expensive mic.'),
+    return [h('h1', { class: 'h1--sm' }, 'How to set up'), h('p', { class: 'lead' }, 'Your phone or laptop mic is fine for now. A quiet room with soft stuff in it matters more.'),
       h('div', { class: 'guide' },
-        h('section', null, h('h2', null, 'Set up in ten minutes'), h('ol', { class: 'nums' },
-          h('li', null, h('b', null, 'Find the softest spot.'), ' A closet full of clothes is ideal. Or face a bed or sofa with a blanket behind you.'),
-          h('li', null, h('b', null, 'Turn off what hums.'), ' Fans, heating, notifications. Then run the ', h('a', { href: '#/' }, 'room check'), '.'),
-          h('li', null, h('b', null, 'Place the mic.'), ' Mouth height, a hand-span away, a little to one side so your breath misses it.'),
-          h('li', null, h('b', null, 'Watch the needle.'), ' Your loudest words should land in the green.'),
-          h('li', null, h('b', null, 'Listen on headphones.'), ' Echo means add soft things. Popping on P and B means angle the mic further away.'))),
-        h('section', null, h('h2', null, 'Before every read'), h('p', null, 'Who am I talking to? What do I want from them? What just happened? A read that sounds flat has usually skipped one of these.'),
-          h('p', null, 'Then practice about 30 minutes a day, five days a week. Take the other two off.')),
-        h('section', null, h('h2', null, 'If you dream of animated films'),
-          h('p', null, 'Voice acting for animation is acting first. These four habits build it:'),
+        h('section', null, h('h2', null, 'Your room and mic'), h('ol', { class: 'nums' },
+          h('li', null, h('b', null, 'Go in the closet.'), ' Clothes soak up echo. If you don\u2019t fit, face a bed or a couch.'),
+          h('li', null, h('b', null, 'Turn off noisy things.'), ' Fans, heat, phone notifications. Then try the ', h('a', { href: '#/' }, 'room check'), '.'),
+          h('li', null, h('b', null, 'Put the mic about a hand away.'), ' Mouth height, slightly to the side so you\u2019re not breathing on it.'),
+          h('li', null, h('b', null, 'Check the needle.'), ' Your loudest words should hit the green part.'),
+          h('li', null, h('b', null, 'Listen back on headphones.'), ' If it\u2019s echoey, add blankets. If your Ps and Bs pop, move the mic more to the side.'))),
+        h('section', null, h('h2', null, 'Before you record'), h('p', null, 'Figure out who you\u2019re talking to, what you want from them, and what happened right before this. If a take sounds flat, it\u2019s usually because you didn\u2019t.'),
+          h('p', null, 'Half an hour a day is plenty. Take days off so your voice can rest.')),
+        h('section', null, h('h2', null, 'If you want to do cartoons and movies'),
           h('ol', { class: 'nums' },
-            h('li', null, h('b', null, 'Watch with your eyes closed.'), ' Play one scene and listen for where the character breathes, speeds up and changes their mind.'),
-            h('li', null, h('b', null, 'Move while you record.'), ' If the character is climbing, reach. The body changes the voice.'),
-            h('li', null, h('b', null, 'Play the situation.'), ' \u201cSad\u201d sounds fake. \u201cHe missed the recital\u201d doesn\u2019t. The Emotions scripts train exactly this.'),
-            h('li', null, h('b', null, 'Build voices from people.'), ' Start with how someone thinks and moves. Pitch comes last.')),
-          h('p', null, 'Studios often record temporary \u201cscratch\u201d voices while a film is being made, sometimes with their own staff. Groups of voice actors, called loop groups, fill in the crowds and background. Most people reach that work through classes, an animation demo and smaller projects first.'),
-          h('p', null, 'A good person to learn from: Dee Bradley Baker, who voiced Appa and Momo in ', h('i', null, 'Avatar: The Last Airbender'), ', runs the free site linked below.')),
-        h('section', null, h('h2', null, 'Get a coach'), h('p', null, 'Paste this prompt into a Claude project or another assistant. It runs sessions, writes new scripts and comedy bits, and helps fix your sound. It works from what you tell it, so it won\u2019t replace a real listener.'),
+            h('li', null, 'Play a scene you like and close your eyes. Notice where they breathe, and where they speed up.'),
+            h('li', null, 'Move around while you record. If the character is climbing something, reach for it.'),
+            h('li', null, 'Think about what\u2019s happening to the character and let the feeling follow. Trying to sound sad usually sounds fake.'),
+            h('li', null, 'Base voices on people you know. An uncle is easier to do than \u201cgruff.\u201d')),
+          h('p', null, 'While a movie is being made, studios use temporary \u201cscratch\u201d voices, sometimes from people who work there. Voice actors called loop groups do the crowds and background talking. Classes, a good animation demo and smaller projects are the usual way in.'),
+          h('p', null, 'Dee Bradley Baker, who did Appa and Momo in ', h('i', null, 'Avatar: The Last Airbender'), ', has a free site about all of this. It\u2019s linked below.')),
+        h('section', null, h('h2', null, 'Use an AI coach'), h('p', null, 'Paste this prompt into Claude or something like it. It\u2019ll run practice sessions with you and write you new scripts. It can\u2019t hear you, so ask a real person for feedback too.'),
           h('div', { class: 'row' }, copy, h('a', { href: 'coach-prompt.txt' }, 'Read it first'))),
-        h('section', null, h('h2', null, 'Learn from people who do this'), h('ul', { class: 'links' },
-          h('li', null, L('https://iwanttobeavoiceactor.com/starting-from-zero/', 'Dee Bradley Baker\u2019s site'), ' Free, frank advice from a working voice actor.'),
-          h('li', null, L('https://wiki.librivox.org/index.php/Newbie_Guide_to_Recording', 'LibriVox'), ' Send a one-minute test and volunteers will check your sound. Then record public-domain books.'),
-          h('li', null, L('https://edgestudio.com/free-voice-over-scripts', 'Edge Studio scripts'), ' A big free library for practice. Edge advises against using them word for word on a demo.'),
-          h('li', null, L('https://www.castingcall.club', 'Casting Call Club'), ' Fan and indie projects that welcome beginners. Many are unpaid.'),
-          h('li', null, L('https://support.audacityteam.org/audio-editing/audiobook-mastering', 'Audacity\u2019s mastering guide'), ' For when you want to edit your own audio.'))),
-        h('section', null, h('h2', null, 'Protect your money and your voice'), h('ul', { class: 'links' },
-          h('li', null, 'Wait on a paid demo until a coach who isn\u2019t selling it says you\u2019re ready.'),
-          h('li', null, 'A client who overpays and asks for some back is running a scam. ', L('https://navavoices.org/vo-scams-red-flags/', 'See more warning signs from NAVA'), ', the voice actors\u2019 association.'),
-          h('li', null, 'Check contracts for AI terms such as \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), '.'))))];
+        h('section', null, h('h2', null, 'Good places to learn'), h('ul', { class: 'links' },
+          h('li', null, L('https://iwanttobeavoiceactor.com/starting-from-zero/', 'Dee Bradley Baker\u2019s site'), ' Honest advice from someone who does this for a living.'),
+          h('li', null, L('https://wiki.librivox.org/index.php/Newbie_Guide_to_Recording', 'LibriVox'), ' Send them a one-minute recording and volunteers will tell you how it sounds. You can record audiobooks for them after that.'),
+          h('li', null, L('https://edgestudio.com/free-voice-over-scripts', 'Edge Studio scripts'), ' Tons of free practice scripts. They\u2019d rather you didn\u2019t use them word for word on a demo.'),
+          h('li', null, L('https://www.castingcall.club', 'Casting Call Club'), ' Fan projects and indie games. Beginners are welcome, and a lot of it is unpaid.'),
+          h('li', null, L('https://support.audacityteam.org/audio-editing/audiobook-mastering', 'Audacity\u2019s mastering guide'), ' For when you want to edit your own recordings.'))),
+        h('section', null, h('h2', null, 'Scams and contracts'), h('ul', { class: 'links' },
+          h('li', null, 'Don\u2019t pay for a demo yet. Wait until a coach who isn\u2019t selling you one says you\u2019re ready.'),
+          h('li', null, 'If someone pays you too much and asks for some of it back, it\u2019s a scam. ', L('https://navavoices.org/vo-scams-red-flags/', 'NAVA has a list of others'), ' (they\u2019re the voice actors\u2019 association).'),
+          h('li', null, 'Look for AI wording in contracts, like \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), ' you can add.'))))];
   }
-  function missing() { return [h('h1', { class: 'h1--sm' }, 'That script isn\u2019t here'), h('p', { class: 'lead' }, 'Scripts you add are saved only in the browser you added them in.'), h('a', { class: 'btn', href: '#/' }, 'See all scripts')]; }
+  function missing() { return [h('h1', { class: 'h1--sm' }, 'Can\u2019t find that script'), h('p', { class: 'lead' }, 'If you added it yourself, it\u2019s only in the browser you used.'), h('a', { class: 'btn', href: '#/' }, 'See all scripts')]; }
 
   function route(first) {
     if (session) { if (session.end) session.end(false); else session.done = true; }
@@ -460,7 +459,7 @@
     var out = name === 'script' ? scriptView(p[1]) : name === 'new' ? newView() : name === 'warmup' ? warmView() : name === 'samples' ? samplesView() : name === 'guide' ? guideView() : home();
     view.replaceChildren.apply(view, out.flat().filter(Boolean));
     document.querySelectorAll('.top nav a').forEach(function (a) { var on = a.getAttribute('href') === '#/' + (['warmup', 'samples', 'guide'].indexOf(name) >= 0 ? name : ''); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    var t = view.querySelector('h1'); document.title = (name && t ? t.textContent + ' · ' : '') + 'Take Three' + (name ? '' : ' · a voice acting practice booth');
+    var t = view.querySelector('h1'); document.title = (name && t ? t.textContent + ' · ' : '') + 'Take Three' + (name ? '' : ' · practice voice acting');
     if (first !== true) { scrollTo({ top: 0, behavior: 'instant' }); view.focus({ preventScroll: true }); }
   }
   window.addEventListener('hashchange', route);
