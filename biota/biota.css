@@ -1,20 +1,20 @@
-/* Biota — Handcrafted Sketchbook Edition (sharp ink, zero generic AI chrome) */
+/* Biota — Modern Ocean Atlas */
 
 :root {
-  --paper: #FAFAF7;
-  --paper-warm: #F4F2EC;
-  --ink: #1B1B1B;
-  --ink-soft: #595954;
-  --rule: rgba(27, 27, 27, 0.12);
-  --rule-strong: rgba(27, 27, 27, 0.28);
-  --pen: #2442C9;
-  --pen-dark: #16298A;
-  --peach: #FFC2A3;
-  --peach-soft: #FFE7D9;
-  --wash: #EEF0FA;
+  --paper: #F7F9F8;
+  --paper-warm: #EDF3F2;
+  --ink: #0F212B;
+  --ink-soft: #4F6673;
+  --rule: rgba(15, 33, 43, 0.11);
+  --rule-strong: rgba(15, 33, 43, 0.24);
+  --pen: #0E6BA8;
+  --pen-dark: #0A4F7D;
+  --peach: #D4EFE7;
+  --peach-soft: #E9F6F2;
+  --wash: #E6F1F8;
   --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  --hand: "Reenie Beanie", cursive;
-  --ink-shadow: 3px 3px 0 #1B1B1B;
+  --serif: "Instrument Serif", Georgia, serif;
+  --ink-shadow: 2px 2px 0 rgba(15, 33, 43, 0.18);
 }
 
 *, *::before, *::after {
@@ -39,7 +39,8 @@ dialog p {
 }
 
 .hand {
-  font-family: var(--hand);
+  font-family: var(--serif);
+  font-style: italic;
   font-weight: 400;
   color: var(--pen);
 }
@@ -294,13 +295,14 @@ header {
   text-decoration: none;
 }
 .wordmark {
-  font-family: var(--hand);
-  font-size: 38px;
-  line-height: 0.82;
-  color: var(--pen);
+  font-family: var(--serif);
+  font-size: 31px;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }
 .brand-note {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink-soft);
 }
@@ -328,11 +330,12 @@ nav button.active {
   border-bottom-color: var(--pen);
 }
 nav button small {
-  font-family: var(--hand);
-  font-size: 19px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 13.5px;
   font-weight: 400;
   color: var(--pen);
-  line-height: 0.65;
+  line-height: 1;
 }
 
 #extras {
@@ -524,11 +527,12 @@ nav button small {
   letter-spacing: -0.01em;
 }
 .list-header p {
-  margin: 3px 0 0;
-  font-family: var(--hand);
-  font-size: 22px;
-  line-height: 0.95;
-  color: var(--pen);
+  margin: 4px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15.5px;
+  line-height: 1.25;
+  color: var(--ink-soft);
 }
 #list details {
   margin-bottom: 6px;
@@ -686,19 +690,20 @@ body.journal-collapsed article.journal-page {
 
 .eyebrow {
   margin: 0;
-  font-size: 25px;
-  line-height: 0.95;
+  font-size: 17px;
+  line-height: 1.2;
 }
 
 article h1 {
-  font-size: clamp(28px, 2.8vw, 36px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  margin: 4px 0 8px;
+  font-family: var(--serif);
+  font-size: clamp(34px, 3.4vw, 44px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  margin: 2px 0 8px;
 }
 article h1.long {
-  font-size: clamp(21px, 2.1vw, 27px);
+  font-size: clamp(26px, 2.5vw, 34px);
 }
 
 /* Compact inline bay stats (keeps fish postcards above the fold!) */
@@ -817,47 +822,28 @@ article .lead {
   border-bottom-color: var(--pen);
 }
 
-/* ==================== 2-COLUMN TAPED SKETCHBOOK CREATURE POSTCARDS ==================== */
+/* ==================== 2-COLUMN EDITORIAL SPECIMEN CARDS ==================== */
 .postcard-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 12px;
+  gap: 12px;
 }
 
 .sp-row {
   position: relative;
   width: 100%;
   text-align: left;
-  padding: 7px 7px 9px;
+  padding: 0 0 9px;
   background: #FFFFFF;
-  border: 1.5px solid var(--ink);
-  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.22);
+  border: 1px solid var(--rule-strong);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transform: rotate(-0.6deg);
-}
-.sp-row:nth-child(even) {
-  transform: rotate(0.6deg);
-}
-/* Tiny peach masking-tape strip at top of each specimen card */
-.sp-row::before {
-  content: "";
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  width: 34px;
-  height: 9px;
-  transform: translateX(-50%) rotate(-2deg);
-  background: color-mix(in srgb, var(--peach) 82%, transparent);
-  pointer-events: none;
-}
-.sp-row:nth-child(even)::before {
-  transform: translateX(-50%) rotate(2.5deg);
+  gap: 7px;
 }
 .sp-row:hover {
-  transform: rotate(0deg) translate(-1px, -2px);
-  box-shadow: 4px 4px 0 #1B1B1B;
+  border-color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(15, 33, 43, 0.12);
   z-index: 3;
 }
 
@@ -865,8 +851,8 @@ article .lead {
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: #d8e4ec;
-  border: 1px solid var(--rule);
+  background: #d8e6ec;
+  border-bottom: 1px solid var(--rule);
 }
 .sp-thumb img {
   width: 100%;
@@ -876,23 +862,25 @@ article .lead {
 }
 
 .sp-row-body {
+  padding: 0 9px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 .sp-row strong {
   display: block;
   font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.18;
+  font-weight: 600;
+  line-height: 1.2;
   color: var(--ink);
 }
 .sp-row .local {
   display: block;
-  font-family: var(--hand);
-  font-size: 19px;
-  line-height: 0.9;
-  color: var(--pen);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14.5px;
+  line-height: 1.15;
+  color: var(--ink-soft);
 }
 .sp-row-meta {
   display: flex;
@@ -1138,10 +1126,11 @@ article .lead {
   font-weight: 700;
 }
 .dive-log-head small {
-  font-family: var(--hand);
-  font-size: 20px;
-  line-height: 1;
-  color: var(--pen);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14.5px;
+  line-height: 1.2;
+  color: var(--ink-soft);
 }
 #dive-log-list {
   display: grid;
@@ -1366,11 +1355,11 @@ dialog .close {
 }
 dialog h2 {
   margin: 0 0 12px;
-  font-family: var(--hand);
-  font-size: 44px;
+  font-family: var(--serif);
+  font-size: 34px;
   font-weight: 400;
-  line-height: 0.88;
-  color: var(--pen);
+  line-height: 1;
+  color: var(--ink);
 }
 dialog p {
   font-size: 14.5px;
