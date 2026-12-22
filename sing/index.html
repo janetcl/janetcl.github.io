@@ -124,6 +124,9 @@
   .song { display: flex; gap: 14px; align-items: center; background: var(--white); border-radius: 18px; padding: 16px 18px; margin-bottom: 10px; box-shadow: var(--lift); flex-wrap: wrap; }
   .song__main { flex: 1; min-width: 200px; }
   .song__main .fine { display: block; }
+  .song__acts { display: flex; gap: 8px; align-items: center; }
+  .btn.del { color: var(--ink-faint); padding-left: 10px; padding-right: 10px; }
+  .btn.del:hover { color: #C4352D; }
   .song__main .by { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-faint); font-size: 13.5px; }
   .song__main .badge { margin-top: 6px; display: inline-block; }
   @media (max-width: 560px) { .song__main { min-width: 100%; } .song__acts { width: 100%; display: flex; gap: 8px; } .song__acts .btn.primary { flex: 1; } }
@@ -163,6 +166,7 @@
   .along { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--white); border: 1.5px solid var(--line); }
   .lyrics { margin: 10px 0 4px; text-align: center; min-height: 64px; }
   .lyrics .cur { font: 600 clamp(24px, 3.4vw, 42px)/1.3 var(--round); letter-spacing: -0.02em; }
+  .lyrics .cur.notesonly { font-size: clamp(18px, 2vw, 24px); letter-spacing: 0; }
   .lyrics .cur span { color: var(--ink-faint); border-radius: 6px; transition: color .15s, background .15s; }
   .lyrics .cur span.now { color: var(--ink); background: var(--sun-soft); }
   .lyrics .cur span.good { color: var(--good); }
@@ -491,11 +495,19 @@
       <div class="step"><i>1</i><h3>Where's the tune from?</h3></div>
       <div class="tiles">
         <button class="tile" id="eUpload"><b>Sheet music</b><span>MusicXML, MIDI, PDF or photo</span></button>
+        <button class="tile" id="audGo"><b>A recording</b><span>MP3, M4A or WAV · learned in seconds</span></button>
         <button class="tile" id="tabGo"><b>Tab or chords</b><span>Paste the text</span></button>
         <button class="tile" id="ytGo"><b>YouTube</b><span>Sing along with a video</span></button>
         <button class="tile" id="capGo"><b>Sing it</b><span>Pip writes it down</span></button>
       </div>
       <input type="file" id="eFile" accept=".musicxml,.xml,.mxl,.mid,.midi,.kar,.pdf,image/*" hidden>
+      <input type="file" id="eAudio" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.webm" hidden>
+      <div class="panel" id="audPanel" hidden>
+        <p style="margin:0 0 8px"><b id="audName"></b></p>
+        <div class="hold" style="height:8px;border-radius:99px;background:var(--line);overflow:hidden"><i id="audBar" style="display:block;height:100%;width:0;background:var(--good)"></i></div>
+        <p class="fine" id="audSays" style="margin:8px 0 0">Reading the file…</p>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="audCancel">Cancel</button></div>
+      </div>
       <div class="panel row" id="partPick" hidden><span>Which part is the melody?</span><select id="partSel"></select><button class="btn primary small" id="partUse">Use this part</button></div>
       <div class="panel" id="ytPanel" hidden>
         <ol class="ysteps">
@@ -506,7 +518,8 @@
             <div class="row" style="margin-top:6px"><button class="btn small" id="eYtNow">Singing starts here</button><label class="inline">at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label></div></li>
           <li id="ys3"><b>Let Pip learn the tune</b>
             <span class="fine">Press Start. In Chrome's box choose <b>This tab</b> and turn on <b>Also share tab audio</b>. Pip plays the video from step 2 and writes down the notes; press <b>Done</b> when the part you want ends. Chrome or Edge on a computer; best with one clear voice.</span>
-            <div class="row" style="margin-top:6px"><button class="btn primary small" id="eYtLearn">🎧 Start learning</button></div></li>
+            <div class="row" style="margin-top:6px"><button class="btn primary small" id="eYtLearn">🎧 Start learning</button></div>
+            <span class="fine">Have the song as an audio file? <button class="linkbtn" id="eYtAud">Upload it instead</button>: Pip learns it in seconds, no playing through.</span></li>
           <li id="ys4"><b>Save</b>
             <span class="fine">Then practise it. To sing in another key, change Key under Options in Practice.</span></li>
         </ol>
@@ -547,7 +560,7 @@
       <div class="step"><i>2</i><h3>Words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
       <p class="fine">Split syllables with hyphens: A-ma-zing.</p>
-      <button class="btn" id="eFit">Fit words to the notes</button>
+      <div class="row"><button class="btn" id="eFind">🔎 Find the words</button><button class="btn" id="eFit">Fit words to the notes</button></div>
 
       <div class="step"><i>3</i><h3>Tempo</h3></div>
       <div class="row">
@@ -838,6 +851,15 @@ const songById = id => allSongs().find(s => s.id === id);
 
 function linesOf(notes) {
   const out = []; let a = 0;
+  if (notes.length > 12 && !notes.slice(0, -1).some(n => n.br)) {
+    // No line breaks (a tune learned from a recording): break at rests, and every 10 notes at most.
+    let c = 0;
+    notes.forEach((n, i) => {
+      if (n.m != null) c++;
+      if (i === notes.length - 1 || (n.m == null && c >= 4) || (c >= 10 && !(notes[i + 1] && notes[i + 1].m == null))) { out.push([a, i]); a = i + 1; c = 0; }
+    });
+    return out;
+  }
   notes.forEach((n, i) => { if (n.br || i === notes.length - 1) { out.push([a, i]); a = i + 1; } });
   return out;
 }
@@ -1065,7 +1087,7 @@ function vtCalc() {
     if (cur && cur.e - cur.s >= 3) segs.push(cur);
     cur = v != null && v >= 0 ? { s: i, e: i + 1, m: v } : null;
   }
-  vt.notes = segs.map(n => ({ s: n.s / VT_HZ, e: n.e / VT_HZ, m: n.m, w: '' }));
+  vt.notes = fixOctaves(segs.map(n => ({ s: n.s / VT_HZ, e: n.e / VT_HZ, m: n.m, w: '' })));
   vt.phrases = [];
   vt.notes.forEach((n, i) => { const p = vt.phrases[vt.phrases.length - 1]; if (p && n.s - p.e < 0.45) p.e = n.e; else vt.phrases.push({ s: n.s, e: n.e }); });
   // When each line is sung: from the lyrics' own timings, from what Pip heard, or (until then)
@@ -1250,16 +1272,11 @@ function cleanTitle(t) {
   return (t || '').replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').replace(/\b(official|lyrics?|video|audio|live|music|hd|4k|visualizer|acoustic|version|feat\.?|ft\.?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
 }
 const simW = (a, b) => { const A = new Set(normW(a)), B = normW(b); if (!A.size || !B.length) return 0; return B.filter(w => A.has(w)).length / Math.max(A.size, B.length); };
-async function vtFindWords(pl, hint, again) {
-  if (!vt || (!again && (vt.lines.length || vt.look || vt.auto))) return;
-  if (again) { vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = false; vt.src = ''; vt.look = null; vtCalc(); vt.lyKey = null; }
-  let d = {}; try { d = pl.getVideoData ? pl.getVideoData() || {} : {}; } catch (e) {}
-  const title = cleanTitle(d.title || hint || ''), author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, ''));
-  if (!title) return;
-  let dur = 0; try { dur = pl.getDuration ? pl.getDuration() : 0; } catch (e) {}
-  const me = vt; me.look = 'busy'; vtMsg();
+// Look a song up on LRCLIB (an open lyrics database). Strict: title and artist must both match.
+// Loose (when you'll confirm it yourself): the title alone.
+async function lrcSearch(title, author, dur, loose) {
   const parts = title.split(/\s[-–—|]\s/);
-  const qs = [...new Set([title + (author && !title.toLowerCase().includes(author.toLowerCase()) ? ' ' + author : ''), parts[0] + ' ' + (parts[1] || author), (parts[1] || '') + ' ' + parts[0]].map(q => q.trim()).filter(q => q.length > 2))];
+  const qs = [...new Set([title + (author && !title.toLowerCase().includes(author.toLowerCase()) ? ' ' + author : ''), parts[0] + ' ' + (parts[1] || author || ''), (parts[1] || '') + ' ' + parts[0]].map(q => q.trim()).filter(q => q.length > 2))];
   let best = null;
   for (const q of qs) {
     try {
@@ -1269,16 +1286,28 @@ async function vtFindWords(pl, hint, again) {
         if (x.instrumental || !(x.plainLyrics || x.syncedLyrics)) continue;
         const ts = Math.max(simW(x.trackName, parts[0]), simW(x.trackName, parts[1] || ''), simW(x.trackName, title));
         const as = Math.max(simW(x.artistName, author), simW(x.artistName, parts[1] || ''), simW(x.artistName, parts[0]), simW(x.artistName, title));
-        if (ts < 0.6 || as < 0.5) continue;
+        if (loose ? ts < 0.75 : (ts < 0.6 || as < 0.5)) continue;
         const sc = ts * 2 + as + (x.syncedLyrics ? 0.2 : 0) + (dur && x.duration && Math.abs(x.duration - dur) < 6 ? 0.6 : 0);
         if (!best || sc > best.sc) best = { sc, x };
       }
       if (best && best.sc >= 2.5) break;
     } catch (e) {}
   }
+  return best ? best.x : null;
+}
+const lrcPlain = x => (x.plainLyrics || (x.syncedLyrics || '').replace(/^\[[^\]]*\]\s*/gm, '')).split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$|^\(.*\)$/.test(l));
+async function vtFindWords(pl, hint, again) {
+  if (!vt || (!again && (vt.lines.length || vt.look || vt.auto))) return;
+  if (again) { vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = false; vt.src = ''; vt.look = null; vtCalc(); vt.lyKey = null; }
+  let d = {}; try { d = pl.getVideoData ? pl.getVideoData() || {} : {}; } catch (e) {}
+  const title = cleanTitle(d.title || hint || ''), author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, ''));
+  if (!title) return;
+  let dur = 0; try { dur = pl.getDuration ? pl.getDuration() : 0; } catch (e) {}
+  const me = vt; me.look = 'busy'; vtMsg();
+  const found = await lrcSearch(title, author, dur);
   if (vt !== me) return;
-  if (!best) { me.look = 'none'; vtMsg(); return; }
-  const x = best.x, lines = [], sync = [];
+  if (!found) { me.look = 'none'; vtMsg(); return; }
+  const x = found, lines = [], sync = [];
   if (x.syncedLyrics && dur && x.duration && Math.abs(x.duration - dur) < 6) {
     // Same recording: use its timings as they are.
     for (const ln of x.syncedLyrics.split('\n')) {
@@ -1287,7 +1316,7 @@ async function vtFindWords(pl, hint, again) {
     }
     me.timed = true;
   } else {
-    (x.plainLyrics || x.syncedLyrics.replace(/^\[[^\]]*\]\s*/gm, '')).split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$|^\(.*\)$/.test(l)).forEach(text => lines.push({ text }));
+    lrcPlain(x).forEach(text => lines.push({ text }));
   }
   if (!lines.length) { me.look = 'none'; vtMsg(); return; }
   me.lines = lines; me.sync = sync; me.auto = false; me.src = '“' + x.trackName + '” · ' + x.artistName + ' (LRCLIB)'; me.look = 'done';
@@ -1776,6 +1805,62 @@ function fit(cv) {
   return { g, W: r.width, H: r.height };
 }
 const FONT = () => getComputedStyle(document.body).fontFamily;
+// Where a pitch sits on the staff, in steps (lines and spaces). Sharps and flats share their
+// letter's place, as in printed music; in-between pitches (your live voice) slide smoothly.
+const LETTER = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+const stepOfInt = m => Math.floor(m / 12) * 7 + LETTER[((m % 12) + 12) % 12];
+const stepOf = x => { const a = Math.floor(x), f = x - a; return stepOfInt(a) + (stepOfInt(a + 1) - stepOfInt(a)) * f; };
+// Which staff to show: treble, bass, or both (grand staff), sticky so it doesn't flicker.
+let staffMode = 'treble';
+function staffRange(lo, hi) {
+  const fitsT = lo >= 55 && hi <= 86, fitsB = hi <= 66 && lo >= 33;
+  if (staffMode === 'treble' && !fitsT) staffMode = fitsB ? 'bass' : 'grand';
+  else if (staffMode === 'bass' && !fitsB) staffMode = fitsT ? 'treble' : 'grand';
+  else if (staffMode === 'grand' && (lo >= 58 || hi <= 63)) staffMode = lo >= 58 ? 'treble' : 'bass';
+  let [a, b] = { treble: [55, 84], bass: [36, 66], grand: [40, 81] }[staffMode];
+  a = Math.min(a, lo - 2); b = Math.max(b, hi + 2);
+  return { center: (a + b) / 2, span: b - a };
+}
+// A staff mapping for a view centred on a pitch: returns yOf(midi) and the step size in px.
+function staffY(center, spanSemis, mid, height) {
+  const step = height / (spanSemis * 7 / 12), c = stepOf(center);
+  return { yOf: m => mid - (stepOf(m) - c) * step, step };
+}
+const TREBLE = [64, 67, 71, 74, 77], BASS = [43, 47, 50, 53, 57];
+// The staff: treble and bass lines, faint ledger lines, middle C marked.
+function drawStaff(g, W, H, yOf, step, lo, hi) {
+  const x0 = 34;
+  const line = (m, a, dash) => { const y = yOf(m); if (y < -2 || y > H + 2) return; g.strokeStyle = 'rgba(43,34,56,' + a + ')'; g.lineWidth = a > 0.2 ? 1.2 : 1; g.setLineDash(dash ? [4, 5] : []); g.beginPath(); g.moveTo(x0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
+  // faint ledger positions above, below and between the staves
+  const ledgers = [];
+  for (let m = Math.floor(lo) - 2; m <= Math.ceil(hi) + 2; m++) if ([0, 2, 4, 5, 7, 9, 11].includes(((m % 12) + 12) % 12)) ledgers.push(m);
+  const solid = staffMode === 'treble' ? TREBLE : staffMode === 'bass' ? BASS : TREBLE.concat(BASS);
+  ledgers.forEach(m => { const st = stepOfInt(m); if ((st - stepOfInt(64)) % 2 === 0 && !solid.includes(m)) line(m, m === 60 ? 0.16 : 0.06, true); });
+  solid.forEach(m => line(m, 0.34));
+  // clefs and a few landmarks on the left
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = 'rgba(43,34,56,.55)';
+  const clef = (glyph, mAt, size) => { const y = yOf(mAt); if (y < -20 || y > H + 20) return; g.font = Math.round(size) + 'px "Noto Music","Segoe UI Symbol","Apple Symbols",serif'; g.textBaseline = 'alphabetic'; g.fillText(glyph, 18, y); };
+  if (staffMode !== 'bass') clef('𝄞', 64, step * 9.5);   // sits on the bottom line, curls round G
+  if (staffMode !== 'treble') clef('𝄢', 43, step * 7.2);
+}
+// A note head (with its sharp or flat) at the start of a note.
+function drawHead(g, x, m, yOf, step, col) {
+  const y = yOf(Math.round(m)), rx = Math.max(4, step * 1.25), ry = Math.max(3, step * 0.9);
+  // ledger lines through or near the head when it sits off the staff
+  const st = stepOfInt(Math.round(m));
+  g.strokeStyle = 'rgba(43,34,56,.35)'; g.lineWidth = 1;
+  const tTop = stepOfInt(77), tBot = stepOfInt(64), bTop = stepOfInt(57), bBot = stepOfInt(43);
+  const drawLedger = s2 => { const yy = y - (s2 - st) * step; g.beginPath(); g.moveTo(x - rx - 4, yy); g.lineTo(x + rx + 4, yy); g.stroke(); };
+  const top = staffMode === 'bass' ? bTop : tTop, bot = staffMode === 'treble' ? tBot : bBot;
+  if (st > top) for (let s2 = top + 2; s2 <= st; s2 += 2) drawLedger(s2);
+  else if (st < bot) for (let s2 = bot - 2; s2 >= st; s2 -= 2) drawLedger(s2);
+  else if (staffMode === 'grand' && st === stepOfInt(60)) drawLedger(st);   // middle C
+  g.save(); g.translate(x, y); g.rotate(-0.33);
+  g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+  const acc = NAMES[((Math.round(m) % 12) + 12) % 12].slice(1);
+  if (acc) { g.fillStyle = col; g.font = '600 ' + Math.round(Math.max(12, step * 2.8)) + 'px ' + FONT(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(acc, x - rx - 2, y); }
+}
 function drawLanes(g, W, H, lo, hi, yOf) {
   g.font = '13px ' + FONT(); g.textBaseline = 'middle'; g.textAlign = 'left';
   for (let m = Math.floor(lo); m <= Math.ceil(hi); m++) {
@@ -1791,17 +1876,18 @@ function drawLanes(g, W, H, lo, hi, yOf) {
 }
 function drawBar(g, x0, x1, m, yOf, tol, opt = {}) {
   if (x1 <= x0) return;
-  const semi = Math.abs(yOf(m - 0.5) - yOf(m + 0.5)), half = Math.max(3, semi * tol / 100);
+  const semi = Math.abs(yOf(m - 6) - yOf(m + 6)) / 12, half = Math.max(3, semi * tol / 100);
   const y = yOf(m);
   g.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
   g.fillStyle = opt.fill || 'rgba(31,169,113,.16)';
   roundRect(g, x0, y - half, x1 - x0, half * 2, Math.min(half, 6)); g.fill();
   g.strokeStyle = opt.stroke || 'rgba(31,169,113,.65)'; g.lineWidth = opt.now ? 2.5 : 1.5;
   g.beginPath(); g.moveTo(x0 + 2, y); g.lineTo(x1 - 2, y); g.stroke();
+  if (opt.step && x0 > 36) drawHead(g, x0 + Math.max(4, opt.step * 1.25) + 1, m, yOf, opt.step, opt.now ? COL.ink : 'rgba(43,34,56,.5)');
   if (opt.text) {
     g.font = (opt.now ? '600 15px ' : '13.5px ') + FONT(); g.textBaseline = 'top'; g.textAlign = 'left';
     g.fillStyle = opt.now ? COL.ink : '#6E6478';
-    g.fillText(opt.text, x0 + 2, y + half + 3);
+    g.fillText(opt.text, x0 + (opt.step ? opt.step * 2.6 + 6 : 2), y + half + 3);
   }
   g.globalAlpha = 1;
 }
@@ -1851,14 +1937,15 @@ function drawTrace(t) {
   if (drill) { const n = drill.all.find(n => n.e > now) || drill.all[drill.all.length - 1]; want = n.m; }
   else if (act === 'tuner' && tmode === 'match' && want == null) want = +$('#matchNote').value;
   if (want != null) viewCenter += (want - viewCenter) * 0.06;
-  const span = 13, semi = H / span;
-  const yOf = m => H / 2 - (m - viewCenter) * semi;
-  drawLanes(g, W, H, viewCenter - span / 2 - 1, viewCenter + span / 2 + 1, yOf);
+  const ms = drill ? drill.all.map(n => n.m) : bars.length ? bars.map(b => b.m) : recent.length ? [Math.min(...recent), Math.max(...recent)] : [viewCenter];
+  const vr = staffRange(Math.min(...ms), Math.max(...ms));
+  const sy = staffY(vr.center, vr.span, H / 2, H - 16), yOf = sy.yOf, step = sy.step;
+  drawStaff(g, W, H, yOf, step, vr.center - vr.span / 2, vr.center + vr.span / 2);
   if (drill) {
-    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: n.syl + ' ' + label(n.m) });
-    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: n.syl + ' ' + label(n.m), now: now >= n.s && now < n.e });
+    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: n.syl + ' ' + label(n.m), step });
+    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: n.syl + ' ' + label(n.m), now: now >= n.s && now < n.e, step });
   } else if (along) {
-    for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: b.now ? label(b.m) : '', now: b.now });
+    for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: b.now ? label(b.m) : '', now: b.now, step });
   } else {
     for (const r of runsOf(live)) drawBar(g, Math.max(34, xOf(r.s)), Math.max(34, xOf(r.e)), r.m, yOf, settings.tol);
   }
@@ -1888,8 +1975,10 @@ function drawSong(t) {
     else { viewCenter += (wc - viewCenter) * 0.08; viewSpan += (ws - viewSpan) * 0.08; }
   }
   const top = 10, usable = H - 34;
-  const yOf = m => top + usable / 2 - (m - viewCenter) * (usable / viewSpan);
-  drawLanes(g, W, H, viewCenter - viewSpan / 2 - 1, viewCenter + viewSpan / 2 + 1, yOf);
+  const vlo = vis.length ? Math.min(...vis.map(n => n.m)) : viewCenter - 4, vhi = vis.length ? Math.max(...vis.map(n => n.m)) : viewCenter + 4;
+  const vr = staffRange(vlo, vhi);
+  const sy = staffY(vr.center, vr.span, top + usable / 2, usable), yOf = sy.yOf, step = sy.step;
+  drawStaff(g, W, H, yOf, step, vr.center - vr.span / 2, vr.center + vr.span / 2);
   const curK = R ? R.cur : null;
   notes.forEach((n, k) => {
     if (n.m == null) return;
@@ -1897,7 +1986,7 @@ function drawSong(t) {
     if (x1 < 34 || x0 > W) return;
     const res = R && R.res[k];
     const fill = res ? { good: 'rgba(31,169,113,.30)', flat: 'rgba(47,123,240,.25)', sharp: 'rgba(240,117,42,.25)', miss: 'rgba(154,144,163,.18)', slow: 'rgba(240,117,42,.25)' }[res.cls] : null;
-    drawBar(g, x0, x1, n.m, yOf, settings.tol, { fill, text: hasWord(n) ? clean(n.l) : '', now: k === curK });
+    drawBar(g, x0, x1, n.m, yOf, settings.tol, { fill, text: hasWord(n) ? clean(n.l) : '', now: k === curK, step });
   });
   if (R) drawLine(g, live.filter(p => p.run === R.id && p.pos != null), p => xOf(p.pos), yOf, 0.12);
   g.strokeStyle = 'rgba(108,77,246,.45)'; g.lineWidth = 2;
@@ -2639,8 +2728,7 @@ async function startRun() {
   const first = notes.find(n => n.m != null);
   if (!first) { toast('This part has no notes to sing.'); return; }
   const beatSec = 60 / (s.bpm * (pr.mode === 'along' ? pr.speed : 1));
-  const L = []; let a = 0;
-  notes.forEach((n, k) => { if (n.br || k === notes.length - 1) { L.push([a, k]); a = k + 1; } });
+  const L = linesOf(notes);
   const lineOf = notes.map((n, k) => L.findIndex(([x, y]) => k >= x && k <= y));
   const guide = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
   const t = ctx.currentTime + 0.15, nodes = [];
@@ -2793,6 +2881,8 @@ function renderLyrics(R) {
       html += '<span>' + esc(clean(n.l)) + '</span>' + (n.l.endsWith('-') ? '' : ' ');
     }
     $('#lyCur').innerHTML = html;
+    $('#lyCur').classList.toggle('notesonly', noWords);
+    $('#lyHeard').innerHTML = noWords && pr.song && !pr.song.builtin ? 'No words yet. <button class="linkbtn" data-edit="' + esc(pr.song.id) + '">Add the words</button> and they show here.' : '';
     R.spans = spans;
     const nx = R.lines[li + 1];
     $('#lyNext').textContent = nx ? lineText(R.notes.slice(nx[0], nx[1] + 1)) : '';
@@ -3004,7 +3094,7 @@ function renderLibrary() {
       (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + '</span>' + (s.builtin ? '<span class="fine by" title="' + esc(s.by) + '">' + esc(s.by) + '</span>' : '') +
       (() => { const f = songFit(s); if (!f) return ''; const where = f.t === 0 ? '' : s.key ? ' in ' + keyName(shiftKey(s.key, f.t)) : ' ' + shiftWords(f.t); return '<span class="badge ' + (f.over > 1 ? 'stretch' : 'fit') + '">' + (f.over > 1 ? 'A stretch for your range' : f.t === 0 ? 'Fits your voice' : 'Fits you' + where) + '</span>'; })() +
       (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Last run ' + last + '% on pitch</span>' : '') +
-      '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small" data-edit="' + s.id + '">Edit</button>') +
+      '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small ghost del" data-del="' + s.id + '" aria-label="Delete ' + esc(s.title) + '" title="Delete"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button class="btn small" data-edit="' + s.id + '">Edit</button>') +
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
   $('#songList').innerHTML =
@@ -3016,6 +3106,7 @@ $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.practice) openPractice(b.dataset.practice);
   else if (b.dataset.edit) openEditor(b.dataset.edit);
+  else if (b.dataset.del) { if (deleteSong(b.dataset.del)) renderLibrary(); }
   else if (b.hasAttribute('data-add')) openEditor(null);
 });
 
@@ -3596,7 +3687,7 @@ $('#eFit').addEventListener('click', () => {
 });
 
 // Where's the tune from: one source panel open at a time.
-const SRC = { up: '#partPick', tab: '#tabPanel', yt: '#ytPanel', cap: '#capPanel' };
+const SRC = { up: '#partPick', tab: '#tabPanel', yt: '#ytPanel', cap: '#capPanel', aud: '#audPanel' };
 function cancelCapture() {
   if (!capFrames) return;
   if (capFrames.video) { try { capFrames.pl.pauseVideo(); } catch (e) {} unhearTab(); }
@@ -3604,7 +3695,7 @@ function cancelCapture() {
 }
 function pickSource(which, keepOpen) {
   const was = !$(SRC[which]).hidden;
-  cancelCapture();
+  cancelCapture(); if (which !== 'aud') audJob = null;
   Object.entries(SRC).forEach(([k, sel]) => { if (k !== which) $(sel).hidden = true; });
   if (which !== 'yt') { const pl = $('#eVideo')._pl; try { pl && pl.pauseVideo(); } catch (e) {} }
   $('#eMsg').textContent = '';
@@ -3617,11 +3708,92 @@ function syncYtSteps() {
   $('#ys3').classList.toggle('done', !!id && has);
 }
 function syncTiles() {
-  const on = { eUpload: !$('#partPick').hidden, tabGo: !$('#tabPanel').hidden, ytGo: !$('#ytPanel').hidden, capGo: !$('#capPanel').hidden };
+  const on = { eUpload: !$('#partPick').hidden, tabGo: !$('#tabPanel').hidden, ytGo: !$('#ytPanel').hidden, capGo: !$('#capPanel').hidden, audGo: !$('#audPanel').hidden };
   Object.entries(on).forEach(([id, v]) => $('#' + id).setAttribute('aria-pressed', v));
   if (on.ytGo) syncYtSteps();
 }
 new MutationObserver(syncTiles).observe($('.ecard'), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+// A recording: read the whole file offline, the same way Pip picks out the singer in a
+// video, so nothing has to play. The audio never leaves this browser and isn't kept.
+let audJob = null;
+async function learnAudio(f) {
+  const job = audJob = { at: performance.now() };
+  $('#audPanel').hidden = false; $('#audName').textContent = f.name; $('#audBar').style.width = '0';
+  const says = t => { if (audJob === job) $('#audSays').textContent = t; };
+  if (f.size > 80e6) { says('That file is over 80 MB. Try a shorter clip or an MP3.'); return; }
+  says('Opening the file…');
+  ensureCtx();
+  let buf;
+  try { buf = await ctx.decodeAudioData(await f.arrayBuffer()); }
+  catch (e) { says('Pip couldn\'t open that file. MP3, M4A (AAC) and WAV work best.'); return; }
+  if (audJob !== job) return;
+  if (buf.duration > 900) { says('That recording is over 15 minutes. Trim it to the song first.'); return; }
+  const sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  let peak = 0; for (let i = 0; i < L.length; i += 4) { const a = Math.abs(L[i]), b = Math.abs(R[i]); if (a > peak) peak = a; if (b > peak) peak = b; }
+  const gain = peak > 0 ? 0.6 / peak : 1;
+  const hop = Math.round(sr / 60), bl = new Float32Array(FN), br = new Float32Array(FN), frames = [], med = [];
+  const total = Math.max(1, Math.floor((L.length - FN) / hop));
+  let pos = 0, k = 0, t0 = performance.now();
+  says('Listening for the singer…');
+  while (pos + FN <= L.length) {
+    for (let i = 0; i < FN; i++) { bl[i] = L[pos + i] * gain; br[i] = R[pos + i] * gain; }
+    const rr = detect(leadVoice(bl, br, sr), sr, 0.16, 0.002, 98);
+    med.push(rr.hz ? toMidi(rr.hz) : null); if (med.length > 7) med.shift();
+    const rv = med.filter(x => x != null), md = rv.length >= 4 ? median(rv) : null;
+    const agree = md != null ? rv.filter(x => Math.abs(x - md) < 0.8) : [];
+    frames.push({ t: pos / sr, midi: rr.hz && agree.length >= 4 ? median(agree) : null });
+    pos += hop; k++;
+    if (performance.now() - t0 > 40) {
+      $('#audBar').style.width = Math.round(k / total * 100) + '%';
+      await new Promise(r => setTimeout(r, 0)); t0 = performance.now();
+      if (audJob !== job) return;
+    }
+  }
+  $('#audBar').style.width = '100%';
+  const res = transcribe(frames);
+  const n = res.notes.filter(x => x.m != null).length;
+  if (!n) { says('Pip couldn\'t pick out a singer in that recording. A version with one clear voice works best.'); return; }
+  audJob = null; $('#audPanel').hidden = true;
+  pushUndo();
+  const wasEmpty = !ed.song.notes.length;
+  if (!wasEmpty && !confirm('Add the ' + n + ' notes after the ones already here? (Cancel replaces them.)')) { ed.song.notes = []; ed.sel = -1; }
+  const empty = !ed.song.notes.length;
+  ed.song.notes.splice(ed.sel + 1, 0, ...res.notes);
+  ed.sel = ed.sel + res.notes.length;
+  if (empty) {
+    $('#eBpm').value = res.bpm; const key = detectKey(ed.song.notes); if (key && !$('#eKey').value) $('#eKey').value = key;
+    const r = rangeOf(ed.song.notes); ed.base = clamp(12 * Math.floor(r.lo.m / 12), 36, 72); renderKbd();
+  }
+  if (!$('#eTitle').value.trim()) $('#eTitle').value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 80);
+  renderNotes();
+  emsg(n + ' notes learned from the recording (' + Math.floor(buf.duration / 60) + ':' + String(Math.round(buf.duration % 60)).padStart(2, '0') + ' read in ' + Math.max(1, Math.round((performance.now() - job.at) / 1000)) + ' s). Tap a note to hear or fix it, add the words, then Save.');
+}
+$('#audGo').addEventListener('click', () => { pickSource('aud', true); $('#audPanel').hidden = true; $('#eAudio').click(); });
+$('#eYtAud').addEventListener('click', () => { pickSource('aud', true); $('#ytPanel').hidden = true; $('#eAudio').click(); });
+$('#eAudio').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  learnAudio(f).catch(err => { $('#audSays').textContent = 'Something went wrong reading that file.'; });
+});
+$('#audCancel').addEventListener('click', () => { audJob = null; $('#audPanel').hidden = true; });
+
+$('#lyHeard').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEditor(b.dataset.edit); });
+$('#eFind').addEventListener('click', async () => {
+  let title = $('#eTitle').value.trim(), author = '';
+  const pl = $('#eVideo')._pl;
+  try { const d = pl && pl.getVideoData ? pl.getVideoData() || {} : {}; if (d.title) { author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, '')); if (!title) title = d.title; } } catch (e) {}
+  title = cleanTitle(title);
+  if (!title) { emsg('Type the song\'s name first, then press Find the words.'); return; }
+  const b = $('#eFind'); b.disabled = true; emsg('Looking up the words for “' + title + '”…');
+  const x = await lrcSearch(title, author, 0, true);
+  b.disabled = false;
+  if (!x) { emsg('Pip couldn\'t find words for “' + title + '”. Check the name, or paste them in.'); return; }
+  const lines = lrcPlain(x);
+  if (!confirm('Found “' + x.trackName + '” by ' + x.artistName + ' (' + lines.length + ' lines). Use these words?')) { emsg('Not used. Check the song name, or paste the words in.'); return; }
+  $('#eWords').value = lines.join('\n');
+  emsg('Words added from LRCLIB. Press Fit words to the notes; then tap any note to fix a word.');
+});
+
 // Capture: listen to a melody and write it down.
 $('#capGo').addEventListener('click', async () => {
   pickSource('cap', true);
@@ -3653,6 +3825,26 @@ $('#capDone').addEventListener('click', () => {
   renderNotes();
   $('#eMsg').textContent = res.notes.filter(n => n.m != null).length + (fr.video ? ' notes learned. Tap one to hear or fix it, add the words, then Save. To change key, use Key under Options in Practice.' : ' notes added. Tap one to hear or fix it.');
 });
+// Pitch trackers sometimes land an octave off. A note about an octave away from the notes
+// around it is almost always that, not a real leap: move it back next to them.
+function fixOctaves(arr) {
+  for (let pass = 0; pass < 2; pass++) {
+    arr.forEach((n, i) => {
+      if (n.m == null) return;
+      const nb = []; for (let j = Math.max(0, i - 6); j <= Math.min(arr.length - 1, i + 6); j++) if (j !== i && arr[j].m != null) nb.push(arr[j].m);
+      if (nb.length < 4) return;
+      const md = median(nb);
+      // Only a note that stands alone: far from both the note before and the note after.
+      let pv = null, nx = null;
+      for (let j = i - 1; j >= 0; j--) if (arr[j].m != null) { pv = arr[j].m; break; }
+      for (let j = i + 1; j < arr.length; j++) if (arr[j].m != null) { nx = arr[j].m; break; }
+      if ((pv != null && Math.abs(n.m - pv) < 7) || (nx != null && Math.abs(n.m - nx) < 7)) return;
+      while (n.m - md >= 9) n.m -= 12;
+      while (md - n.m >= 9) n.m += 12;
+    });
+  }
+  return arr;
+}
 function transcribe(frames) {
   const segs = []; let cur = null;
   const close = () => { if (cur && cur.last - cur.t0 >= 0.12) segs.push({ t0: cur.t0, t1: cur.last, m: Math.round(median(cur.ms)) }); cur = null; };
@@ -3663,6 +3855,7 @@ function transcribe(frames) {
   }
   close();
   if (!segs.length) return { notes: [], bpm: 90 };
+  fixOctaves(segs);
   const spans = segs.map((s, i) => (i < segs.length - 1 ? Math.min(segs[i + 1].t0, s.t1 + 0.35) : s.t1 + 0.05) - s.t0);
   const beatSec = clamp(median(spans), 0.25, 1.5);
   const q = x => Math.round(x / beatSec * 2) / 2;
@@ -3700,13 +3893,16 @@ $('#eSave').addEventListener('click', () => {
   toast('Saved “' + s.title + '”');
   openPractice(s.id);
 });
-$('#eDelete').addEventListener('click', () => {
-  if (!ed.song.id || !confirm('Delete “' + ed.song.title + '”? This can\'t be undone.')) return;
-  userSongs = userSongs.filter(x => x.id !== ed.song.id); delete histStore[ed.song.id];
-  IDB.del(ed.song.id).catch(() => {});
+function deleteSong(id) {
+  const s = userSongs.find(x => x.id === id);
+  if (!s || !confirm('Delete “' + s.title + '”? This can\'t be undone.')) return false;
+  userSongs = userSongs.filter(x => x.id !== id); delete histStore[id];
+  IDB.del(id).catch(() => {});
   LS.set('onpitch.songs', userSongs); LS.set('onpitch.hist', histStore);
-  go('library');
-});
+  toast('Deleted “' + s.title + '”.');
+  return true;
+}
+$('#eDelete').addEventListener('click', () => { if (ed.song.id && deleteSong(ed.song.id)) go('library'); });
 $('#eShare').addEventListener('click', async () => {
   const s = ed.song;
   const data = { t: $('#eTitle').value.trim() || 'My song', b: +$('#eBpm').value || 90, k: $('#eKey').value || '', u: safeLink($('#eLink').value), p: readTime().pulse, m: [readTime().bar, readTime().pickup], y: ytId($('#eYt').value) ? [ytId($('#eYt').value), parseT($('#eYtStart').value)] : undefined, n: s.notes.map(n => [n.m, n.d, n.l || '', n.br ? 1 : 0]) };
@@ -3745,6 +3941,7 @@ $('#eFile').addEventListener('change', async e => {
   if (!f) return;
   const nm = f.name.toLowerCase();
   $('#partPick').hidden = true;
+  if (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg|oga|flac)$/.test(nm)) { pickSource('aud', true); learnAudio(f); return; }
   try {
     if (/\.pdf$/.test(nm) || f.type === 'application/pdf' || /^image\//.test(f.type)) {
       if (f.size > 25e6) { emsg('That file is over 25 MB.'); return; }
