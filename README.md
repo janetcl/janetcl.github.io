@@ -9,7 +9,7 @@ My personal site, served by GitHub Pages from `master` (custom domain in `CNAME`
 | `/resume/` | source of the resume PDF | `resume/resume.html` |
 | `/archive/` | the 2020 site, kept as-is | `archive/` |
 | `/sing/` | Pip: learn a song note by note with real-time pitch feedback. Import MusicXML, MIDI or tabs; review takes. Runs in the browser | `sing/index.html` |
-| `/take-three/` | Take Three: a voice acting practice booth. Fifteen scripts, three takes each, room and level checks, WAV export. Recordings stay in the browser (IndexedDB) | `take-three/` |
+| `/take-three/` | Take Three: a voice acting practice booth. A four-week plan plus emotion, animation, adventure and commercial scripts, three takes each, room and level checks, WAV export. Recordings stay in the browser (IndexedDB) | `take-three/` |
 | `/orrery/` | Orrery: fly through the solar system at true scale, with moons, comets, spacecraft and a gravity sandbox. Moon maps in `orrery/maps/` are USGS mosaics | `orrery/` |
 | `/draft/` | old preview link, redirects to `/` | `draft/` |
 | `/washington_road/` | old URL, redirects to `/washingtonroad/` (keeps ?query) | `washington_road/` (stub; game lives in [janetcl/washingtonroad](https://github.com/janetcl/washingtonroad)) |
