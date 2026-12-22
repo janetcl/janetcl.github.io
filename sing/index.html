@@ -269,7 +269,7 @@
   .rcard [data-pip] { display: block; width: 96px; margin: 0 auto 6px; }
   .rcard h2 { margin: 4px 0 8px; }
   .rcard p { margin: 0 auto 10px; max-width: 42ch; }
-  .rcard .big { font-size: 64px; font-weight: 800; line-height: 1.05; margin: 10px 0 4px; color: var(--brand); min-height: 68px; }
+  .rcard .rnote { font-size: 64px; font-weight: 800; line-height: 1.05; margin: 10px 0 4px; color: var(--brand); min-height: 68px; }
   .rcard .hold { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px auto 14px; max-width: 260px; }
   .rcard .hold i { display: block; height: 100%; width: 0; background: var(--good); transition: width .1s linear; }
   .rcard .acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
@@ -2851,7 +2851,7 @@ function rcShow(step) {
   else if (step === 'low' || step === 'high') h = dots(step === 'low' ? 1 : 2) + '<span data-pip="listen"></span>' +
     '<h2>' + (step === 'low' ? 'Sing your lowest easy note' : 'Now your highest easy note') + '</h2>' +
     '<p>' + (step === 'low' ? 'On “ah”. Slide down until it still feels easy, not a growl, and hold it.' : 'On “ah”. As high as still feels easy, no straining or squeaking, and hold it.') + '</p>' +
-    '<div class="big" id="rcNote">–</div><div class="hold"><i id="rcHold"></i></div><p class="fine" id="rcSays">Listening…</p>' +
+    '<div class="rnote" id="rcNote">–</div><div class="hold"><i id="rcHold"></i></div><p class="fine" id="rcSays">Listening…</p>' +
     '<div class="acts" id="rcActs"><button class="btn" data-rc="hear">♪ Hear a note</button></div>';
   else if (step === 'done') {
     const R = myRange();
