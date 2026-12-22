@@ -63,12 +63,13 @@
   var WORKLET = 'class C extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(1024);this.n=0}process(i){const c=i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===1024){this.port.postMessage(this.b.slice());this.n=0}}}return true}}registerProcessor("capture",C)';
 
   // Opens the mic and calls onLevel(peak 0..1) as audio arrives. start() begins keeping samples.
-  async function openMic(onLevel) {
+  async function openMic(onLevel, opts) {
+    opts = opts || {};
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.AudioWorkletNode) throw new Error('unsupported');
     var ctx = new (window.AudioContext || window.webkitAudioContext)(), stream;
     try {
       var resumed = ctx.resume();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ echoCancellation: false, noiseSuppression: !!opts.denoise, autoGainControl: false }, opts.mic ? { deviceId: { ideal: opts.mic } } : null) });
       await resumed;
       var url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
       await ctx.audioWorklet.addModule(url);
@@ -102,5 +103,28 @@
     };
   }
 
-  window.TakeAudio = { measure: measure, bars: bars, wav: wav, unwav: unwav, polish: polish, openMic: openMic, db20: db20 };
+  // A plain, uncompressed zip. files: [{name, data: Uint8Array}] -> parts for a Blob.
+  function zip(files) {
+    var table = new Uint32Array(256).map(function (_, n) { for (var k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
+    function crc(d) { var c = -1; for (var i = 0; i < d.length; i++) c = table[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
+    var parts = [], dir = [], at = 0, dirSize = 0, enc = new TextEncoder();
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), sum = crc(f.data), n = f.data.length;
+      var a = new DataView(new ArrayBuffer(30)), b = new DataView(new ArrayBuffer(46));
+      a.setUint32(0, 0x04034b50, true); b.setUint32(0, 0x02014b50, true); b.setUint16(4, 20, true);
+      [[a, 4], [b, 6]].forEach(function (x) {
+        var v = x[0], o = x[1];
+        v.setUint16(o, 20, true); v.setUint16(o + 2, 0x0800, true); v.setUint16(o + 8, 0x21, true);
+        v.setUint32(o + 10, sum, true); v.setUint32(o + 14, n, true); v.setUint32(o + 18, n, true); v.setUint16(o + 22, name.length, true);
+      });
+      b.setUint32(42, at, true);
+      parts.push(a.buffer, name, f.data); dir.push(b.buffer, name);
+      at += 30 + name.length + n; dirSize += 46 + name.length;
+    });
+    var e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, dirSize, true); e.setUint32(16, at, true);
+    return parts.concat(dir, e.buffer);
+  }
+
+  window.TakeAudio = { zip: zip, measure: measure, bars: bars, wav: wav, unwav: unwav, polish: polish, openMic: openMic, db20: db20 };
 })();
