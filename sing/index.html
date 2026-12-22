@@ -1814,6 +1814,22 @@ function playChord(c, when, dur, vol = 0.09) {
   const v = voice(c);
   return v.top.map(m => playTone(m, when, dur, vol));
 }
+// Vocal-coach piano modulation (V7 -> I) when a warm-up steps to a new key.
+function playModulation(root, minor, when) {
+  const top = root < 48 ? root + 12 : root;
+  const nodes = [];
+  // Chord 1: V7 of the new key (top - 1 is the old tonic on a half-step move, pulling up into the new root).
+  nodes.push(playTone(top - 5, when, 0.36, 0.15));
+  [top - 1, top + 2, top + 5].forEach(m => nodes.push(playTone(m, when, 0.36, 0.10)));
+  // Chord 2: I chord of the new key, reinforcing the new starting note.
+  const t2 = when + 0.38;
+  if (root >= 52) nodes.push(playTone(root - 12, t2, 0.62, 0.12));
+  nodes.push(playTone(root, t2, 0.62, 0.20));
+  if (top !== root) nodes.push(playTone(top, t2, 0.62, 0.11));
+  nodes.push(playTone(top + (minor ? 3 : 4), t2, 0.62, 0.11));
+  nodes.push(playTone(top + 7, t2, 0.62, 0.11));
+  return nodes;
+}
 function scheduleBacking(R, M, key) {
   const nodes = [];
   for (const seg of harmonize(R.notes, key, M, R.startBeat)) {
@@ -3081,8 +3097,19 @@ async function startDrill() {
   const guide = !L && !guided && $('#drillGuide').checked;
   let t = ctx.currentTime + 0.25;
   const nodes = [], listen = [], sing = [], rounds = [];
+  let prevRoot = null;
 
   const addRound = (part, beat, meta) => {
+    if (rounds.length) {
+      if (prevRoot != null && meta.root != null && meta.root !== prevRoot) {
+        t += 0.3;
+        rounds[rounds.length - 1].nextRoot = meta.root;
+        nodes.push(...playModulation(meta.root, !!(meta.key && meta.key[0] === 'm'), t));
+        t += 1.25;
+      } else {
+        t += Math.max(0.6, beat * 1.5);
+      }
+    }
     const rd = Object.assign({ s: t }, meta);
     for (const st of part) { const nd = st.b * beat; listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus }); nodes.push(playTone(st.m, t, nd * 0.9)); t += nd; }
     t += beat;
@@ -3098,7 +3125,7 @@ async function startDrill() {
     }
     if (settings.metro) for (let i = 0, c = rd.singStart; c < t - 0.01; i++, c += beat) nodes.push(click(c, i % 4 === 0, 0.3));
     rd.e = t; rounds.push(rd);
-    t += beat * 1.5;
+    if (meta.root != null) prevRoot = meta.root;
   };
 
   let baseBeat = 60 / (L ? L.bpm : +$('#drillBpm').value);
@@ -3139,7 +3166,7 @@ async function startDrill() {
       for (const st of steps) { const nd = st.b * baseBeat, cur = parts[parts.length - 1]; if (cur.length >= 2 && acc + nd > 5.01) { parts.push([]); acc = 0; } parts[parts.length - 1].push(st); acc += nd; }
       if (parts.length > 1 && parts[parts.length - 1].length < 2) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
       const rk = (p.minor ? 'm' : 'M') + pcOf(rt);
-      parts.forEach(part => addRound(part, baseBeat, { key: rk, ring: !!p.ring, tag: roots.length > 1 ? 'key ' + (rIdx + 1) + ' of ' + roots.length + ' · ' + label(rt) : '' }));
+      parts.forEach(part => addRound(part, baseBeat, { root: rt, key: rk, ring: !!p.ring, tag: roots.length > 1 ? 'key ' + (rIdx + 1) + ' of ' + roots.length + ' · ' + label(rt) : '' }));
     });
   }
   const endT = rounds.length ? rounds[rounds.length - 1].e : t;
@@ -3177,7 +3204,10 @@ function stepDrill(t) {
   if (th < rd.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = 'Listen first' + (n ? ': “' + n.syl + '”' : '…') + ' Don\'t sing yet.' + of; quietUntil = Math.max(quietUntil, t + 0.15); }
   else if (th < rd.singStart) d.msg = 'Your turn in… ' + Math.min(4, rd.clicks.filter(c => th >= c).length) + of;
   else if (th < rd.e) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = 'Your turn! ' + (n ? 'Sing “' + n.syl + '” · ' + label(n.m) : '') + (rd.tag ? ' · ' + rd.tag : ''); }
-  else if (th < d.end) d.msg = 'Breathe. Next key coming…';
+  else if (th < d.end) {
+    if (rd.nextRoot != null) { d.msg = '🎹 ' + (rd.nextRoot > rd.root ? 'Stepping up' : 'Moving') + ' to ' + label(rd.nextRoot) + '…'; quietUntil = Math.max(quietUntil, t + 0.15); }
+    else d.msg = 'Breathe. Next part coming…';
+  }
   else d.msg = 'Done';
   if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true, lesson: d.lesson, guided: d.guided, drill: d }); }
   if (t - lag() > d.end + 0.3) endDrill();
