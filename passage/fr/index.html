@@ -112,7 +112,7 @@
   
   <label class="switch"><span class="sr">Language</span>
     <select id="switch" aria-label="Language">
-      <option value="/passage/es/">Español</option><option value="/passage/zh/">中文</option><option value="/passage/pt/">Português</option><option value="/passage/fr/" selected>Français</option><option value="/passage/ko/">한국어 · Texte seulement</option><option value="/passage/ar/">العربية · Texte seulement</option>
+      <option value="/passage/es/">Español</option><option value="/passage/zh/">中文</option><option value="/passage/pt/">Português</option><option value="/passage/fr/" selected>Français</option><option value="/passage/ko/">한국어 · Texte seulement</option><option value="/passage/ar/">العربية · Texte seulement</option><option value="/passage/hi/">हिन्दी</option><option value="/passage/zh-tw/">繁體中文</option>
     </select>
   </label>
   
@@ -142,7 +142,7 @@ document.getElementById("switch").addEventListener("change", (e) => {
 const HAS_VOICE = true;
 const T = {"back": "Revenir au direct", "behind": "{s} s de retard sur l\u0027orateur", "earlier": "Faites d\u00e9filer vers le haut pour relire.", "hint": "Sur place, utilisez des \u00e9couteurs.", "listening": "\u00c9coute\u2026", "live": "En direct", "name": "Fran\u00e7ais", "offline": "Pas encore en direct. Laissez cette page ouverte : elle se connecte toute seule.", "reconnecting": "Reconnexion\u2026", "resume": "Touchez pour reprendre", "start": "Commencer l\u0027\u00e9coute", "tap": "Touchez ci-dessous pour commencer.", "textonly": "Texte seulement", "waiting": "\u00c9coute \u2014 en attente de l\u0027orateur"};
 const API = "https://janetcl--passage-front.us-east.modal.run";   // "" when served by the engine itself
-const api = `${API}/api/speech/${encodeURIComponent(LANGUAGE.toLowerCase())}`;
+const api = `${API}/api/speech/french`;
 const player = new Audio();
 player.preload = "auto";
 const linesEl = document.getElementById("lines");
@@ -218,7 +218,7 @@ if (startBtn) startBtn.addEventListener("click", async () => {
 });
 
 // --- Transcript: everything said so far, readable with or without audio ---
-const transcriptApi = `${API}/api/transcript/${encodeURIComponent(LANGUAGE.toLowerCase())}`;
+const transcriptApi = `${API}/api/transcript/french`;
 let lastSeq = 0;
 let followLive = true;          // false once the listener scrolls up to read back
 

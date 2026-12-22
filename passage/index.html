@@ -9,12 +9,12 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Passage">
 <meta name="robots" content="noindex">
-<meta name="description" content="Live translation of services and classes into Spanish, Chinese, Portuguese, French, Korean and Arabic, on any phone, tablet or computer.">
+<meta name="description" content="Live translation of services and classes into Spanish, Chinese, Portuguese, French, Korean, Arabic and Hindi, on any phone, tablet or computer.">
 <title>Passage · live translation</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Passage">
 <meta property="og:title" content="Passage · Hear every word in your language">
-<meta property="og:description" content="Live translation of services and classes into Spanish, Chinese, Portuguese, French, Korean and Arabic, on any phone, tablet or computer. Escucha cada palabra en tu idioma · 用你的语言听懂每一句话">
+<meta property="og:description" content="Live translation of services and classes into Spanish, Chinese, Portuguese, French, Korean, Arabic and Hindi, on any phone, tablet or computer. Escucha cada palabra en tu idioma · 用你的语言听懂每一句话">
 <meta property="og:url" content="https://janetlee.me/passage/">
 <meta property="og:image" content="https://janetlee.me/passage/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -34,7 +34,7 @@
     color-scheme: light;
     --canvas: #f7f6f3; --surface: #ffffff; --surface-2: #f0eee9; --line: #e5e2dc;
     --label: #16181c; --label-2: #4f555e; --label-3: #6f747d;
-    --es: #D9703F; --zh: #3E9C7D; --pt: #7E68D6; --fr: #3E73C2; --ko: #C44D64; --ar: #A8842F;
+    --es: #D9703F; --zh: #3E9C7D; --pt: #7E68D6; --fr: #3E73C2; --ko: #C44D64; --ar: #A8842F; --hi: #C0702A; --zt: #2F8C77;
     --glow-a: rgba(95,183,154,.18); --glow-b: rgba(232,135,90,.14);
     --shadow: 0 1px 2px rgba(22,24,28,.04), 0 8px 24px rgba(22,24,28,.06);
   }
@@ -42,7 +42,7 @@
     color-scheme: dark;
     --canvas: #15171b; --surface: #1d2026; --surface-2: #272b33; --line: #2e323a;
     --label: #f3f4f6; --label-2: #b6bcc6; --label-3: #8a909b;
-    --es: #E8875A; --zh: #5FB79A; --pt: #A896E8; --fr: #5B8FD9; --ko: #D9647A; --ar: #C9A24A;
+    --es: #E8875A; --zh: #5FB79A; --pt: #A896E8; --fr: #5B8FD9; --ko: #D9647A; --ar: #C9A24A; --hi: #D98A3F; --zt: #3FA68F;
     --glow-a: rgba(95,183,154,.12); --glow-b: rgba(232,135,90,.09);
     --shadow: 0 1px 2px rgba(0,0,0,.2);
   }
@@ -233,6 +233,8 @@ const LANGUAGES = [
     phrase: "Escucha cada palabra en tu idioma" },
   { path: "chinese", tag: "zh-Hans", native: "中文", english: "Chinese", color: "var(--zh)",
     phrase: "用你的语言听懂每一句话" },
+  { path: "traditional-chinese", tag: "zh-Hant", page: "zh-tw", native: "繁體中文", english: "Traditional Chinese", color: "var(--zt)",
+    phrase: "用你的語言聽懂每一句話" },
   { path: "portuguese", tag: "pt", native: "Português", english: "Portuguese", color: "var(--pt)",
     phrase: "Ouça cada palavra no seu idioma" },
   { path: "french", tag: "fr", native: "Français", english: "French", color: "var(--fr)",
@@ -241,9 +243,11 @@ const LANGUAGES = [
     phrase: "모든 말씀을 당신의 언어로" },
   { path: "arabic", tag: "ar", native: "العربية", english: "Arabic · captions", color: "var(--ar)",
     phrase: "اسمع كل كلمة بلغتك" },
+  { path: "hindi", tag: "hi", native: "हिन्दी", english: "Hindi", color: "var(--hi)",
+    phrase: "हर शब्द अपनी भाषा में सुनें" },
 ];
 // Each language's own page on this site: janetlee.me/passage/es/ and so on.
-const pageFor = (l) => `/passage/${l.tag.split("-")[0]}/`;
+const pageFor = (l) => `/passage/${l.page || l.tag.split("-")[0]}/`;
 
 const TEXT = {
   en: {
@@ -427,7 +431,7 @@ async function check() {
     return;
   }
   const wanted = new URLSearchParams(location.search).get("l");
-  const pick = wanted && LANGUAGES.find((l) => l.path === wanted || l.tag.split("-")[0] === wanted);
+  const pick = wanted && LANGUAGES.find((l) => l.path === wanted || l.page === wanted || l.tag.split("-")[0] === wanted);
   if (pick) return location.replace(pageFor(pick));
   document.getElementById("langs").innerHTML = LANGUAGES.map((l) =>
     `<a class="lang" href="${base === CLOUD ? pageFor(l) : base + "/listen/" + l.path}" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>` +
