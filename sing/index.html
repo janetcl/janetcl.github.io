@@ -203,6 +203,20 @@
   .qlbl { font-weight: 650; }
   .bpm { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-weight: 600; min-width: 62px; }
   .metroq[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--paper); transition: opacity .35s ease; }
+  .splash.out { opacity: 0; pointer-events: none; }
+  .splash img { width: 110px; animation: pSplash 1s ease-in-out infinite; }
+  .splash b { font-size: 28px; }
+  .splash span { color: var(--ink-soft); font-weight: 600; }
+  .splash i { font-style: normal; animation: pDot 1.2s infinite; }
+  .splash i:nth-child(2) { animation-delay: .2s; } .splash i:nth-child(3) { animation-delay: .4s; }
+  @keyframes pSplash { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
+  @keyframes pDot { 0%, 60%, 100% { opacity: .2; } 30% { opacity: 1; } }
+  .lload { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(var(--paperRGB, 238,232,223), .82); border-radius: 20px; font-weight: 650; color: var(--ink); backdrop-filter: blur(3px); }
+  [data-theme="dark"] .lload { background: rgba(22,18,31,.82); }
+  .lload img { width: 72px; animation: pSplash 1s ease-in-out infinite; }
+  .lload small { color: var(--ink-soft); font-weight: 500; }
+  @media (prefers-reduced-motion: reduce) { .splash img, .lload img, .splash i { animation: none; } }
   .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 8px; }
   .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
   .start:hover { border-color: var(--brand); }
@@ -596,6 +610,7 @@
 </style>
 </head>
 <body>
+<div class="splash" id="splash" aria-hidden="true"><img src="pip/logo.webp" alt=""><b>Pip</b><span>tuning up<i>.</i><i>.</i><i>.</i></span></div>
 <header class="top wrap">
   <button class="logo" data-go="library" aria-label="Pip the canary, home"><span data-pip="idle"></span><b>Pip</b></button>
   <span class="by">anyone can sing</span>
@@ -988,7 +1003,7 @@
   <div class="status" aria-live="polite"><span id="status"></span><span id="streak" class="streak"></span></div>
   <div class="lyrics" id="lyrics" hidden><div class="cur" id="lyCur"></div><div class="next" id="lyNext"></div><div class="fine" id="lyHeard" style="margin-top:4px;font-style:italic"></div></div>
   <div class="waitbar" id="waitbar" hidden><button class="btn small" id="wHear">♪ Hear it</button><button class="btn small" id="wSkip">Skip →</button></div>
-  <div class="lane"><canvas id="trace"></canvas><div class="count" id="count" hidden></div><button class="gplay" id="gPlay">▶ Play</button><button class="gstop" id="gStop" aria-label="Stop">■ Stop</button></div>
+  <div class="lane"><canvas id="trace"></canvas><div class="count" id="count" hidden></div><button class="gplay" id="gPlay">▶ Play</button><div class="lload" id="micLoad" hidden><img src="pip/listening.webp" alt=""><span>Getting your mic ready…</span><small>Allow the microphone if your browser asks.</small></div><button class="gstop" id="gStop" aria-label="Stop">■ Stop</button></div>
   <div class="stagebar">
     <span class="fine">mic <span class="level"><i id="level"></i></span></span>
     <div class="seg small" id="viewSeg" role="group" aria-label="Show notes as"><button data-view="staff">Staff</button><button data-view="num">1–8</button><button data-view="solf">Do re mi</button></div>
@@ -2612,25 +2627,30 @@ function drawSong(t) {
 // Game mode: Pip flies at the height of your voice through a gap for each note.
 // ===================================================================
 const GIMG = {};
-['logo', 'streak', 'oops', 'nailed-it'].forEach(n => { const im = new Image(); im.src = 'pip/' + n + '.webp'; GIMG[n] = im; });
+['logo', 'streak', 'almost', 'nailed-it'].forEach(n => { const im = new Image(); im.src = 'pip/' + n + '.webp'; GIMG[n] = im; });
 // Score each note as it passes: a star if most of it (after the attack) was in tune.
 const GAME_DIFF = { easy: { tol: 50, need: 0.35, name: 'Easy' }, normal: { tol: 30, need: 0.5, name: 'Normal' }, hard: { tol: 15, need: 0.6, name: 'Hard' } };
 let gameDiff = localStorage.getItem('onpitch.gameDiff') || 'normal'; if (!GAME_DIFF[gameDiff]) gameDiff = 'normal';
 const gameTol = () => GAME_DIFF[(run && run.game && run.game.diff) || gameDiff].tol;
+// In the game an octave off counts as the note (low and high voices both fly), and glitches are ignored.
+const gameFold = c => { if (Math.abs(c) > 1500) return 9999; const f = c - 1200 * Math.round(c / 1200); return f; };
 function gameStep(R, p, t) {
   const G = R.game, k = p.idx;
   if (k !== G.k) {
     if (G.k != null && R.notes[G.k].m != null) gameScore(R, G.k, t);
-    G.k = k; G.good = 0; G.seen = 0; G.t0 = t;
+    G.k = k; G.good = 0; G.seen = 0; G.goodAll = 0; G.seenAll = 0; G.t0 = t;
   }
   if (k == null || R.notes[k].m == null) return;
+  const inTune = p.cents != null && Math.abs(gameFold(p.cents)) <= GAME_DIFF[G.diff].tol;
+  G.seenAll++; if (inTune) G.goodAll++;
   const settle = Math.min(0.3, Math.max(0.15, R.notes[k].d * R.beatSec * 0.3));
   if (t - G.t0 < settle) return;
   G.seen++;
-  if (p.cents != null && Math.abs(p.cents) <= GAME_DIFF[G.diff].tol) G.good++;
+  if (p.cents != null && Math.abs(gameFold(p.cents)) <= GAME_DIFF[G.diff].tol) G.good++;
 }
 function gameScore(R, k, t) {
-  const G = R.game, ok = G.seen > 0 && G.good / G.seen >= GAME_DIFF[G.diff].need;
+  const G = R.game, need = GAME_DIFF[G.diff].need;
+  const ok = G.seen >= 3 ? G.good / G.seen >= need : G.seenAll > 0 && G.goodAll / G.seenAll >= need * 0.7;
   const sp = $('#stagePip');
   if (ok) {
     G.stars++; G.combo++; G.best = Math.max(G.best, G.combo);
@@ -2707,7 +2727,8 @@ function drawGame(t) {
   // Pip: rises to your pitch when you sing, glides down when you don't.
   if (G) {
     const recent = live.filter(p => p.run === R.id && p.t > t - 0.12 && p.midi != null);
-    const want = recent.length ? yOf(recent[recent.length - 1].midi) : null;
+    let want = null;
+    if (recent.length) { const lp = recent[recent.length - 1]; if (lp.target != null && Math.abs(lp.midi - lp.target) <= 15) want = yOf(lp.target + gameFold((lp.midi - lp.target) * 100) / 100); else if (lp.target == null) want = yOf(lp.midi); }
     const dt = G.lastT == null ? 0 : Math.min(0.05, t - G.lastT); G.lastT = t;
     if (G.y == null) G.y = yOf(notes.find(n => n.m != null).m);
     if (run) {
@@ -2717,11 +2738,14 @@ function drawGame(t) {
   }
   const py = G && G.y != null ? G.y : yOf((notes.find(n => n.m != null) || { m: (lo + hi) / 2 }).m);
   const hit = G && t - G.hitAt < 0.5, cmb = G && G.combo >= 5;
-  const im = hit ? GIMG.oops : cmb ? GIMG.streak : GIMG.logo, sz = Math.max(44, Math.min(96, H * 0.16));
+  const im = hit ? GIMG.almost : cmb ? GIMG.streak : GIMG.logo, sz = Math.max(44, Math.min(96, H * 0.16));
   g.save(); g.translate(nowX, py);
-  g.rotate(hit ? Math.sin(t * 40) * 0.25 : clamp((G ? G.vy : 0) / 600, -0.45, 0.6));
+  g.rotate(hit ? Math.sin(t * 30) * 0.18 : clamp((G ? G.vy : 0) / 600, -0.45, 0.6));
+  if (hit) { const k = 1 - (t - G.hitAt) / 0.5; g.scale(1 + 0.12 * k, 1 - 0.12 * k); }
   const flap = run ? Math.sin(t * 14) * 2 : Math.sin(t * 3) * 3;
   if (im && im.complete && im.naturalWidth) g.drawImage(im, -sz / 2, -sz / 2 + flap, sz, sz);
+  if (hit) { g.fillStyle = '#ffc93c'; g.font = '700 ' + Math.round(sz * 0.22) + 'px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let i = 0; i < 3; i++) { const an = t * 7 + i * 2.1; g.fillText('★', Math.cos(an) * sz * 0.42, -sz * 0.52 + Math.sin(an) * sz * 0.12); } }
   else { g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(0, flap, sz / 3, 0, 7); g.fill(); }
   g.restore();
   // Effects: stars fly to the score; bumps make a puff.
@@ -2915,7 +2939,8 @@ function analyzeSong(take) {
     if (n.m == null) return;
     const pts = P.filter(p => p.idx === j);
     if (!pts.length) return;
-    const v = pts.filter(p => p.cents != null);
+    // Readings more than 15 semitones off are microphone glitches (breath, consonants), not singing.
+    const v = pts.filter(p => p.cents != null && Math.abs(p.cents) <= 1500);
     const base = { j, i: n.i, target: n.m, t0: pts[0].t, t1: pts[pts.length - 1].t };
     if (R.mode === 'wait') {
       const f = R.found[j];
@@ -2942,7 +2967,7 @@ function analyzeSong(take) {
   });
   const settledAt = {};
   notes.forEach(n => { if (!n.missed && n.t1 != null) settledAt[n.j] = n.t0 + Math.min(0.3, Math.max(0.15, (n.t1 - n.t0) * 0.3)); });
-  const voiced = P.filter(p => p.cents != null && p.idx != null && (settledAt[p.idx] == null || p.t >= settledAt[p.idx]));
+  const voiced = P.filter(p => p.cents != null && Math.abs(p.cents) <= 1500 && p.idx != null && (settledAt[p.idx] == null || p.t >= settledAt[p.idx]));
   const timingMs = onsets.length >= 3 ? Math.round(median(onsets)) : null;
   const timingSpread = onsets.length >= 3 ? Math.round(std(onsets)) : null;
   // Uniform offset across almost all entries usually means Bluetooth/speaker latency rather than bad rhythm.
@@ -4028,7 +4053,10 @@ function practiceLineOf(i) {
 async function startRun() {
   if (run) return;
   stopPlaying();
-  if (!(await ensureMic())) return;
+  if (!stream) $('#micLoad').hidden = false;
+  const micOk = await ensureMic();
+  $('#micLoad').hidden = true;
+  if (!micOk) return;
   const s = pr.song, notes = runNotes();
   const first = notes.find(n => n.m != null);
   if (!first) { toast('This part has no notes to sing.'); return; }
@@ -5636,6 +5664,12 @@ window.addEventListener('popstate', applyRoute);
 $('#pMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; pr.game = b.dataset.mode === 'game'; pr.mode = pr.game ? 'along' : b.dataset.mode; lastRun = null; syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0); });
 $('#pPart').addEventListener('change', e => { pr.part = e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
 $$('[data-game]').forEach(b => b.addEventListener('click', () => { location.hash = '#/song/' + b.dataset.game + '/game'; }));
+(() => {
+  const sp = $('#splash'), t0 = performance.now();
+  const hide = () => { setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }, Math.max(0, 450 - (performance.now() - t0))); };
+  if (document.readyState === 'complete') hide(); else window.addEventListener('load', hide, { once: true });
+  setTimeout(hide, 2500);
+})();
 $('#gPlay').addEventListener('click', () => { if (run) return; $('#pGo').click(); setTimeout(() => { const l = $('#lyrics'); (l && !l.hidden ? l : $('#trace')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); });
 $('#gStop').addEventListener('click', () => { if (run) $('#pGo').click(); });
 $('#tempoSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; const sel = $('#pSpeed'); sel.value = b.dataset.sp; sel.dispatchEvent(new Event('change')); syncPracticeControls(); });
