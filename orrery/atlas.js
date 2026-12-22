@@ -487,16 +487,63 @@ bodies.forEach((b) => {
 });
 const starLabels = stars.map((s, i) => {
   const l = tag({}, s[1]);
-  l.onclick = () => visitStar(i);
+  // On screen: go there. At the edge: turn the sky until it comes into view.
+  l.onclick = () => turnTo(i, !l.classList.contains("far"));
+  l.ring = document.createElement("div");
+  l.ring.className = "ring";
+  l.ring.hidden = true;
+  labels.append(l.ring);
   return l;
 });
+let turning = null;
+function turnTo(i, enter) {
+  const [yaw, pitch] = heading(stars[i].dir.clone().negate());
+  let dy = yaw - eye.yaw;
+  dy -= tau * Math.round(dy / tau);
+  eye.vy = eye.vp = 0;
+  const turn = Math.hypot(dy, pitch - eye.pitch);
+  turning = { i, enter, t: 0, y0: eye.yaw, dy, p0: eye.pitch, dp: pitch - eye.pitch, ms: calm ? 1 : 450 + turn * 420 };
+}
+// The part of the sky not covered by controls
+const clearSky = () => (mobile ? [52, 150, W - 52, H - 275] : [290, 120, W - 110, H - 165]);
+function skyMarks(shown) {
+  const [l, t, r, b] = clearSky(), placed = [];
+  stars.forEach((s, i) => {
+    const el = starLabels[i], v = tmp.copy(s.dir).multiplyScalar(20).applyMatrix4(scam.matrixWorldInverse), front = v.z < 0;
+    const dx = v.x, dy = -v.y;
+    v.applyMatrix4(scam.projectionMatrix);
+    const x = ((v.x + 1) * W) / 2, y = ((1 - v.y) * H) / 2;
+    const seen = front && x > l - 10 && x < r + 30 && y > t - 15 && y < b + 10;
+    el.classList.toggle("far", !seen);
+    el.ring.hidden = !seen;
+    if (seen) {
+      el.ring.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+      const h = { star: i, x, y, r: 16, z: 1, l: el, order: i };
+      hits.push(h);
+      shown.push(h);
+      return;
+    }
+    // Follow the direction to the star until it meets the edge
+    const cx = (l + r) / 2, cy = (t + b) / 2, n = Math.hypot(dx, dy) || 1,
+      k = Math.min((r - l) / 2 / Math.max(Math.abs(dx / n), 1e-6), (b - t) / 2 / Math.max(Math.abs(dy / n), 1e-6));
+    placed.push({ el, x: cx + (dx / n) * k, y: cy + (dy / n) * k, a: Math.atan2(dy, dx) });
+  });
+  placed.sort((a, b) => a.y - b.y);
+  placed.forEach((p, i) => {
+    const down = p.y < H / 2 ? 1 : -1;
+    for (let n = 0; n < 9 && placed.some((q, j) => j < i && Math.abs(q.x - p.x) < 120 && Math.abs(q.y - p.y) < 27); n++) p.y += 27 * down;
+    p.el.style.setProperty("--a", p.a + "rad");
+    p.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(${p.x > (l + r) / 2 ? "-80%" : "-20%"},-50%)`;
+    p.el.hidden = false;
+  });
+}
 function menu() {
   list.replaceChildren();
   if (skyMode) {
     stars.forEach((s, i) => {
       const b = document.createElement("button");
       b.innerHTML = `<i class="point" style="--c:${s[5]}"></i>${s[1]}`;
-      b.onclick = () => visitStar(i);
+      b.onclick = () => turnTo(i, true);
       list.append(b);
     });
     return;
@@ -535,7 +582,7 @@ function address() {
   history.replaceState(null, "", location.pathname + q);
 }
 function tips(text) {
-  $("#tip").textContent = text || (closeUp() ? "Drag to look around   ·   Scroll or pinch to zoom   ·   Esc to go back" : skyMode ? "Drag to scan the sky   ·   Select a star" : "Drag to orbit   ·   Scroll to zoom   ·   Select a world to fly there");
+  $("#tip").textContent = text || (closeUp() ? "Drag to look around   ·   Scroll or pinch to zoom   ·   Esc to go back" : skyMode ? mobile ? "Tap an arrow to turn toward a star" : "Select a circled star to visit it   ·   Arrows point to the others   ·   Drag to look around" : "Drag to orbit   ·   Scroll to zoom   ·   Select a world to fly there");
 }
 function chrome() {
   const close = closeUp();
@@ -592,6 +639,7 @@ function visit(b, camera) {
   camera ? camera(from) : home(false, from);
 }
 function visitStar(i) {
+  const last = starFocus;
   starFocus = i;
   if (i >= 0) {
     const s = stars[i];
@@ -603,6 +651,8 @@ function visitStar(i) {
   }
   chrome();
   home();
+  // Back in the sky, face the star you just left
+  if (i < 0 && last >= 0) [eye.yaw, eye.pitch] = heading(stars[last].dir.clone().negate());
 }
 function goBack() {
   if (skyMode) return visitStar(-1);
@@ -616,6 +666,7 @@ function switchMap(isSky) {
     else visitStar(-1);
     return;
   }
+  turning = null;
   skyMode = isSky;
   focus = null;
   starFocus = -1;
@@ -870,6 +921,7 @@ canvas.onpointerdown = (e) => {
   if (!fingers.size) travel = 0;
   fingers.set(e.pointerId, { x: e.x, y: e.y });
   eye.vy = eye.vp = 0;
+  turning = null;
   if (arming && fingers.size === 1) {
     const at = ground(e.x, e.y);
     if (at) throwing = { at, to: at.clone(), x: e.x, y: e.y, moved: false };
@@ -1093,7 +1145,7 @@ function layout(shown) {
     }
     // Keep names out from under the panels
     if (!mobile && (closeUp() ? h.x - w < W * 0.05 + Math.min(W * 0.32, 372) : sandbox && h.x - w < W * 0.024 + 292)) ok = false;
-    if (!mobile && !closeUp() && !sandbox && (h.x - w < 250 || (!skyMode && h.x + w > W - 190 && yy < 330)) && yy > 90) ok = false;
+    if (!skyMode && !mobile && !closeUp() && !sandbox && (h.x - w < 250 || (!skyMode && h.x + w > W - 190 && yy < 330)) && yy > 90) ok = false;
     if (mobile && !closeUp() && yy < (sandbox ? 205 : 185)) ok = false;
     if (yy > H - (mobile ? 150 : 128)) ok = false;
     if (ok && h.x > -40 && h.x < W + 40 && yy > 0 && yy < H) {
@@ -1122,6 +1174,15 @@ function steer(dt) {
     if (k >= 1) {
       flight = null;
       eye.D = wantD;
+    }
+  }
+  if (turning) {
+    const k = Math.min(1, (turning.t += dt / turning.ms)), e = k * k * (3 - 2 * k), { i, enter } = turning;
+    eye.yaw = turning.y0 + turning.dy * e;
+    eye.pitch = turning.p0 + turning.dp * e;
+    if (k >= 1) {
+      turning = null;
+      if (enter) visitStar(i);
     }
   }
   if (!flight) {
@@ -1431,15 +1492,8 @@ function frame(now) {
     star.flare.scale.setScalar(17);
     star.flare.material.opacity = 0.25;
   }
-  starLabels.forEach((l) => (l.hidden = true));
-  if (skyMode && starFocus < 0)
-    stars.forEach((s, i) => {
-      const v = tmp.copy(s.dir).multiplyScalar(20).project(scam);
-      if (v.z > 1 || v.z < -1) return;
-      const h = { star: i, x: ((v.x + 1) * W) / 2, y: ((1 - v.y) * H) / 2, r: 7, z: 1, l: starLabels[i], order: i };
-      hits.push(h);
-      shown.push(h);
-    });
+  starLabels.forEach((l) => (l.hidden = l.ring.hidden = true));
+  if (skyMode && starFocus < 0) skyMarks(shown);
   layout(shown);
   if (closeUp()) info();
   if (!skyMode) ruler();

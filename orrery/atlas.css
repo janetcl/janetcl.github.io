@@ -287,6 +287,30 @@ nav button {
   color: var(--gold);
 }
 
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid #efc990b0;
+  border-radius: 50%;
+}
+#labels .far {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  background: var(--glass);
+  border: 1px solid var(--line);
+  padding: 4px 11px;
+}
+#labels .far::after {
+  content: "➜";
+  font: 14px/1 Arial, sans-serif;
+  transform: rotate(var(--a));
+}
+
 /* right side */
 #modes {
   right: 2%;
