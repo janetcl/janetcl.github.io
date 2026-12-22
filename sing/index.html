@@ -536,8 +536,6 @@
           <button class="start" data-go="warmup"><b>Warm up</b><span>A few minutes of scales and drills</span></button>
           <button class="start" data-just><b>Just sing</b><span>A live pitch meter for anything</span></button>
         </div>
-        <form class="ytadd" id="libYt"><span class="ytlogo" aria-hidden="true">▶</span><input type="text" id="libYtUrl" placeholder="Paste a YouTube link to sing along with any video" aria-label="YouTube link"><button class="btn primary" id="libYtGo" disabled>Sing it</button></form>
-        <p class="fine ythint" id="libYtHint">Copy a video's link from YouTube (Share → Copy link) and paste it above.</p>
       </div>
       <span data-pip="sing"></span>
     </div>
@@ -579,7 +577,7 @@
       <div class="row" style="margin-top:12px">
         <label class="inline">Part <select id="pPart"></select></label>
         <label class="inline">Speed
-          <select id="pSpeed"><option value="0.6">Slow (60%)</option><option value="0.8">Steady (80%)</option><option value="1" selected>Full speed</option></select>
+          <select id="pSpeed"><option value="0.6">Slow (60%)</option><option value="0.8">Steady (80%)</option><option value="1" selected>Normal</option><option value="1.25">Faster (125%)</option><option value="1.5">Fast (150%)</option></select>
         </label>
         <label class="inline">Key <select id="pKey"></select></label>
         <label class="inline"><input type="checkbox" id="pGuide"> <span id="pGuideLbl"></span></label>
@@ -999,7 +997,7 @@ function parseSong(id, title, bpm, pulse, by, src) {
 
 // Public-domain songs, so they can ship with the page.
 const BUILTIN = [
-  parseSong('silent-night', 'Silent Night', 132, 3, 'Franz Gruber, 1818 · words Joseph Mohr, tr. John Young', `
+  parseSong('silent-night', 'Silent Night', 168, 3, 'Franz Gruber, 1818 · words Joseph Mohr, tr. John Young', `
     G4:3:Si- A4:1:lent G4:2:_ E4:6:night, G4:3:ho- A4:1:ly G4:2:_ E4:6:night! |
     D5:4:All D5:2:is B4:6:calm, C5:4:all C5:2:is G4:6:bright |
     A4:4:Round A4:2:yon C5:3:Vir- B4:1:gin A4:2:_ G4:3:Mo- A4:1:ther G4:2:and E4:6:child. |
@@ -2525,7 +2523,7 @@ function finishTake(r) {
 function judge(v, tol, skip = 0) {
   if (skip) { const s = v[0].t + skip, w = v.filter(p => p.t >= s); if (w.length >= 3) v = w; }
   const t0 = v[0].t, dur = v[v.length - 1].t - t0;
-  const settle = Math.min(0.15, dur * 0.25);
+  const settle = Math.min(0.3, Math.max(0.15, dur * 0.3));
   let body = v.filter(p => p.t >= t0 + settle).map(p => p.cents);
   if (body.length < 3) body = v.map(p => p.cents);
   const on = v.filter(p => p.t < t0 + 0.1).map(p => p.cents);
@@ -2592,6 +2590,7 @@ function analyze(take) {
   }
   return summarize(notes, voiced, inTune);
 }
+const TIP_ONLY = ['scoop', 'high'];
 function summarize(notes, voiced, inTune) {
   const clipped = voiced.map(p => clamp(p.cents, -60, 60));
   const steady = notes.filter(n => !n.missed && !n.vibrato && n.sd != null).map(n => n.sd);
@@ -2603,7 +2602,7 @@ function summarize(notes, voiced, inTune) {
     bias: clipped.length ? median(clipped) : null,
     steadiness: steady.length ? median(steady) : null,
     notes, counts,
-    clean: notes.filter(n => !n.issues.length).length,
+    clean: notes.filter(n => !n.issues.some(i => !TIP_ONLY.includes(i.k))).length,
     vibratoNotes: notes.filter(n => n.vibrato).length,
   };
 }
@@ -2642,7 +2641,9 @@ function analyzeSong(take) {
     prevNoteEnd = v[v.length - 1].t;
     notes.push(Object.assign(base, { t0: v[0].t, t1: v[v.length - 1].t, onsetMs }, judged));
   });
-  const voiced = P.filter(p => p.cents != null && p.idx != null);
+  const settledAt = {};
+  notes.forEach(n => { if (!n.missed && n.t1 != null) settledAt[n.j] = n.t0 + Math.min(0.3, Math.max(0.15, (n.t1 - n.t0) * 0.3)); });
+  const voiced = P.filter(p => p.cents != null && p.idx != null && (settledAt[p.idx] == null || p.t >= settledAt[p.idx]));
   const timingMs = onsets.length >= 3 ? Math.round(median(onsets)) : null;
   const timingSpread = onsets.length >= 3 ? Math.round(std(onsets)) : null;
   // Uniform offset across almost all entries usually means Bluetooth/speaker latency rather than bad rhythm.
@@ -3475,6 +3476,7 @@ function openPractice(id, lines) {
   if (!s.notes.some(n => n.m != null)) return s.yt ? openSong(id) : openEditor(id);
   const fit = songFit(s);
   pr.song = s; pr.part = 'all'; pr.tr = prefs[s.id] && 'tr' in prefs[s.id] ? prefs[s.id].tr : fit ? fit.t : 0;
+  pr.speed = prefs[s.id] && prefs[s.id].speed ? prefs[s.id].speed : 1;
   lastRun = null;
   $('#pTitle').textContent = s.title;
   $('#pBy').textContent = (s.builtin ? s.by : 'Your song') + (s.key ? ' · ' + keyName(s.key) : '');
@@ -3784,7 +3786,7 @@ function finishNote(k) {
     return;
   }
   if (a.length < 3) { R.res[k] = { cls: 'miss' }; return; }
-  const s = a[0].t + 0.12, body = a.filter(x => x.t >= s);
+  const s = a[0].t + Math.min(0.3, Math.max(0.15, (a[a.length - 1].t - a[0].t) * 0.3)), body = a.filter(x => x.t >= s);
   const med = median((body.length >= 3 ? body : a).map(x => x.cents));
   R.res[k] = { cls: clsFor(med, R.tol), med };
 }
@@ -5250,23 +5252,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#setti
 $$('nav.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab === 'songs' ? 'library' : b.dataset.tab)));
 $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 $$('[data-just]').forEach(b => b.addEventListener('click', () => go('tuner')));
-function libYtCheck() {
-  const u = $('#libYtUrl').value.trim(), ok = !!ytId(u), h = $('#libYtHint');
-  $('#libYtGo').disabled = !ok;
-  h.classList.toggle('ok', ok);
-  h.textContent = ok ? '✓ Got the video. Press Sing it.' : u ? 'That isn\'t a YouTube link yet. It should look like youtube.com/watch?v=… or youtu.be/…' : 'Copy a video\'s link from YouTube (Share → Copy link) and paste it above.';
-}
-$('#libYtUrl').addEventListener('input', libYtCheck);
-$('#libYt').addEventListener('submit', e => {
-  e.preventDefault();
-  const u = $('#libYtUrl').value.trim(), id = ytId(u);
-  if (!id) { libYtCheck(); $('#libYtUrl').focus(); return; }
-  let s = userSongs.find(x => x.yt === id);
-  if (!s) { s = { id: 'u' + Date.now().toString(36), title: 'YouTube song', bpm: 90, pulse: 1, key: '', notes: [], yt: id, ytStart: ytT(u) || 0 }; userSongs.unshift(s); LS.set('onpitch.songs', userSongs); }
-  $('#libYtUrl').value = ''; libYtCheck();
-  openSong(s.id);
-  toast('Saved to your songs. Wear headphones so Pip hears only you.');
-});
 // Each screen has its own address: #/songs, #/song/<id>, #/song/<id>/notes, #/new, #/edit/<id>, #/warm-ups, #/just-sing.
 let routing = false;
 function setRoute(h) { if (routing || location.hash === h) return; history.pushState(null, '', h); }
@@ -5288,7 +5273,7 @@ window.addEventListener('popstate', applyRoute);
 // practice controls
 $('#pMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; pr.mode = b.dataset.mode; lastRun = null; syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0); });
 $('#pPart').addEventListener('change', e => { pr.part = e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
-$('#pSpeed').addEventListener('change', e => { pr.speed = +e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
+$('#pSpeed').addEventListener('change', e => { pr.speed = +e.target.value; if (pr.song) { prefs[pr.song.id] = Object.assign({}, prefs[pr.song.id], { speed: pr.speed }); LS.set('onpitch.prefs', prefs); } lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
 $('#pYt').addEventListener('change', syncPracticeControls);
 $('#pNudge').addEventListener('click', e => {
   const b = e.target.closest('[data-nudge]'); if (!b || !pr.song) return;
@@ -5302,7 +5287,7 @@ $('#pBack').addEventListener('change', e => { settings.backing = e.target.checke
 $('#pGuide').addEventListener('change', e => { if (pr.mode === 'along') pr.guideAlong = e.target.checked; else pr.guideWait = e.target.checked; });
 $('#pKey').addEventListener('change', e => {
   pr.tr = +e.target.value; lastRun = null;
-  prefs[pr.song.id] = { tr: pr.tr }; LS.set('onpitch.prefs', prefs);
+  prefs[pr.song.id] = Object.assign({}, prefs[pr.song.id], { tr: pr.tr }); LS.set('onpitch.prefs', prefs);
   renderWatch(); syncPracticeControls(); renderFit(); drawStage(ctx ? ctx.currentTime : 0);
   const r = rangeOf(runNotes()); if (r) hear(r.lo.m, 0.6);
 });
