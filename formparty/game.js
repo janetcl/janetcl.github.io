@@ -205,14 +205,16 @@ function grab(e, hit) {
     ]);
     success("pull");
   };
+  // Anchor growth to the starting base, independent of frame rate.
+  const [x, initialY, z] = original[1];
+  const bottom = initialY - at / 2;
   let begin = performance.now();
   function grow(now) {
     if (start !== gesture || gesture.drag || !can) return;
     let d = Math.min(9, at + Math.max(0, now - begin - 250) * 0.002);
     if (d > at) {
-      const [x, y, z] = original[1];
       let item = original.slice();
-      item[1] = [x, y + (d - at) / 2, z];
+      item[1] = [x, bottom + d / 2, z];
       item[2] = [d, d, d];
       replace(item);
       original = item;
