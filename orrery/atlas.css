@@ -1,3 +1,9 @@
+@font-face {
+  font-family: Figtree;
+  font-weight: 300 900;
+  src: url(fonts/figtree-latin-wght-normal.woff2) format("woff2");
+  font-display: swap;
+}
 * {
   box-sizing: border-box;
 }
@@ -5,7 +11,7 @@ body {
   margin: 0;
   background: #02040a;
   color: #f4f0e8;
-  font: 14px/1.4 Arial, sans-serif;
+  font: 14px/1.4 Figtree, Arial, sans-serif;
   overflow: hidden;
   --gold: #efc990;
   --dim: #a9b4c4;
