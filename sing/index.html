@@ -702,6 +702,8 @@
       <span id="playTime" class="time">0:00.0</span>
       
       <a id="download" download>Download audio</a>
+      <div id="mixBox" hidden style="margin-top:10px"><p class="fine" style="margin:0 0 4px"><b>You with the video</b></p><audio id="mixAudio" controls preload="metadata" style="width:100%;max-width:420px"></audio> <a id="mixDl" download>Download</a></div>
+      <p class="fine" id="mixHint" hidden style="margin-top:8px">To also save a version with the video, press “🎧 Match the singer” before you record (Pip needs to hear the tab’s sound).</p>
     </div>
     <audio id="audio" preload="auto"></audio>
     <h3>Where to look</h3>
@@ -812,8 +814,10 @@ const clean = l => (l || '').replace(/-$/, '');
 const hasWord = n => n.l && n.l !== '_';
 
 const COL = { good: '#1FA971', flat: '#2F7BF0', sharp: '#F0752A', ink: '#2B2238', faint: '#9A90A3' };
-const colFor = (c, tol = settings.tol) => Math.abs(c) <= tol ? COL.good : c < 0 ? COL.flat : COL.sharp;
-const clsFor = (c, tol = settings.tol) => Math.abs(c) <= tol ? 'good' : c < 0 ? 'flat' : 'sharp';
+// Singing with a video, the target is a live singer, not a printed note: allow a little more.
+const TOL = () => act === 'tuner' && (refAn || (vt && vt.notes.length)) ? Math.max(settings.tol, 35) : settings.tol;
+const colFor = (c, tol = TOL()) => Math.abs(c) <= tol ? COL.good : c < 0 ? COL.flat : COL.sharp;
+const clsFor = (c, tol = TOL()) => Math.abs(c) <= tol ? 'good' : c < 0 ? 'flat' : 'sharp';
 
 function parseNote(s) {
   const m = /^([A-G])([#b]?)(-?\d)$/.exec(s);
@@ -1104,7 +1108,7 @@ function vtCalc() {
     // A one-slot blip takes its neighbours' note.
     if (v != null && v >= 0 && b[i - 1] != null && b[i - 1] >= 0 && b[i - 1] === b[i + 1]) v = b[i - 1];
     if (cur && v === cur.m) { cur.e = i + 1; continue; }
-    if (cur && cur.e - cur.s >= 3) segs.push(cur);
+    if (cur && cur.e - cur.s >= 2) segs.push(cur);
     cur = v != null && v >= 0 ? { s: i, e: i + 1, m: v } : null;
   }
   vt.notes = fixOctaves(segs.map(n => ({ s: n.s / VT_HZ, e: n.e / VT_HZ, m: n.m, w: '' })));
@@ -1148,7 +1152,8 @@ function vtFrame(t) {
   // Not while Pip sings the tune: the tab's sound would include Pip.
   if (c.playing && refAn && loud && !$('#tTune').checked) {
     const i = Math.floor((c.v - 0.12) * VT_HZ);
-    if (i >= 0) { const m = refMidi != null ? Math.round(refMidi) : -1; if (vt.bins[i] !== m) { vt.bins[i] = m; vt.dirty = vt.stale = true; } }
+    // Stick with the note before while the singer is still near it (a slightly flat note shouldn't split in two).
+    if (i >= 0) { const pv = vt.bins[i - 1]; let m = refMidi != null ? Math.round(refMidi) : -1; if (m >= 0 && pv != null && pv >= 0 && Math.abs(refMidi - pv) < 0.75) m = pv; if (vt.bins[i] !== m) { vt.bins[i] = m; vt.dirty = vt.stale = true; } }
   }
   if (vt.stale && t - vt.calcAt > 0.3) { vt.calcAt = t; vtCalc(); }
   if (t - vt.savedAt > 3) { vt.savedAt = t; vtSave(); }
@@ -1161,8 +1166,8 @@ function vtFrame(t) {
 // Singer notes from the last half second: you'll often be a moment behind them.
 function guideRecent(t) {
   const out = [];
-  if (refAn && !$('#tTune').checked) refHist.forEach(h => { if (h.t > t - 0.45) out.push(Math.round(h.m)); });
-  if (vt && vt.cur) { const v = vt.cur.v; vt.notes.forEach(n => { if (n.e > v - 0.45 && n.s <= v) out.push(n.m); }); }
+  if (refAn && !$('#tTune').checked) refHist.forEach(h => { if (h.t > t - 0.8) out.push(Math.round(h.m)); });
+  if (vt && vt.cur) { const v = vt.cur.v; vt.notes.forEach(n => { if (n.e > v - 0.8 && n.s <= v + 0.25) out.push(n.m); }); }
   return [...new Set(out)];
 }
 function guideNow() {
@@ -1736,11 +1741,11 @@ function loop() {
     let raw = 0; for (let i = 0; i < refBuf.length; i += 8) raw += refBuf[i] * refBuf[i];
     const loud = Math.sqrt(raw / (refBuf.length / 8)) > 0.004;
     const rr = detect(leadVoice(refBuf, refBufR, ctx.sampleRate), ctx.sampleRate, 0.16, 0.002, 98);
-    refMed.push(rr.hz ? toMidi(rr.hz) : null); if (refMed.length > 7) refMed.shift();
-    const rv = refMed.filter(x => x != null), md = rv.length >= 4 ? median(rv) : null;
+    refMed.push(rr.hz ? toMidi(rr.hz) : null); if (refMed.length > 5) refMed.shift();
+    const rv = refMed.filter(x => x != null), md = rv.length >= 3 ? median(rv) : null;
     // A note counts when most recent frames agree on it (loose enough for vibrato and slides).
     const agree = md != null ? rv.filter(x => Math.abs(x - md) < 0.8) : [];
-    refMidi = (rr.hz && agree.length >= 4) ? median(agree) : null;
+    refMidi = (rr.hz && agree.length >= 3) ? median(agree) : null;
     refLoud = loud;
     if (refMidi != null) { refHist.push({ t, m: refMidi }); refUnclear = 0; }
     else if (loud) refUnclear = refUnclear || t; else refUnclear = 0;
@@ -1857,12 +1862,12 @@ function updateTuner(p, ownTone) {
   const a = Math.abs(Math.round(c));
   let msg;
   if (Math.abs(c) >= 80) msg = 'You\'re on ' + label(p.midi) + ' · go ' + (c < 0 ? 'higher ↑' : 'lower ↓');
-  else if (Math.abs(c) <= settings.tol) msg = 'On pitch ✓';
+  else if (Math.abs(c) <= TOL()) msg = 'On pitch ✓';
   else if (c < 0) msg = (a > 35 ? 'Flat' : 'A little flat') + ' · lift ↑';
   else msg = (a > 35 ? 'Sharp' : 'A little sharp') + ' · ease ↓';
   st.textContent = prefix ? prefix + ' · ' + msg : msg;
-  setMood(stagePip, Math.abs(c) <= settings.tol ? (streakStart != null && p.t - streakStart >= 2.5 ? 'streak' : 'good') : c < 0 ? 'flat' : 'sharp');
-  if (Math.abs(c) <= settings.tol) {
+  setMood(stagePip, Math.abs(c) <= TOL() ? (streakStart != null && p.t - streakStart >= 2.5 ? 'streak' : 'good') : c < 0 ? 'flat' : 'sharp');
+  if (Math.abs(c) <= TOL()) {
     if (streakStart == null) streakStart = p.t;
     const held = p.t - streakStart;
     $('#streak').textContent = held >= 0.6 ? 'held ' + held.toFixed(1) + 's' : '';
@@ -2139,7 +2144,7 @@ function drawTrace(t) {
   let bars = [];
   if (along) {
     const v = vt.cur.v, rate = vt.cur.rate, tOf = s => now + (s - v) / rate, off = vt.shift + vt.oct;
-    bars = vt.notes.filter(n => n.e - n.s >= 0.25 && xOf(tOf(n.e)) > 34 && xOf(tOf(n.s)) < W).map(n => ({ s: tOf(n.s), e: tOf(n.e), m: n.m + off, w: n.w, now: n.s <= v && v < n.e }));
+    bars = vt.notes.filter(n => n.e - n.s >= 0.12 && xOf(tOf(n.e)) > 34 && xOf(tOf(n.s)) < W).map(n => ({ s: tOf(n.s), e: tOf(n.e), m: n.m + off, w: n.w, now: n.s <= v && v < n.e }));
     if (want == null && bars.length) want = median(bars.map(b => b.m));
   }
   if (drill) { const n = drill.all.find(n => n.e > now) || drill.all[drill.all.length - 1]; want = n.m; }
@@ -2208,12 +2213,26 @@ function drawSong(t) {
 // ===================================================================
 function startRec(meta) {
   if (rec || !stream) return;
-  const r = { t0: ctx.currentTime, points: [], chunks: [], tol: settings.tol, meta: meta || { kind: 'tuner' }, lag: meta && meta.timed ? lag() : 0, timer: !meta };
+  const r = { t0: ctx.currentTime, points: [], chunks: [], chunks2: [], tol: TOL(), meta: meta || { kind: 'tuner' }, lag: meta && meta.timed ? lag() : 0, timer: !meta };
   if (window.MediaRecorder) {
     try {
       r.mr = new MediaRecorder(stream, recMime ? { mimeType: recMime } : undefined);
       r.mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
-      r.mr.onstop = () => finishTake(r);
+      r.mr.onstop = () => { if (r.mr2 && r.mr2.state !== 'inactive') { r.mr2.onstop = () => finishTake(r); r.mr2.stop(); } else finishTake(r); };
+      // With the video's sound shared, a second recording of you and the video together,
+      // the video held back by the delay you hear it with, so the two line up.
+      if (tabStream && act === 'tuner') {
+        try {
+          const dest = ctx.createMediaStreamDestination(), me = ctx.createMediaStreamSource(stream), vid = ctx.createMediaStreamSource(tabStream);
+          const dl = ctx.createDelay(1); dl.delayTime.value = clamp(lag(), 0, 0.9);
+          const gv = ctx.createGain(); gv.gain.value = 0.55;
+          me.connect(dest); vid.connect(dl).connect(gv).connect(dest);
+          r.mixNodes = [me, vid, dl, gv];
+          r.mr2 = new MediaRecorder(dest.stream, recMime ? { mimeType: recMime } : undefined);
+          r.mr2.ondataavailable = e => { if (e.data && e.data.size) r.chunks2.push(e.data); };
+          r.mr2.start();
+        } catch (e) { r.mr2 = null; }
+      }
       r.mr.start();
     } catch (e) { r.mr = null; }
   }
@@ -2238,6 +2257,9 @@ function finishTake(r) {
     take.url = URL.createObjectURL(blob);
     take.ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
   }
+  if (r.chunks2 && r.chunks2.length) take.mixUrl = URL.createObjectURL(new Blob(r.chunks2, { type: (r.mr2 && r.mr2.mimeType) || recMime || 'audio/webm' }));
+  if (r.mixNodes) r.mixNodes.forEach(n => { try { n.disconnect(); } catch (e) {} });
+  take.video = act === 'tuner' && !!(vt || tunerSong);
   take.a = m.kind === 'song' ? analyzeSong(take) : analyze(take);
   if (m.kind === 'song' && m.run.mode === 'along') saveHistory(m.run, take.a);
   takes.push(take);
@@ -2506,6 +2528,9 @@ function showTake(take, scroll) {
     audio.src = take.url; $('#play').disabled = false;
     const dl = $('#download'); dl.hidden = false; dl.href = take.url; dl.download = 'pip-run-' + take.n + '.' + take.ext;
   } else { audio.removeAttribute('src'); $('#play').disabled = true; $('#download').hidden = true; }
+  $('#download').textContent = take.mixUrl ? 'Download just me' : 'Download audio';
+  $('#mixBox').hidden = !take.mixUrl; $('#mixHint').hidden = !(take.video && !take.mixUrl && take.url);
+  if (take.mixUrl) { $('#mixAudio').src = take.mixUrl; $('#mixDl').href = take.mixUrl; $('#mixDl').download = 'pip-run-' + take.n + '-with-video.' + (take.ext || 'webm'); }
   $('#play').textContent = '▶ Play';
   $('#playTime').textContent = fmtT(0) + ' / ' + fmtT(take.duration);
   const mine = takes.filter(t => t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
@@ -2823,8 +2848,26 @@ $('#tStart').addEventListener('click', async () => {
     $('#tStart').dataset.asked = '1';
     await hearTab(vt && vt.shift !== 0);
   }
+  if (st === 2) { try { pl.seekTo(Math.max(0, pl.getCurrentTime() - 3), true); } catch (e) {} }
+  await countIn();
   try { pl.playVideo(); } catch (e) {}
 });
+// 1 2 3 4, on screen and with clicks, then go.
+let counting = false;
+async function countIn(beat = 0.7) {
+  if (counting || !ctx) return; counting = true;
+  const el = $('#count'), t0 = ctx.currentTime + 0.1;
+  for (let i = 0; i < 4; i++) click(t0 + i * beat, i === 0);
+  for (let i = 0; i < 4; i++) {
+    await new Promise(r => setTimeout(r, Math.max(0, (t0 + i * beat - ctx.currentTime) * 1000)));
+    el.hidden = false; el.classList.remove('word'); el.innerHTML = '<div><small>Get ready…</small>' + (i + 1) + '</div>'; el.dataset.k = '';
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  }
+  await new Promise(r => setTimeout(r, beat * 1000));
+  el.classList.add('word'); el.innerHTML = '<div>🎤 Sing!</div>';
+  setTimeout(() => { if (el.textContent.includes('Sing!')) { el.hidden = true; el.innerHTML = ''; } }, 1000);
+  counting = false;
+}
 setInterval(() => {
   if (view !== 'tuner' || !tunerSong) return;
   const pl = $('#tVideo')._pl; let st = -1; try { st = pl.getPlayerState(); } catch (e) {}
