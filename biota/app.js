@@ -438,7 +438,23 @@ function enterDive(siteId, reloadScene = true) {
   const site = DIVE_SITES.find((s) => s.id === siteId);
   if (!site) return;
 
-  crossfade(() => {
+  const loader = $("#dive-loader");
+  const needsLoad = reloadScene || diveScene.site?.id !== site.id;
+
+  if (needsLoad) {
+    $("#dive-loader-title").textContent = `Descending into ${site.name}`;
+    $("#dive-loader-sub").textContent = `${site.depth} · ${site.temp}`;
+    loader.hidden = false;
+  } else {
+    loader.hidden = true;
+  }
+
+  veil.classList.add("show");
+
+  const startTime = performance.now();
+  const prepPromise = needsLoad ? diveScene.load(site) : Promise.resolve();
+
+  prepPromise.then(() => {
     state.view = "dive";
     state.activeSiteId = site.id;
     state.activeSpeciesId = null;
@@ -457,16 +473,21 @@ function enterDive(siteId, reloadScene = true) {
     $("footer").hidden = true;
     document.body.classList.remove("journal-open", "journal-collapsed");
 
-    if (reloadScene || diveScene.site?.id !== site.id) {
-      diveScene.load(site);
-    }
-
     $("#dive-bay-name").textContent = site.name;
     $("#dive-bay-meta").textContent = `${site.depth} · ${site.temp}`;
     $("#dive-bar").hidden = false;
     $("#dive-log").hidden = false;
     $("#dive-controls-hint").hidden = false;
     renderDiveLog(site);
+
+    const elapsed = performance.now() - startTime;
+    const minHold = needsLoad ? Math.max(0, 420 - elapsed) : 160;
+    setTimeout(() => {
+      veil.classList.remove("show");
+      setTimeout(() => {
+        loader.hidden = true;
+      }, 280);
+    }, minHold);
   });
 }
 

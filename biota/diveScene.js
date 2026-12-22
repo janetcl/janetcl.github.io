@@ -7,7 +7,7 @@ import * as THREE from "./three.js";
 import { OceanStage, buildCreature } from "./creatures3d.js";
 import { SPECIES, SPECIES_SPRITES } from "./data.js";
 
-const COUNT_BY_RARITY = { abundant: 7, common: 4, uncommon: 2, rare: 1, seasonal: 1 };
+const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
   "giantPacificOctopus",
@@ -21,7 +21,7 @@ const OPEN_WATER = new Set(["mantaRay", "eagleRay", "whaleShark", "hammerhead"])
 const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4, shark: 2.2, moray: 2.4 };
 
 const SEABED_Y = -2.35;
-const ARENA_R = 8.0;
+const ARENA_R = 9.5;
 const DIVER_R = 5.4;
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -296,22 +296,23 @@ export class DiveScene {
       const sp = SPECIES[entry.id];
       if (!sp) continue;
       let count = COUNT_BY_RARITY[entry.rarity] || 1;
-      if (sp.sizeMeters > 1.2) count = Math.min(count, entry.rarity === "abundant" ? 3 : 2);
-      if (BOTTOM_DWELLERS.has(sp.id)) count = Math.min(count, 2);
+      if (sp.sizeMeters > 0.9 || sp.archetype === "turtle") count = Math.min(count, 1);
+      if (BOTTOM_DWELLERS.has(sp.id)) count = 1;
       plans.push({ sp, count, rarity: entry.rarity });
       total += count;
     }
-    // Keep things smooth: trim the biggest schools first if we're over budget.
-    const BUDGET = 36;
+    const BUDGET = 22;
     while (total > BUDGET) {
       const biggest = plans.reduce((a, b) => (b.count > a.count ? b : a));
       biggest.count--;
       total--;
     }
 
+    const readyPromises = [];
     for (const plan of plans) {
-      this.spawnSpecies(plan.sp, plan.count, token);
+      readyPromises.push(this.spawnSpecies(plan.sp, plan.count, token));
     }
+    return Promise.all(readyPromises);
   }
 
   clear() {
@@ -323,41 +324,21 @@ export class DiveScene {
   }
 
   buildDecor(site, theme) {
-    if (site.region === "Hawaiʻi") {
-      // Dark lava boulders and finger coral, like Kahaluʻu's basalt shelf.
-      const lava = new THREE.MeshStandardMaterial({ color: 0x2f2b2b, roughness: 0.95, flatShading: true });
-      const finger = new THREE.MeshStandardMaterial({ color: 0xc9a77a, roughness: 0.8 });
-      const lobe = new THREE.MeshStandardMaterial({ color: 0x9fae7c, roughness: 0.85 });
-      for (let i = 0; i < 22; i++) {
-        const a = rand(0, Math.PI * 2);
-        const r = rand(2.2, 9);
-        const s = rand(0.35, 1.1);
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), lava);
-        rock.position.set(Math.cos(a) * r, SEABED_Y + s * 0.35, Math.sin(a) * r);
-        rock.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
-        rock.scale.set(1.3, 0.7, 1.1);
-        this.decor.add(rock);
-        if (i % 2 === 0) {
-          const head = new THREE.Mesh(new THREE.SphereGeometry(s * 0.45, 12, 8), lobe);
-          head.position.copy(rock.position).add(new THREE.Vector3(0, s * 0.45, 0));
-          head.scale.set(1, 0.6, 1);
-          this.decor.add(head);
-        } else {
-          for (let k = 0; k < 6; k++) {
-            const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, rand(0.2, 0.45), 3, 6), finger);
-            f.position.copy(rock.position).add(new THREE.Vector3(rand(-0.3, 0.3), s * 0.55, rand(-0.3, 0.3)));
-            f.rotation.set(rand(-0.3, 0.3), 0, rand(-0.3, 0.3));
-            this.decor.add(f);
-          }
-        }
-      }
-    } else if (theme === "kelp") {
-      const kelpMat = new THREE.MeshStandardMaterial({ color: 0x7a8f3a, roughness: 0.7, side: THREE.DoubleSide });
-      for (let i = 0; i < 26; i++) {
-        const a = rand(0, Math.PI * 2);
-        const r = rand(2.5, 10);
-        const h = rand(5, 8);
-        const g = new THREE.PlaneGeometry(0.5, h, 1, 12);
+    // Keep the foreground completely open and clean — only soft distant seabed contour stones
+    // far enough out that they blend gently into the water fog.
+    if (theme === "kelp") {
+      const kelpMat = new THREE.MeshStandardMaterial({
+        color: 0x3b6e56,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.72,
+      });
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + rand(-0.15, 0.15);
+        const r = rand(6.8, 10.5);
+        const h = rand(4.5, 7.2);
+        const g = new THREE.PlaneGeometry(0.32, h, 1, 10);
         g.translate(0, h / 2, 0);
         const blade = new THREE.Mesh(g, kelpMat);
         blade.position.set(Math.cos(a) * r, SEABED_Y, Math.sin(a) * r);
@@ -374,13 +355,14 @@ export class DiveScene {
 
     const isBottom = BOTTOM_DWELLERS.has(sp.id);
     const isOpen = OPEN_WATER.has(sp.id);
-    const length = clamp(sp.sizeMeters * 2.0, 0.42, isOpen ? 5.0 : 3.2);
-    let speed = clamp(0.45 + sp.sizeMeters * 0.22, 0.4, 1.0);
-    if (sp.archetype === "turtle") speed = 0.38;
-    if (sp.archetype === "ray") speed = 0.55;
-    if (sp.id === "whaleShark") speed = 0.42;
-    if (isBottom) speed = 0.14;
+    const length = clamp(sp.sizeMeters * 1.55, 0.45, isOpen ? 3.8 : 2.0);
+    let speed = clamp(0.42 + sp.sizeMeters * 0.18, 0.36, 0.85);
+    if (sp.archetype === "turtle") speed = 0.34;
+    if (sp.archetype === "ray") speed = 0.5;
+    if (sp.id === "whaleShark") speed = 0.38;
+    if (isBottom) speed = 0.12;
 
+    const spritePromise = spriteUrl ? loadCutout(spriteUrl) : Promise.resolve(null);
     const school = [];
     for (let i = 0; i < count; i++) {
       const wrapper = new THREE.Group();
@@ -404,22 +386,19 @@ export class DiveScene {
         ready: false,
       };
 
-      // Starting position
       const start = this.randomSpot(actor);
       wrapper.position.copy(start);
       actor.home = start.clone();
       actor.vel.set(Math.cos(actor.yaw), 0, -Math.sin(actor.yaw)).multiplyScalar(actor.speed * 0.5);
 
-      // School behaviour for small, plentiful swimmers
-      if (i > 0 && count >= 3 && !isBottom && sp.sizeMeters < 1.0) {
+      if (i > 0 && count >= 3 && !isBottom && sp.sizeMeters < 0.9) {
         actor.leader = school[0];
-        const spread = clamp(length * 1.6, 0.6, 1.6);
-        actor.offset = new THREE.Vector3(rand(-spread, spread), rand(-0.45, 0.45), rand(-spread, spread));
+        const spread = clamp(length * 2.1, 0.8, 1.9);
+        actor.offset = new THREE.Vector3(rand(-spread, spread), rand(-0.55, 0.55), rand(-spread, spread));
         wrapper.position.copy(school[0].wrapper.position).add(actor.offset);
       }
       school.push(actor);
 
-      // Invisible hit sphere for hover/click
       const hit = new THREE.Mesh(
         new THREE.SphereGeometry(1, 8, 6),
         new THREE.MeshBasicMaterial({ visible: false })
@@ -433,16 +412,13 @@ export class DiveScene {
       this.actors.push(actor);
       this.pickTarget(actor);
 
-      if (spriteUrl) {
-        loadCutout(spriteUrl).then((res) => {
-          if (token !== this.loadToken) return;
-          if (res) this.attachSprite(actor, res, topDown);
-          else this.attachProcedural(actor);
-        });
-      } else {
-        this.attachProcedural(actor);
-      }
+      spritePromise.then((res) => {
+        if (token !== this.loadToken) return;
+        if (res) this.attachSprite(actor, res, topDown);
+        else this.attachProcedural(actor);
+      });
     }
+    return spritePromise;
   }
 
   attachSprite(actor, { texture, aspect }, topDown) {
@@ -661,10 +637,27 @@ export class DiveScene {
       if (dist > 0.001) desired.multiplyScalar(speed / dist);
       if (a.leader && dist < 0.3) desired.multiplyScalar(dist / 0.3);
 
+      // Gentle separation so fish and turtles don't clip through each other
+      for (const other of this.actors) {
+        if (other === a) continue;
+        const minGap = (a.length + other.length) * 0.55;
+        const dx = p.x - other.wrapper.position.x;
+        const dy = p.y - other.wrapper.position.y;
+        const dz = p.z - other.wrapper.position.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > 0.0001 && d2 < minGap * minGap) {
+          const d = Math.sqrt(d2);
+          const push = ((minGap - d) / minGap) * 1.25;
+          desired.x += (dx / d) * push;
+          desired.y += (dy / d) * push * 0.5;
+          desired.z += (dz / d) * push;
+        }
+      }
+
       // Shy away from the diver a little.
       const toDiver = p.clone().sub(this.pos);
       const dd = toDiver.length();
-      if (dd < 1.3 && dd > 0.001) desired.addScaledVector(toDiver, (1.3 - dd) * 1.4 / dd);
+      if (dd < 2.2 && dd > 0.001) desired.addScaledVector(toDiver, (2.2 - dd) * 1.5 / dd);
 
       const turn = a.length > 2 ? 0.7 : a.isBottom ? 1.0 : 1.6;
       a.vel.lerp(desired, 1 - Math.exp(-dt * turn));

@@ -26,8 +26,14 @@
     <!-- Layer 2: High-Resolution Real Satellite / Map View -->
     <div id="reef-map" hidden></div>
 
-    <!-- Transition Veil -->
-    <div id="transition-veil"></div>
+    <!-- Transition Veil & Clean Dive Loading Overlay -->
+    <div id="transition-veil">
+      <div id="dive-loader" hidden>
+        <div class="dive-loader-ring"></div>
+        <strong id="dive-loader-title">Descending into bay…</strong>
+        <span id="dive-loader-sub">Preparing underwater reef &amp; wildlife</span>
+      </div>
+    </div>
 
     <header>
       <a id="brand" href="./" title="Return to 3D Earth">

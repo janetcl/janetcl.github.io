@@ -75,20 +75,9 @@ void main() {
   // Warm storybook landmasses (sage greens, honey ochres, terracotta peaks)
   vec3 paintedLand = dayTex * vec3(1.18, 1.14, 0.96) + vec3(0.05, 0.04, 0.01);
 
-  vec3 base = mix(paintedLand, paintedOcean, oceanMask) + grain;
+  vec3 base = mix(paintedLand, paintedOcean, oceanMask) + grain * 0.45;
 
-  // Delicate vintage storybook cartography graticule lines over oceans!
-  float lonLine = smoothstep(0.965, 1.0, abs(cos(vUv.x * 3.14159265 * 24.0)));
-  float latLine = smoothstep(0.975, 1.0, abs(cos(vUv.y * 3.14159265 * 12.0)));
-  float equator = smoothstep(0.0032, 0.0, abs(vUv.y - 0.5));
-  float grid = max(max(lonLine, latLine) * 0.13, equator * 0.22) * oceanMask;
-  base = mix(base, vec3(0.96, 0.91, 0.74), grid);
-
-  // Gentle painted wave shimmer lines across tropical oceans
-  float waveRipple = smoothstep(0.72, 0.95, sin(vUv.x * 160.0 + sin(vUv.y * 90.0 + uTime * 0.6) * 1.4) * 0.5 + 0.5);
-  base += oceanMask * vec3(0.16, 0.42, 0.48) * waveRipple * 0.06;
-
-  // Warm, friendly storybook lighting (no harsh pitch-black dark side!)
+  // Warm, friendly lighting (no harsh pitch-black dark side)
   float ndl = dot(n, l);
   float diffuse = smoothstep(-0.45, 0.85, ndl) * 0.68 + 0.46;
   float dayFactor = smoothstep(-0.30, 0.25, ndl);

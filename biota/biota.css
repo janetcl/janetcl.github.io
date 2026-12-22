@@ -98,13 +98,48 @@ dialog p {
 
 #transition-veil {
   pointer-events: none;
-  background: rgba(13, 42, 64, 0.85);
+  background: radial-gradient(circle at 50% 40%, #0f4c6b 0%, #072336 100%);
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.28s ease;
+  display: grid;
+  place-items: center;
   z-index: 40;
 }
 #transition-veil.show {
   opacity: 1;
+  pointer-events: auto;
+}
+#dive-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #f4f8f8;
+  text-align: center;
+}
+#dive-loader[hidden] {
+  display: none;
+}
+.dive-loader-ring {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-top-color: #9be8e2;
+  animation: dive-spin 0.85s linear infinite;
+}
+@keyframes dive-spin {
+  to { transform: rotate(360deg); }
+}
+#dive-loader strong {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+#dive-loader span {
+  font-size: 13px;
+  color: rgba(244, 248, 248, 0.72);
 }
 
 button,

@@ -2089,119 +2089,54 @@ export class OceanStage {
     floor.position.y = -2.35;
     this.scene.add(floor);
 
-    // 5. Pop-Up Picture-Book Coral Garden, Swaying Kelp & Starfish!
+    // 5. Distant atmospheric reef silhouettes (pushed far back into water fog — never blocking foreground!)
     this.reefGroup = new THREE.Group();
-    this.reefGroup.position.y = -2.35;
-    const coralPalette = [0xe87b64, 0xf2be5c, 0x52c7b8, 0xb886d8, 0xeb92a8, 0x62b886];
-    for (let i = 0; i < 20; i++) {
-      const angle = (i / 20) * Math.PI * 2 + 0.25;
-      const rad = 3.1 + (i % 4) * 1.65;
-      const col = coralPalette[i % coralPalette.length];
-      const mat = new THREE.MeshStandardMaterial({
-        color: col,
-        roughness: 0.72,
-      });
-      const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42 + (i % 3) * 0.25, 1), mat);
-      boulder.position.set(Math.cos(angle) * rad, 0.14, Math.sin(angle) * rad);
-      boulder.scale.set(1.25, 0.62 + (i % 3) * 0.34, 1.0);
-      this.reefGroup.add(boulder);
-
-      // Painted staghorn / sea-fan branches
-      if (i % 2 === 0) {
-        for (let b = 0; b < 5; b++) {
-          const branch = new THREE.Mesh(
-            new THREE.CapsuleGeometry(0.045, 0.55 + (b % 2) * 0.32, 5, 8),
-            mat
-          );
-          branch.position.set(
-            boulder.position.x + Math.cos(b * 1.4) * 0.24,
-            0.52,
-            boulder.position.z + Math.sin(b * 1.4) * 0.24
-          );
-          branch.rotation.set((b - 2) * 0.22, 0, (b % 2 ? 1 : -1) * 0.28);
-          this.reefGroup.add(branch);
-        }
-      }
-
-      // Gently swaying illustrated kelp / seagrass ribbons!
-      if (i % 3 === 0) {
-        const kelpMat = new THREE.MeshStandardMaterial({
-          color: 0x3da87e,
-          roughness: 0.65,
-          side: THREE.DoubleSide,
-        });
-        for (let k = 0; k < 3; k++) {
-          const h = 1.6 + (k % 2) * 0.75;
-          const kGeo = new THREE.PlaneGeometry(0.24, h, 2, 10);
-          kGeo.translate(0, h * 0.5, 0);
-          const frond = new THREE.Mesh(kGeo, kelpMat);
-          frond.position.set(
-            Math.cos(angle) * (rad - 0.35) + (k - 1) * 0.22,
-            0.0,
-            Math.sin(angle) * (rad - 0.35) + k * 0.16
-          );
-          frond.rotation.y = angle + k * 0.7;
-          frond.userData.phase = i * 0.8 + k * 1.1;
-          frond.userData.restPos = new Float32Array(kGeo.attributes.position.array);
-          this.reefGroup.add(frond);
-          this.kelpFronds.push(frond);
-        }
-      }
-    }
-
-    // Playful little painted starfish resting on the sunlit sand!
-    const starMat = new THREE.MeshStandardMaterial({ color: 0xf0785a, roughness: 0.6 });
-    [
-      [1.8, -1.9, 0.4],
-      [-2.1, -2.5, 1.2],
-      [3.1, 1.4, 2.3],
-    ].forEach(([sx, sz, rot]) => {
-      const star = new THREE.Group();
-      for (let arm = 0; arm < 5; arm++) {
-        const a = (arm / 5) * Math.PI * 2;
-        const limb = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 6), starMat);
-        limb.rotation.z = -Math.PI * 0.5;
-        limb.rotation.y = a;
-        limb.position.set(Math.cos(a) * 0.12, 0.04, -Math.sin(a) * 0.12);
-        star.add(limb);
-      }
-      star.position.set(sx, 0.08, sz);
-      star.rotation.y = rot;
-      this.reefGroup.add(star);
+    this.reefGroup.position.y = -2.45;
+    const ridgeMat = new THREE.MeshStandardMaterial({
+      color: 0x0d3b52,
+      roughness: 0.95,
+      metalness: 0.0,
     });
+    for (let i = 0; i < 14; i++) {
+      const angle = (i / 14) * Math.PI * 2 + 0.15;
+      const rad = 11.5 + (i % 3) * 2.4;
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(2.2 + (i % 3) * 0.9, 20, 12), ridgeMat);
+      mound.position.set(Math.cos(angle) * rad, -0.8, Math.sin(angle) * rad);
+      mound.scale.set(1.6, 0.55 + (i % 3) * 0.18, 1.2);
+      this.reefGroup.add(mound);
+    }
     this.scene.add(this.reefGroup);
 
-    // Distant tiny picture-book school of painted fish gliding in the background!
-    const tinyBody = new THREE.SphereGeometry(0.08, 8, 6);
-    tinyBody.scale(1.6, 0.8, 0.45);
-    const tinyMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.45 });
-    for (let i = 0; i < 14; i++) {
-      const f = new THREE.Mesh(tinyBody, tinyMat);
-      f.userData.angle = (i / 14) * Math.PI * 2;
-      f.userData.radius = 5.4 + (i % 3) * 1.1;
-      f.userData.y = -0.3 + (i % 5) * 0.42;
-      f.userData.speed = 0.14 + (i % 3) * 0.03;
-      this.scene.add(f);
-      this.bgFish.push(f);
-    }
+    // 6. Soft circular sunlit water motes (no square pixels!) & delicate bubbles
+    const dotCanvas = document.createElement("canvas");
+    dotCanvas.width = 64;
+    dotCanvas.height = 64;
+    const dctx = dotCanvas.getContext("2d");
+    const dg = dctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+    dg.addColorStop(0, "rgba(235, 252, 255, 0.95)");
+    dg.addColorStop(0.45, "rgba(180, 238, 248, 0.45)");
+    dg.addColorStop(1, "rgba(180, 238, 248, 0.0)");
+    dctx.fillStyle = dg;
+    dctx.fillRect(0, 0, 64, 64);
+    const softDotTex = new THREE.CanvasTexture(dotCanvas);
 
-    // 6. Drifting Sunlit Sparkles & Pearly Watercolor Bubbles
-    const pCount = 220;
+    const pCount = 160;
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 14;
+      pPos[i * 3] = (Math.random() - 0.5) * 16;
       pPos[i * 3 + 1] = (Math.random() - 0.5) * 7.5;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 14;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
     this.plankton = new THREE.Points(
       pGeo,
       new THREE.PointsMaterial({
-        color: 0xfff4c4,
-        size: 0.055,
+        map: softDotTex,
+        color: 0xd9f8ff,
+        size: 0.09,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.55,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -2210,20 +2145,20 @@ export class OceanStage {
 
     // Translucent rising bubbles
     this.bubbles = [];
-    const bGeo = new THREE.SphereGeometry(0.045, 12, 10);
+    const bGeo = new THREE.SphereGeometry(0.032, 12, 10);
     const bMat = new THREE.MeshPhysicalMaterial({
       color: 0xe6ffff,
       roughness: 0.04,
       transmission: 0.78,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.46,
       clearcoat: 1.0,
     });
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 24; i++) {
       const bm = new THREE.Mesh(bGeo, bMat);
-      bm.scale.setScalar(0.45 + Math.random() * 1.15);
-      bm.position.set((Math.random() - 0.5) * 8, -2.2 + Math.random() * 6, -2.5 + Math.random() * 5);
-      bm.userData.speed = 0.25 + Math.random() * 0.45;
+      bm.scale.setScalar(0.4 + Math.random() * 0.95);
+      bm.position.set((Math.random() - 0.5) * 10, -2.2 + Math.random() * 6, -4 + Math.random() * 8);
+      bm.userData.speed = 0.22 + Math.random() * 0.38;
       bm.userData.wobble = Math.random() * 6.28;
       this.scene.add(bm);
       this.bubbles.push(bm);
