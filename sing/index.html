@@ -84,6 +84,9 @@
   .ytadd { display: flex; gap: 8px; align-items: center; margin-top: 14px; background: var(--white); border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 5px 5px 16px; max-width: 620px; }
   .ytadd:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(108,77,246,.18); }
   .ytadd input { flex: 1; border: 0; background: none; padding: 8px 0; min-width: 0; box-shadow: none; outline: none; }
+  .ytadd .btn:disabled { background: var(--wash); color: var(--ink-faint); box-shadow: none; cursor: not-allowed; }
+  .ythint { margin: 8px 0 0 18px; }
+  .ythint.ok { color: var(--good); }
   .ytadd .ytlogo { color: #FF0033; font-size: 14px; }
   #v-tuner.songmode .tfree, #v-tuner:not(.songmode) .tsong { display: none !important; }
   #tStart { font-size: 18px; padding: 14px 26px; }
@@ -188,6 +191,9 @@
   #trace { height: 260px; }
   .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(88px, 11vw, 136px) var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
   .count.pop { animation: pop .35s ease-out; }
+  .count > div { text-align: center; line-height: 1; }
+  .count small { display: block; font-size: clamp(20px, 2.2vw, 28px); letter-spacing: 0; margin-bottom: 6px; }
+  .count.word { font-size: clamp(40px, 5.4vw, 72px); letter-spacing: -0.02em; }
   @keyframes pop { from { transform: scale(1.5); opacity: .3; } to { transform: scale(1); opacity: 1; } }
   .stagebar { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
   .level { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--wash); vertical-align: middle; overflow: hidden; }
@@ -438,7 +444,8 @@
           <button class="start" data-go="warmup"><b>Warm up</b><span>A few minutes of scales and drills</span></button>
           <button class="start" data-just><b>Just sing</b><span>A live pitch meter for anything</span></button>
         </div>
-        <form class="ytadd" id="libYt"><span class="ytlogo" aria-hidden="true">▶</span><input type="text" id="libYtUrl" placeholder="Paste a YouTube link to sing along with any video" aria-label="YouTube link"><button class="btn primary">Sing it</button></form>
+        <form class="ytadd" id="libYt"><span class="ytlogo" aria-hidden="true">▶</span><input type="text" id="libYtUrl" placeholder="Paste a YouTube link to sing along with any video" aria-label="YouTube link"><button class="btn primary" id="libYtGo" disabled>Sing it</button></form>
+        <p class="fine ythint" id="libYtHint">Copy a video's link from YouTube (Share → Copy link) and paste it above.</p>
       </div>
       <span data-pip="sing"></span>
     </div>
@@ -648,7 +655,7 @@
     <div class="along" id="tAlong" hidden>
       <div class="row">
         <label class="inline" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
-        <label class="inline"><input type="checkbox" id="tTune"> Pip sings the tune</label>
+        <label class="inline" title="Pip plays the melody it learned from the video as soft tones, in your key. Handy when you change key: the video itself stays in its own key."><input type="checkbox" id="tTune"> Play the melody in my key</label>
         <label class="inline">Video volume <input type="range" id="tVol" min="0" max="100" value="100" style="width:120px"></label>
         <button class="btn small ghost" id="tWordsBtn">Edit words</button>
       </div>
@@ -1246,7 +1253,7 @@ function vtMsg() {
   if (!vt.notes.length) m = refAn ? 'Play the video: Pip writes down the tune.' : '';
   else m = 'Learned ' + mm + ' of the tune (' + vt.notes.length + ' notes).' + (refAn ? ' Scrub back to relearn a part.' : '');
   if (vt.shift && tabShift) m = 'New key: the video plays in ' + $('#tShift').selectedOptions[0].textContent + ', and Pip checks you in it. ' + m;
-  else if (vt.shift) m = (canTabPlay() ? 'To hear the video itself in this key, press “Match the singer” and share this tab\'s sound. ' : '') + (vt.notes.length ? 'New key: the video\'s sound stays in its own key (YouTube can\'t change it), so Pip sings the tune in yours. Pip plays only the parts it has learned. ' : 'New key: Pip checks you in this key, but it can\'t play the tune in it until it has learned it. Press “Match the singer” and play the video once. ') + m;
+  else if (vt.shift) m = (canTabPlay() ? 'To hear the video itself in this key, press “Match the singer” and share this tab\'s sound. ' : '') + (vt.notes.length ? 'New key: the video\'s sound stays in its own key (YouTube can\'t change it), so Pip plays the melody in yours. Pip plays only the parts it has learned. ' : 'New key: Pip checks you in this key, but it can\'t play the tune in it until it has learned it. Press “Match the singer” and play the video once. ') + m;
   if ($('#tTune').checked && refAn) m += ' Pip stops learning while it sings.';
   const w = vtWordsMsg();
   $('#tAlongMsg').textContent = m; $('#tAlongMsg').hidden = !m; $('#tAlongMsg').classList.toggle('warnmsg', !!vt.shift);
@@ -1863,13 +1870,16 @@ function updateTuner(p, ownTone) {
 }
 
 // Big count-in over the lane, switched exactly as each click is heard.
-function setCount(th, clicks, start, labels) {
-  let txt = '';
-  if (clicks && th >= clicks[0] && th < start) txt = String(labels[clicks.filter(c => th >= c).length - 1]);
-  else if (start != null && th >= start && th < start + 0.5) txt = 'Sing!';
-  const el = $('#count');
-  if (el.textContent !== txt) {
-    el.textContent = txt; el.hidden = !txt;
+function setCount(th, clicks, start, labels, warm) {
+  let txt = '', sub = '', word = false;
+  if (warm && clicks && th >= 0 && th < clicks[0]) { txt = '👂 Listen first…'; word = true; }
+  else if (clicks && th >= clicks[0] && th < start) { txt = String(labels[clicks.filter(c => th >= c).length - 1]); if (warm) sub = 'Your turn in…'; }
+  else if (start != null && th >= start && th < start + (warm ? 1.4 : 0.5)) { txt = warm ? '🎤 Your turn!' : 'Sing!'; word = !!warm; }
+  const el = $('#count'), key = sub + '|' + txt;
+  if (el.dataset.k !== key) {
+    el.dataset.k = key; el.hidden = !txt;
+    el.classList.toggle('word', word);
+    el.innerHTML = txt ? '<div>' + (sub ? '<small>' + sub + '</small>' : '') + esc(txt) + '</div>' : '';
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
 }
@@ -2691,22 +2701,37 @@ async function startDrill() {
   const steps = L ? L.steps : p.deg.map(d => ({ m: tonic + d, b: p.beats || 1, syl: sylOf(d, mode, p) }));
   let t = ctx.currentTime + 0.25;
   const nodes = [], listen = [], sing = [];
-  for (const st of steps) { const nd = st.b * beat; listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus }); nodes.push(playTone(st.m, t, nd * 0.9)); t += nd; }
-  t += beat;
-  // Count 1-2-3-4 on the beat; the first note lands on the next downbeat.
-  const clicks = [0, 1, 2, 3].map(i => t + i * beat);
-  clicks.forEach((c, i) => nodes.push(click(c, i === 0)));
-  const singStart = t + 4 * beat;
-  t = singStart;
-  const guide = !L && $('#drillGuide').checked;
+  // No more than about 5 seconds of singing at a time: longer ones go in rounds, each
+  // one listen first, count 1-2-3-4, then your turn.
+  const parts = [[]]; let acc = 0;
   for (const st of steps) {
-    const nd = st.b * beat;
-    sing.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
-    if (guide) nodes.push(playTone(st.m, t, nd * 0.9, 0.25));
-    t += nd;
+    const nd = st.b * beat, cur = parts[parts.length - 1];
+    if (cur.length >= 2 && acc + nd > 5.01) { parts.push([]); acc = 0; }
+    parts[parts.length - 1].push(st); acc += nd;
   }
-  if (settings.metro) for (let i = 0, c = singStart; c < t - 0.01; i++, c += beat) nodes.push(click(c, i % 4 === 0, 0.3));
-  drill = { key: L ? detectKey(listen) : 'M' + (((tonic % 12) + 12) % 12), listen, sing, all: listen.concat(sing), nodes, clicks, singStart, end: t, beat, msg: 'Listen…', lesson: L, ring: !!(p && p.ring) || !!(L && L.ring), rings: [] };
+  if (parts.length > 1 && parts[parts.length - 1].length < 2) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
+  const guide = !L && $('#drillGuide').checked, rounds = [];
+  for (const part of parts) {
+    const rd = { s: t };
+    for (const st of part) { const nd = st.b * beat; listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus }); nodes.push(playTone(st.m, t, nd * 0.9)); t += nd; }
+    t += beat;
+    // Count 1-2-3-4 on the beat; the first note lands on the next downbeat.
+    rd.clicks = [0, 1, 2, 3].map(i => t + i * beat);
+    rd.clicks.forEach((c, i) => nodes.push(click(c, i === 0)));
+    rd.singStart = t + 4 * beat; t = rd.singStart;
+    for (const st of part) {
+      const nd = st.b * beat;
+      sing.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
+      if (guide) nodes.push(playTone(st.m, t, nd * 0.9, 0.25));
+      t += nd;
+    }
+    if (settings.metro) for (let i = 0, c = rd.singStart; c < t - 0.01; i++, c += beat) nodes.push(click(c, i % 4 === 0, 0.3));
+    rd.e = t; rounds.push(rd);
+    t += beat * 1.5;   // a breath before the next round
+  }
+  t -= beat * 1.5;
+  const clicks = rounds[0].clicks, singStart = rounds[0].singStart;
+  drill = { rounds, key: L ? detectKey(listen) : 'M' + (((tonic % 12) + 12) % 12), listen, sing, all: listen.concat(sing), nodes, clicks, singStart, end: t, beat, msg: 'Listen…', lesson: L, ring: !!(p && p.ring) || !!(L && L.ring), rings: [] };
   quietUntil = clicks[0];
   $('#drillGo').textContent = 'Stop';
 }
@@ -2728,10 +2753,13 @@ function drillTarget(t) {
 }
 function stepDrill(t) {
   const d = drill, th = t - outLat();
-  setCount(th, d.clicks, d.singStart, [1, 2, 3, 4]);
-  if (th < d.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = n ? 'Listen: “' + n.syl + '”' : 'Listen…'; }
-  else if (th < d.singStart) d.msg = 'Get ready';
-  else if (th < d.end) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = n ? 'Sing “' + n.syl + '” · ' + label(n.m) : ''; }
+  let ri = 0; d.rounds.forEach((rd, i) => { if (th >= rd.s - 0.01) ri = i; });
+  const rd = d.rounds[ri], of = d.rounds.length > 1 ? ' (part ' + (ri + 1) + ' of ' + d.rounds.length + ')' : '';
+  setCount(th < rd.e ? th : -1, rd.clicks, rd.singStart, [1, 2, 3, 4], true);
+  if (th < rd.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = 'Listen first' + (n ? ': “' + n.syl + '”' : '…') + ' Don\'t sing yet.' + of; quietUntil = Math.max(quietUntil, t + 0.15); }
+  else if (th < rd.singStart) d.msg = 'Your turn in… ' + Math.min(4, rd.clicks.filter(c => th >= c).length) + of;
+  else if (th < rd.e) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = 'Your turn! ' + (n ? 'Sing “' + n.syl + '” · ' + label(n.m) : ''); }
+  else if (th < d.end) d.msg = 'Breathe. Next part coming…';
   else d.msg = 'Done';
   if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true, lesson: d.lesson, drill: d }); }
   if (t - lag() > d.end + 0.3) endDrill();
@@ -4485,14 +4513,20 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#setti
 $$('nav.tabs button').forEach(b => b.addEventListener('click', () => go(b.dataset.tab === 'songs' ? 'library' : b.dataset.tab)));
 $$('[data-go]').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
 $$('[data-just]').forEach(b => b.addEventListener('click', () => go('tuner')));
+function libYtCheck() {
+  const u = $('#libYtUrl').value.trim(), ok = !!ytId(u), h = $('#libYtHint');
+  $('#libYtGo').disabled = !ok;
+  h.classList.toggle('ok', ok);
+  h.textContent = ok ? '✓ Got the video. Press Sing it.' : u ? 'That isn\'t a YouTube link yet. It should look like youtube.com/watch?v=… or youtu.be/…' : 'Copy a video\'s link from YouTube (Share → Copy link) and paste it above.';
+}
+$('#libYtUrl').addEventListener('input', libYtCheck);
 $('#libYt').addEventListener('submit', e => {
   e.preventDefault();
   const u = $('#libYtUrl').value.trim(), id = ytId(u);
-  if (!u) { $('#libYtUrl').focus(); return; }
-  if (!id) { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(u), '_blank', 'noopener'); toast('Copy the video\'s link from YouTube and paste it here.'); return; }
+  if (!id) { libYtCheck(); $('#libYtUrl').focus(); return; }
   let s = userSongs.find(x => x.yt === id);
   if (!s) { s = { id: 'u' + Date.now().toString(36), title: 'YouTube song', bpm: 90, pulse: 1, key: '', notes: [], yt: id, ytStart: ytT(u) || 0 }; userSongs.unshift(s); LS.set('onpitch.songs', userSongs); }
-  $('#libYtUrl').value = '';
+  $('#libYtUrl').value = ''; libYtCheck();
   openSong(s.id);
   toast('Saved to your songs. Wear headphones so Pip hears only you.');
 });
