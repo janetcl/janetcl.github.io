@@ -46,6 +46,9 @@
     --glow-a: rgba(95,183,154,.12); --glow-b: rgba(232,135,90,.09);
     --shadow: 0 1px 2px rgba(0,0,0,.2);
   }
+  /* Brand signature: the logo's gradient as a hairline along the top. */
+  body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 10;
+                 background: linear-gradient(90deg, #5FB79A 0%, #5FB79A 58%, #E8B85A 80%, #E86A5A 100%); pointer-events: none; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; min-height: 100dvh;
@@ -87,23 +90,25 @@
             padding: clamp(20px, 2.4vw, 28px); box-shadow: var(--shadow); }
   .status-head { display: flex; align-items: flex-start; gap: 10px; font-weight: 650; font-size: 19px; margin-bottom: 6px; }
   .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--label-3); flex: none; margin-top: calc(0.775em - 5px); }
-  .pulse.on { background: var(--zh); animation: pulse 2s ease-in-out infinite; }
+  .pulse.on { background: linear-gradient(90deg, #5FB79A 0%, #5FB79A 58%, #E8B85A 80%, #E86A5A 100%); animation: pulse 2s ease-in-out infinite; }
   .pulse.wait { animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
   .status p { color: var(--label-2); margin: 0; }
   .hint { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
           background: var(--surface-2); font-weight: 600; font-size: 15px; }
-  .langs { display: grid; gap: 10px; margin-top: 18px; }
+  /* A compact grid: nine languages still fit on one phone screen. */
+  .langs { display: grid; gap: 8px; margin-top: 18px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   a.lang {
-    display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px;
-    background: var(--surface-2); color: var(--label); text-decoration: none; font-size: 20px; font-weight: 650;
+    display: flex; align-items: flex-start; gap: 11px; padding: 14px 14px; border-radius: 14px;
+    background: var(--surface-2); color: var(--label); text-decoration: none; font-size: 18px; font-weight: 650; line-height: 1.25;
     border: 1px solid transparent; transition: transform 120ms ease, border-color 120ms ease;
   }
   a.lang:hover { border-color: var(--line); }
   a.lang:active { transform: scale(0.985); }
-  a.lang .sub { margin-left: auto; color: var(--label-2); font-weight: 400; font-size: 15px; }
-  a.lang .go { color: var(--label-3); font-size: 22px; }
+  a.lang .nm { display: grid; gap: 2px; min-width: 0; }
+  a.lang .sub { color: var(--label-2); font-weight: 400; font-size: 13.5px; }
+  a.lang .dot { margin-top: 6px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 
   /* The language band: one line per language, in that language, drifting left to right. */
@@ -435,7 +440,7 @@ async function check() {
   if (pick) return location.replace(pageFor(pick));
   document.getElementById("langs").innerHTML = LANGUAGES.map((l) =>
     `<a class="lang" href="${base === CLOUD ? pageFor(l) : base + "/listen/" + l.path}" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>` +
-    `${l.native}<span class="sub">${l.english}</span><span class="go" aria-hidden="true">›</span></a>`).join("");
+    `<span class="nm">${l.native}<span class="sub" lang="en">${l.english}</span></span></a>`).join("");
   show("live");
 }
 
