@@ -4,8 +4,8 @@
 // Abundant species school; rare ones show up alone. Bottom dwellers stay near the sand.
 
 import * as THREE from "./three.js";
-import { OceanStage, buildCreature } from "./creatures3d.js";
-import { SPECIES, SPECIES_SPRITES } from "./data.js";
+import { OceanStage, buildCreature } from "./creatures3d.js?v=10";
+import { SPECIES, SPECIES_SPRITES } from "./data.js?v=10";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
 const BOTTOM_DWELLERS = new Set([
@@ -432,6 +432,59 @@ function makeSpriteMaterial(texture, topDown) {
   });
 }
 
+const reefPanoVertex = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const reefPanoFragment = /* glsl */ `
+uniform sampler2D uMap;
+uniform float uTime;
+uniform vec3 uTopFade;
+uniform vec3 uBotFade;
+varying vec2 vUv;
+
+float causticLayer(vec2 p, float t) {
+  float a = sin(p.x * 9.0 + t * 1.1 + sin(p.y * 7.5 - t * 0.8));
+  float b = sin(p.y * 11.0 - t * 0.9 + cos(p.x * 8.5 + t * 1.0));
+  return pow(max(0.0, 0.5 + 0.5 * a * b), 3.6);
+}
+
+void main() {
+  // Repeat 2x around 360 degrees with MirroredRepeatWrapping for a 100% invisible seam!
+  vec2 uv = vec2(vUv.x * 2.0, vUv.y);
+  // Gentle cinematic underwater refraction shimmer
+  uv.x += sin(vUv.y * 22.0 + uTime * 1.1) * 0.0018;
+  uv.y += cos(vUv.x * 28.0 - uTime * 0.9) * 0.0014;
+  uv.y = clamp(uv.y, 0.005, 0.995);
+
+  vec3 col = texture2D(uMap, uv).rgb;
+
+  // Live animated RGB prismatic sunlight caustics dancing gently over the coral reef & sand!
+  float reefZone = smoothstep(0.62, 0.14, vUv.y);
+  float cR = causticLayer(uv + vec2(0.006, 0.003), uTime);
+  float cG = causticLayer(uv, uTime);
+  float cB = causticLayer(uv - vec2(0.006, 0.003), uTime);
+  col += vec3(cR * 0.55, cG * 0.92, cB * 0.98) * reefZone * 0.16;
+
+  // Gentle breathing volumetric sunbeam shimmer in upper water column
+  float upper = smoothstep(0.35, 0.92, vUv.y);
+  float beam = pow(0.5 + 0.5 * sin(vUv.x * 38.0 + vUv.y * 8.0 + uTime * 0.45), 4.0);
+  col += vec3(0.45, 0.95, 0.98) * beam * upper * 0.10;
+
+  // Seamless feather into the real Gerstner Snell's window overhead and caustic seabed below
+  float topAlpha = smoothstep(1.0, 0.84, vUv.y);
+  float botAlpha = smoothstep(0.0, 0.14, vUv.y);
+  col = mix(uTopFade, col, topAlpha);
+  col = mix(uBotFade, col, botAlpha);
+
+  gl_FragColor = vec4(col, topAlpha * botAlpha);
+}
+`;
+
 // ---------------------------------------------------------------------------
 // Dive scene
 // ---------------------------------------------------------------------------
@@ -479,6 +532,7 @@ export class DiveScene {
       site.id === "kona-manta" ? "night" : site.id === "monterey-bay" ? "kelp" : "tropical";
     this.env.setAtmosphere(theme);
     this.buildDecor(site, theme);
+    const reefReady = this.loadReefPanorama(site, theme);
 
     this.pos.set(0, -0.35, 4.4);
     this.yaw = this.tYaw = 0;
@@ -503,7 +557,7 @@ export class DiveScene {
       total--;
     }
 
-    const readyPromises = [];
+    const readyPromises = [reefReady];
     for (const plan of plans) {
       readyPromises.push(this.spawnSpecies(plan.sp, plan.count, token));
     }
@@ -518,222 +572,75 @@ export class DiveScene {
     while (this.decor.children.length) this.decor.remove(this.decor.children[0]);
   }
 
-  buildDecor(site, theme) {
-    // Rich, natural, textured 3D reef & rock environment framing the open swim channel!
-    // Uses organic noise-displaced volcanic basalt, grooved brain corals, branching antler corals,
-    // translucent painted sea fans, and gently swaying sea grass / kelp — all receiving real underwater lighting.
-    this.swayProps = [];
+  loadReefPanorama(site, theme) {
+    const file =
+      theme === "night"
+        ? "reefs/night.jpg"
+        : theme === "kelp"
+        ? "reefs/kelp.jpg"
+        : site.region === "Hawaiʻi"
+        ? "reefs/hawaii.jpg"
+        : "reefs/tropical.jpg";
 
-    // Procedural porous volcanic basalt & mossy reef rock texture
-    const makeRockTex = (baseHex, mossHex) => {
-      const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 256;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = baseHex;
-      ctx.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 600; i++) {
-        const x = (i * 97.3) % 256;
-        const y = (i * 53.7) % 256;
-        const r = 1.5 + (i % 7);
-        ctx.fillStyle = i % 3 === 0 ? mossHex : i % 2 === 0 ? "rgba(0,0,0,0.28)" : "rgba(255,255,255,0.08)";
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      const tex = new THREE.CanvasTexture(c);
+    if (!this.panoLoader) this.panoLoader = new THREE.TextureLoader();
+    if (!this.panoCache) this.panoCache = new Map();
+
+    const applyTex = (tex) => {
+      tex.wrapS = THREE.MirroredRepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      return tex;
-    };
+      tex.anisotropy = 8;
 
-    // Procedural grooved brain-coral texture
-    const makeCoralTex = (baseHex, grooveHex) => {
-      const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 256;
-      const ctx = c.getContext("2d");
-      ctx.fillStyle = baseHex;
-      ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = grooveHex;
-      ctx.lineWidth = 4;
-      for (let y = 8; y < 256; y += 16) {
-        ctx.beginPath();
-        for (let x = 0; x <= 256; x += 8) {
-          const yy = y + Math.sin(x * 0.08 + y * 0.2) * 5;
-          if (x === 0) ctx.moveTo(x, yy);
-          else ctx.lineTo(x, yy);
-        }
-        ctx.stroke();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      return tex;
-    };
+      const topCol =
+        theme === "night" ? 0x1b3e6e : theme === "kelp" ? 0x3ca38b : 0x28b8c4;
+      const botCol =
+        theme === "night" ? 0x081936 : theme === "kelp" ? 0x0e4742 : 0x094766;
 
-    // Procedural delicate gorgonian sea-fan cutout texture
-    const makeSeaFanTex = (colHex) => {
-      const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 256;
-      const ctx = c.getContext("2d");
-      ctx.clearRect(0, 0, 256, 256);
-      ctx.strokeStyle = colHex;
-      ctx.lineCap = "round";
-      const branch = (x, y, len, ang, depth, width) => {
-        if (depth <= 0 || len < 6) return;
-        const nx = x + Math.cos(ang) * len;
-        const ny = y + Math.sin(ang) * len;
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(nx, ny);
-        ctx.stroke();
-        branch(nx, ny, len * 0.76, ang - 0.34, depth - 1, width * 0.72);
-        branch(nx, ny, len * 0.76, ang + 0.34, depth - 1, width * 0.72);
-        if (depth > 2) branch(nx, ny, len * 0.68, ang + 0.04, depth - 2, width * 0.65);
-      };
-      branch(128, 248, 56, -Math.PI / 2, 5, 8);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    };
-
-    // Organic noise-displaced volcanic boulder geometry (never flat geometric spheres!)
-    const makeOrganicRockGeo = (radius, seed) => {
-      const g = new THREE.IcosahedronGeometry(radius, 3);
-      const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        const n1 = Math.sin(x * 2.3 + seed) * Math.cos(y * 2.1 - seed) * Math.sin(z * 2.5 + seed * 0.7);
-        const n2 = Math.sin(x * 5.7 - seed) * Math.cos(z * 5.1 + seed) * 0.35;
-        const scale = 1 + n1 * 0.24 + n2 * 0.12;
-        const flatTop = y > 0 ? 0.76 : 0.62;
-        pos.setXYZ(i, x * scale * 1.25, y * scale * flatTop, z * scale * 1.1);
-      }
-      g.computeVertexNormals();
-      return g;
-    };
-
-    // Sculpted natural branching staghorn / finger coral cluster
-    const addBranchingCoral = (parent, x, y, z, mat, scale = 1) => {
-      const grp = new THREE.Group();
-      grp.position.set(x, y, z);
-      const branches = 7;
-      for (let b = 0; b < branches; b++) {
-        const a = (b / branches) * Math.PI * 2 + rand(-0.2, 0.2);
-        const tilt = rand(0.22, 0.62);
-        const len = rand(0.45, 0.85) * scale;
-        const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 0, 0),
-          new THREE.Vector3(Math.cos(a) * len * 0.45, len * 0.55, Math.sin(a) * len * 0.45),
-          new THREE.Vector3(Math.cos(a) * len * tilt, len, Math.sin(a) * len * tilt),
-        ]);
-        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.036 * scale, 7, false), mat);
-        grp.add(tube);
-        // Sub-fork
-        const forkStart = curve.getPoint(0.55);
-        const fCurve = new THREE.CatmullRomCurve3([
-          forkStart,
-          forkStart.clone().add(new THREE.Vector3(Math.cos(a + 0.55) * 0.22 * scale, 0.28 * scale, Math.sin(a + 0.55) * 0.22 * scale)),
-        ]);
-        grp.add(new THREE.Mesh(new THREE.TubeGeometry(fCurve, 5, 0.024 * scale, 6, false), mat));
-      }
-      parent.add(grp);
-    };
-
-    const rockTex = makeRockTex(theme === "kelp" ? "#3b4238" : "#3a3e42", theme === "kelp" ? "#566b42" : "#5e6b4f");
-    const rockMat = new THREE.MeshStandardMaterial({
-      map: rockTex,
-      bumpMap: rockTex,
-      bumpScale: 0.06,
-      roughness: 0.92,
-      metalness: 0.02,
-    });
-
-    const coralMats = [
-      new THREE.MeshStandardMaterial({ map: makeCoralTex("#c99d68", "#7d5b34"), roughness: 0.82 }), // Hawaiian finger/lobe coral
-      new THREE.MeshStandardMaterial({ map: makeCoralTex("#b8725a", "#6e3c2d"), roughness: 0.8 }),  // Terracotta reef coral
-      new THREE.MeshStandardMaterial({ map: makeCoralTex("#8ca374", "#4f613d"), roughness: 0.85 }), // Sage lobe coral
-      new THREE.MeshStandardMaterial({ map: makeCoralTex("#a8869c", "#634658"), roughness: 0.82 }), // Muted mauve coral
-    ];
-
-    const fanMats = [
-      new THREE.MeshStandardMaterial({ map: makeSeaFanTex("#d46a4e"), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, roughness: 0.7 }),
-      new THREE.MeshStandardMaterial({ map: makeSeaFanTex("#d9a44c"), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, roughness: 0.7 }),
-      new THREE.MeshStandardMaterial({ map: makeSeaFanTex("#9d6ba8"), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide, roughness: 0.7 }),
-    ];
-
-    // Ring of realistic layered volcanic rock ledges & coral gardens around the open swim cove (radius 4.6 .. 11.5)
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2 + rand(-0.12, 0.12);
-      const r = i < 12 ? rand(4.8, 7.6) : rand(8.0, 12.2);
-      const rad = i < 12 ? rand(0.65, 1.35) : rand(1.2, 2.2);
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-
-      const rock = new THREE.Mesh(makeOrganicRockGeo(rad, i * 1.73), rockMat);
-      rock.position.set(x, SEABED_Y + rad * 0.18, z);
-      rock.rotation.y = rand(0, Math.PI * 2);
-      this.decor.add(rock);
-
-      // Crown reef rocks with natural corals, table plates, and swaying sea fans!
-      if (theme !== "kelp" && i < 16) {
-        const cMat = coralMats[i % coralMats.length];
-        if (i % 3 === 0) {
-          // Layered tabletop plate coral
-          for (let p = 0; p < 2; p++) {
-            const plate = new THREE.Mesh(new THREE.CylinderGeometry(rad * (0.65 - p * 0.18), rad * 0.25, 0.12, 16), cMat);
-            plate.position.set(x + rand(-0.25, 0.25), SEABED_Y + rad * 0.58 + p * 0.24, z + rand(-0.25, 0.25));
-            plate.rotation.set(rand(-0.12, 0.12), rand(0, 6), rand(-0.12, 0.12));
-            this.decor.add(plate);
-          }
-        } else if (i % 3 === 1) {
-          addBranchingCoral(this.decor, x, SEABED_Y + rad * 0.52, z, cMat, rand(0.85, 1.25));
-        } else {
-          // Grooved brain coral dome nestled on the rock
-          const brain = new THREE.Mesh(makeOrganicRockGeo(rad * 0.46, i * 3.1), cMat);
-          brain.position.set(x + rand(-0.2, 0.2), SEABED_Y + rad * 0.52, z + rand(-0.2, 0.2));
-          this.decor.add(brain);
-        }
-
-        // Translucent swaying gorgonian sea fan
-        if (i % 2 === 0) {
-          const fanSize = rand(0.75, 1.3);
-          const fGeo = new THREE.PlaneGeometry(fanSize, fanSize);
-          fGeo.translate(0, fanSize * 0.48, 0);
-          const fan = new THREE.Mesh(fGeo, fanMats[i % fanMats.length]);
-          fan.position.set(x + rand(-0.35, 0.35), SEABED_Y + rad * 0.52, z + rand(-0.35, 0.35));
-          fan.rotation.y = a + Math.PI * 0.5 + rand(-0.4, 0.4);
-          fan.userData = { baseRotZ: rand(-0.1, 0.1), phase: i * 0.9 };
-          this.decor.add(fan);
-          this.swayProps.push(fan);
-        }
-      }
-    }
-
-    // Swaying kelp forest stalks for cold-water Monterey Bay
-    if (theme === "kelp") {
-      const kelpMat = new THREE.MeshStandardMaterial({
-        color: 0x5f7d3a,
-        roughness: 0.78,
-        side: THREE.DoubleSide,
+      this.panoMat = new THREE.ShaderMaterial({
+        vertexShader: reefPanoVertex,
+        fragmentShader: reefPanoFragment,
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uMap: { value: tex },
+          uTime: { value: this.time },
+          uTopFade: { value: new THREE.Color(topCol) },
+          uBotFade: { value: new THREE.Color(botCol) },
+        },
       });
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2 + rand(-0.15, 0.15);
-        const r = rand(4.8, 10.5);
-        const h = rand(4.5, 7.0);
-        const g = new THREE.PlaneGeometry(0.32, h, 1, 10);
-        g.translate(0, h / 2, 0);
-        const blade = new THREE.Mesh(g, kelpMat);
-        blade.position.set(Math.cos(a) * r, SEABED_Y, Math.sin(a) * r);
-        blade.rotation.y = rand(0, Math.PI);
-        blade.userData = { baseRotZ: 0, phase: i * 0.7 };
-        this.decor.add(blade);
-        this.swayProps.push(blade);
-      }
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(16.5, 16.5, 9.6, 64, 1, true),
+        this.panoMat
+      );
+      cyl.position.y = 0.55;
+      this.decor.add(cyl);
+    };
+
+    if (this.panoCache.has(file)) {
+      applyTex(this.panoCache.get(file));
+      return Promise.resolve();
     }
+
+    return new Promise((resolve) => {
+      this.panoLoader.load(
+        file,
+        (tex) => {
+          this.panoCache.set(file, tex);
+          applyTex(tex);
+          resolve();
+        },
+        undefined,
+        () => resolve()
+      );
+    });
+  }
+
+  buildDecor() {
+    // Cinematic 360° photorealistic reef panorama is mounted in loadReefPanorama —
+    // zero low-poly geometric rocks or plastic coral spheres!
+    this.swayProps = [];
+    this.panoMat = null;
   }
 
   spawnSpecies(sp, count, token) {
@@ -974,13 +881,7 @@ export class DiveScene {
   update(dt) {
     this.time += dt;
     this.env.update(dt);
-
-    // Gentle surge sway on reef sea fans & kelp stalks
-    if (this.swayProps) {
-      for (const prop of this.swayProps) {
-        prop.rotation.z = prop.userData.baseRotZ + Math.sin(this.time * 1.15 + prop.userData.phase) * 0.09;
-      }
-    }
+    if (this.panoMat) this.panoMat.uniforms.uTime.value = this.time;
 
     // Camera: smooth look + swimming with momentum
     const k = 1 - Math.exp(-dt * 7);

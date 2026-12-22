@@ -8,7 +8,7 @@ import {
   rayFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js";
+} from "./shaders.js?v=10";
 
 // ============================================================================
 // Procedural High-Resolution Skin & Fin CanvasTexture Generators

@@ -7,18 +7,18 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js";
+} from "./data.js?v=10";
 import {
   earthVertex,
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js";
-import { ReefMapView } from "./mapView.js";
-import { LivingPictureBookStage } from "./livingStage.js";
-import { OceanStage } from "./creatures3d.js";
-import { DiveScene } from "./diveScene.js";
-import { soundscape } from "./sound.js";
+} from "./shaders.js?v=10";
+import { ReefMapView } from "./mapView.js?v=10";
+import { LivingPictureBookStage } from "./livingStage.js?v=10";
+import { OceanStage } from "./creatures3d.js?v=10";
+import { DiveScene } from "./diveScene.js?v=10";
+import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
