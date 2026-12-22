@@ -110,9 +110,7 @@
   #v-tuner.songmode .tlearn { display: none !important; }
   .notesnote { margin: 0 0 8px; }
   #tHearHint.on { color: var(--good); font-weight: 600; }
-  .topts > summary { cursor: pointer; font: 600 15px var(--round); color: var(--ink-soft); list-style: none; padding: 4px 0; }
-  .topts > summary::before { content: '⚙ '; }
-  .topts[open] > summary { margin-bottom: 10px; }
+  .topts { margin-top: 4px; }
   #v-tuner.songmode #tAlong { padding: 0; }
   .seg.small button { padding: 5px 12px; font-size: 13.5px; }
   .stagebar .seg { margin-left: 14px; }
@@ -905,7 +903,7 @@
     <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn primary" id="tStart">▶ Start singing</button><span class="fine" id="tHearHint"></span><button class="btn small" id="tHear" hidden>🎧 Let Pip hear the video</button></div>
     <div class="along" id="tAlong" hidden>
       <p class="fine notesnote tsong" id="tNotesNote">Want the notes on a staff and note-by-note scoring? <button class="linkbtn" id="tAddNotes">Add sheet music or a tab</button> (MusicXML, MIDI, a guitar tab or chords).</p>
-      <details class="topts"><summary>Options</summary>
+      <div class="topts">
       <div class="row">
         <label class="inline tlearn" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
         <label class="inline tlearn" id="tTuneLbl" hidden title="The video can't change key, so Pip plays the tune it has learned, in your key. Only as good as what Pip has heard so far."><input type="checkbox" id="tTune"> Pip plays the tune in my key</label>
@@ -922,7 +920,7 @@
         <div class="row" style="margin-top:8px"><button class="btn small" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear the words</button></div>
       </div>
       <div class="row tlearn" style="margin-top:10px"><button class="btn small" id="tRelearn">Relearn the tune</button><span class="fine">Pip forgets the notes it wrote down and listens again as the video plays (keeps the words).</span></div>
-      </details>
+      </div>
     </div>
     </div>
     <div class="card bare">
