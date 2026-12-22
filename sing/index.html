@@ -274,9 +274,15 @@
   .rruns .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
   .rruns small { color: var(--ink-faint); }
   @media (min-width: 1360px) {
-    #v-library { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 28px; align-items: start; }
-    #v-library > :not(.rail) { grid-column: 1; }
-    #v-library > .rail { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 16px; margin-top: 24px; }
+    body.hasrail { padding-right: 300px; }
+    #v-library > .rail { position: fixed; right: 0; top: 0; bottom: 0; width: 300px; margin: 0; z-index: 20; overflow-y: auto; align-content: start;
+      background: var(--white); border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 28px) 16px 24px; }
+    #v-library > .rail .rcard2 { background: none; border: 0; border-radius: 0; padding: 4px 6px 16px; border-bottom: 1px solid var(--line); }
+    #v-library > .rail .rcard2:last-child { border-bottom: 0; }
+  }
+  @media (min-width: 1100px) {
+    .sitem { font-size: 15.5px; padding: 10px 12px; }
+    .slist .sitem { font-size: 15px; padding: 9px 12px; }
   }
   .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 8px; }
   .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
@@ -345,6 +351,13 @@
   .meter .ends span:first-child { color: var(--flat); } .meter .ends span:last-child { color: var(--sharp); }
   .status { font: 600 23px var(--round); letter-spacing: -0.01em; min-height: 34px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
   .streak { font-size: 17px; color: var(--good); }
+  .flame { display: inline-block; font-size: 1.25em; line-height: 1; transform-origin: 50% 90%; animation: flick 1.6s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255,140,40,.7)); }
+  @keyframes flick { 0%, 100% { transform: scale(1) rotate(-2deg); } 25% { transform: scale(1.08, 1.14) rotate(2deg); } 50% { transform: scale(.96, 1.04) rotate(-1deg); } 75% { transform: scale(1.06, 1.1) rotate(1.5deg); } }
+  #practiceStats.lit { background: linear-gradient(90deg, rgba(255,140,60,.18), rgba(255,200,90,.1)); border-color: rgba(255,140,60,.45); }
+  #practiceStats.lit b { color: #f07a2a; }
+  [data-theme="dark"] #practiceStats.lit b { color: #ffb86b; }
+  .pdot { margin: 0 6px; opacity: .6; }
+  @media (prefers-reduced-motion: reduce) { .flame { animation: none; } }
   .along { margin-top: 14px; }
   .lyrics { margin: 10px 0 4px; text-align: center; min-height: 64px; }
   .lyrics .cur { font: 600 clamp(24px, 3.4vw, 42px)/1.3 var(--round); letter-spacing: -0.02em; }
@@ -1301,11 +1314,12 @@ function renderPracticeStats() {
   if (!total) { el.hidden = true; return; }
   const st = practiceStreak();
   const bits = [];
-  if (st >= 2) bits.push('<b>' + st + '-day streak</b>');
-  else if (st === 1) bits.push('<b>Practiced today</b>');
+  if (st >= 2) bits.push('<span class="flame" aria-hidden="true">🔥</span><b>' + st + '-day streak</b>');
+  else if (st === 1) bits.push('<span class="flame" aria-hidden="true">🔥</span><b>Practiced today</b>');
   if (pStats.runs) bits.push(pStats.runs + ' song run' + (pStats.runs > 1 ? 's' : ''));
   if (pStats.warmups) bits.push(pStats.warmups + ' warm-up' + (pStats.warmups > 1 ? 's' : ''));
-  el.innerHTML = bits.join(' · ');
+  el.innerHTML = bits.join(' · ').replace('</span><b>', '</span> <b>').replace(/(<\/b>) · /, '$1<span class="pdot">·</span>');
+  el.classList.toggle('lit', st >= 1);
   el.hidden = !bits.length;
 }
 const allSongs = () => userSongs.concat(BUILTIN);
@@ -5840,7 +5854,7 @@ $('#side').addEventListener('click', e => {
   sideOpen(false); window.scrollTo({ top: 0 });
   setTimeout(renderSide, 0);
 });
-setInterval(() => { const k = view + '|' + (pr.song && pr.song.id) + '|' + (tunerSong && tunerSong.id) + '|' + pr.game + '|' + userSongs.length + '|' + Object.values(histStore).reduce((a, h) => a + ((h && h.runs && h.runs.length) || 0), 0) + '|' + JSON.stringify(settings.range || null); if (k !== renderSide.k) { renderSide.k = k; renderSide(); if (view === 'library') renderRail(); } }, 500);
+setInterval(() => { const k = view + '|' + (pr.song && pr.song.id) + '|' + (tunerSong && tunerSong.id) + '|' + pr.game + '|' + userSongs.length + '|' + Object.values(histStore).reduce((a, h) => a + ((h && h.runs && h.runs.length) || 0), 0) + '|' + JSON.stringify(settings.range || null); if (k !== renderSide.k) { renderSide.k = k; renderSide(); if (view === 'library') renderRail(); } document.body.classList.toggle('hasrail', view === 'library'); }, 500);
 $('#gPlay').addEventListener('click', () => { if (run) return; $('#pGo').click(); setTimeout(() => { const l = $('#lyrics'); (l && !l.hidden ? l : $('#trace')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); });
 $('#gStop').addEventListener('click', () => { if (run) $('#pGo').click(); });
 $('#tempoSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; const sel = $('#pSpeed'); sel.value = b.dataset.sp; sel.dispatchEvent(new Event('change')); syncPracticeControls(); });
