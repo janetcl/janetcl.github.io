@@ -2,6 +2,8 @@ import * as THREE from "./three.js";
 import {
   oceanDomeVertex,
   oceanDomeFragment,
+  waterSurfaceVertex,
+  waterSurfaceFragment,
   rayVertex,
   rayFragment,
   seabedVertex,
@@ -2002,7 +2004,7 @@ export function buildCreature(sp) {
 export class OceanStage {
   constructor() {
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x0c4f6b, 0.044);
+    this.scene.fog = new THREE.FogExp2(0x094766, 0.048);
 
     this.time = 0;
     this.paused = false;
@@ -2014,7 +2016,10 @@ export class OceanStage {
     this.treats = [];
     this.bgFish = [];
 
-    // 1. Watercolor Pelagic Ocean Dome
+    const sunDir = new THREE.Vector3(0.28, 0.88, -0.38).normalize();
+    this.sunDir = sunDir;
+
+    // 1. Pelagic Underwater Volume Dome (Mie forward-scattering sunlight!)
     this.domeMat = new THREE.ShaderMaterial({
       vertexShader: oceanDomeVertex,
       fragmentShader: oceanDomeFragment,
@@ -2022,28 +2027,49 @@ export class OceanStage {
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
-        uTopColor: { value: new THREE.Color(0x36c7c4) },
-        uMidColor: { value: new THREE.Color(0x116b8a) },
-        uDeepColor: { value: new THREE.Color(0x072b45) },
+        uTopColor: { value: new THREE.Color(0x28b8c4) },
+        uMidColor: { value: new THREE.Color(0x0b5878) },
+        uDeepColor: { value: new THREE.Color(0x05243b) },
+        uSunDir: { value: sunDir },
       },
     });
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(28, 32, 24), this.domeMat));
+    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(32, 32, 24), this.domeMat));
 
-    // 2. Warm Storybook Gouache Studio Lighting
-    this.sunLight = new THREE.DirectionalLight(0xfff5d6, 2.75);
-    this.sunLight.position.set(3.5, 8.5, 4.5);
+    // 2. Real Overhead Gerstner-Wave Water Surface (Snell's Window + liquid-silver TIR!)
+    const surfGeo = new THREE.PlaneGeometry(54, 54, 96, 96);
+    surfGeo.rotateX(Math.PI * 0.5);
+    this.waterSurfMat = new THREE.ShaderMaterial({
+      vertexShader: waterSurfaceVertex,
+      fragmentShader: waterSurfaceFragment,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: { value: 0 },
+        uSunDir: { value: sunDir },
+        uTopColor: { value: new THREE.Color(0x2ec7cf) },
+        uDeepColor: { value: new THREE.Color(0x083a54) },
+      },
+    });
+    const waterSurface = new THREE.Mesh(surfGeo, this.waterSurfMat);
+    waterSurface.position.y = 3.85;
+    this.scene.add(waterSurface);
+
+    // 3. Physically-inspired Underwater Lighting
+    this.sunLight = new THREE.DirectionalLight(0xe6fbff, 2.6);
+    this.sunLight.position.set(3.2, 9.5, -4.0);
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.HemisphereLight(0x88f2e8, 0x164a5e, 1.55);
+    this.fillLight = new THREE.HemisphereLight(0x72e6ec, 0x0e4157, 1.45);
     this.scene.add(this.fillLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xffd7a8, 1.25);
-    this.rimLight.position.set(-5.0, 2.2, -4.5);
+    this.rimLight = new THREE.DirectionalLight(0x9beff2, 1.1);
+    this.rimLight.position.set(-4.5, 2.5, 4.5);
     this.scene.add(this.rimLight);
 
-    // 3. Golden-Aqua Storybook Sunbeams
+    // 4. Seamless Volumetric Crepuscular God-Ray Curtains (zero hard geometric edges!)
     this.rays = [];
-    const rayGeo = new THREE.ConeGeometry(1.85, 16, 16, 1, true);
+    const curtainGeo = new THREE.PlaneGeometry(9.5, 11.5, 1, 1);
     for (let i = 0; i < 6; i++) {
       const mat = new THREE.ShaderMaterial({
         vertexShader: rayVertex,
@@ -2054,58 +2080,36 @@ export class OceanStage {
         side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
-          uPhase: { value: i * 1.4 },
-          uColor: { value: new THREE.Color(0xb8fff2) },
+          uPhase: { value: i * 1.9 },
+          uColor: { value: new THREE.Color(0xa6f7f5) },
         },
       });
-      const beam = new THREE.Mesh(rayGeo, mat);
-      beam.position.set(-4.5 + i * 2.1, 3.2, -3.5 - (i % 3) * 1.8);
-      beam.rotation.z = -0.22 + (i % 2) * 0.08;
-      beam.rotation.x = 0.14;
-      this.scene.add(beam);
+      const sheet = new THREE.Mesh(curtainGeo, mat);
+      const ang = (i / 6) * Math.PI * 2 + 0.35;
+      sheet.position.set(Math.cos(ang) * 3.8, 1.35, Math.sin(ang) * 3.8 - 1.5);
+      sheet.rotation.y = ang + 0.6;
+      sheet.rotation.z = -0.18;
+      this.scene.add(sheet);
       this.rays.push(mat);
     }
 
-    // 4. Warm Sandy Storybook Seabed with Caustics
-    const floorGeo = new THREE.PlaneGeometry(42, 42, 48, 48);
+    // 5. Sculpted Hawaiian Sandy/Volcanic Seabed with RGB Prismatic Caustics (NO plastic spheres!)
+    const floorGeo = new THREE.PlaneGeometry(48, 48, 96, 96);
     floorGeo.rotateX(-Math.PI * 0.5);
-    const fPos = floorGeo.attributes.position;
-    for (let i = 0; i < fPos.count; i++) {
-      const x = fPos.getX(i), z = fPos.getZ(i);
-      fPos.setY(i, Math.sin(x * 0.4) * Math.cos(z * 0.35) * 0.25);
-    }
-    floorGeo.computeVertexNormals();
     this.seabedMat = new THREE.ShaderMaterial({
       vertexShader: seabedVertex,
       fragmentShader: seabedFragment,
       transparent: true,
       uniforms: {
         uTime: { value: 0 },
-        uSandColor: { value: new THREE.Color(0xb0a486) },
-        uFogColor: { value: new THREE.Color(0x0c4f6b) },
+        uSandColor: { value: new THREE.Color(0xc9bfa2) },
+        uFogColor: { value: new THREE.Color(0x094766) },
+        uSunDir: { value: sunDir },
       },
     });
     const floor = new THREE.Mesh(floorGeo, this.seabedMat);
-    floor.position.y = -2.35;
+    floor.position.y = -2.85;
     this.scene.add(floor);
-
-    // 5. Distant atmospheric reef silhouettes (pushed far back into water fog — never blocking foreground!)
-    this.reefGroup = new THREE.Group();
-    this.reefGroup.position.y = -2.45;
-    const ridgeMat = new THREE.MeshStandardMaterial({
-      color: 0x0d3b52,
-      roughness: 0.95,
-      metalness: 0.0,
-    });
-    for (let i = 0; i < 14; i++) {
-      const angle = (i / 14) * Math.PI * 2 + 0.15;
-      const rad = 11.5 + (i % 3) * 2.4;
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(2.2 + (i % 3) * 0.9, 20, 12), ridgeMat);
-      mound.position.set(Math.cos(angle) * rad, -0.8, Math.sin(angle) * rad);
-      mound.scale.set(1.6, 0.55 + (i % 3) * 0.18, 1.2);
-      this.reefGroup.add(mound);
-    }
-    this.scene.add(this.reefGroup);
 
     // 6. Soft circular sunlit water motes (no square pixels!) & delicate bubbles
     const dotCanvas = document.createElement("canvas");
@@ -2195,29 +2199,35 @@ export class OceanStage {
 
   setAtmosphere(theme = "tropical") {
     if (theme === "kelp") {
-      this.domeMat.uniforms.uTopColor.value.set(0x45b094);
-      this.domeMat.uniforms.uMidColor.value.set(0x16635b);
-      this.domeMat.uniforms.uDeepColor.value.set(0x072b2b);
-      this.scene.fog.color.set(0x13524d);
-      this.seabedMat.uniforms.uFogColor.value.set(0x13524d);
-      this.seabedMat.uniforms.uSandColor.value.set(0x889974);
-      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xccf7d4));
+      this.domeMat.uniforms.uTopColor.value.set(0x3ca38b);
+      this.domeMat.uniforms.uMidColor.value.set(0x11544d);
+      this.domeMat.uniforms.uDeepColor.value.set(0x052424);
+      this.waterSurfMat.uniforms.uTopColor.value.set(0x47b59a);
+      this.waterSurfMat.uniforms.uDeepColor.value.set(0x0c423c);
+      this.scene.fog.color.set(0x0e4742);
+      this.seabedMat.uniforms.uFogColor.value.set(0x0e4742);
+      this.seabedMat.uniforms.uSandColor.value.set(0x99a385);
+      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xbef5cf));
     } else if (theme === "night") {
-      this.domeMat.uniforms.uTopColor.value.set(0x244e85);
-      this.domeMat.uniforms.uMidColor.value.set(0x102952);
-      this.domeMat.uniforms.uDeepColor.value.set(0x061229);
-      this.scene.fog.color.set(0x0d2448);
-      this.seabedMat.uniforms.uFogColor.value.set(0x0d2448);
-      this.seabedMat.uniforms.uSandColor.value.set(0x6c7c96);
-      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xc9e2ff));
+      this.domeMat.uniforms.uTopColor.value.set(0x1b3e6e);
+      this.domeMat.uniforms.uMidColor.value.set(0x0a1e3d);
+      this.domeMat.uniforms.uDeepColor.value.set(0x030c1c);
+      this.waterSurfMat.uniforms.uTopColor.value.set(0x244e87);
+      this.waterSurfMat.uniforms.uDeepColor.value.set(0x071630);
+      this.scene.fog.color.set(0x081936);
+      this.seabedMat.uniforms.uFogColor.value.set(0x081936);
+      this.seabedMat.uniforms.uSandColor.value.set(0x738199);
+      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xb5d6ff));
     } else {
-      this.domeMat.uniforms.uTopColor.value.set(0x36c7c4);
-      this.domeMat.uniforms.uMidColor.value.set(0x116b8a);
-      this.domeMat.uniforms.uDeepColor.value.set(0x072b45);
-      this.scene.fog.color.set(0x0c4f6b);
-      this.seabedMat.uniforms.uFogColor.value.set(0x0c4f6b);
-      this.seabedMat.uniforms.uSandColor.value.set(0xb0a486);
-      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xb8fff2));
+      this.domeMat.uniforms.uTopColor.value.set(0x28b8c4);
+      this.domeMat.uniforms.uMidColor.value.set(0x0b5878);
+      this.domeMat.uniforms.uDeepColor.value.set(0x05243b);
+      this.waterSurfMat.uniforms.uTopColor.value.set(0x2ec7cf);
+      this.waterSurfMat.uniforms.uDeepColor.value.set(0x083a54);
+      this.scene.fog.color.set(0x094766);
+      this.seabedMat.uniforms.uFogColor.value.set(0x094766);
+      this.seabedMat.uniforms.uSandColor.value.set(0xc9bfa2);
+      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xa6f7f5));
     }
   }
 
@@ -2339,6 +2349,7 @@ export class OceanStage {
   update(dt) {
     this.time += dt;
     this.domeMat.uniforms.uTime.value = this.time;
+    this.waterSurfMat.uniforms.uTime.value = this.time;
     this.seabedMat.uniforms.uTime.value = this.time;
     for (const m of this.rays) m.uniforms.uTime.value = this.time;
 

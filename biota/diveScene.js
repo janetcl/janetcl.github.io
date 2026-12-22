@@ -180,21 +180,22 @@ uniform float uAmp;
 uniform float uPhase;
 uniform float uTopDown;
 varying vec2 vUv;
+varying vec3 vWorldPos;
 void main() {
   vUv = uv;
   vec3 p = position;
   if (uTopDown < 0.5) {
-    // Head is on the right (uv.x = 1), so the bend grows toward the tail.
     float tail = 1.0 - uv.x;
     float w = sin(uTime * uSpeed + uPhase - uv.x * 5.0);
     p.z += w * uAmp * pow(tail, 1.7);
     p.x -= abs(w) * uAmp * 0.18 * pow(tail, 2.0);
   } else {
-    // Top-down rays: flap the wingtips.
     float wing = abs(uv.y - 0.5) * 2.0;
     p.z += sin(uTime * uSpeed + uPhase - uv.x * 2.2) * uAmp * pow(wing, 1.6);
   }
-  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vWorldPos = wp.xyz;
+  vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }
@@ -204,12 +205,33 @@ const spriteFragment = /* glsl */ `
 #include <fog_pars_fragment>
 uniform sampler2D uMap;
 uniform float uHover;
+uniform float uTime;
 varying vec2 vUv;
+varying vec3 vWorldPos;
+
+float causticRipple(vec2 p, float t) {
+  float a = sin(p.x * 3.1 + t * 1.4 + sin(p.y * 2.3 - t * 0.9));
+  float b = sin(p.y * 3.7 - t * 1.1 + cos(p.x * 2.9 + t * 1.2));
+  return pow(max(0.0, 0.5 + 0.5 * a * b), 3.2);
+}
+
 void main() {
   vec4 c = texture2D(uMap, vUv);
   if (c.a < 0.5) discard;
   vec3 col = c.rgb;
-  col = mix(col, col * 1.18 + vec3(0.05, 0.04, 0.0), uHover);
+
+  // Live sunlit water caustics dancing across the upper back of each swimming creature!
+  float topMask = smoothstep(0.15, 0.95, vUv.y);
+  float caust = causticRipple(vWorldPos.xz * 0.95 + vWorldPos.y * 0.35, uTime);
+  col += vec3(0.45, 0.95, 0.98) * caust * topMask * 0.28;
+
+  // Subtle Beer-Lambert underwater spectral tinting with distance so creatures sit IN the water!
+  float dist = length(vWorldPos - cameraPosition);
+  vec3 waterAbsorb = exp(-dist * vec3(0.095, 0.032, 0.018));
+  col *= mix(vec3(1.0), waterAbsorb, 0.55);
+
+  // Subtle sunlit turquoise rim when hovered
+  col = mix(col, col * 1.16 + vec3(0.05, 0.08, 0.09), uHover);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -258,11 +280,11 @@ export class DiveScene {
     this.keys = new Set();
 
     // Diver camera
-    this.pos = new THREE.Vector3(0, -0.2, 4.2);
+    this.pos = new THREE.Vector3(0, -0.35, 4.4);
     this.yaw = 0;
-    this.pitch = -0.05;
+    this.pitch = 0.08;
     this.tYaw = 0;
-    this.tPitch = -0.05;
+    this.tPitch = 0.08;
     this.swimVel = 0;
 
     this.raycaster = new THREE.Raycaster();
@@ -285,9 +307,9 @@ export class DiveScene {
     this.env.setAtmosphere(theme);
     this.buildDecor(site, theme);
 
-    this.pos.set(0, -0.2, 4.2);
+    this.pos.set(0, -0.35, 4.4);
     this.yaw = this.tYaw = 0;
-    this.pitch = this.tPitch = -0.05;
+    this.pitch = this.tPitch = 0.08;
     this.swimVel = 0;
 
     const plans = [];
