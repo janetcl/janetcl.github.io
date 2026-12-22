@@ -2905,13 +2905,15 @@ let userPickedTonic = false;
 function buildGuidedRoutine() {
   const R = myRange() || { lo: 53, hi: 72 };
   const lo = clamp(R.lo, 38, 67), hi = clamp(R.hi, lo + 7, 84), span = hi - lo;
-  // Stage 1: gentle wake-up in lower-mid range
-  const r1 = clamp(lo + 3, 40, Math.max(40, hi - 10));
-  const stepCount1 = span >= 12 ? 3 : 2;
+  // Stage 1: full 8-note scale up and down (falls back to 5-note only if range is under an octave)
+  const useFull1 = span >= 12;
+  const top1 = useFull1 ? 12 : 7;
+  const r1 = clamp(lo + 3, 40, Math.max(40, hi - top1 - 2));
+  const stepCount1 = Math.min(3, Math.max(1, hi - (r1 + top1) + 1));
   // Stage 2: forward resonance ("nyah") in mid range
   const r2 = clamp(r1 + 2, 42, Math.max(42, hi - 9));
   const stepCount2 = span >= 11 ? 3 : 2;
-  // Stage 3: agility / range stretch (arpeggio if span >= 12, else 5-note upper stretch)
+  // Stage 3: agility / range stretch (arpeggio if span >= 13, else 5-note upper stretch)
   const useArp = span >= 13;
   const topSpan = useArp ? 12 : 7;
   const r3 = clamp(hi - topSpan - 2, lo + 2, Math.max(lo + 2, hi - topSpan));
@@ -2920,9 +2922,9 @@ function buildGuidedRoutine() {
   const r4 = clamp(Math.round((lo + hi) / 2) - 4, lo + 2, Math.max(lo + 2, hi - 7));
   const seq = (start, n) => Array.from({ length: n }, (_, i) => start + i);
   return [
-    { name: '1. Wake up', sub: 'Hum / lip trill', deg: PATTERNS.five.deg, roots: seq(r1, stepCount1), bpm: 78, syl: 'mm', beats: 1, cue: 'Loose hum on “mm” or lip trill (“brrr”). Zero throat effort — let steady air wake up your voice.' },
-    { name: '2. Forward ring', sub: '“Nyah” 5-note', deg: PATTERNS.ring.deg, roots: seq(r2, stepCount2), bpm: 80, syl: 'nyah', beats: 1, ring: true, cue: 'Bright, cheeky “nyah”. Feel a light buzz behind your nose and cheeks without getting loud.' },
-    { name: '3. Range & agility', sub: useArp ? 'Arpeggio on “ah”' : '5-note on “ah”', deg: useArp ? PATTERNS.arp.deg : PATTERNS.five.deg, roots: seq(r3, stepCount3), bpm: 76, syl: 'ah', beats: 1, cue: 'Drop your jaw on the top note and let “ah” feel tall and effortless — never lift your chin to reach.' },
+    { name: '1. Wake up', sub: useFull1 ? '8-note scale · hum/trill' : '5-note · hum/trill', deg: useFull1 ? PATTERNS.major.deg : PATTERNS.five.deg, roots: seq(r1, stepCount1), bpm: useFull1 ? 108 : 92, syl: 'mm', beats: 1, cue: 'Full scale up and down on a loose hum (“mm”) or lip trill (“brrr”). One easy breath, zero throat push.' },
+    { name: '2. Forward ring', sub: '“Nyah” 5-note', deg: PATTERNS.ring.deg, roots: seq(r2, stepCount2), bpm: 96, syl: 'nyah', beats: 1, ring: true, cue: 'Bright, cheeky “nyah” all the way up and down. Feel a light buzz behind your nose without getting loud.' },
+    { name: '3. Range & agility', sub: useArp ? 'Arpeggio on “ah”' : '5-note on “ah”', deg: useArp ? PATTERNS.arp.deg : PATTERNS.five.deg, roots: seq(r3, stepCount3), bpm: 88, syl: 'ah', beats: 1, cue: 'Drop your jaw on the top note and let “ah” feel tall and effortless — never lift your chin to reach.' },
     { name: '4. Breath control', sub: 'Long tones', deg: [0, 4, 7], roots: [r4], bpm: 64, syl: 'ah', beats: 4, cue: 'Take one quiet, low breath before each note. Hold the pitch as a steady, level line right to the end.' },
   ];
 }
@@ -3137,9 +3139,8 @@ async function startDrill() {
       if (st.ring) hasRing = true;
       st.roots.forEach((rt, kIdx) => {
         const steps = st.deg.map(d => ({ m: rt + d, b: st.beats || 1, syl: st.syl }));
-        const parts = [[]]; let acc = 0;
-        for (const x of steps) { const nd = x.b * beat, cur = parts[parts.length - 1]; if (cur.length >= 2 && acc + nd > 5.01) { parts.push([]); acc = 0; } parts[parts.length - 1].push(x); acc += nd; }
-        if (parts.length > 1 && parts[parts.length - 1].length < 2) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
+        // Keep every scale/arpeggio unbroken up and down; only give each 4-beat long tone its own breath round.
+        const parts = (st.beats || 1) >= 4 ? steps.map(x => [x]) : [steps];
         parts.forEach(part => addRound(part, beat, {
           stageIdx: sIdx, stageName: st.name, root: rt, cue: st.cue, ring: !!st.ring,
           key: 'M' + pcOf(rt), tag: st.name + ' · ' + label(rt),
@@ -3162,9 +3163,8 @@ async function startDrill() {
     hasRing = !!p.ring;
     roots.forEach((rt, rIdx) => {
       const steps = p.deg.map(d => ({ m: rt + d, b: p.beats || 1, syl: sylOf(d, mode, p) }));
-      const parts = [[]]; let acc = 0;
-      for (const st of steps) { const nd = st.b * baseBeat, cur = parts[parts.length - 1]; if (cur.length >= 2 && acc + nd > 5.01) { parts.push([]); acc = 0; } parts[parts.length - 1].push(st); acc += nd; }
-      if (parts.length > 1 && parts[parts.length - 1].length < 2) { const last = parts.pop(); parts[parts.length - 1].push(...last); }
+      // Keep every scale/arpeggio/thirds pattern intact up and down; only split 4-beat long tones so you can breathe.
+      const parts = (p.beats || 1) >= 4 ? steps.map(x => [x]) : [steps];
       const rk = (p.minor ? 'm' : 'M') + pcOf(rt);
       parts.forEach(part => addRound(part, baseBeat, { root: rt, key: rk, ring: !!p.ring, tag: roots.length > 1 ? 'key ' + (rIdx + 1) + ' of ' + roots.length + ' · ' + label(rt) : '' }));
     });
