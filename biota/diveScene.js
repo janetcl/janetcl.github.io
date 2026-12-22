@@ -141,8 +141,85 @@ function keyOutMagenta(img) {
   const out = document.createElement("canvas");
   out.width = cw;
   out.height = ch;
-  out.getContext("2d").drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
-  return { canvas: out, aspect: cw / ch };
+  const octx = out.getContext("2d", { willReadFrequently: true });
+  octx.drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
+
+  // Build a smooth 48x32 normalized thickness heightfield from the creature's silhouette
+  // so every painted fish/turtle/shark inflates into a genuine 3D sculpted volume (never a 2D paper sliver!).
+  const gw = 48, gh = 32;
+  const small = document.createElement("canvas");
+  small.width = gw;
+  small.height = gh;
+  const sctx = small.getContext("2d", { willReadFrequently: true });
+  sctx.drawImage(out, 0, 0, gw, gh);
+  const sd = sctx.getImageData(0, 0, gw, gh).data;
+
+  const mask = new Float32Array(gw * gh);
+  for (let i = 0; i < gw * gh; i++) {
+    mask[i] = sd[i * 4 + 3] > 90 ? 1.0 : 0.0;
+  }
+
+  // Approximate Euclidean distance-to-edge via fast multi-pass Chamfer distance transform
+  const dist = new Float32Array(gw * gh);
+  const INF = 1e5;
+  for (let i = 0; i < gw * gh; i++) dist[i] = mask[i] > 0.5 ? INF : 0;
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      const idx = y * gw + x;
+      if (dist[idx] === 0) continue;
+      let m = dist[idx];
+      if (x > 0) m = Math.min(m, dist[idx - 1] + 1);
+      if (y > 0) m = Math.min(m, dist[idx - gw] + 1);
+      if (x > 0 && y > 0) m = Math.min(m, dist[idx - gw - 1] + 1.414);
+      if (x < gw - 1 && y > 0) m = Math.min(m, dist[idx - gw + 1] + 1.414);
+      dist[idx] = m;
+    }
+  }
+  for (let y = gh - 1; y >= 0; y--) {
+    for (let x = gw - 1; x >= 0; x--) {
+      const idx = y * gw + x;
+      if (dist[idx] === 0) continue;
+      let m = dist[idx];
+      if (x < gw - 1) m = Math.min(m, dist[idx + 1] + 1);
+      if (y < gh - 1) m = Math.min(m, dist[idx + gw] + 1);
+      if (x < gw - 1 && y < gh - 1) m = Math.min(m, dist[idx + gw + 1] + 1.414);
+      if (x > 0 && y < gh - 1) m = Math.min(m, dist[idx + gw - 1] + 1.414);
+      dist[idx] = m;
+    }
+  }
+
+  let maxD = 1;
+  for (let i = 0; i < gw * gh; i++) if (dist[i] < INF && dist[i] > maxD) maxD = dist[i];
+
+  // Smooth & shape into a plump rounded elliptical 3D cross-section (sqrt profile like a real fish torso!)
+  const thick = new Float32Array(gw * gh);
+  for (let i = 0; i < gw * gh; i++) {
+    const nrm = dist[i] < INF ? dist[i] / maxD : 0;
+    thick[i] = Math.sqrt(Math.min(1, nrm));
+  }
+  // 2 passes of 3x3 box blur for silky organic 3D surface normals
+  const tmp = new Float32Array(gw * gh);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < gh; y++) {
+      for (let x = 0; x < gw; x++) {
+        let sum = 0, cnt = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= gh) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= gw) continue;
+            sum += thick[yy * gw + xx];
+            cnt++;
+          }
+        }
+        tmp[y * gw + x] = mask[y * gw + x] > 0.5 ? sum / cnt : 0;
+      }
+    }
+    thick.set(tmp);
+  }
+
+  return { canvas: out, aspect: cw / ch, thick, gw, gh };
 }
 
 function loadCutout(url) {
@@ -156,7 +233,7 @@ function loadCutout(url) {
         const tex = new THREE.CanvasTexture(res.canvas);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
-        resolve({ texture: tex, aspect: res.aspect });
+        resolve({ texture: tex, aspect: res.aspect, thick: res.thick, gw: res.gw, gh: res.gh });
       } catch (err) {
         console.warn("Cut-out failed for", url, err);
         resolve(null);
@@ -167,6 +244,64 @@ function loadCutout(url) {
   });
   cutoutCache.set(url, promise);
   return promise;
+}
+
+// Build a true double-sided 3D sculpted volume from a creature's painted silhouette!
+function createVolumetricSpriteGeo(L, h, thick, gw, gh, thicknessRatio = 0.28) {
+  const segX = gw - 1;
+  const segY = gh - 1;
+  const maxHalfZ = Math.min(L, h) * thicknessRatio;
+
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  // Two sculpted shells: side = +1 (right flank) and side = -1 (left flank)
+  for (let s = 0; s < 2; s++) {
+    const sign = s === 0 ? 1 : -1;
+    const baseVertex = s * gw * gh;
+
+    for (let iy = 0; iy < gh; iy++) {
+      // Canvas row 0 is top (v = 1, +h/2); row gh-1 is bottom (v = 0, -h/2)
+      const v = 1 - iy / segY;
+      const py = (v - 0.5) * h;
+      for (let ix = 0; ix < gw; ix++) {
+        const u = ix / segX;
+        const px = (u - 0.5) * L;
+        const pz = sign * thick[iy * gw + ix] * maxHalfZ;
+        positions.push(px, py, pz);
+        uvs.push(u, v);
+      }
+    }
+
+    for (let iy = 0; iy < segY; iy++) {
+      for (let ix = 0; ix < segX; ix++) {
+        const a = baseVertex + iy * gw + ix;
+        const b = a + 1;
+        const c = a + gw;
+        const d = c + 1;
+        // Skip completely empty background quads
+        const tSum =
+          thick[iy * gw + ix] +
+          thick[iy * gw + ix + 1] +
+          thick[(iy + 1) * gw + ix] +
+          thick[(iy + 1) * gw + ix + 1];
+        if (tSum <= 0.0001) continue;
+        if (sign > 0) {
+          indices.push(a, c, b, b, c, d);
+        } else {
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,6 +316,7 @@ uniform float uPhase;
 uniform float uTopDown;
 varying vec2 vUv;
 varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
 void main() {
   vUv = uv;
   vec3 p = position;
@@ -188,13 +324,14 @@ void main() {
     float tail = 1.0 - uv.x;
     float w = sin(uTime * uSpeed + uPhase - uv.x * 5.0);
     p.z += w * uAmp * pow(tail, 1.7);
-    p.x -= abs(w) * uAmp * 0.18 * pow(tail, 2.0);
+    p.x -= abs(w) * uAmp * 0.16 * pow(tail, 2.0);
   } else {
     float wing = abs(uv.y - 0.5) * 2.0;
     p.z += sin(uTime * uSpeed + uPhase - uv.x * 2.2) * uAmp * pow(wing, 1.6);
   }
   vec4 wp = modelMatrix * vec4(p, 1.0);
   vWorldPos = wp.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
@@ -208,6 +345,7 @@ uniform float uHover;
 uniform float uTime;
 varying vec2 vUv;
 varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
 
 float causticRipple(vec2 p, float t) {
   float a = sin(p.x * 3.1 + t * 1.4 + sin(p.y * 2.3 - t * 0.9));
@@ -217,20 +355,30 @@ float causticRipple(vec2 p, float t) {
 
 void main() {
   vec4 c = texture2D(uMap, vUv);
-  if (c.a < 0.5) discard;
+  if (c.a < 0.45) discard;
   vec3 col = c.rgb;
 
-  // Live sunlit water caustics dancing across the upper back of each swimming creature!
-  float topMask = smoothstep(0.15, 0.95, vUv.y);
-  float caust = causticRipple(vWorldPos.xz * 0.95 + vWorldPos.y * 0.35, uTime);
-  col += vec3(0.45, 0.95, 0.98) * caust * topMask * 0.28;
+  // 3D directional underwater sun shading + wet marine specular sheen across the inflated 3D body!
+  vec3 n = normalize(vWorldNormal);
+  if (!gl_FrontFacing) n = -n;
+  vec3 sun = normalize(vec3(0.28, 0.88, -0.38));
+  vec3 viewDir = normalize(cameraPosition - vWorldPos);
+  float ndl = max(dot(n, sun), 0.0);
+  float shade = 0.72 + 0.34 * ndl;
+  float wetSpec = pow(max(dot(n, normalize(sun + viewDir)), 0.0), 32.0) * 0.18;
+  float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0) * 0.16;
+  col = col * shade + vec3(0.55, 0.96, 1.0) * (wetSpec + fresnel);
 
-  // Subtle Beer-Lambert underwater spectral tinting with distance so creatures sit IN the water!
+  // Live sunlit water caustics dancing across the upward-facing curved back!
+  float upMask = smoothstep(-0.15, 0.75, n.y);
+  float caust = causticRipple(vWorldPos.xz * 0.95 + vWorldPos.y * 0.35, uTime);
+  col += vec3(0.45, 0.95, 0.98) * caust * upMask * 0.32;
+
+  // Subtle Beer-Lambert underwater spectral tinting with distance
   float dist = length(vWorldPos - cameraPosition);
   vec3 waterAbsorb = exp(-dist * vec3(0.095, 0.032, 0.018));
   col *= mix(vec3(1.0), waterAbsorb, 0.55);
 
-  // Subtle sunlit turquoise rim when hovered
   col = mix(col, col * 1.16 + vec3(0.05, 0.08, 0.09), uHover);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -443,14 +591,23 @@ export class DiveScene {
     return spritePromise;
   }
 
-  attachSprite(actor, { texture, aspect }, topDown) {
+  attachSprite(actor, { texture, aspect, thick, gw, gh }, topDown) {
     const L = actor.length;
     const h = L / aspect;
-    const geo = new THREE.PlaneGeometry(L, h, 24, 6);
+    const sp = actor.sp;
+    // Choose realistic 3D body fullness per creature type (plump turtle/shark/parrotfish vs sleek tang)
+    const thicknessRatio =
+      topDown ? 0.10 :
+      sp.archetype === "turtle" ? 0.34 :
+      sp.archetype === "octopus" ? 0.36 :
+      sp.archetype === "shark" ? 0.30 :
+      sp.id === "parrotfish" || sp.id === "napoleonWrasse" || sp.id === "humuhumu" ? 0.28 :
+      0.22;
+
+    const geo = createVolumetricSpriteGeo(L, h, thick, gw, gh, thicknessRatio);
     const mat = makeSpriteMaterial(texture, topDown);
     mat.uniforms.uMap.value = texture;
     mat.uniforms.uPhase.value = actor.phase;
-    const sp = actor.sp;
     if (sp.archetype === "turtle") {
       mat.uniforms.uSpeed.value = 2.2;
       mat.uniforms.uAmp.value = 0.025 * L;
