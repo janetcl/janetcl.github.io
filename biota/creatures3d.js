@@ -805,7 +805,8 @@ function buildReefFish(sp) {
   const root = new THREE.Group();
   const v = sp.visual;
 
-  const skinTex = makeFishSkinTexture(sp);
+  if (!SKIN_CACHE.has(sp.id)) SKIN_CACHE.set(sp.id, makeFishSkinTexture(sp));
+  const skinTex = SKIN_CACHE.get(sp.id);
   const bodyGeo = createLoftedFishBody(sp);
   const bodyMat = new THREE.MeshPhysicalMaterial({
     map: skinTex,
@@ -1977,6 +1978,27 @@ function buildMoray(sp) {
 // ============================================================================
 // Underwater Ocean Backdrop & Specimen Studio Scene
 // ============================================================================
+const SKIN_CACHE = new Map();
+
+// Build any creature by archetype. Returns { group, animate(t, dt, paused) }.
+// Reef fish face +X with length ~1.35 units; other archetypes are roughly 1.6-2.5 units long.
+export function buildCreature(sp) {
+  switch (sp.archetype) {
+    case "octopus":
+      return buildOctopus(sp);
+    case "turtle":
+      return buildTurtle(sp);
+    case "ray":
+      return buildRay(sp);
+    case "shark":
+      return buildShark(sp);
+    case "moray":
+      return buildMoray(sp);
+    default:
+      return buildReefFish(sp);
+  }
+}
+
 export class OceanStage {
   constructor() {
     this.scene = new THREE.Scene();

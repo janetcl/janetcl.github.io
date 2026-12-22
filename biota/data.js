@@ -11,11 +11,11 @@ export const RARITY_META = {
 };
 
 export const EDIBLE_META = {
-  delicacy:  { badge: "Local Delicacy",       color: "#6ef0c8", icon: "🍽" },
-  edible:    { badge: "Edible",               color: "#8fd9ff", icon: "🍴" },
-  rarely:    { badge: "Edible · Rarely Eaten",color: "#efc990", icon: "〰" },
-  protected: { badge: "Protected · Do Not Eat",color: "#f28fb0", icon: "🛡" },
-  toxic:     { badge: "Inedible / Toxic",     color: "#ff6b7a", icon: "☠" },
+  delicacy:  { badge: "Local delicacy",        color: "#6ef0c8", icon: "" },
+  edible:    { badge: "Edible",                color: "#8fd9ff", icon: "" },
+  rarely:    { badge: "Edible, rarely eaten",  color: "#efc990", icon: "" },
+  protected: { badge: "Protected, don't eat",  color: "#f28fb0", icon: "" },
+  toxic:     { badge: "Toxic",                 color: "#ff6b7a", icon: "" },
 };
 
 export const SPECIES = {
@@ -1521,6 +1521,25 @@ for (const site of DIVE_SITES) {
 }
 
 // Cohesive picture-book painted artwork plates + exact Wikipedia article titles for real wild underwater photos
+// Painted cut-out sprites (magenta background, keyed out in the browser) used in the dive scene.
+// Species without one swim as procedural 3D models instead.
+export const SPECIES_SPRITES = {
+  humuhumu: "sprites/humuhumu.jpg",
+  yellowTang: "sprites/yellowTang.jpg",
+  greenTurtle: "sprites/greenTurtle.jpg",
+  dayOctopus: "sprites/dayOctopus.jpg",
+  hammerhead: "sprites/hammerhead.jpg",
+  whaleShark: "sprites/whaleShark.jpg",
+  mantaRay: { url: "sprites/mantaRay.jpg", topDown: true },
+  clownfish: "sprites/clownfish.jpg",
+  regalTang: "sprites/regalTang.jpg",
+  parrotfish: "sprites/parrotfish.jpg",
+  moorishIdol: "sprites/moorishIdol.jpg",
+  lionfish: "sprites/lionfish.jpg",
+  napoleonWrasse: "sprites/napoleonWrasse.jpg",
+  mandarinFish: "sprites/mandarinFish.jpg",
+};
+
 export const SPECIES_MEDIA = {
   humuhumu:            { art: "art/humuhumu.jpg",          wiki: "Reef_triggerfish" },
   yellowTang:          { art: null,                        wiki: "Yellow_tang" },

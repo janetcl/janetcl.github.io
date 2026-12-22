@@ -17,6 +17,7 @@ import {
 import { ReefMapView } from "./mapView.js";
 import { LivingPictureBookStage } from "./livingStage.js";
 import { OceanStage } from "./creatures3d.js";
+import { DiveScene } from "./diveScene.js";
 import { soundscape } from "./sound.js";
 
 const $ = (s) => document.querySelector(s);
@@ -26,7 +27,6 @@ const lerp = THREE.MathUtils.lerp;
 
 const EARTH_R = 2.0;
 
-// Exact spherical coordinate mapping matching Three.js r170 SphereGeometry UVs
 function latLonToVec3(lat, lon, r = EARTH_R) {
   const phi = (90 - lat) * (Math.PI / 180);
   const theta = (lon + 180) * (Math.PI / 180);
@@ -49,7 +49,7 @@ function shortestAngleDiff(from, to) {
 }
 
 // ============================================================================
-// Wikimedia Commons Real Wild Underwater Photography Cache (CORS-friendly REST)
+// Wikimedia Commons Real Wild Underwater Photography Cache
 // ============================================================================
 const wikiPhotoCache = new Map();
 
@@ -78,10 +78,11 @@ async function getBestThumbnailUrl(speciesId) {
 }
 
 // ============================================================================
-// Renderer & 3 Visual Stages:
-// 1. 3D Storybook Earth Globe
-// 2. High-Res Satellite / Illustrated ReefMapView (real islands & bays!)
-// 3. Living Picture-Book Underwater Stage (Nano Banana Art + Wild Photos + WebGL water!)
+// Renderer & 4 Visual Views:
+// 1. 3D Earth Globe
+// 2. High-Res Satellite / Illustrated Island Map
+// 3. Exploratory Underwater Bay Dive Scene (swim around with moving fish!)
+// 4. Close-Up Living Specimen Stage (Painting / Photo / 3D)
 // ============================================================================
 const canvas = $("#stage");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -93,12 +94,13 @@ const globeScene = new THREE.Scene();
 globeScene.background = new THREE.Color(0x0d2b40);
 const globeCam = new THREE.PerspectiveCamera(42, 1, 0.02, 120);
 
+const diveScene = new DiveScene();
 const livingStage = new LivingPictureBookStage();
 const fallback3dStage = new OceanStage();
 const fallback3dCam = new THREE.PerspectiveCamera(40, 1, 0.05, 80);
 
 // ============================================================================
-// Build 3D Storybook Earth, Warm Twilight Stars & Delicate Pearl Pins
+// 3D Earth Globe, Stars & Pins
 // ============================================================================
 const texLoader = new THREE.TextureLoader();
 const earthDay = texLoader.load("earth_daymap.jpg");
@@ -141,7 +143,6 @@ const atmoMat = new THREE.ShaderMaterial({
 });
 globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.072, 64, 48), atmoMat));
 
-// Warm storybook twinkling twilight stars
 {
   const count = 900;
   const pos = new Float32Array(count * 3);
@@ -186,10 +187,9 @@ function createGlobePin(item, colorHex, isPreview = false) {
   g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
 
   const color = new THREE.Color(colorHex);
-  // Crisp miniature pearl-rimmed storybook bead (scales dynamically with distance!)
   const rim = new THREE.Mesh(
     new THREE.SphereGeometry(0.015, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xfdf7e7 })
+    new THREE.MeshBasicMaterial({ color: 0xfbf5e6 })
   );
   rim.position.y = 0.005;
   g.add(rim);
@@ -204,7 +204,7 @@ function createGlobePin(item, colorHex, isPreview = false) {
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(0.017, 0.025, 32),
     new THREE.MeshBasicMaterial({
-      color: 0xfdf7e7,
+      color: 0xfbf5e6,
       transparent: true,
       opacity: 0.72,
       side: THREE.DoubleSide,
@@ -229,7 +229,7 @@ function createGlobePin(item, colorHex, isPreview = false) {
   labelEl.onclick = () => {
     if (isPreview) {
       flyGlobeTo(item.lat, item.lon, 3.6);
-      showToast(`${item.name} (${item.region}) — coming in ${state.biome} mode!`);
+      showToast(`${item.name} (${item.region}) — planned for ${state.biome} mode`);
     } else {
       openSite(item.id);
     }
@@ -245,13 +245,11 @@ for (const site of DIVE_SITES) {
 }
 
 // ============================================================================
-// High-Res Real Satellite / Illustrated Reef Map
+// High-Res Satellite / Illustrated Reef Map
 // ============================================================================
 const reefMap = new ReefMapView($("#reef-map"), {
   onSelectSite: (siteId) => openSite(siteId),
-  onZoomOutToGlobe: (lat, lon) => {
-    switchToGlobe(lat, lon, 4.4);
-  },
+  onZoomOutToGlobe: (lat, lon) => switchToGlobe(lat, lon, 4.4),
 });
 reefMap.setSites(DIVE_SITES);
 
@@ -261,15 +259,17 @@ reefMap.setSites(DIVE_SITES);
 const hawaiiStart = latLonToOrbit(20.2, -156.6);
 
 const state = {
-  view: "globe", // "globe" | "map" | "specimen"
+  view: "globe", // "globe" | "map" | "dive" | "specimen"
+  returnView: "map", // where "Back" from specimen should go ("map" | "dive")
   biome: "ocean",
   activeSiteId: null,
   activeSpeciesId: null,
   siteFilter: "all",
   rangeSpeciesId: null,
   journalCollapsed: false,
-  specimenArtMode: "art", // "art" | "photo"
+  specimenArtMode: "art",
   useFallback3D: false,
+  spottedBySite: new Map(), // siteId -> Set(speciesId)
 
   gYaw: hawaiiStart.yaw,
   gPitch: hawaiiStart.pitch,
@@ -278,6 +278,11 @@ const state = {
   tPitch: hawaiiStart.pitch,
   tDist: 4.8,
 };
+
+function getSpottedSet(siteId) {
+  if (!state.spottedBySite.has(siteId)) state.spottedBySite.set(siteId, new Set());
+  return state.spottedBySite.get(siteId);
+}
 
 function flyGlobeTo(lat, lon, dist = 4.6) {
   const { yaw, pitch } = latLonToOrbit(lat, lon);
@@ -293,7 +298,7 @@ function setJournalCollapsed(collapsed) {
   state.journalCollapsed = collapsed;
   document.body.classList.toggle("journal-collapsed", collapsed);
   document.body.classList.toggle("journal-open", !collapsed && !$("#journal-toggle").hidden);
-  $("#journal-toggle-label").textContent = collapsed ? "📖 Open Journal" : "◀ Hide Journal";
+  $("#journal-toggle-label").textContent = collapsed ? "Open Journal" : "Hide Journal";
   updateMapPanelOffset();
 }
 
@@ -305,7 +310,7 @@ function updateMapPanelOffset() {
 }
 
 // ============================================================================
-// Seamless Mode Switching (3D Globe ↔ High-Res Island Map ↔ Living Picture Book)
+// Crossfade & Mode Switching
 // ============================================================================
 const veil = $("#transition-veil");
 let transitioning = false;
@@ -323,7 +328,14 @@ function crossfade(fn) {
       veil.classList.remove("show");
       transitioning = false;
     }, 55);
-  }, 200);
+  }, 190);
+}
+
+function hideDiveUI() {
+  $("#dive-bar").hidden = true;
+  $("#dive-log").hidden = true;
+  $("#dive-controls-hint").hidden = true;
+  $("#dive-hover-tag").hidden = true;
 }
 
 function updateMapSwitcherUI() {
@@ -340,6 +352,7 @@ function switchToGlobe(lat = 20.2, lon = -156.6, dist = 4.7) {
     state.activeSiteId = null;
     state.activeSpeciesId = null;
 
+    hideDiveUI();
     reefMap.setVisible(false);
     labelsEl.style.display = "block";
     $("#site-panel").hidden = true;
@@ -352,13 +365,13 @@ function switchToGlobe(lat = 20.2, lon = -156.6, dist = 4.7) {
     $("#quick-regions").hidden = state.biome !== "ocean";
     $("footer").hidden = false;
     $("#tip").textContent =
-      "Drag to spin the storybook globe · Click Hawaiʻi or any bay to zoom into real coastlines";
+      "Drag to spin Earth · Click Hawaiʻi or any bay to zoom to the coastline and dive underwater";
 
     flyGlobeTo(lat, lon, dist);
     updateMapSwitcherUI();
   };
 
-  if (state.view === "specimen") crossfade(apply);
+  if (state.view === "specimen" || state.view === "dive") crossfade(apply);
   else apply();
 }
 
@@ -366,6 +379,7 @@ function switchToRegionMap(lat, lon, zoom = 7.4, keepSitePanel = false) {
   const apply = () => {
     state.view = "map";
     clearRangeMap();
+    hideDiveUI();
     reefMap.setVisible(true);
     reefMap.flyTo(lat, lon, zoom, true);
     labelsEl.style.display = "none";
@@ -391,12 +405,91 @@ function switchToRegionMap(lat, lon, zoom = 7.4, keepSitePanel = false) {
     updateMapSwitcherUI();
   };
 
-  if (state.view === "specimen") crossfade(apply);
+  if (state.view === "specimen" || state.view === "dive") crossfade(apply);
   else apply();
 }
 
 // ============================================================================
-// Species Global Migration Trails on 3D Storybook Earth
+// Interactive Underwater Bay Dive Mode ("Go Scuba Diving Here"!)
+// ============================================================================
+function renderDiveLog(site) {
+  const spotted = getSpottedSet(site.id);
+  const total = site.species.length;
+  $("#dive-counter").textContent = `Spotted ${spotted.size} / ${total}`;
+
+  const listEl = $("#dive-log-list");
+  listEl.innerHTML = "";
+  for (const entry of site.species) {
+    const sp = SPECIES[entry.id];
+    if (!sp) continue;
+    const isSpotted = spotted.has(sp.id);
+    const btn = document.createElement("button");
+    btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
+    btn.innerHTML = `
+      <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
+      <span class="name">${sp.shortName}</span>
+      <em>${RARITY_META[entry.rarity].label}</em>
+    `;
+    btn.onclick = () => {
+      diveScene.focusSpecies(sp.id);
+      showToast(`Looking toward ${sp.shortName}`);
+    };
+    listEl.appendChild(btn);
+  }
+}
+
+function enterDive(siteId, reloadScene = true) {
+  const site = DIVE_SITES.find((s) => s.id === siteId);
+  if (!site) return;
+
+  crossfade(() => {
+    state.view = "dive";
+    state.activeSiteId = site.id;
+    state.activeSpeciesId = null;
+
+    clearRangeMap();
+    reefMap.setVisible(false);
+    labelsEl.style.display = "none";
+    $("#map-switcher").hidden = true;
+    $("#list").hidden = true;
+    $("#quick-regions").hidden = true;
+    $("#site-panel").hidden = true;
+    $("#specimen-panel").hidden = true;
+    $("#specimen-hud").hidden = true;
+    $("#biome-card").hidden = true;
+    $("#journal-toggle").hidden = true;
+    $("footer").hidden = true;
+    document.body.classList.remove("journal-open", "journal-collapsed");
+
+    if (reloadScene || diveScene.site?.id !== site.id) {
+      diveScene.load(site);
+    }
+
+    $("#dive-bay-name").textContent = site.name;
+    $("#dive-bay-meta").textContent = `${site.depth} · ${site.temp}`;
+    $("#dive-bar").hidden = false;
+    $("#dive-log").hidden = false;
+    $("#dive-controls-hint").hidden = false;
+    renderDiveLog(site);
+  });
+}
+
+function markSpotted(siteId, speciesId, silent = false) {
+  const site = DIVE_SITES.find((s) => s.id === siteId);
+  if (!site) return;
+  const set = getSpottedSet(siteId);
+  if (set.has(speciesId)) return;
+  set.add(speciesId);
+  if (state.view === "dive") renderDiveLog(site);
+  if (!silent) {
+    const sp = SPECIES[speciesId];
+    if (sp) showToast(`Spotted ${sp.shortName} (${set.size}/${site.species.length})`);
+    soundscape.playSplash();
+  }
+}
+
+// ============================================================================
+// Species Global Migration Trails on 3D Earth
 // ============================================================================
 function clearRangeMap() {
   state.rangeSpeciesId = null;
@@ -435,13 +528,11 @@ function showSpeciesRangeOnGlobe(speciesId) {
     }
   });
 
-  // Storybook dotted golden explorer-ship trails between habitats!
   if (locs.length > 1) {
-    const originSite = focusSite;
-    const pA = latLonToVec3(originSite.lat, originSite.lon, EARTH_R * 1.005);
+    const pA = latLonToVec3(focusSite.lat, focusSite.lon, EARTH_R * 1.005);
     const beadGeo = new THREE.SphereGeometry(0.011, 8, 6);
     for (const loc of locs) {
-      if (loc.site.id === originSite.id) continue;
+      if (loc.site.id === focusSite.id) continue;
       const pB = latLonToVec3(loc.site.lat, loc.site.lon, EARTH_R * 1.005);
       const dist = pA.distanceTo(pB);
       const mid = pA.clone().add(pB).multiplyScalar(0.5).normalize().multiplyScalar(EARTH_R + 0.16 + dist * 0.22);
@@ -461,14 +552,14 @@ function showSpeciesRangeOnGlobe(speciesId) {
 }
 
 // ============================================================================
-// Dive Site Journal (Zooms straight to real high-res bay coastline!)
+// Dive Site Journal
 // ============================================================================
 function buildRegionalList() {
   const list = $("#list");
   list.innerHTML = `
     <div class="list-header">
       <h2>Dive Chapters</h2>
-      <p>Pick any bay to zoom straight into its real reef &amp; coastline</p>
+      <p>Pick any bay to zoom to its reef and dive underwater</p>
     </div>
   `;
   const regions = [...new Set(DIVE_SITES.map((s) => s.region))];
@@ -493,7 +584,7 @@ function buildRegionalList() {
 
   const surprise = document.createElement("button");
   surprise.className = "surprise-btn";
-  surprise.textContent = "✦ Surprise Dive Adventure";
+  surprise.textContent = "Random Dive Site";
   surprise.onclick = () => {
     const others = DIVE_SITES.filter((s) => s.id !== state.activeSiteId);
     openSite(others[Math.floor(Math.random() * others.length)].id);
@@ -512,8 +603,6 @@ function openSite(siteId) {
     state.activeSpeciesId = null;
     state.siteFilter = "all";
 
-    // Zoom straight into the REAL high-res coastline/bay!
-    // Kahaluʻu & Hanauma get ultra-close bay zoom (15.2) so you literally see the cove & breakwall!
     const bayZoom =
       site.id === "kahaluu-bay" || site.id === "hanauma-bay"
         ? 15.2
@@ -550,7 +639,7 @@ function openSite(siteId) {
     renderSiteSpecies(site);
   };
 
-  if (state.view === "specimen") crossfade(renderSite);
+  if (state.view === "specimen" || state.view === "dive") crossfade(renderSite);
   else renderSite();
 }
 
@@ -594,7 +683,7 @@ function renderSiteSpecies(site) {
         </div>
         <div class="sp-row-note">${entry.note}</div>
         <div class="sp-row-meta">
-          <span class="pill edible-${sp.edible.status}">${eMeta.icon} ${eMeta.badge}</span>
+          <span class="pill edible-${sp.edible.status}">${eMeta.badge}</span>
           <span class="pill">${sp.group}</span>
         </div>
       </div>
@@ -603,13 +692,13 @@ function renderSiteSpecies(site) {
     getBestThumbnailUrl(sp.id).then((url) => {
       if (url) imgEl.src = url;
     });
-    btn.onclick = () => openSpecimen(sp.id, site.id);
+    btn.onclick = () => openSpecimen(sp.id, site.id, "map");
     container.appendChild(btn);
   });
 }
 
 // ============================================================================
-// Living Picture-Book Underwater Specimen Showcase
+// Close-Up Specimen Stage (Painting / Photo / 3D)
 // ============================================================================
 function setViewModeUI(mode, hasArt) {
   $$("#view-modes button").forEach((b) => {
@@ -623,7 +712,6 @@ function setViewModeUI(mode, hasArt) {
 async function loadSpecimenVisual(sp, preferMode = "art") {
   const media = SPECIES_MEDIA[sp.id] || {};
 
-  // Compare mode: the procedural 3D model
   if (preferMode === "3d") {
     state.specimenArtMode = "3d";
     state.useFallback3D = true;
@@ -632,7 +720,6 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
     return;
   }
 
-  // If we have a painted picture-book plate AND user wants art mode:
   if (preferMode === "art" && media.art) {
     state.specimenArtMode = "art";
     state.useFallback3D = false;
@@ -647,7 +734,6 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
     return;
   }
 
-  // Otherwise load the crisp real wild underwater photograph from Wikimedia Commons!
   state.specimenArtMode = "photo";
   setViewModeUI("photo", !!media.art);
 
@@ -668,10 +754,11 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
   }
 }
 
-function openSpecimen(speciesId, fromSiteId = null) {
+function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
   const sp = SPECIES[speciesId];
   if (!sp) return;
   if (fromSiteId) state.activeSiteId = fromSiteId;
+  state.returnView = returnView;
   const currentSite = DIVE_SITES.find((s) => s.id === state.activeSiteId) || null;
   const siteEntry = currentSite?.species.find((e) => e.id === sp.id) || null;
 
@@ -683,6 +770,7 @@ function openSpecimen(speciesId, fromSiteId = null) {
     livingStage.paused = false;
     livingStage.resetView();
 
+    hideDiveUI();
     reefMap.setVisible(false);
     labelsEl.style.display = "none";
     $("#map-switcher").hidden = true;
@@ -698,7 +786,12 @@ function openSpecimen(speciesId, fromSiteId = null) {
     $("#journal-toggle").hidden = false;
     setJournalCollapsed(false);
 
-    $("#specimen-back").textContent = currentSite ? `← Back to ${currentSite.name}` : "← Back to 3D Globe";
+    $("#specimen-back").textContent =
+      returnView === "dive" && currentSite
+        ? `← Back to swim in ${currentSite.name}`
+        : currentSite
+        ? `← Back to ${currentSite.name}`
+        : "← 3D Globe";
     $("#sp-scientific").textContent = `${sp.scientific} · ${sp.localName}`;
     const title = $("#sp-name");
     title.textContent = sp.name;
@@ -721,12 +814,11 @@ function openSpecimen(speciesId, fromSiteId = null) {
     pauseBtn.setAttribute("aria-pressed", "false");
     pauseBtn.textContent = "Pause Water";
 
-    // Chef's Tasting Stamp ("Can You Eat It?")
     const eMeta = EDIBLE_META[sp.edible.status];
     $("#sp-culinary").innerHTML = `
       <div class="culinary-head">
         <h3>Can You Eat It?</h3>
-        <span class="pill edible-${sp.edible.status}">${eMeta.icon} ${eMeta.badge}</span>
+        <span class="pill edible-${sp.edible.status}">${eMeta.badge}</span>
       </div>
       <p class="culinary-verdict">${sp.edible.verdict}</p>
       <p class="culinary-detail"><b>How it tastes:</b> ${sp.edible.taste}</p>
@@ -734,7 +826,6 @@ function openSpecimen(speciesId, fromSiteId = null) {
       <p class="culinary-note">${sp.edible.note}</p>
     `;
 
-    // Field Notes Table
     const rows = [
       ["Diet", sp.diet],
       ["Lifespan", sp.lifespan],
@@ -742,14 +833,13 @@ function openSpecimen(speciesId, fromSiteId = null) {
       ["Depth Range", sp.depth],
       ["Max Size", sp.size],
       ["Behavior", sp.activity],
-      ["Status (IUCN)", sp.iucn],
+      ["Status", sp.iucn],
       ["Spotting Tip", sp.spottingTip],
     ];
     $("#sp-stats").innerHTML = rows
       .map(([k, val]) => `<div class="row"><span class="k">${k}</span><span class="v">${val}</span></div>`)
       .join("");
 
-    // Cross-region chips
     const regEl = $("#sp-regions");
     regEl.innerHTML = "";
     locs.forEach(({ site, rarity }) => {
@@ -769,7 +859,7 @@ function openSpecimen(speciesId, fromSiteId = null) {
 }
 
 // ============================================================================
-// Biome Switcher (Ocean & Reef + Upcoming Safari / Rainforest / Antarctica)
+// Biome Switcher
 // ============================================================================
 function setBiome(biomeKey, animateGlobe = true) {
   state.biome = biomeKey;
@@ -895,7 +985,7 @@ function renderSearch(query) {
       btn.onclick = () => {
         searchResults.hidden = true;
         searchInput.value = "";
-        openSpecimen(sp.id, locs[0]?.site.id || null);
+        openSpecimen(sp.id, locs[0]?.site.id || null, "map");
       };
       searchResults.appendChild(btn);
     });
@@ -916,11 +1006,11 @@ function showToast(msg) {
   const el = document.createElement("div");
   el.textContent = msg;
   $("#toast").appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => el.remove(), 3000);
 }
 
 // ============================================================================
-// Pointer & Wheel Controls (3D Globe + Living Picture-Book Parallax!)
+// Pointer, Wheel & Keyboard Controls (Globe + Dive Mode + Specimen)
 // ============================================================================
 let dragging = false;
 let dragMoved = false;
@@ -928,6 +1018,7 @@ let lastX = 0;
 let lastY = 0;
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
+const diveHoverTag = $("#dive-hover-tag");
 
 canvas.addEventListener("pointerdown", (e) => {
   dragging = true;
@@ -944,6 +1035,22 @@ canvas.addEventListener("pointermove", (e) => {
 
   if (state.view === "specimen") {
     livingStage.setPointerNDC(pointerNDC.x, pointerNDC.y);
+    return;
+  }
+
+  if (state.view === "dive") {
+    if (dragging) {
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      diveScene.look(dx, dy);
+      return;
+    }
+    const actor = diveScene.pick(pointerNDC);
+    diveScene.setHovered(actor);
+    canvas.classList.toggle("over", !!actor);
     return;
   }
 
@@ -969,7 +1076,18 @@ canvas.addEventListener("pointermove", (e) => {
 
 canvas.addEventListener("pointerup", () => {
   dragging = false;
-  if (!dragMoved && state.view === "globe") {
+  if (dragMoved) return;
+
+  if (state.view === "dive") {
+    const actor = diveScene.pick(pointerNDC);
+    if (actor && state.activeSiteId) {
+      markSpotted(state.activeSiteId, actor.sp.id, false);
+      openSpecimen(actor.sp.id, state.activeSiteId, "dive");
+    }
+    return;
+  }
+
+  if (state.view === "globe") {
     raycaster.setFromCamera(pointerNDC, globeCam);
     const activePins = state.biome === "ocean" ? pinObjects : biomePinObjects;
     const hits = raycaster.intersectObjects(activePins.map((p) => p.hitMesh));
@@ -978,7 +1096,7 @@ canvas.addEventListener("pointerup", () => {
       if (site) openSite(site.id);
       else if (previewSite) {
         flyGlobeTo(previewSite.lat, previewSite.lon, 3.6);
-        showToast(`${previewSite.name} — upcoming ${state.biome} expedition!`);
+        showToast(`${previewSite.name} — planned for ${state.biome} mode`);
       }
     }
   }
@@ -988,10 +1106,11 @@ canvas.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    if (state.view === "globe") {
+    if (state.view === "dive") {
+      diveScene.swim(-Math.sign(e.deltaY) * 1.15);
+    } else if (state.view === "globe") {
       const factor = 1 + Math.sign(e.deltaY) * 0.12;
       const nextDist = state.tDist * factor;
-      // Seamless zoom handoff: zooming closely into Earth automatically opens the real high-res island map!
       if (nextDist < 3.05 && state.biome === "ocean" && !state.rangeSpeciesId) {
         const dir = globeCam.position.clone().normalize();
         const lat = (Math.asin(clamp(dir.y, -1, 1)) * 180) / Math.PI;
@@ -1007,6 +1126,21 @@ canvas.addEventListener(
   },
   { passive: false }
 );
+
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement === searchInput) return;
+  if (state.view === "dive") diveScene.setKey(e.code, true);
+  if (e.key === "Escape") {
+    searchResults.hidden = true;
+    if (state.view === "specimen") $("#specimen-back").click();
+    else if (state.view === "dive") $("#dive-surface").click();
+    else if (state.activeSiteId) $("#site-back").click();
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  diveScene.setKey(e.code, false);
+});
 
 // ============================================================================
 // Wire Up Buttons
@@ -1065,11 +1199,17 @@ $("#site-back").onclick = () => {
 $("#site-zoom-island").onclick = () => {
   const site = DIVE_SITES.find((s) => s.id === state.activeSiteId);
   if (!site) return;
-  if (site.region === "Hawaiʻi") {
-    reefMap.flyTo(20.45, -156.75, 7.4);
-  } else {
-    reefMap.flyTo(site.lat, site.lon, 7.2);
-  }
+  if (site.region === "Hawaiʻi") reefMap.flyTo(20.45, -156.75, 7.4);
+  else reefMap.flyTo(site.lat, site.lon, 7.2);
+};
+
+$("#btn-dive-in").onclick = () => {
+  if (state.activeSiteId) enterDive(state.activeSiteId, true);
+};
+
+$("#dive-surface").onclick = () => {
+  if (state.activeSiteId) openSite(state.activeSiteId);
+  else switchToGlobe(20.2, -156.6, 4.7);
 };
 
 $$("#site-filters button").forEach((b) => {
@@ -1082,8 +1222,13 @@ $$("#site-filters button").forEach((b) => {
 });
 
 $("#specimen-back").onclick = () => {
-  if (state.activeSiteId) openSite(state.activeSiteId);
-  else switchToGlobe(20.2, -156.6, 4.7);
+  if (state.returnView === "dive" && state.activeSiteId) {
+    enterDive(state.activeSiteId, false);
+  } else if (state.activeSiteId) {
+    openSite(state.activeSiteId);
+  } else {
+    switchToGlobe(20.2, -156.6, 4.7);
+  }
 };
 
 $$("#view-modes button").forEach((b) => {
@@ -1098,7 +1243,7 @@ $("#btn-treat").onclick = () => {
   livingStage.triggerTreat();
   fallback3dStage.triggerPlayfulReaction();
   soundscape.playSplash();
-  showToast("✨ Tossed sunlit reef treats!");
+  showToast("Tossed reef treats into the water");
 };
 
 $("#btn-pause").onclick = () => {
@@ -1116,30 +1261,28 @@ $("#btn-range").onclick = () => {
 $("#range-clear").onclick = clearRangeMap;
 
 $("#btn-plus").onclick = () => {
-  if (state.view === "map") reefMap.zoomBy(1.2);
+  if (state.view === "dive") diveScene.swim(1.6);
+  else if (state.view === "map") reefMap.zoomBy(1.2);
   else if (state.view === "specimen") livingStage.zoomBy(1.18);
   else {
     const next = state.tDist * 0.8;
-    if (next < 3.1 && state.biome === "ocean") {
-      switchToRegionMap(20.45, -156.75, 7.4, false);
-    } else {
-      state.tDist = clamp(next, 3.1, 8.2);
-    }
+    if (next < 3.1 && state.biome === "ocean") switchToRegionMap(20.45, -156.75, 7.4, false);
+    else state.tDist = clamp(next, 3.1, 8.2);
   }
 };
 
 $("#btn-minus").onclick = () => {
-  if (state.view === "map") reefMap.zoomBy(-1.2);
+  if (state.view === "dive") diveScene.swim(-1.6);
+  else if (state.view === "map") reefMap.zoomBy(-1.2);
   else if (state.view === "specimen") livingStage.zoomBy(0.84);
   else state.tDist = clamp(state.tDist * 1.25, 3.1, 8.2);
 };
 
 $("#btn-home").onclick = () => {
-  if (state.view === "specimen") {
-    livingStage.resetView();
-  } else if (state.view === "map" && state.activeSiteId) {
-    openSite(state.activeSiteId);
-  } else {
+  if (state.view === "dive") diveScene.resetView();
+  else if (state.view === "specimen") livingStage.resetView();
+  else if (state.view === "map" && state.activeSiteId) openSite(state.activeSiteId);
+  else {
     clearRangeMap();
     switchToGlobe(20.2, -156.6, 4.7);
   }
@@ -1150,18 +1293,10 @@ $("#sound").onclick = () => {
   const btn = $("#sound");
   btn.classList.toggle("active", on);
   btn.setAttribute("aria-pressed", String(on));
-  showToast(on ? "Ocean lullaby soundscape on" : "Ocean soundscape muted");
+  showToast(on ? "Ocean soundscape on" : "Ocean soundscape muted");
 };
 
 $("#about-btn").onclick = () => $("#about-dialog").showModal();
-
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    searchResults.hidden = true;
-    if (state.view === "specimen") $("#specimen-back").click();
-    else if (state.activeSiteId) $("#site-back").click();
-  }
-});
 
 // ============================================================================
 // Resize & Animation Loop
@@ -1174,6 +1309,7 @@ function onResize() {
   globeCam.updateProjectionMatrix();
   fallback3dCam.aspect = w / h;
   fallback3dCam.updateProjectionMatrix();
+  diveScene.resize(w, h);
   livingStage.resize(w, h);
   reefMap.resize();
   updateMapPanelOffset();
@@ -1183,7 +1319,6 @@ onResize();
 buildRegionalList();
 updateMapSwitcherUI();
 
-// Start on the inviting 3D Storybook Earth centered over the Pacific & Hawaiʻi!
 flyGlobeTo(20.2, -156.6, 4.65);
 
 let prevTime = performance.now();
@@ -1193,8 +1328,6 @@ function updatePinLabels(w, h, elapsed) {
   const activePins = state.biome === "ocean" ? pinObjects : biomePinObjects;
   const camDir = globeCam.position.clone().normalize();
   const placed = [];
-
-  // Keep globe pins crisp and small at every zoom distance!
   const pinScale = clamp((state.gDist - 1.6) / 3.2, 0.42, 1.0);
 
   activePins.forEach((p, idx) => {
@@ -1225,7 +1358,6 @@ function updatePinLabels(w, h, elapsed) {
       return;
     }
 
-    // Group ultra-close Big Island pins cleanly from orbit so they don't stack
     const hideOrbitOverlap =
       state.gDist > 3.8 &&
       (p.item.id === "kona-manta" || p.item.id === "kealakekua-bay") &&
@@ -1278,6 +1410,24 @@ function animate(now) {
     updatePinLabels(window.innerWidth, window.innerHeight, elapsed);
   } else if (state.view === "map") {
     reefMap.render(dt);
+  } else if (state.view === "dive") {
+    diveScene.update(dt);
+    renderer.render(diveScene.scene, diveScene.camera);
+
+    // Floating hover tag above whichever swimming fish is under the cursor
+    if (diveScene.hovered) {
+      const spPos = diveScene.screenPosition(diveScene.hovered, window.innerWidth, window.innerHeight, projVec);
+      if (spPos) {
+        diveHoverTag.hidden = false;
+        diveHoverTag.innerHTML = `<strong>${diveScene.hovered.sp.shortName}</strong><span>Click to inspect</span>`;
+        diveHoverTag.style.left = `${spPos.x.toFixed(1)}px`;
+        diveHoverTag.style.top = `${spPos.y.toFixed(1)}px`;
+      } else {
+        diveHoverTag.hidden = true;
+      }
+    } else {
+      diveHoverTag.hidden = true;
+    }
   } else {
     if (state.useFallback3D) {
       fallback3dCam.position.set(1.2, 0.4, 3.1);

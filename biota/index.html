@@ -5,16 +5,23 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Biota — An illustrated children’s picture-book atlas of Earth’s marine life: spin the storybook globe, zoom straight into Hawaiʻi bays, and meet lifelike underwater creatures."
+      content="Biota — An illustrated field atlas of Earth’s ocean wildlife. Spin the globe, zoom into real Hawaiian bays, and dive underwater to swim with the fish."
     />
     <meta name="theme-color" content="#10344b" />
-    <title>Biota — A Living Storybook Atlas</title>
+    <title>Biota — Illustrated Ocean Field Atlas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="biota.css" />
   </head>
   <body>
-    <!-- Layer 1: 3D Storybook Earth & Living WebGL Ocean Stage -->
+    <!-- Layer 1: 3D Storybook Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
     <canvas id="stage"></canvas>
     <div id="labels"></div>
+    <div id="dive-hover-tag" hidden></div>
 
     <!-- Layer 2: High-Resolution Real Satellite / Illustrated Island & Bay Map -->
     <div id="reef-map" hidden></div>
@@ -23,7 +30,7 @@
     <div id="transition-veil"></div>
 
     <header>
-      <a id="brand" href="./" title="Return to 3D Storybook Earth">
+      <a id="brand" href="./" title="Return to 3D Earth">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <circle cx="24" cy="24" r="16" />
           <path d="M9.5 23.5c4.5-4.2 9.5-4.2 14.5 0s10 4.2 14.5 0" />
@@ -33,11 +40,11 @@
         </svg>
         <span class="brand-words">
           <b>Biota</b>
-          <small>Living Field Atlas</small>
+          <small>Ocean Field Atlas</small>
         </span>
       </a>
 
-      <nav id="biome-nav" aria-label="Storybook expedition chapters">
+      <nav id="biome-nav" aria-label="Atlas chapters">
         <button data-biome="ocean" class="active">Ocean &amp; Reef</button>
         <button data-biome="safari">Safari <small>Soon</small></button>
         <button data-biome="rainforest">Rainforest <small>Soon</small></button>
@@ -53,13 +60,13 @@
           <input
             id="search-input"
             type="search"
-            placeholder="Find Kahaluʻu, octopus, edible…"
+            placeholder="Search Kahaluʻu, octopus, edible…"
             autocomplete="off"
             aria-label="Search dive sites, islands, or marine creatures"
           />
           <div id="search-results" hidden></div>
         </div>
-        <button id="sound" aria-label="Toggle ocean lullaby soundscape" aria-pressed="false" title="Ocean lullaby soundscape">
+        <button id="sound" aria-label="Toggle ocean soundscape" aria-pressed="false" title="Ocean soundscape">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
             <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.8a8.8 8.8 0 0 1 0 12.4" />
@@ -70,19 +77,19 @@
       </div>
     </header>
 
-    <!-- Floating Map Mode Switcher (Top-Right under header when viewing Islands / Globe) -->
+    <!-- Floating Map Mode Switcher -->
     <div id="map-switcher" hidden>
-      <button id="sw-globe" title="Spin the 3D Storybook Earth">3D Globe</button>
-      <button id="sw-satellite" class="active" title="Real Satellite Reef & Coastline View">Satellite Reef</button>
-      <button id="sw-storybook" title="Illustrated Island Map">Illustrated Map</button>
+      <button id="sw-globe" title="Spin the 3D Earth">3D Globe</button>
+      <button id="sw-satellite" class="active" title="Real Satellite Reef & Coastline View">Satellite</button>
+      <button id="sw-storybook" title="Illustrated Island Map">Map</button>
     </div>
 
-    <!-- Left Storybook Chapter Navigator (Globe & Regional Map Overview) -->
+    <!-- Left Chapter Navigator -->
     <aside id="list" class="parchment-card" aria-label="Dive and snorkel chapters"></aside>
 
     <!-- Right Quick Jump Ribbon (Globe View) -->
     <div id="quick-regions">
-      <div class="group-label">Sail to waters</div>
+      <div class="group-label">Jump to region</div>
       <button data-jump="hawaii" class="active">Hawaiʻi Islands <b>5</b></button>
       <button data-jump="indo">Coral Triangle <b>5</b></button>
       <button data-jump="americas">Americas &amp; Kelp <b>3</b></button>
@@ -94,18 +101,40 @@
     <div id="range-banner" hidden>
       <i></i>
       <span id="range-text"></span>
-      <button id="range-clear" aria-label="Clear migration trail">×</button>
+      <button id="range-clear" aria-label="Clear range trail">×</button>
     </div>
 
-    <!-- Collapsible Bookmark Button (visible when a journal page is open!) -->
-    <button id="journal-toggle" hidden title="Hide or show storybook page">
-      <span id="journal-toggle-label">◀ Hide Journal</span>
+    <!-- Underwater Bay Dive Overlay (shown while swimming in a bay!) -->
+    <div id="dive-bar" hidden>
+      <button id="dive-surface" class="dive-btn-surface">← Surface to Map</button>
+      <div class="dive-title-block">
+        <strong id="dive-bay-name"></strong>
+        <span id="dive-bay-meta"></span>
+      </div>
+      <div class="dive-counter" id="dive-counter">Spotted 0 / 0</div>
+    </div>
+
+    <aside id="dive-log" class="parchment-card" hidden>
+      <div class="dive-log-head">
+        <span>Field Checklist</span>
+        <small>Click a name to look toward it</small>
+      </div>
+      <div id="dive-log-list"></div>
+    </aside>
+
+    <div id="dive-controls-hint" hidden>
+      Drag to look around · Scroll or WASD to swim · Click any fish to inspect
+    </div>
+
+    <!-- Collapsible Bookmark Button -->
+    <button id="journal-toggle" hidden title="Hide or show field journal">
+      <span id="journal-toggle-label">Hide Journal</span>
     </button>
 
-    <!-- Storybook Dive Site Field Journal (when zoomed to a real bay / reef!) -->
+    <!-- Dive Site Field Journal -->
     <article id="site-panel" class="journal-page" hidden>
       <div class="journal-top-bar">
-        <button class="back-btn" id="site-back">← Back to 3D Globe</button>
+        <button class="back-btn" id="site-back">← 3D Globe</button>
         <button class="mini-pill" id="site-zoom-island" title="Zoom out to see surrounding islands">See all islands</button>
       </div>
 
@@ -113,13 +142,18 @@
       <h1 id="site-name"></h1>
       <div class="wave-divider" aria-hidden="true"></div>
 
+      <button id="btn-dive-in" class="dive-cta">
+        <span class="dive-cta-title">Go Scuba Diving Here</span>
+        <span class="dive-cta-sub">Swim underwater and spot the reef wildlife yourself</span>
+      </button>
+
       <p class="lead dropcap" id="site-vibe"></p>
       <div class="compare-callout" id="site-compare"></div>
 
       <div class="stat-strip" id="site-stats"></div>
 
       <div class="section-head">
-        <h3>Who Lives in These Waters</h3>
+        <h3>Wildlife in These Waters</h3>
         <div class="filter-pills" id="site-filters">
           <button data-filter="all" class="active">All</button>
           <button data-filter="edible">Edible</button>
@@ -130,7 +164,7 @@
       <div id="site-species-list"></div>
     </article>
 
-    <!-- Storybook Marine Creature Page (Living Picture-Book Ocean Stage!) -->
+    <!-- Marine Creature Page -->
     <article id="specimen-panel" class="journal-page" hidden>
       <div class="journal-top-bar">
         <button class="back-btn" id="specimen-back">← Back to bay</button>
@@ -149,40 +183,36 @@
       <p class="lead dropcap" id="sp-summary"></p>
 
       <div class="specimen-actions">
-        <button id="btn-treat" class="primary-action">✨ Toss a Treat</button>
-        <button id="btn-range">🗺 Map Where It Lives</button>
+        <button id="btn-treat" class="primary-action">Toss a Treat</button>
+        <button id="btn-range">Show Range on Earth</button>
         <button id="btn-pause" aria-pressed="false">Pause Water</button>
       </div>
 
-      <!-- Illustrated Chef's Tasting Stamp ("Can You Eat It?") -->
       <section class="culinary-card" id="sp-culinary"></section>
-
-      <!-- Natural History Field Notes -->
       <div class="stats-table" id="sp-stats"></div>
 
-      <!-- Cross-Region Distribution -->
       <div class="section-head">
-        <h3>Swim to Another Bay</h3>
+        <h3>Also Found In</h3>
       </div>
-      <p class="micro-note">Click any reef below to zoom straight to its coastline and check how common this creature is there.</p>
+      <p class="micro-note">Select any bay to jump to its reef and check how common this species is there.</p>
       <div class="region-chips" id="sp-regions"></div>
     </article>
 
-    <!-- Upcoming Biome Preview Storybook Card -->
+    <!-- Upcoming Biome Preview Card -->
     <aside id="biome-card" class="parchment-card" hidden>
       <small id="biome-card-kicker"></small>
       <h2 id="biome-card-title"></h2>
       <div class="wave-divider" aria-hidden="true"></div>
       <p id="biome-card-desc"></p>
       <div id="biome-card-sites"></div>
-      <button id="biome-return">← Back to Ocean &amp; Reef Atlas</button>
+      <button id="biome-return">← Back to Ocean &amp; Reef</button>
     </aside>
 
     <!-- Floating Specimen Caption Pill -->
     <div id="specimen-hud" hidden>
       <span id="hud-depth"></span>
       <span class="sep">·</span>
-      <span>Move mouse for depth · Scroll to zoom closer</span>
+      <span>Move mouse for depth · Scroll to zoom</span>
     </div>
 
     <!-- Bottom-right zoom & reset controls -->
@@ -195,27 +225,26 @@
     <div id="toast" role="status"></div>
 
     <footer>
-      <div id="tip">Drag to spin the storybook globe · Click Hawaiʻi or any bay to zoom right into the real coastline</div>
+      <div id="tip">Drag to spin Earth · Click Hawaiʻi or any bay to zoom to the coastline and dive underwater</div>
     </footer>
 
     <dialog id="about-dialog">
       <button class="close" onclick="this.parentElement.close()">Close ×</button>
       <h2>About Biota</h2>
       <p>
-        <strong>Biota</strong> is a living children’s picture-book atlas of Earth’s ocean wildlife.
-        Spin the painted 3D Earth globe, then dive straight into high-resolution satellite and illustrated
-        island maps—zooming all the way into Hawaiʻi’s <em>Kahaluʻu Bay</em>, <em>Hanauma Bay</em>,
-        <em>Kealakekua Bay</em>, and <em>Molokini Crater</em> to explore real coastlines and reefs.
+        <strong>Biota</strong> is an illustrated field atlas of Earth’s ocean wildlife.
+        Spin the globe, zoom straight into real satellite imagery of Hawaiian bays like
+        <em>Kahaluʻu Bay</em>, <em>Hanauma Bay</em>, <em>Kealakekua Bay</em>, and <em>Molokini Crater</em>,
+        then hit <strong>Go Scuba Diving Here</strong> to swim underwater among schooling reef fish,
+        sea turtles, octopuses, rays, and sharks.
       </p>
       <p>
-        <strong>Living Underwater Plates.</strong> Click any reef fish, sea turtle, octopus, ray, or shark
-        to open a living natural-history underwater scene combining custom watercolor-gouache storybook
-        plates and real wild photography—brought to life with animated sunbeams, shimmering water caustics,
-        floating bubbles, interactive parallax, and playful culinary tasting notes!
+        Click any swimming creature to log it in your field checklist and inspect its painted plate,
+        real wild photography, ecological facts, regional rarity, and honest tasting notes.
       </p>
       <p class="credit">
-        Satellite reef imagery © Esri World Imagery; illustrated basemap © CARTO / OpenStreetMap;
-        real wildlife photography via Wikimedia Commons; Earth globe map via Solar System Scope (CC BY 4.0).
+        Satellite reef imagery © Esri World Imagery; basemap © CARTO / OpenStreetMap;
+        wildlife photography via Wikimedia Commons; Earth textures via Solar System Scope (CC BY 4.0).
       </p>
     </dialog>
 
