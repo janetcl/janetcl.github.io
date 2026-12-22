@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#F5EFE3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..800&amp;family=Young+Serif&amp;display=swap" rel="stylesheet">
 <style>
 :root{
   --paper:#F5EFE3; --paper-2:#EDE4D2; --card:#FBF8F1;
@@ -19,7 +19,8 @@
   --orange:#EE6A1F; --orange-deep:#C24F0E; --mustard:#F1B42F; --pink:#F29A8C;
   --line:color-mix(in srgb,var(--ink) 14%,transparent);
   --r:18px;
-  --f:'Bricolage Grotesque',system-ui,sans-serif;
+  --f:'Hanken Grotesk',system-ui,sans-serif;
+  --serif:'Young Serif',Georgia,serif;
   --ease:cubic-bezier(.23,1,.32,1);
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -243,6 +244,11 @@ footer.foot a{font-weight:650}
   .fab.on{transform:none}
   .fab span:last-child{color:var(--mustard)}
 }
+/* menu-style serif for headings and tray names; numbers stay in the sans */
+.hero h1,.bar h2,.pk__name,.slip__head h2,.dlg h3,.ticket h2{font-family:var(--serif);font-weight:400;font-variation-settings:normal}
+.hero h1{letter-spacing:-.02em;line-height:.98}
+.bar h2,.pk__name,.slip__head h2,.dlg h3,.ticket h2{letter-spacing:-.01em}
+.bar h2 span{font-family:var(--f)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 <script data-goatcounter="https://cutlinehoops.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
