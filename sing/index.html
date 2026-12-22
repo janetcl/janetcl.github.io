@@ -261,6 +261,7 @@
   .lane { position: relative; margin-top: 10px; }
   canvas { display: block; width: 100%; border-radius: 16px; background: var(--canvas); border: 1.5px solid var(--line); touch-action: manipulation; }
   #trace { height: 260px; }
+  #v-practice.gaming #trace { height: 340px; }
   .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(88px, 11vw, 136px) var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 var(--canvas), 0 0 24px var(--canvas); }
   .count.pop { animation: pop .35s ease-out; }
   .count > div { text-align: center; line-height: 1; }
@@ -621,11 +622,13 @@
         <div class="seg" id="pMode">
           <button data-mode="along" aria-pressed="true">Sing along</button>
           <button data-mode="wait" aria-pressed="false">Note by note</button>
+          <button data-mode="game" aria-pressed="false">🎮 Game</button>
         </div>
         <span style="flex:1"></span>
         <button id="pHear" class="btn" title="Listen (Space)">▶ Listen</button>
         <button id="pGo" class="btn primary big">Start</button>
       </div>
+      <div class="row" id="gDiffLbl" hidden style="margin-top:14px"><label class="inline">Difficulty <select id="gDiff"><option value="easy">Easy (±50¢)</option><option value="normal">Normal (±30¢)</option><option value="hard">Hard (±15¢)</option></select></label></div>
       <p class="fine" id="pModeHint" style="margin:12px 0 0"></p>
       <details class="opts">
         <summary>Options <span class="fine" id="pOptSum"></span></summary>
@@ -2094,6 +2097,7 @@ function loop() {
   }
   if (drill) { stepDrill(t); if (drill && drill.ring && midi != null && drillTarget(t) != null) drill.rings.push(ringOf()); }
   if (run) songStep(p, t);
+  if (run && run.game) gameStep(run, p, t);
   if (act) { updateTuner(p, ownTone); drawStage(t); }
 }
 
@@ -2457,7 +2461,10 @@ function runsOf(pts) {
 
 function drawStage(t) {
   if (!$('#stage').isConnected || !$('#stage').offsetParent) return;
-  if (act === 'song') drawSong(t); else drawTrace(t);
+  const gaming = act === 'song' && (run ? !!run.game : lastRun && lastRun.game && lastRun.song === pr.song ? true : pr.game);
+  const vp = $('#v-practice'); if (vp) vp.classList.toggle('gaming', !!gaming);
+  if (gaming) drawGame(t);
+  else if (act === 'song') drawSong(t); else drawTrace(t);
 }
 
 function drawTrace(t) {
@@ -2541,6 +2548,147 @@ function drawSong(t) {
   g.strokeStyle = 'rgba(' + COL.brandRGB + ',.55)'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
   drawLaneFront(g, W, H, map);
+}
+
+// ===================================================================
+// Game mode: Pip flies at the height of your voice through a gap for each note.
+// ===================================================================
+const GIMG = {};
+['logo', 'streak', 'oops', 'nailed-it'].forEach(n => { const im = new Image(); im.src = 'pip/' + n + '.webp'; GIMG[n] = im; });
+// Score each note as it passes: a star if most of it (after the attack) was in tune.
+const GAME_DIFF = { easy: { tol: 50, need: 0.35, name: 'Easy' }, normal: { tol: 30, need: 0.5, name: 'Normal' }, hard: { tol: 15, need: 0.6, name: 'Hard' } };
+let gameDiff = localStorage.getItem('onpitch.gameDiff') || 'normal'; if (!GAME_DIFF[gameDiff]) gameDiff = 'normal';
+const gameTol = () => GAME_DIFF[(run && run.game && run.game.diff) || gameDiff].tol;
+function gameStep(R, p, t) {
+  const G = R.game, k = p.idx;
+  if (k !== G.k) {
+    if (G.k != null && R.notes[G.k].m != null) gameScore(R, G.k, t);
+    G.k = k; G.good = 0; G.seen = 0; G.t0 = t;
+  }
+  if (k == null || R.notes[k].m == null) return;
+  const settle = Math.min(0.3, Math.max(0.15, R.notes[k].d * R.beatSec * 0.3));
+  if (t - G.t0 < settle) return;
+  G.seen++;
+  if (p.cents != null && Math.abs(p.cents) <= GAME_DIFF[G.diff].tol) G.good++;
+}
+function gameScore(R, k, t) {
+  const G = R.game, ok = G.seen > 0 && G.good / G.seen >= GAME_DIFF[G.diff].need;
+  const sp = $('#stagePip');
+  if (ok) {
+    G.stars++; G.combo++; G.best = Math.max(G.best, G.combo);
+    G.fx.push({ kind: 'star', k, t });
+    if (G.combo && G.combo % 5 === 0) { G.fx.push({ kind: 'combo', n: G.combo, t }); if (sp) pipReact(sp, 'party', true); }
+    else if (sp) pipReact(sp, 'pop');
+  } else {
+    G.combo = 0; G.bumps++; G.hitAt = t;
+    G.fx.push({ kind: 'bump', k, t });
+    if (sp) pipReact(sp, 'shake');
+  }
+}
+function drawGame(t) {
+  const { g, W, H } = fit($('#trace'));
+  const R = run || (lastRun && lastRun.song === pr.song && lastRun.game ? lastRun : null);
+  const notes = R ? R.notes : runNotes();
+  if (!notes.length) return;
+  const G = R ? R.game : null, dark = isDarkTheme();
+  const beatSec = R ? R.beatSec : 60 / (pr.song.bpm * pr.speed);
+  const pos = R && run && ctx ? (t - outLat() - R.startT) / R.beatSec : R ? R.pos : notes[0].b0 - 1.6 / beatSec;
+  const nowX = Math.min(W * 0.3, 260), ppb = Math.max(70, (W / 8) * beatSec);
+  const xOf = b => nowX + (b - pos) * ppb;
+  // Vertical scale: the whole song's range, with room above and below.
+  const ms = notes.filter(n => n.m != null).map(n => n.m), lo = Math.min(...ms) - 3, hi = Math.max(...ms) + 3;
+  const yOf = m => H - 14 - (m - lo) / (hi - lo) * (H - 40);
+  const semi = (H - 40) / (hi - lo);
+  // Sky, hills, drifting clouds.
+  const sky = g.createLinearGradient(0, 0, 0, H);
+  if (dark) { sky.addColorStop(0, '#1d1840'); sky.addColorStop(1, '#2c2152'); } else { sky.addColorStop(0, '#cdeaff'); sky.addColorStop(1, '#fff4e0'); }
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const drift = (pos * beatSec);
+  g.fillStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 6; i++) {
+    const cx = ((i * 233 - drift * 18) % (W + 160) + W + 160) % (W + 160) - 80, cy = 22 + (i * 37) % Math.max(30, H * 0.35);
+    g.beginPath(); g.ellipse(cx, cy, 34, 11, 0, 0, 7); g.ellipse(cx + 20, cy - 7, 20, 11, 0, 0, 7); g.ellipse(cx - 18, cy - 4, 16, 9, 0, 0, 7); g.fill();
+  }
+  if (dark) { g.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 24; i++) { const sx = ((i * 97 - drift * 4) % W + W) % W, sy = (i * 53) % (H * 0.6); g.fillRect(sx, sy, 1.5, 1.5); } }
+  g.fillStyle = dark ? 'rgba(80,200,150,.12)' : 'rgba(110,200,140,.28)';
+  g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 16) g.lineTo(x, H - 10 - 8 * Math.sin((x + drift * 30) / 70));
+  g.lineTo(W, H); g.fill();
+  // Pipes: one column per note, with a gap at the note's pitch.
+  const tolC = gameTol(), gapH = Math.max(30, semi * (2 * tolC / 100 + 1.4));
+  const pipeCol = dark ? ['#3fae7c', '#2d8a61'] : ['#5cc98f', '#3aa56f'];
+  notes.forEach((n, k) => {
+    if (n.m == null) return;
+    const x0 = xOf(n.b0) + 3, x1 = xOf(n.b1) - 3;
+    if (x1 < -10 || x0 > W + 10) return;
+    const span = Math.max(8, x1 - x0), gate = true, w = Math.min(20, Math.max(10, span * 0.28)), cy = yOf(n.m), gt = cy - gapH / 2, gb = cy + gapH / 2;
+    const res = G && G.fx.find(f => f.k === k && (f.kind === 'star' || f.kind === 'bump'));
+    g.fillStyle = res && res.kind === 'bump' ? 'rgba(240,117,42,.16)' : res ? 'rgba(255,201,60,.16)' : 'rgba(255,201,60,.32)';
+    g.beginPath(); g.roundRect(x0, cy - gapH * 0.22, span, gapH * 0.44, gapH * 0.22); g.fill();
+    const pg = g.createLinearGradient(x0, 0, x0 + w, 0);
+    const c = res && res.kind === 'bump' ? (dark ? ['#a2607a', '#7d4560'] : ['#f2a3a3', '#d77b7b']) : pipeCol;
+    pg.addColorStop(0, c[0]); pg.addColorStop(1, c[1]); g.fillStyle = pg;
+    if (gate) {
+      const cr = Math.min(6, w / 2);
+      g.beginPath(); g.roundRect(x0, -6, w, gt + 6, [0, 0, cr, cr]); g.fill();
+      g.beginPath(); g.roundRect(x0, gb, w, H - gb + 6, [cr, cr, 0, 0]); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x0, gt - 6, w, 6); g.fillRect(x0, gb, w, 6);
+    }
+    // the star waiting in the gap, or the word
+    if (!res) {
+      g.save(); g.translate(x0 + Math.min(span / 2, Math.max(w + 14, 14)), cy); g.rotate(Math.sin(t * 3 + k) * 0.2);
+      g.fillStyle = '#ffc93c'; g.font = '700 ' + Math.round(Math.min(20, gapH * 0.8)) + 'px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', 0, 1); g.restore();
+    }
+    if (hasWord(n)) {
+      g.font = '650 12px ' + FONT(); g.fillStyle = dark ? 'rgba(255,255,255,.8)' : 'rgba(43,34,56,.75)'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.save(); g.beginPath(); g.rect(x0 + w + 2, cy + gapH * 0.24, span - w, 18); g.clip(); g.fillText(clean(n.l), x0 + w + 4, cy + gapH * 0.24 + 2); g.restore();
+    }
+  });
+  // Pip: rises to your pitch when you sing, glides down when you don't.
+  if (G) {
+    const recent = live.filter(p => p.run === R.id && p.t > t - 0.12 && p.midi != null);
+    const want = recent.length ? yOf(recent[recent.length - 1].midi) : null;
+    const dt = G.lastT == null ? 0 : Math.min(0.05, t - G.lastT); G.lastT = t;
+    if (G.y == null) G.y = yOf(notes.find(n => n.m != null).m);
+    if (run) {
+      if (want != null) { const ny = G.y + (clamp(want, 8, H - 8) - G.y) * Math.min(1, dt * 14); G.vy = dt ? (ny - G.y) / dt : 0; G.y = ny; }
+      else { G.vy = Math.min(G.vy + 260 * dt, 160); G.y = Math.min(H - 16, G.y + G.vy * dt); }
+    }
+  }
+  const py = G && G.y != null ? G.y : yOf((notes.find(n => n.m != null) || { m: (lo + hi) / 2 }).m);
+  const hit = G && t - G.hitAt < 0.5, cmb = G && G.combo >= 5;
+  const im = hit ? GIMG.oops : cmb ? GIMG.streak : GIMG.logo, sz = Math.max(38, Math.min(64, H * 0.2));
+  g.save(); g.translate(nowX, py);
+  g.rotate(hit ? Math.sin(t * 40) * 0.25 : clamp((G ? G.vy : 0) / 600, -0.45, 0.6));
+  const flap = run ? Math.sin(t * 14) * 2 : Math.sin(t * 3) * 3;
+  if (im && im.complete && im.naturalWidth) g.drawImage(im, -sz / 2, -sz / 2 + flap, sz, sz);
+  else { g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(0, flap, sz / 3, 0, 7); g.fill(); }
+  g.restore();
+  // Effects: stars fly to the score; bumps make a puff.
+  if (G) {
+    G.fx = G.fx.filter(f => t - f.t < 30);
+    for (const f of G.fx) {
+      const a = (t - f.t) / 0.8; if (a > 1) continue;
+      if (f.kind === 'star') { g.globalAlpha = 1 - a; g.fillStyle = '#ffc93c'; g.font = '700 22px ' + FONT(); g.textAlign = 'center'; g.fillText('★', nowX + (60 - nowX) * a, py + (22 - py) * a - 30 * Math.sin(a * Math.PI)); }
+      if (f.kind === 'bump') { g.globalAlpha = 1 - a; g.strokeStyle = COL.sharp; g.lineWidth = 2; for (let i = 0; i < 6; i++) { const an = i * 1.05; g.beginPath(); g.moveTo(nowX + Math.cos(an) * 14, py + Math.sin(an) * 14); g.lineTo(nowX + Math.cos(an) * (14 + 26 * a), py + Math.sin(an) * (14 + 26 * a)); g.stroke(); } }
+      if (f.kind === 'combo') { g.globalAlpha = 1 - a; g.fillStyle = COL.brand; g.font = '800 ' + Math.round(22 + 10 * a) + 'px ' + FONT(); g.textAlign = 'center'; g.fillText('Combo ×' + f.n + '!', W / 2, H * 0.3 - 20 * a); }
+    }
+    g.globalAlpha = 1;
+  }
+  // Score.
+  g.textAlign = 'left'; g.textBaseline = 'top'; g.font = '800 18px ' + FONT();
+  const hud = G ? '★ ' + G.stars + ' / ' + G.total : '★ 0 / ' + ms.length;
+  const hw = g.measureText(hud).width + 22;
+  g.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.8)'; g.beginPath(); g.roundRect(10, 10, hw, 30, 15); g.fill();
+  g.fillStyle = dark ? '#ffd76a' : '#b07800'; g.fillText(hud, 21, 16);
+  if (G && G.combo >= 2) { g.font = '700 14px ' + FONT(); g.fillStyle = COL.brand; g.fillText('combo ×' + G.combo, hw + 22, 18); }
+  if (!run) {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 16px ' + FONT();
+    const msg = R && G ? (G.stars === G.total ? 'Perfect flight! ★ ' + G.stars + ' of ' + G.total : '★ ' + G.stars + ' of ' + G.total + ' · press Start to fly again') : 'Press Start. Sing to fly through each gap.';
+    const mw = g.measureText(msg).width + 30;
+    g.fillStyle = dark ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.88)'; g.beginPath(); g.roundRect(W / 2 - mw / 2, H / 2 - 18, mw, 36, 18); g.fill();
+    g.fillStyle = COL.ink; g.fillText(msg, W / 2, H / 2);
+  }
 }
 
 // ===================================================================
@@ -2900,6 +3048,7 @@ function showTake(take, scroll) {
   // Progress celebrations: new personal best and fixed past trouble spots.
   const winBox = $('#revWins');
   const wins = [];
+  if (m && m.run && m.run.game) { const G = m.run.game; wins.push('🎮 ' + GAME_DIFF[G.diff].name + ': ' + G.stars + ' of ' + G.total + ' stars' + (G.best >= 3 ? ' · best combo ×' + G.best : '') + (G.stars === G.total && G.total ? ' · perfect flight!' : '')); }
   if (isSong && !wait && take.progress) {
     const pg = take.progress;
     if (pg.prevBest != null && pg.pct > pg.prevBest && a.voicedCount > 0) setMood($('#revPip'), 'levelup');
@@ -3537,7 +3686,7 @@ function endDrill() {
 // ===================================================================
 // Songs: practice
 // ===================================================================
-const pr = { song: null, mode: 'along', speed: 1, tr: 0, part: 'all', guideAlong: false, guideWait: true };
+const pr = { song: null, mode: 'along', game: false, speed: 1, tr: 0, part: 'all', guideAlong: false, guideWait: true };
 
 function partRange() {
   const L = linesOf(pr.song.notes);
@@ -3616,7 +3765,7 @@ function openPractice(id, lines) {
   if (s.yt && !s.notes.some(n => n.m != null)) return openSong(id);
   if (!s.notes.some(n => n.m != null)) return s.yt ? openSong(id) : openEditor(id);
   const fit = songFit(s);
-  pr.song = s; pr.part = 'all'; pr.tr = prefs[s.id] && 'tr' in prefs[s.id] ? prefs[s.id].tr : fit ? fit.t : 0;
+  pr.song = s; pr.part = 'all'; pr.game = false; if (pr.mode === 'game') pr.mode = 'along'; pr.tr = prefs[s.id] && 'tr' in prefs[s.id] ? prefs[s.id].tr : fit ? fit.t : 0;
   pr.speed = prefs[s.id] && prefs[s.id].speed ? prefs[s.id].speed : 1;
   lastRun = null;
   $('#pTitle').textContent = s.title;
@@ -3666,7 +3815,8 @@ function renderProgress() {
   box.hidden = false;
 }
 function syncPracticeControls() {
-  $$('#pMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === pr.mode));
+  $('#gDiffLbl').hidden = !pr.game; $('#gDiff').value = gameDiff;
+  $$('#pMode button').forEach(b => b.setAttribute('aria-pressed', pr.game ? b.dataset.mode === 'game' : b.dataset.mode === pr.mode));
   $('#pGuide').checked = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
   $('#pGuideLbl').textContent = pr.mode === 'along' ? 'Play the melody' : 'Play each note first';
   $('#pBackLbl').hidden = pr.mode !== 'along'; $('#pBack').checked = settings.backing;
@@ -3679,6 +3829,7 @@ function syncPracticeControls() {
   const ytNewKey = pr.song && pr.song.yt && pr.mode === 'along' && pr.tr;
   $('#pModeHint').textContent = ytNewKey ? 'New key: Pip plays backing chords in ' + (pr.song.key ? keyName(shiftKey(pr.song.key, pr.tr)) : 'your key') + ' instead of the video (YouTube can\'t change key). Turn on Play the melody to hear the tune.'
     : vid ? 'Sing with the video. Wear headphones.'
+    : pr.game ? 'Pip flies at the height of your voice. Sing each note to fly through its gap and grab the star. Wear headphones.'
     : pr.mode === 'along' ? 'Pip plays your first note and counts you in. Wear headphones.'
     : 'Pip waits on each note until you hold it in tune.';
   const sum = [];
@@ -3830,6 +3981,7 @@ async function startRun() {
     partName: partRange()[2], cur: null, shownLine: -1,
     startBeat: pr.song.notes.slice(0, notes[0].i).reduce((a, n) => a + n.d, 0),
   };
+  if (pr.game && pr.mode === 'along') R.game = { diff: gameDiff, stars: 0, total: notes.filter(n => n.m != null).length, combo: 0, best: 0, bumps: 0, y: null, vy: 0, lastT: null, k: null, good: 0, seen: 0, fx: [], hitAt: -9, pip: null };
   const pl = $('#pVideo')._pl;
   if (pr.mode === 'along' && s.yt && $('#pYt').checked && !pr.tr && pl && pl.seekTo) {
     // Video mode: the video sets the clock, so no clicks or backing. Pip follows video time.
@@ -3945,6 +4097,7 @@ function endRun() {
   if (!run) return;
   if (run.yt) { try { run.yt.pauseVideo(); } catch (e) {} }
   run.nodes.forEach(n => { try { n.stop(); } catch (e) {} });
+  if (run.game && run.game.k != null && run.notes[run.game.k].m != null) { gameScore(run, run.game.k, ctx.currentTime); run.game.k = null; }
   quietUntil = 0; lastRun = run; run = null;
   setCount(0, null, null);
   if (rec) stopRec();
@@ -5412,8 +5565,9 @@ function applyRoute() {
 window.addEventListener('popstate', applyRoute);
 
 // practice controls
-$('#pMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; pr.mode = b.dataset.mode; lastRun = null; syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0); });
+$('#pMode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; pr.game = b.dataset.mode === 'game'; pr.mode = pr.game ? 'along' : b.dataset.mode; lastRun = null; syncPracticeControls(); drawStage(ctx ? ctx.currentTime : 0); });
 $('#pPart').addEventListener('change', e => { pr.part = e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
+$('#gDiff').addEventListener('change', e => { gameDiff = e.target.value; localStorage.setItem('onpitch.gameDiff', gameDiff); drawStage(ctx ? ctx.currentTime : 0); });
 $('#pSpeed').addEventListener('change', e => { pr.speed = +e.target.value; if (pr.song) { prefs[pr.song.id] = Object.assign({}, prefs[pr.song.id], { speed: pr.speed }); LS.set('onpitch.prefs', prefs); } lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
 $('#pYt').addEventListener('change', syncPracticeControls);
 $('#pNudge').addEventListener('click', e => {
