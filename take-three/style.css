@@ -118,10 +118,11 @@ h2 { font: 700 31px/1.15 var(--script); letter-spacing: -.04em; }
 /* Direction: a note someone stuck up next to the script. */
 .direct { position: relative; margin: 10px 0 38px; padding: 30px 26px 20px; rotate: .7deg; background: linear-gradient(rgba(250, 226, 128, .9), rgba(246, 217, 112, .9)), url('paper.webp') 0 0 / 420px; color: #35101C; box-shadow: 0 1px 1px rgba(20, 2, 8, .4), 0 12px 24px rgba(20, 2, 8, .34); font: 400 23px/1.25 var(--hand); }
 .direct::before { content: ''; position: absolute; top: -13px; left: calc(50% - 48px); width: 96px; height: 27px; rotate: -2deg; background: rgba(236, 222, 186, .82); clip-path: polygon(0 0, 100% 0, 97% 20%, 100% 40%, 97% 60%, 100% 80%, 97% 100%, 2% 100%, 0 80%, 3% 60%, 0 40%, 3% 20%); }
+.direct div + div { margin-top: 9px; }
+.direct dt, .direct dd { display: inline; margin: 0; }
 .direct dt { color: #A01232; }
-.direct dd { margin: 1px 0 14px; }
-.takes__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 18px; }
-.takes__head span { display: flex; gap: 18px; }
+.takes__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 18px; }
+.takes__head > span { display: flex; align-items: center; gap: 6px; }
 select.tape--pick { width: auto; max-width: 100%; height: 40px; padding: 6px 38px 6px 17px; border: 0; border-radius: 0; font: 400 22px/1 var(--hand); color: #2A1218; cursor: pointer; appearance: none; -webkit-appearance: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%232A1218' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") right 16px center / 12px no-repeat, linear-gradient(#E9D9B0, #E2D0A4); }
 .take, .take__head > div { min-width: 0; }
@@ -133,8 +134,20 @@ select.tape--pick option, select.tape--pick optgroup { background: #FBF5E8; colo
 .take__head .btn { flex: none; }
 .take__head p { margin-top: 7px; color: var(--soft); font-size: 15.5px; line-height: 1.4; }
 @media (max-width: 480px) { .take__head:has(> .btn--rec) { flex-direction: column; align-items: stretch; } }
-.take__level { font-size: 15.5px; color: var(--soft); }
-.take__do { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 6px; }
+.take__level { font-size: 15.5px; }
+.take__do { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.take__do span:not(.ico) { display: flex; flex: none; margin-right: -10px; }
+.ico { display: inline-flex; flex: none; }
+.ico svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.btn .ico { margin-right: 9px; }
+.link:has(.ico) { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+.link:has(.ico):hover { text-decoration: underline; }
+.link .ico svg { width: 19px; height: 19px; }
+.link[hidden], .icon[hidden] { display: none; }
+.icon { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--soft); cursor: pointer; }
+.icon:hover { background: rgba(255, 220, 205, .1); color: var(--ink); }
+.icon.is-on { color: var(--brass); }
+.icon.is-on svg { fill: currentColor; }
 .tag { padding: 3px 10px; border-radius: 6px; background: var(--brass); color: var(--brass-ink); font-size: 14px; font-weight: 650; }
 .strip { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
 .strip__t { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 15px; }
