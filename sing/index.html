@@ -275,7 +275,7 @@
   .stage__top { display: grid; grid-template-columns: 74px 110px 1fr; gap: 6px 18px; align-items: center; }
   .stage__top .pip { width: 74px; height: 74px; }
   .readout { text-align: center; }
-  .note { font: 650 64px/1 var(--round); letter-spacing: -0.04em; }
+  .note { font: 650 64px/1 var(--round); letter-spacing: -0.04em; min-height: 64px; min-width: 1px; }
   .note sub { font-size: 30px; vertical-align: baseline; color: var(--ink-soft); margin-left: 1px; }
   .hz { color: var(--ink-faint); font-size: 14.5px; font-variant-numeric: tabular-nums; min-height: 20px; }
   .meter { position: relative; height: 60px; }
@@ -1004,7 +1004,7 @@
 <div id="stageHome" hidden><div id="stage" class="stage">
   <div class="stage__top">
     <span data-pip="idle" id="stagePip"></span>
-    <div class="readout"><div id="note" class="note">–</div><div id="hz" class="hz"></div></div>
+    <div class="readout"><div id="note" class="note"></div><div id="hz" class="hz"></div></div>
     <div class="meter" aria-hidden="true">
       <div class="ends"><span>♭ flat</span><span>sharp ♯</span></div>
       <div class="track"></div><div class="zone" id="zone"></div><div class="needle" id="needle"></div>
@@ -2244,7 +2244,7 @@ function updateTuner(p, ownTone) {
     needle *= 0.85;
     $('#needle').style.background = COL.faint;
     noteEl.style.color = COL.faint;
-    noteEl.innerHTML = shownTarget != null ? labelHTML(shownTarget) : '–';
+    noteEl.innerHTML = shownTarget != null ? labelHTML(shownTarget) : '';
     $('#hz').textContent = '';
     streakStart = null; $('#streak').textContent = '';
     let msg;
