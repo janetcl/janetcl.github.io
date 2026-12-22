@@ -3,6 +3,8 @@
 window.SCRIPTS = window.SCRIPTS.concat([
  {
   "id": "16",
+  "who": "A night light shaped like a moon. He’s been in the same bedroom since the girl was a baby.",
+  "scene": "He’s in a cardboard box with some other old toys. They’ve all figured out where the box is going.",
   "pack": "movies",
   "title": "The Night Light",
   "type": "A small, nervous toy",
@@ -14,6 +16,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "17",
+  "who": "Pickle, a small creature who runs the front desk for a dragon and takes the job very seriously.",
+  "scene": "A knight has shown up to fight her. The dragon walks in behind Pickle partway through.",
   "pack": "movies",
   "title": "Pickle, the Dragon’s Assistant",
   "type": "Fast-talking sidekick",
@@ -25,6 +29,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "18",
+  "who": "A man in his seventies whose wife died this spring.",
+  "scene": "It’s the first summer without her. The two of you are on the dock, and nobody has gone near the boat yet.",
   "pack": "movies",
   "title": "Grandpa’s Boat",
   "type": "Grandpa",
@@ -36,6 +42,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "19",
+  "who": "The trailer narrator.",
+  "scene": "It’s a kids’ movie about a hamster who sneaks into school in a backpack. Leave room between lines for the pictures.",
   "pack": "movies",
   "title": "Biscuit Goes to School",
   "type": "Movie trailer",
@@ -47,6 +55,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "20",
+  "who": "A young woman from a river village.",
+  "scene": "It’s the first two minutes of the show, and you’re telling us how things got this way.",
   "pack": "epic",
   "title": "The Rivers",
   "type": "Opening narration",
@@ -58,6 +68,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "21",
+  "who": "A nine-year-old who can move water, but not very well yet.",
+  "scene": "You’re the last one who can do it, and everyone is counting on you. You’ve been practicing at the pond all day.",
   "pack": "epic",
   "title": "The River Keeper",
   "type": "Kid hero",
@@ -69,17 +81,21 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "22",
+  "who": "A soldier, about seventeen. Her father runs the army.",
+  "scene": "Yesterday she let an enemy get away on purpose. He got caught anyway, and now she’s outside his cell.",
   "pack": "epic",
   "title": "The General’s Daughter",
   "type": "The rival",
   "wpm": 130,
   "slot": "character",
-  "to": "The prisoner you’re supposed to be guarding.",
+  "to": "The prisoner. He’s trying to thank you for yesterday.",
   "note": "You’re angry at yourself, mostly. Keep it quiet, because someone could hear you.",
   "text": "Don’t thank me. I mean it, *stop* talking.\n\nI had you. I had a clear shot, and my whole unit saw me not take it,| and now I have to go home and tell my father I *slipped*.\n\nHe’s not going to believe me.| He *taught* me to shoot.\n\nThere’s a gap in the wall behind the stables. The guard changes at dark.| I’m going to turn around now, and when I turn back, you’d better be *gone*."
  },
  {
   "id": "23",
+  "who": "An old man who fixes kites and teaches kids to fly them.",
+  "scene": "Your student crashed into a tree again and stomped into your shop holding the pieces.",
   "pack": "epic",
   "title": "The Kite Teacher",
   "type": "Old teacher",
@@ -91,6 +107,7 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "24",
+  "scene": "Each take below is a different scene. Pick one, then record.",
   "pack": "emotions",
   "title": "I Didn’t Think You’d Come",
   "type": "One line, over and over",
@@ -128,6 +145,7 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "25",
+  "scene": "Each take below is a different scene. Pick one, then record.",
   "pack": "emotions",
   "title": "Put That Down, Please",
   "type": "One line, over and over",
@@ -157,17 +175,21 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "26",
+  "who": "Someone in their thirties with a kid named Ellie.",
+  "scene": "You’ve been calling his number to hear his voice on the greeting. You just found out it’s getting disconnected.",
   "pack": "emotions",
   "title": "The Voicemail",
   "type": "Sad, but trying not to be",
   "wpm": 130,
   "slot": "character",
-  "to": "Your dad, who died last year. His phone still works.",
+  "to": "Your dad, who died last year.",
   "note": "Act like it’s a regular phone call for as long as you can.",
   "text": "Hey, Dad, it’s me. Nothing’s *wrong*. I fixed the sink.| I used about nine feet of tape, so don’t look under there.\n\nEllie lost her front *tooth*. She wanted me to tell you she got two dollars.\n\nSo, um.| They’re shutting this number off on *Friday*. I asked if they could save the greeting, and they can’t.\n\nSo I’m just going to call a few more times, if that’s okay.\n\nOkay.| Bye, Dad."
  },
  {
   "id": "27",
+  "who": "Anybody you like. Try them as yourself, then as a giant or a mouse.",
+  "scene": "Each one is a different moment. Leave a gap between them.",
   "pack": "emotions",
   "title": "Grunts, Gasps and Sighs",
   "type": "Sounds, no words",
@@ -179,6 +201,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "28",
+  "who": "Captain Oatbeard, the pirate on the cereal box.",
+  "scene": "All the cereal is gone, there are crumbs in his beard, and the kids want answers.",
   "pack": "ads",
   "title": "Captain Oatbeard",
   "type": "Cereal pirate",
@@ -190,6 +214,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "29",
+  "who": "The voice of an expensive car company.",
+  "scene": "The car is driving along an empty road at night. Nobody on screen is talking.",
   "pack": "ads",
   "title": "Fancy Car",
   "type": "Luxury car ad",
@@ -201,6 +227,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "30",
+  "who": "The announcer for a family-owned trampoline store.",
+  "scene": "It’s a radio ad, and Big Dave wrote it himself.",
   "pack": "ads",
   "title": "Trampoline Barn",
   "type": "Loud local ad",
@@ -212,6 +240,8 @@ window.SCRIPTS = window.SCRIPTS.concat([
  },
  {
   "id": "31",
+  "who": "Someone who has a text they haven’t answered since August.",
+  "scene": "You’re admitting it to a friend who’s done the same thing.",
   "pack": "ads",
   "title": "Text Your Friend",
   "type": "PSA",
