@@ -90,6 +90,12 @@
   .ytadd .ytlogo { color: #FF0033; font-size: 14px; }
   #v-tuner.songmode .tfree, #v-tuner:not(.songmode) .tsong { display: none !important; }
   #tStart { font-size: 18px; padding: 14px 26px; }
+  #tHearRow { align-items: center; gap: 14px; }
+  #tHearHint.on { color: var(--good); font-weight: 600; }
+  .topts > summary { cursor: pointer; font: 600 15px var(--round); color: var(--ink-soft); list-style: none; padding: 4px 0; }
+  .topts > summary::before { content: '⚙ '; }
+  .topts[open] > summary { margin-bottom: 10px; }
+  #v-tuner.songmode #tAlong { padding: 10px 16px; }
   .seg.small button { padding: 5px 12px; font-size: 13.5px; }
   .stagebar .seg { margin-left: 14px; }
   .seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
@@ -651,11 +657,12 @@
     </form>
     <div class="tgrid"><div class="tleft">
     <div class="videobox" id="tVideo" hidden></div>
-    <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn primary" id="tStart">▶ Start singing</button><button class="btn small ghost" id="tHear">🎧 Match the singer</button><span class="fine" id="tHearHint"></span></div>
+    <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn primary" id="tStart">▶ Start singing</button><span class="fine" id="tHearHint"></span><button class="btn small" id="tHear" hidden>🎧 Let Pip hear the video</button></div>
     <div class="along" id="tAlong" hidden>
+      <details class="topts"><summary>Options</summary>
       <div class="row">
         <label class="inline" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
-        <label class="inline" title="Pip plays the melody it learned from the video as soft tones, in your key. Handy when you change key: the video itself stays in its own key."><input type="checkbox" id="tTune"> Play the melody in my key</label>
+        <label class="inline" id="tTuneLbl" hidden title="The video can't change key, so Pip plays the tune it has learned, in your key. Only as good as what Pip has heard so far."><input type="checkbox" id="tTune"> Pip plays the tune in my key</label>
         <label class="inline">Video volume <input type="range" id="tVol" min="0" max="100" value="100" style="width:120px"></label>
         <button class="btn small ghost" id="tWordsBtn">Edit words</button>
       </div>
@@ -668,6 +675,8 @@
         <textarea id="tWordsText" rows="6" placeholder="Paste the lyrics here, one line per line"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn small" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear the tune and words</button></div>
       </div>
+      <div class="row" style="margin-top:10px"><button class="btn small" id="tRelearn">Relearn the tune</button><span class="fine">Pip forgets the notes it wrote down and listens again as the video plays (keeps the words).</span></div>
+      </details>
     </div>
     </div>
     <div class="card">
@@ -1068,9 +1077,13 @@ function unhearTab() {
   hearUI();
 }
 function hearUI() {
-  const b = $('#tHear'); if (b) b.textContent = refAn ? 'Stop matching the singer' : '🎧 Match the singer';
-  const h = $('#tHearHint'); if (h && tabShift) { h.innerHTML = 'The video plays through Pip\'s small sound window now: keep it open. <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
-  if (h) h.textContent = refAn ? 'Pip hears the singer and checks you against them, in your octave.' : 'Pip listens to the video for the tune, the words and key changes (Chrome or Edge).';
+  const b = $('#tHear'), h = $('#tHearHint'), song = !!tunerSong;
+  if (b) { b.textContent = refAn ? 'Stop listening to the video' : '🎧 Let Pip hear the video'; b.hidden = song ? !!refAn || !$('#tStart').dataset.asked : false; }
+  if (!h) return;
+  h.classList.toggle('on', !!refAn);
+  if (tabShift) { h.innerHTML = 'The video plays through Pip\'s small sound window now: keep it open. <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
+  if (song) h.textContent = refAn ? '✓ Pip is following the singer' : $('#tStart').dataset.asked ? 'Pip can\'t hear the video, so it can\'t check you against her.' : 'Pip will ask to hear this tab, so it can follow the singer.';
+  else h.textContent = refAn ? 'Pip hears the singer and checks you against them, in your octave.' : 'Pip listens to the video for the tune, the words and key changes (Chrome or Edge).';
 }
 // ===================================================================
 // Sing-along track: the tune Pip writes down from the video, by video time
@@ -1845,7 +1858,7 @@ function updateTuner(p, ownTone) {
     else if (act === 'drill') msg = 'Ready when you are';
     else if (act === 'capture') msg = 'Listening…';
     else if (ownTone) msg = 'Listen…';
-    else msg = tmode === 'match' ? 'Now sing it' : 'Sing a note';
+    else msg = tunerSong ? (refAn ? 'Sing along' : 'Press ▶ Start singing') : tmode === 'match' ? 'Now sing it' : 'Sing a note';
     st.textContent = msg;
     $('#needle').style.left = (50 + needle) + '%';
     setMood(stagePip, (run || drill) ? 'listen' : 'idle');
@@ -2832,7 +2845,7 @@ function openSong(id) {
   $('#tSongBy').textContent = (s.builtin ? s.by + ' · ' : '') + 'YouTube · sing along';
   $('#tSongPractice').hidden = !s.notes.some(n => n.m != null);
   $('#tSongEdit').hidden = !!s.builtin; $('#tSongEdit').dataset.edit = s.id;
-  $('#tStart').textContent = '▶ Start singing';
+  $('#tStart').textContent = '▶ Start singing'; delete $('#tStart').dataset.asked;
   tunerVideo(s.yt, s.ytStart || 0, s.title);
   setRoute('#/song/' + s.id); document.title = s.title + ' · Pip';
 }
@@ -2847,6 +2860,7 @@ $('#tStart').addEventListener('click', async () => {
   if (!refAn && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !$('#tStart').dataset.asked) {
     $('#tStart').dataset.asked = '1';
     await hearTab(vt && vt.shift !== 0);
+    hearUI();
   }
   if (st === 2) { try { pl.seekTo(Math.max(0, pl.getCurrentTime() - 3), true); } catch (e) {} }
   await countIn();
@@ -4385,6 +4399,12 @@ $('#tHear').addEventListener('click', async () => { if (refAn) unhearTab(); else
 $('#lsLeave').addEventListener('click', leaveLesson);
 // The video's own sound can't change key, so a new key switches to Pip singing the tune in it.
 function setVideoVol(v) { $('#tVol').value = v; if (tabPlay) { applyShift(); return; } const pl = $('#tVideo')._pl; try { pl.setVolume(v); if (v > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} }
+function syncTuneOpt() {
+  const on = !!(vt && vt.shift);
+  $('#tTuneLbl').hidden = !on;
+  if (!on && $('#tTune').checked) { $('#tTune').checked = false; vtStopTune(); }
+}
+setInterval(() => { if (view === 'tuner' && vt) syncTuneOpt(); }, 700);
 $('#tShift').addEventListener('change', () => {
   if (!vt) return;
   vt.shift = +$('#tShift').value; vt.dirty = true; vtStopTune(); vt.keyTag = null; vtKeys(); vtMsg();
@@ -4438,6 +4458,11 @@ $('#tWordsUse').addEventListener('click', () => {
   if (refAn) asrStart();
   $('#tWords').hidden = true;
   toast(vt.lines.length ? 'Words added. Pip lines them up as the video plays.' : 'Words cleared.');
+});
+$('#tRelearn').addEventListener('click', () => {
+  if (!vt || !confirm('Forget the notes Pip wrote down for this video and learn them again as it plays? The words stay.')) return;
+  vtStopTune(); $('#tTune').checked = false; vt.bins = []; vt.dirty = true; vtCalc(); vt.keyTag = null; vtKeys(); vtMsg(); vtSave();
+  toast('Pip will learn the tune again as the video plays. Keep “Pip is following the singer” on.');
 });
 $('#tClear').addEventListener('click', () => {
   if (!vt || !confirm('Clear the tune and the words Pip has for this video?')) return;
