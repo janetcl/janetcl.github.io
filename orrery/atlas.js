@@ -371,6 +371,16 @@ sky.add(milky);
 
 /* ---------- time ---------- */
 let time = Date.now(), live = true, run = true, sign = 1, rate = 1;
+// Until someone touches the clock, time runs fast in the overview and slower up close
+let auto = !calm;
+function pace() {
+  if (!auto || sandbox) return;
+  live = false;
+  run = true;
+  sign = 1;
+  rate = focus ? 3600 : 604800;
+  tickControls();
+}
 const lo = Date.UTC(1900, 0), hi = Date.UTC(2101, 0) - 1;
 const clock = $("#stamp"), slider = $("#time");
 
@@ -597,6 +607,7 @@ function chrome() {
   $("#system").classList.toggle("active", !skyMode && !sandbox);
   tips();
   address();
+  pace();
 }
 let stats = "";
 function describe(name, kind, copy, link) {
@@ -983,12 +994,14 @@ function tickControls() {
   $("#speed").value = rate;
 }
 function toggle() {
+  auto = false;
   live = false;
   run = !run;
   tickControls();
 }
 on("#play", toggle);
 on("#now", () => {
+  auto = false;
   if (sandbox) leaveSandbox();
   live = run = true;
   rate = sign = 1;
@@ -996,6 +1009,7 @@ on("#now", () => {
   tickControls();
 });
 function move(s) {
+  auto = false;
   sign = s;
   run = true;
   live = false;
@@ -1005,6 +1019,7 @@ function move(s) {
 on("#reverse", () => move(-1));
 on("#forward", () => move(1));
 $("#speed").onchange = (e) => {
+  auto = false;
   rate = +e.target.value;
   live = false;
   run = true;
@@ -1012,6 +1027,7 @@ $("#speed").onchange = (e) => {
 };
 function jump(t) {
   if (!Number.isFinite(t)) return;
+  auto = false;
   time = clamp(t, lo, hi);
   live = run = false;
   tickControls();
