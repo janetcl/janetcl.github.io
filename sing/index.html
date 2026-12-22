@@ -397,7 +397,13 @@
   .routine-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 6px; }
   .rstep { background: var(--paper); border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; transition: border-color .15s, background .15s; }
   .rstep b { display: block; font: 650 15px var(--round); }
-  .rstep span { display: block; font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+  .rstep .rsay { display: inline-block; margin-top: 5px; padding: 2px 9px; border-radius: 999px; background: var(--wash); color: var(--brand-dark); font: 700 13.5px var(--round); }
+  .rstep.now .rsay { background: var(--brand); color: #fff; }
+  .rstep span { display: block; font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+  .syl-pill { display: inline-block; padding: 2px 14px; border-radius: 999px; background: var(--sun-soft); color: var(--ink); font-weight: 700; }
+  .syl-sub { font-size: clamp(16px, 1.8vw, 20px); font-weight: 500; color: var(--ink-soft); margin-left: 8px; }
+  .lyrics .next span { padding: 1px 4px; border-radius: 5px; }
+  .lyrics .next span.now { color: var(--ink); background: var(--sun-soft); font-weight: 700; }
   .rstep.now { border-color: var(--brand); background: var(--wash); }
   .rstep.done { border-color: rgba(31,169,113,.4); background: #EEF8F2; }
   .rstep.done b::after { content: ' ✓'; color: var(--good); }
@@ -415,7 +421,8 @@
   /* dark mode overrides */
   [data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23B9B0C7'/%3E%3C/svg%3E"); }
   [data-theme="dark"] .seg button[aria-pressed="true"] { background: #342C49; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
-  [data-theme="dark"] .badge { color: #C9BDFF; }
+  [data-theme="dark"] .badge, [data-theme="dark"] .rstep .rsay { color: #C9BDFF; }
+  [data-theme="dark"] .rstep.now .rsay { color: #fff; }
   [data-theme="dark"] .badge.fit, [data-theme="dark"] .fitline, [data-theme="dark"] .win-banner, [data-theme="dark"] .rstep.done { background: #183329; color: #7EE8BA; }
   [data-theme="dark"] .badge.stretch, [data-theme="dark"] .coach-cue.warn { background: #3A2418; color: #FFB47E; }
   [data-theme="dark"] ul.watch .ic.hist { background: #3A2418; }
@@ -2393,8 +2400,9 @@ function drawTrace(t) {
   const map = laneMap(Math.min(...ms), Math.max(...ms), H / 2, H - 16, { c: viewCenter, s: 15 }), yOf = map.yOf;
   drawLaneBack(g, W, H, map);
   if (drill) {
-    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: laneView() === 'staff' ? n.syl + ' ' + label(n.m) : '', map });
-    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: laneView() === 'staff' ? n.syl + ' ' + label(n.m) : '', now: now >= n.s && now < n.e, map });
+    const drillTxt = n => laneView() === 'staff' ? n.syl + ' ' + label(n.m) : (n.syl && n.syl.toLowerCase() !== degOf(n.m).toLowerCase() ? n.syl : '');
+    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: drillTxt(n), map });
+    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: drillTxt(n), now: now >= n.s && now < n.e, map });
   } else if (along) {
     for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: b.now && laneView() === 'staff' ? label(b.m) : '', now: b.now, map });
   } else {
@@ -3002,11 +3010,71 @@ function buildGuidedRoutine() {
   const r4 = clamp(Math.round((lo + hi) / 2) - 4, lo + 2, Math.max(lo + 2, hi - 7));
   const seq = (start, n) => Array.from({ length: n }, (_, i) => start + i);
   return [
-    { name: '1. Wake up', sub: useFull1 ? '8-note scale · hum/trill' : '5-note · hum/trill', deg: useFull1 ? PATTERNS.major.deg : PATTERNS.five.deg, roots: seq(r1, stepCount1), bpm: useFull1 ? 108 : 92, syl: 'mm', beats: 1, cue: 'Full scale up and down on a loose hum (“mm”) or lip trill (“brrr”). One easy breath, zero throat push.' },
-    { name: '2. Forward ring', sub: '“Nyah” 5-note', deg: PATTERNS.ring.deg, roots: seq(r2, stepCount2), bpm: 96, syl: 'nyah', beats: 1, ring: true, cue: 'Bright, cheeky “nyah” all the way up and down. Feel a light buzz behind your nose without getting loud.' },
-    { name: '3. Range & agility', sub: useArp ? 'Arpeggio on “ah”' : '5-note on “ah”', deg: useArp ? PATTERNS.arp.deg : PATTERNS.five.deg, roots: seq(r3, stepCount3), bpm: 88, syl: 'ah', beats: 1, cue: 'Drop your jaw on the top note and let “ah” feel tall and effortless — never lift your chin to reach.' },
-    { name: '4. Breath control', sub: 'Long tones', deg: [0, 4, 7], roots: [r4], bpm: 64, syl: 'ah', beats: 4, cue: 'Take one quiet, low breath before each note. Hold the pitch as a steady, level line right to the end.' },
+    { name: '1. Wake up', say: '“mm” or “brrr”', sub: useFull1 ? '8-note scale' : '5-note scale', deg: useFull1 ? PATTERNS.major.deg : PATTERNS.five.deg, roots: seq(r1, stepCount1), bpm: useFull1 ? 108 : 92, syl: 'mm', beats: 1, cue: 'Full scale up and down on a loose hum (“mm”) or lip trill (“brrr”). One easy breath, zero throat push.' },
+    { name: '2. Forward ring', say: '“nyah”', sub: '5-note scale', deg: PATTERNS.ring.deg, roots: seq(r2, stepCount2), bpm: 96, syl: 'nyah', beats: 1, ring: true, cue: 'Bright, cheeky “nyah” all the way up and down. Feel a light buzz behind your nose without getting loud.' },
+    { name: '3. Range & agility', say: '“ah”', sub: useArp ? 'Arpeggio' : '5-note scale', deg: useArp ? PATTERNS.arp.deg : PATTERNS.five.deg, roots: seq(r3, stepCount3), bpm: 88, syl: 'ah', beats: 1, cue: 'Drop your jaw on the top note and let “ah” feel tall and effortless — never lift your chin to reach.' },
+    { name: '4. Breath control', say: '“ah”', sub: 'Long tones', deg: [0, 4, 7], roots: [r4], bpm: 64, syl: 'ah', beats: 4, cue: 'Take one quiet, low breath before each note. Hold the pitch as a steady, level line right to the end.' },
   ];
+}
+function sylCallout(syl) {
+  if (syl === 'mm') return '<span class="syl-pill">Hum “mm”</span><span class="syl-sub">or lip trill “brrr”</span>';
+  if (syl === 'nyah') return '<span class="syl-pill">Sing “nyah”</span><span class="syl-sub">bright &amp; buzzy</span>';
+  if (syl === 'ah') return '<span class="syl-pill">Sing “ah”</span><span class="syl-sub">open, relaxed jaw</span>';
+  if (syl === 'ee') return '<span class="syl-pill">Sing “ee”</span><span class="syl-sub">bright vowel</span>';
+  if (syl === 'oo') return '<span class="syl-pill">Sing “oo”</span><span class="syl-sub">steady, focused</span>';
+  if (syl === 'da') return '<span class="syl-pill">Sing “da”</span><span class="syl-sub">clean start on the note</span>';
+  return '<span class="syl-pill">Sing “' + esc(syl) + '”</span>';
+}
+let drillPromptKey = '';
+function renderDrillIdlePrompt() {
+  if (act !== 'drill' || drill) return;
+  $('#lyrics').hidden = false;
+  $('#lyCur').classList.remove('notesonly');
+  $('#lyHeard').textContent = '';
+  let curHtml = '', nextHtml = '';
+  if (lesson) {
+    const half = lesson.steps.slice(0, lesson.steps.length / 2);
+    const uniq = [...new Set(half.map(s => s.syl))];
+    curHtml = uniq.length === 1 ? sylCallout(uniq[0]) : half.map(s => '<span>' + esc(s.syl) + '</span>').join(' ');
+    nextHtml = half.map(s => label(s.m)).join(' · ');
+  } else if (warmMode === 'guided') {
+    const st = buildGuidedRoutine()[0];
+    curHtml = sylCallout(st.syl);
+    nextHtml = 'Step 1: ' + st.sub + ' up & down · starting on ' + label(st.roots[0]);
+  } else {
+    const p = PATTERNS[$('#drillPattern').value], mode = $('#drillSyl').value, tonic = +$('#drillTonic').value;
+    const syls = p.deg.map(d => sylOf(d, mode, p));
+    const uniq = [...new Set(syls)];
+    curHtml = uniq.length === 1 ? sylCallout(uniq[0]) : syls.map(s => '<span>' + esc(s) + '</span>').join(' ');
+    nextHtml = 'Starting on ' + label(tonic) + ($('#drillWalk') && $('#drillWalk').checked ? ' (stepping up 4 keys)' : '');
+  }
+  const key = 'idle|' + curHtml + '|' + nextHtml;
+  if (drillPromptKey === key) return;
+  drillPromptKey = key;
+  $('#lyCur').innerHTML = curHtml;
+  $('#lyNext').innerHTML = nextHtml;
+}
+function renderDrillLivePrompt(rd, phase, activeIdx) {
+  $('#lyrics').hidden = false;
+  $('#lyCur').classList.remove('notesonly');
+  $('#lyHeard').textContent = '';
+  const items = rd.items || [];
+  const uniq = [...new Set(items.map(x => x.syl))];
+  const key = phase + '|' + activeIdx + '|' + (rd.root || '') + '|' + uniq.join(',') + '|' + (rd.nextRoot || '');
+  if (drillPromptKey === key) return;
+  drillPromptKey = key;
+  if (phase === 'mod' && rd.nextRoot != null) {
+    $('#lyCur').innerHTML = '<span class="syl-pill">New key: ' + label(rd.nextRoot) + '</span>';
+    $('#lyNext').textContent = 'Listen to the piano step up…';
+    return;
+  }
+  if (uniq.length === 1) {
+    $('#lyCur').innerHTML = sylCallout(uniq[0]);
+    $('#lyNext').innerHTML = items.map((x, i) => '<span' + (i === activeIdx ? ' class="now"' : '') + '>' + label(x.m) + '</span>').join(' · ');
+  } else {
+    $('#lyCur').innerHTML = items.map((x, i) => '<span' + (i === activeIdx ? ' class="now"' : '') + '>' + esc(x.syl) + '</span>').join(' ');
+    $('#lyNext').textContent = phase === 'listen' ? 'Listen first…' : phase === 'count' ? 'Get ready to sing…' : 'Your turn!';
+  }
 }
 function renderGuided(activeIdx = -1, activeNote = null) {
   const stages = buildGuidedRoutine();
@@ -3015,7 +3083,7 @@ function renderGuided(activeIdx = -1, activeNote = null) {
   $('#routineSteps').innerHTML = stages.map((st, i) => {
     const cls = activeIdx >= 0 ? (i < activeIdx ? ' done' : i === activeIdx ? ' now' : '') : '';
     const keys = st.roots.length > 1 ? label(st.roots[0]) + '→' + label(st.roots[st.roots.length - 1]) : label(st.roots[0]);
-    return '<div class="rstep' + cls + '"><b>' + esc(st.name) + '</b><span>' + esc(st.sub) + ' · ' + keys + '</span></div>';
+    return '<div class="rstep' + cls + '"><b>' + esc(st.name) + '</b><span class="rsay">' + esc(st.say) + '</span><span>' + esc(st.sub) + ' · ' + keys + '</span></div>';
   }).join('');
   const cur = stages[activeIdx >= 0 ? activeIdx : 0];
   $('#guidedCue').innerHTML = '<b>Coach tip:</b> <span>' + esc(cur.cue) + (activeNote ? ' (' + activeNote + ')' : '') + '</span>';
@@ -3029,6 +3097,7 @@ function syncWarmMode() {
   if (!drill) $('#drillGo').textContent = inLesson ? 'Start lesson' : warmMode === 'guided' ? 'Start warm-up' : 'Start';
   if (!inLesson && warmMode === 'guided') renderGuided(-1);
   if (!inLesson && warmMode === 'single') drillHint();
+  renderDrillIdlePrompt();
   drawStage(ctx ? ctx.currentTime : 0);
 }
 function syncDrillRange() {
@@ -3154,11 +3223,12 @@ function renderCoach(take) {
 }
 function drillHint() {
   const mode = $('#drillSyl').value, p = PATTERNS[$('#drillPattern').value], tonic = +$('#drillTonic').value;
+  $('#drillSyl').disabled = !!p.syl;
   const walk = $('#drillWalk') && $('#drillWalk').checked;
   const hiDeg = Math.max(...p.deg), loDeg = Math.min(...p.deg);
   const topNote = tonic + hiDeg + (walk ? 3 : 0), botNote = tonic + loDeg;
   $('#drillHint').textContent = (walk ? '4 ascending keys (' + label(tonic) + ' → ' + label(tonic + 3) + ') · ' : '') +
-    'You\'ll sing: ' + p.deg.map(d => sylOf(d, mode, p)).join(' ') + (mode === 'hum' && !p.syl ? ' (hum or lip trill)' : '') +
+    (p.syl ? 'Fixed sound: “' + p.syl + '”' : 'You\'ll sing: ' + p.deg.map(d => sylOf(d, mode, p)).join(' ') + (mode === 'hum' ? ' (hum or lip trill)' : '')) +
     ' · Range ' + label(botNote) + '–' + label(topNote);
   const cueEl = $('#drillCue');
   if (cueEl) cueEl.innerHTML = '<b>Coach tip:</b> <span>' + esc(p.cue + (!p.syl && SYL_HINT[mode] ? ' ' + SYL_HINT[mode] : '')) + '</span>';
@@ -3169,6 +3239,7 @@ function drillHint() {
     else if (botNote < R.lo) { warnEl.hidden = false; warnEl.innerHTML = '<b>Range heads-up:</b> <span>Dips to ' + label(botNote) + ' (below your saved range of ' + label(R.lo) + '–' + label(R.hi) + '). Raise “Start on” for comfort.</span>'; }
     else warnEl.hidden = true;
   } else if (warnEl) warnEl.hidden = true;
+  renderDrillIdlePrompt();
 }
 async function startDrill() {
   if (!(await ensureMic())) return;
@@ -3192,19 +3263,26 @@ async function startDrill() {
         t += Math.max(0.6, beat * 1.5);
       }
     }
-    const rd = Object.assign({ s: t }, meta);
-    for (const st of part) { const nd = st.b * beat; listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus }); nodes.push(playTone(st.m, t, nd * 0.9)); t += nd; }
+    const rd = Object.assign({ s: t, items: [] }, meta);
+    for (const st of part) {
+      const nd = st.b * beat;
+      listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
+      rd.items.push({ m: st.m, syl: st.syl, ls: t, le: t + nd });
+      nodes.push(playTone(st.m, t, nd * 0.9));
+      t += nd;
+    }
     t += beat;
     const startM = part.length ? part[0].m : null;
     rd.clicks = [0, 1, 2, 3].map(i => t + i * beat);
     rd.clicks.forEach((c, i) => nodes.push(click(c, i === 0, 0.5, startM)));
     rd.singStart = t + 4 * beat; t = rd.singStart;
-    for (const st of part) {
+    part.forEach((st, idx) => {
       const nd = st.b * beat;
       sing.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
+      rd.items[idx].ss = t; rd.items[idx].se = t + nd;
       if (guide) nodes.push(playTone(st.m, t, nd * 0.9, 0.25));
       t += nd;
-    }
+    });
     if (settings.metro) for (let i = 0, c = rd.singStart; c < t - 0.01; i++, c += beat) nodes.push(click(c, i % 4 === 0, 0.3));
     rd.e = t; rounds.push(rd);
     if (meta.root != null) prevRoot = meta.root;
@@ -3281,14 +3359,24 @@ function stepDrill(t) {
   else if (d.guided && rd.root !== d.lastRoot) { d.lastRoot = rd.root; renderGuided(rd.stageIdx, label(rd.root)); }
   const of = rd.tag ? ' (' + rd.tag + ')' : d.rounds.length > 1 ? ' (part ' + (ri + 1) + ' of ' + d.rounds.length + ')' : '';
   setCount(th < rd.e ? th : -1, rd.clicks, rd.singStart, [1, 2, 3, 4], true);
-  if (th < rd.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = 'Listen first' + (n ? ': “' + n.syl + '”' : '…') + ' Don\'t sing yet.' + of; quietUntil = Math.max(quietUntil, t + 0.15); }
-  else if (th < rd.singStart) d.msg = 'Your turn in… ' + Math.min(4, rd.clicks.filter(c => th >= c).length) + of;
-  else if (th < rd.e) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = 'Your turn! ' + (n ? 'Sing “' + n.syl + '” · ' + label(n.m) : '') + (rd.tag ? ' · ' + rd.tag : ''); }
-  else if (th < d.end) {
-    if (rd.nextRoot != null) { d.msg = '🎹 ' + (rd.nextRoot > rd.root ? 'Stepping up' : 'Moving') + ' to ' + label(rd.nextRoot) + '…'; quietUntil = Math.max(quietUntil, t + 0.15); }
-    else d.msg = 'Breathe. Next part coming…';
-  }
-  else d.msg = 'Done';
+  if (th < rd.clicks[0]) {
+    const li = rd.items.findIndex(x => th >= x.ls && th < x.le);
+    const n = li >= 0 ? rd.items[li] : null;
+    d.msg = 'Listen first' + (n ? ': “' + n.syl + '”' : '…') + ' Don\'t sing yet.' + of;
+    renderDrillLivePrompt(rd, 'listen', li);
+    quietUntil = Math.max(quietUntil, t + 0.15);
+  } else if (th < rd.singStart) {
+    d.msg = 'Your turn in… ' + Math.min(4, rd.clicks.filter(c => th >= c).length) + of;
+    renderDrillLivePrompt(rd, 'count', -1);
+  } else if (th < rd.e) {
+    const si = rd.items.findIndex(x => th >= x.ss && th < x.se);
+    const n = si >= 0 ? rd.items[si] : null;
+    d.msg = 'Your turn! ' + (n ? 'Sing “' + n.syl + '” · ' + label(n.m) : '') + (rd.tag ? ' · ' + rd.tag : '');
+    renderDrillLivePrompt(rd, 'sing', si);
+  } else if (th < d.end) {
+    if (rd.nextRoot != null) { d.msg = '🎹 ' + (rd.nextRoot > rd.root ? 'Stepping up' : 'Moving') + ' to ' + label(rd.nextRoot) + '…'; renderDrillLivePrompt(rd, 'mod', -1); quietUntil = Math.max(quietUntil, t + 0.15); }
+    else { d.msg = 'Breathe. Next part coming…'; renderDrillLivePrompt(rd, 'count', -1); }
+  } else d.msg = 'Done';
   if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true, lesson: d.lesson, guided: d.guided, drill: d }); }
   if (t - lag() > d.end + 0.3) endDrill();
 }
@@ -3301,6 +3389,7 @@ function endDrill() {
   if (rec) stopRec();
   $('#drillGo').textContent = lesson ? 'Start lesson' : warmMode === 'guided' ? 'Start warm-up' : 'Start';
   if (wasGuided) renderGuided(-1);
+  drillPromptKey = ''; renderDrillIdlePrompt();
 }
 
 // ===================================================================
@@ -5117,7 +5206,8 @@ $('#eSheet').addEventListener('click', e => { if (e.target.closest('[data-rm]'))
 function mountStage(where) {
   const host = $('.host[data-stage="' + where + '"]');
   if (host && $('#stage').parentNode !== host) host.appendChild($('#stage'));
-  $('#lyrics').hidden = where !== 'song' || !run;
+  $('#lyrics').hidden = where === 'drill' ? false : (where !== 'song' || !run);
+  if (where === 'drill') { drillPromptKey = ''; renderDrillIdlePrompt(); }
   $('#waitbar').hidden = !(where === 'song' && run && run.mode === 'wait');
   setCount(0, null, null);
 }
