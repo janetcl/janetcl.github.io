@@ -263,7 +263,7 @@
   .rcard2 { background: var(--white); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
   .rcard2 h3 { margin: 0 0 10px; font-size: 16px; }
   .rsteps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
-  .rsteps li { display: flex; justify-content: space-between; gap: 8px; }
+  .rsteps li { display: flex; align-items: center; gap: 10px; }
   .rsteps .chip { background: var(--wash); color: var(--brand); border-radius: 999px; padding: 1px 9px; font-weight: 600; font-size: 13px; white-space: nowrap; }
   .rstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
   .rstats b { display: block; font-size: 22px; }
@@ -279,6 +279,7 @@
       background: var(--white); border-left: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 28px) 16px 24px; }
     #v-library > .rail .rcard2 { background: none; border: 0; border-radius: 0; padding: 4px 6px 16px; border-bottom: 1px solid var(--line); }
     #v-library > .rail .rcard2:last-child { border-bottom: 0; }
+    #v-library > .rail .rsteps li { justify-content: space-between; }
   }
   @media (min-width: 1100px) {
     .sitem { font-size: 15.5px; padding: 10px 12px; }
@@ -417,6 +418,7 @@
   .sheet .sharp { background: #FFE7D7; color: #B4501A; }
   .sheet .slow { background: #FFE7D7; color: #B4501A; }
   .sheet .miss { background: #EFEAF2; color: #9A90A3; text-decoration: line-through; }
+  .sheet button.tie { margin-left: -3px; padding: 5px 7px; border-top-left-radius: 4px; border-bottom-left-radius: 4px; opacity: .88; }
   .player { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
   .player .time { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
   .player a { font-size: 16px; margin-left: auto; }
@@ -802,13 +804,13 @@
         <summary>Options <span class="fine" id="pOptSum"></span></summary>
       <div class="row" style="margin-top:12px">
         <label class="inline">Part <select id="pPart"></select></label>
-        <label class="inline">Speed
+        <label class="inline" hidden>Speed
           <select id="pSpeed"><option value="0.6">Slow (60%)</option><option value="0.8">Steady (80%)</option><option value="1" selected>Normal</option><option value="1.25">Faster (125%)</option><option value="1.5">Fast (150%)</option></select>
         </label>
         <label class="inline">Key <select id="pKey"></select></label>
         <label class="inline"><input type="checkbox" id="pGuide"> <span id="pGuideLbl"></span></label>
         <label class="inline" id="pBackLbl"><input type="checkbox" id="pBack"> Backing chords</label>
-        <label class="inline" id="pMetroLbl"><input type="checkbox" class="metroBox"> Metronome</label>
+        <label class="inline" id="pMetroLbl" hidden><input type="checkbox" class="metroBox"> Metronome</label>
         <label class="inline" id="pYtLbl" hidden><input type="checkbox" id="pYt" checked> Sing with the video</label>
         <span class="inline" id="pNudge" hidden title="If the notes run ahead of or behind the singer, move them.">Notes vs video <button class="btn small" data-nudge="-0.25">◀ earlier</button><button class="btn small" data-nudge="0.25">later ▶</button><span class="fine" id="pNudgeVal"></span></span>
       </div>
@@ -2717,6 +2719,22 @@ function drawSong(t) {
     if (n.m == null) return;
     const x0 = Math.max(34, xOf(n.b0)), x1 = xOf(n.b1) - 2;
     if (x1 < 34 || x0 > W) return;
+    // Musical breath comma (’) at phrase starts and right before long sustained notes.
+    const isPhraseStart = k > 0 && (notes[k - 1].br || notes[k - 1].m == null);
+    const isLong = n.d * beatSec >= 2.4 && hasWord(n);
+    if (isPhraseStart || isLong) {
+      const bx = xOf(n.b0) - 4;
+      if (bx > 44 && bx < W - 10) {
+        g.save();
+        g.strokeStyle = 'rgba(' + COL.inkRGB + ',.18)'; g.lineWidth = 1; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(bx, 22); g.lineTo(bx, H - 10); g.stroke();
+        g.setLineDash([]);
+        g.fillStyle = COL.good; g.font = '700 18px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+        g.fillText('’', bx, 2);
+        if (isLong) { g.font = '600 10.5px ' + FONT(); g.fillStyle = COL.soft; g.fillText('breathe', bx, 16); }
+        g.restore();
+      }
+    }
     const res = R && R.res[k];
     const fill = res ? { good: 'rgba(31,169,113,.30)', flat: 'rgba(47,123,240,.25)', sharp: 'rgba(240,117,42,.25)', miss: 'rgba(154,144,163,.18)', slow: 'rgba(240,117,42,.25)' }[res.cls] : null;
     drawBar(g, x0, x1, n.m, yOf, settings.tol, { fill, text: hasWord(n) ? clean(n.l) : '', now: k === curK, map, beats: n.d });
@@ -3314,10 +3332,11 @@ function showTake(take, scroll) {
       if (done) return;
       if (n.m != null) {
         const r = byJ.get(j);
-        const cls = !r ? '' : r.missed ? 'miss' : wait ? (r.skipped ? 'miss' : r.secs > 1.5 ? 'slow' : 'good') : clsFor(r.med, take.tol);
-        const word = hasWord(n) ? clean(n.l) : n.l === '_' ? '~' : label(n.m);
-        const sub = !r ? '' : r.missed ? 'missed' : wait ? (r.skipped ? 'skipped' : r.secs.toFixed(1) + 's') : (r.med >= 0 ? '+' : '−') + Math.abs(Math.round(r.med)) + '¢';
-        html += '<button class="' + cls + '" data-j="' + j + '" title="' + label(n.m) + '">' + esc(word) + '<small>' + sub + '</small></button>';
+        const isTie = n.l === '_';
+        const cls = (!r ? '' : r.missed ? 'miss' : wait ? (r.skipped ? 'miss' : r.secs > 1.5 ? 'slow' : 'good') : clsFor(r.med, take.tol)) + (isTie ? ' tie' : '');
+        const word = hasWord(n) ? clean(n.l) : isTie ? '—' : label(n.m);
+        const sub = !r ? '' : r.missed ? (isTie ? 'held' : 'missed') : wait ? (r.skipped ? 'skipped' : r.secs.toFixed(1) + 's') : (r.med >= 0 ? '+' : '−') + Math.abs(Math.round(r.med)) + '¢';
+        html += '<button class="' + cls.trim() + '" data-j="' + j + '" title="' + label(n.m) + (isTie ? ' (carried note)' : '') + '">' + esc(word) + '<small>' + sub + '</small></button>';
       }
       if (n.br) { if (j >= lastJ) done = true; else html += '<span class="lb"></span>'; }
     });
@@ -4050,7 +4069,6 @@ function syncPracticeControls() {
   $('#pYtLbl').title = pr.tr ? 'YouTube can\'t change key' : '';
   $('#pYt').disabled = !!pr.tr;
   $('#pBackLbl').hidden = pr.mode !== 'along' || vid;
-  $('#pMetroLbl').hidden = pr.mode !== 'along' || vid;
   $('#pGuide').closest('label').hidden = vid;
   const ytNewKey = pr.song && pr.song.yt && pr.mode === 'along' && pr.tr;
   $('#pModeHint').textContent = ytNewKey ? 'New key: Pip plays backing chords in ' + (pr.song.key ? keyName(shiftKey(pr.song.key, pr.tr)) : 'your key') + ' instead of the video.'
