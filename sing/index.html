@@ -188,6 +188,9 @@
   #trace { height: 260px; }
   .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(88px, 11vw, 136px) var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
   .count.pop { animation: pop .35s ease-out; }
+  .count > div { text-align: center; line-height: 1; }
+  .count small { display: block; font-size: clamp(20px, 2.2vw, 28px); letter-spacing: 0; margin-bottom: 6px; }
+  .count.word { font-size: clamp(40px, 5.4vw, 72px); letter-spacing: -0.02em; }
   @keyframes pop { from { transform: scale(1.5); opacity: .3; } to { transform: scale(1); opacity: 1; } }
   .stagebar { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
   .level { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--wash); vertical-align: middle; overflow: hidden; }
@@ -1863,13 +1866,16 @@ function updateTuner(p, ownTone) {
 }
 
 // Big count-in over the lane, switched exactly as each click is heard.
-function setCount(th, clicks, start, labels) {
-  let txt = '';
-  if (clicks && th >= clicks[0] && th < start) txt = String(labels[clicks.filter(c => th >= c).length - 1]);
-  else if (start != null && th >= start && th < start + 0.5) txt = 'Sing!';
-  const el = $('#count');
-  if (el.textContent !== txt) {
-    el.textContent = txt; el.hidden = !txt;
+function setCount(th, clicks, start, labels, warm) {
+  let txt = '', sub = '', word = false;
+  if (warm && clicks && th < clicks[0]) { txt = '👂 Listen first…'; word = true; }
+  else if (clicks && th >= clicks[0] && th < start) { txt = String(labels[clicks.filter(c => th >= c).length - 1]); if (warm) sub = 'Your turn in…'; }
+  else if (start != null && th >= start && th < start + (warm ? 1.4 : 0.5)) { txt = warm ? '🎤 Your turn!' : 'Sing!'; word = !!warm; }
+  const el = $('#count'), key = sub + '|' + txt;
+  if (el.dataset.k !== key) {
+    el.dataset.k = key; el.hidden = !txt;
+    el.classList.toggle('word', word);
+    el.innerHTML = txt ? '<div>' + (sub ? '<small>' + sub + '</small>' : '') + esc(txt) + '</div>' : '';
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   }
 }
@@ -2728,10 +2734,10 @@ function drillTarget(t) {
 }
 function stepDrill(t) {
   const d = drill, th = t - outLat();
-  setCount(th, d.clicks, d.singStart, [1, 2, 3, 4]);
-  if (th < d.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = n ? 'Listen: “' + n.syl + '”' : 'Listen…'; }
-  else if (th < d.singStart) d.msg = 'Get ready';
-  else if (th < d.end) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = n ? 'Sing “' + n.syl + '” · ' + label(n.m) : ''; }
+  setCount(th, d.clicks, d.singStart, [1, 2, 3, 4], true);
+  if (th < d.clicks[0]) { const n = d.listen.find(n => th >= n.s && th < n.e); d.msg = 'Listen first' + (n ? ': “' + n.syl + '”' : '…') + ' Don\'t sing yet.'; }
+  else if (th < d.singStart) d.msg = 'Your turn in… ' + Math.min(4, d.clicks.filter(c => th >= c).length);
+  else if (th < d.end) { const n = d.sing.find(n => th >= n.s && th < n.e); d.msg = 'Your turn! ' + (n ? 'Sing “' + n.syl + '” · ' + label(n.m) : ''); }
   else d.msg = 'Done';
   if (!rec && !d.recording && t >= d.singStart - 0.3) { d.recording = true; startRec({ kind: 'drill', sing: d.sing, timed: true, lesson: d.lesson, drill: d }); }
   if (t - lag() > d.end + 0.3) endDrill();
