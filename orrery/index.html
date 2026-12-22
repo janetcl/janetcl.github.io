@@ -3,7 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="Fly through the solar system at true scale: planets, moons, comets and spacecraft where they really are, at any moment from 1900 to 2100."
+    />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <meta name="theme-color" content="#02040a" />
     <title>Orrery — A celestial atlas</title>
     <link rel="stylesheet" href="atlas.css" />
   </head>
@@ -22,47 +28,88 @@
             transform="rotate(-32 24 24)"
           />
           <circle fill="currentColor" cx="42" cy="10" r="2.6" /></svg
-        >Orrery</a
+        ><span>Orrery</span></a
       >
       <nav>
         <button id="system" class="active">Solar system</button
-        ><button id="sky">Stars</button>
+        ><button id="sky">Stars</button><button id="play-god">Sandbox</button>
       </nav>
-      <button id="about" aria-label="About this model">i</button>
+      <div id="extras">
+        <button id="moments-open">Moments</button
+        ><button id="about" aria-label="About this model">i</button>
+      </div>
     </header>
-    <aside id="list"></aside>
+
+    <aside id="list" aria-label="Places to visit"></aside>
+
     <div id="modes">
-      <button id="scale">Scale · Compact</button
-      ><button id="paths">Orbits · On</button>
+      <div id="frames">
+        <button data-frame="inner">Inner planets</button
+        ><button data-frame="outer">Outer planets</button
+        ><button data-frame="beyond">Kuiper belt</button>
+      </div>
+      <button id="scale" aria-pressed="true"></button
+      ><button id="paths"></button><button id="smalls"></button>
     </div>
+
+    <section id="sandbox" hidden>
+      <h2>Break the solar system</h2>
+      <p>
+        Every world starts where it really is. From here, only gravity decides.
+      </p>
+      <label
+        >Sun’s mass <output id="sun-mass">1×</output
+        ><input type="range" id="sun-slider" min="0" max="4" step="0.05" value="1"
+      /></label>
+      <label
+        >Jupiter’s mass <output id="jove-mass">1×</output
+        ><input type="range" id="jove-slider" min="0" max="3" step="0.02" value="0"
+      /></label>
+      <div id="throw">
+        <button data-kind="planet"><i style="--c: #7fb6ff"></i>Planet</button
+        ><button data-kind="giant"><i style="--c: #f0b27c"></i>Gas giant</button
+        ><button data-kind="star"><i style="--c: #ff8f5a"></i>Star</button
+        ><button data-kind="hole"><i style="--c: #000"></i>Black hole</button>
+      </div>
+      <p id="throw-tip">Pick something to throw in.</p>
+      <button id="again">Start over</button>
+    </section>
+
     <article hidden>
-      <button id="back">← &nbsp; All planets</button><small id="kind"></small>
+      <button id="back"></button><small id="kind"></small>
       <h1></h1>
       <p id="copy"></p>
+      <button id="clouds" hidden>Part the clouds</button>
       <div id="stats"></div>
+      <div id="moons"></div>
       <a id="more" target="_blank" rel="noopener">Explore further ↗</a>
     </article>
+
+    <div id="ruler"><span></span><b></b></div>
     <div id="controls">
       <button id="plus" title="Zoom in">+</button
       ><button id="home" title="Reset view">◎</button
       ><button id="minus" title="Zoom out">−</button>
     </div>
+    <div id="toast" role="status"></div>
+
     <footer>
-      <div id="tip">
-        Drag to orbit　 ·　 Scroll to zoom　 ·　 Select a world
-      </div>
+      <div id="tip"></div>
       <div id="clock">
         <div id="calendar">
-          <button id="now">● Now</button
+          <button id="now"><i></i>Now</button
           ><button id="stamp" title="Set date and time"></button>
         </div>
         <div id="transport">
-          <button id="reverse" title="Reverse time">«</button
-          ><button id="play" title="Pause or resume">❚❚</button
-          ><button id="forward" title="Advance time">»</button>
+          <button id="reverse" title="Reverse time" aria-label="Reverse time">«</button
+          ><button id="play" title="Pause or resume" aria-label="Pause or resume">❚❚</button
+          ><button id="forward" title="Advance time" aria-label="Advance time">»</button>
           <select id="speed" aria-label="Time speed">
             <option value="1">Real time</option>
+            <option value="60">1 min / sec</option>
+            <option value="600">10 min / sec</option>
             <option value="3600">1 hr / sec</option>
+            <option value="21600">6 hr / sec</option>
             <option value="86400">1 day / sec</option>
             <option value="604800">1 week / sec</option>
             <option value="2592000">30 days / sec</option>
@@ -79,6 +126,7 @@
         </div>
       </div>
     </footer>
+
     <dialog id="datebox">
       <form>
         <h2>Travel in time</h2>
@@ -95,43 +143,63 @@
         </button>
       </form>
     </dialog>
+
+    <dialog id="moments">
+      <button class="close" onclick="this.parentElement.close()">Close ×</button>
+      <h2>Moments worth seeing</h2>
+      <div id="moment-list"></div>
+    </dialog>
+
     <dialog id="info">
-      <button style="float: right" onclick="this.parentElement.close()">
-        Close ×
-      </button>
+      <button class="close" onclick="this.parentElement.close()">Close ×</button>
       <h2>About Orrery</h2>
       <p>
-        Choose a world or a star to fly closer. Drag to look around. Scroll,
-        pinch or use + and − to zoom. Select the date to jump to a minute in
-        UTC. The arrows run time backward or forward. Now returns to the live
-        clock.
+        Choose any world to fly there. Drag to look around. Scroll, pinch or use
+        + and − to zoom, all the way from the Kuiper belt to the surface of a
+        moon. Select the date to jump to a minute in UTC.
       </p>
       <p>
-        <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>
-        computes geometric heliocentric positions, velocities and rotation axes
-        for the chosen instant. Compact mode rescales each orbit separately.
-        True distance uses one distance scale. Bodies are enlarged in both maps.
-        Lines sample one orbit and are approximate, especially for the outer
-        planets.
+        <b>Scale.</b> By default every distance and size is true. A planet too
+        small to see is drawn as a small marker until you come closer. Compact
+        squeezes the gaps between orbits and enlarges the planets.
       </p>
       <p>
-        Close views start on the lit side. Surface maps, sunlight, atmospheric
-        haze, clouds and stellar plasma are illustrations. Weather, map
-        longitude and star surfaces are illustrative. Time travel changes
-        planetary motion, not stellar evolution.
+        <b>Positions.</b> The Sun, planets, Pluto, our Moon and Jupiter’s four
+        large moons come from
+        <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>.
+        The moons of Mars and Uranus and the main moons of Saturn follow average
+        orbits fitted to
+        <a href="https://rhodesmill.org/pyephem/">PyEphem</a>, usually within
+        about 1° (Mimas and Hyperion: about 10°). Nix, Hydra, Nereid, Phoebe,
+        Hiʻiaka and Dysnomia have realistic orbits, but where they sit along
+        them is illustrative. Dwarf planets, asteroids, comets and spacecraft
+        use fixed approximate paths, so they drift from the truth far from
+        today. The asteroid belt, Jupiter’s Trojans and the Kuiper belt are
+        statistical clouds, not individual objects.
+      </p>
+      <p>
+        <b>Surfaces.</b> Eighteen maps of moons, dwarf planets and Venus’s
+        ground are spacecraft mosaics from the
+        <a href="https://astrogeology.usgs.gov/">USGS Astrogeology</a> archive.
+        Most were black and white. Their color here is an approximation, and
+        regions no spacecraft has photographed are filled in. Worlds without a
+        map have invented terrain. Weather, comet tails, plumes and star
+        surfaces are illustrative. Planet textures by
+        <a href="https://www.solarsystemscope.com/textures/"
+          >Solar System Scope</a
+        >, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
+        shaded and animated here.
+      </p>
+      <p>
+        <b>Sandbox.</b> Newton’s gravity acts between the Sun, the planets and
+        anything you throw. Moons ride along with their planets, and collisions
+        simply merge.
       </p>
       <p>
         Stars use fixed J2000 directions from
         <a href="https://github.com/ofrohn/d3-celestial">D3-Celestial</a> /
-        XHIP. The sky is a celestial sphere without local horizon, parallax or
-        proper motion. Star distances are approximate.
-      </p>
-      <p>
-        Textures by
-        <a href="https://www.solarsystemscope.com/textures/"
-          >Solar System Scope</a
-        >, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>,
-        shaded and animated here. Planet facts from
+        XHIP, without parallax or proper motion. Star distances are approximate.
+        Planet facts from
         <a href="https://science.nasa.gov/solar-system/">NASA</a>. Built with
         <a href="three-license.txt">Three.js</a>.
         <a href="catalog-license.txt">Catalog license</a>.
