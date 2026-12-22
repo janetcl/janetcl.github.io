@@ -7,6 +7,15 @@
     { name: 'Quieter', how: 'So small it feels like too little.' }
   ];
   var KINDS = { commercial: 'Commercial', narration: 'Narration', character: 'Character' };
+  var PACKS = [
+    ['plan', 'Four-week plan', 'Start here. Three to five short scripts a week.'],
+    ['emotions', 'Emotions', 'The same words in different situations, so the feeling comes from what\u2019s happening.'],
+    ['movies', 'Animated movies', 'Original scenes for the kinds of characters you meet in a family film.'],
+    ['epic', 'Epic adventure', 'Young heroes, rivals and mentors, for anyone who grew up on fantasy series.'],
+    ['ads', 'Commercials', 'Four very different sells, from cartoon pirate to a whisper.'],
+    ['yours', 'Your scripts', 'Paste in anything you want to practice.']
+  ];
+  var tab = 'plan';
   var WEEKS = { 1: 'Sounding like yourself', 2: 'Clarity and timing', 3: 'Emotion and pace', 4: 'Character' };
 
   // ---------- Saved state: notes and choices in localStorage, audio in IndexedDB ----------
@@ -56,7 +65,8 @@
   function clock(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function all() { return window.SCRIPTS.concat(state.custom); }
   function find(id) { return all().find(function (s) { return s.id === id; }); }
-  function takeCount(id) { return SLOTS.filter(function (_, i) { return takes[id + ':' + i]; }).length; }
+  function slotsOf(s) { return (s && s.slots) || SLOTS; }
+  function takeCount(id) { return slotsOf(find(id)).filter(function (_, i) { return takes[id + ':' + i]; }).length; }
   function fmt(db) { return isFinite(db) ? Math.round(db) + ' dB' : 'silent'; }
   function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
@@ -179,7 +189,7 @@
     var s = find(key.split(':')[0]), slot = +key.split(':')[1], buf = await getAudio(key);
     if (polished) { var w = A.unwav(buf); buf = A.wav(A.polish(w.x, w.rate), w.rate); }
     var url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-    var a = h('a', { href: url, download: slug(s ? s.title : 'take') + '_' + SLOTS[slot].name.toLowerCase() + (polished ? '_leveled' : '') + '.wav' });
+    var a = h('a', { href: url, download: slug(s ? s.title : 'take') + '_' + slotsOf(s)[slot].name.toLowerCase() + (polished ? '_leveled' : '') + '.wav' });
     document.body.append(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   }
@@ -237,10 +247,22 @@
   function home() {
     var next = window.SCRIPTS.find(function (s) { return !takeCount(s.id); }) || window.SCRIPTS[0], started = Object.keys(takes).length;
     var meter = h('div', { class: 'vu vu--hero', 'aria-hidden': 'true' }); var set = makeVu(meter); for (var i = 0; i < 30; i++) set(0.36);
-    var list = Object.keys(WEEKS).map(function (w) {
-      return h('section', { class: 'week' }, h('h3', null, 'Week ' + w, h('span', null, WEEKS[w])),
-        h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.week == w; }).map(card)));
-    });
+    var tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Script collections' }), list = h('div');
+    function show() {
+      tabs.replaceChildren.apply(tabs, PACKS.map(function (p) {
+        return h('button', { type: 'button', 'aria-pressed': String(p[0] === tab), onclick: function () { tab = p[0]; show(); tabs.children[PACKS.indexOf(p)].focus(); } }, p[1]);
+      }));
+      var pack = PACKS.find(function (p) { return p[0] === tab; }), out = [h('p', { class: 'pack__about' }, pack[2])];
+      if (tab === 'plan') Object.keys(WEEKS).forEach(function (w) {
+        out.push(h('section', { class: 'week' }, h('h3', null, 'Week ' + w, h('span', null, WEEKS[w])),
+          h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.week == w; }).map(card))));
+      });
+      else if (tab === 'yours') out.push(h('ul', { class: 'cards' }, state.custom.map(card), h('li', null, h('a', { class: 'card card--add', href: '#/new' }, 'Add a script'))));
+      else out.push(h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.pack === tab; }).map(card)));
+      if (tab === 'movies' || tab === 'epic') out.push(h('p', { class: 'fine measure pack__tip' }, 'Want to work on a scene from a film or show you love? ', h('a', { href: '#/new' }, 'Add it as your own script'), ' and keep the recording private. Try the character your way, not as an impression. ', h('a', { href: '#/guide' }, 'How animated films use voices')));
+      list.replaceChildren.apply(list, out);
+    }
+    show();
     return [
       h('section', { class: 'hero' },
         h('div', { class: 'hero__text' },
@@ -248,16 +270,14 @@
           h('p', { class: 'lead' }, 'A voice acting booth for total beginners. Pick a script, record three takes, and finish the month with samples you can share.'),
           h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/script/' + next.id }, (started ? 'Next up: ' : 'Start with ') + next.title), h('a', { class: 'btn btn--ghost', href: '#/guide' }, 'Set up your space'))),
         h('div', { class: 'console' }, meter, roomCheck())),
-      h('h2', null, 'Scripts'), list,
-      h('section', { class: 'week' }, h('h3', null, 'Yours', h('span', null, 'Paste in anything you want to practice')),
-        h('ul', { class: 'cards' }, state.custom.map(card), h('li', null, h('a', { class: 'card card--add', href: '#/new' }, 'Add a script'))))
+      h('h2', null, 'Scripts'), tabs, list
     ];
   }
   function card(s) {
-    var n = takeCount(s.id);
+    var n = takeCount(s.id), sl = slotsOf(s);
     return h('li', null, h('a', { class: 'card', href: '#/script/' + s.id },
       h('b', null, s.title), h('span', null, s.type + ', ' + clock(s.secs)),
-      h('span', { class: 'lamps', 'aria-label': n + ' of 3 takes recorded' }, SLOTS.map(function (_, i) { return h('i', { class: takes[s.id + ':' + i] ? 'on' : null }); }))));
+      h('span', { class: 'lamps', 'aria-label': n + ' of ' + sl.length + ' takes recorded' }, sl.map(function (_, i) { return h('i', { class: takes[s.id + ':' + i] ? 'on' : null }); }))));
   }
 
   function roomCheck() {
@@ -282,8 +302,9 @@
 
   function scriptView(id) {
     var s = find(id); if (!s) return missing();
+    var slots = slotsOf(s); tab = s.pack || (s.week ? 'plan' : 'yours');
     var err = h('p', { class: 'error', role: 'alert', hidden: true }), rows = h('ol', { class: 'takes' }), sheet = page(s), follow = false;
-    function draw() { rows.replaceChildren.apply(rows, SLOTS.map(row)); }
+    function draw() { rows.replaceChildren.apply(rows, slots.map(row)); }
     function row(slot, i) {
       var key = s.id + ':' + i, t = takes[key], picked = state.picks[s.slot] === key;
       var rec = h('button', { class: t ? 'link' : 'btn btn--rec', type: 'button', 'aria-label': (t ? 'Record again: ' : 'Record: ') + slot.name, onclick: function () { go(i); } }, t ? 'Record again' : 'Record');
@@ -300,10 +321,10 @@
     }
     async function go(i) {
       var key = s.id + ':' + i; err.hidden = true;
-      if (takes[key] && !confirm('Record over your \u201c' + SLOTS[i].name + '\u201d take? The old one will be replaced.')) return;
+      if (takes[key] && !confirm('Record over your \u201c' + slots[i].name + '\u201d take? The old one will be replaced.')) return;
       sheet.scrollIntoView({ block: 'start' });
       try {
-        var top = scrollY, r = await record({ count: 3, of: s.secs, tip: SLOTS[i].name + ': ' + SLOTS[i].how, onTime: function (t) {
+        var top = scrollY, r = await record({ count: 3, of: s.secs, tip: slots[i].name + ': ' + slots[i].how, onTime: function (t) {
           if (!follow) return;
           var room = Math.max(0, sheet.getBoundingClientRect().bottom + scrollY - innerHeight + 130 - top), f = Math.max(0, Math.min(1, (t / s.secs - 0.12) / 0.8));
           scrollTo({ top: top + room * f, behavior: 'instant' });
@@ -386,7 +407,7 @@
       h('ul', { class: 'samples' }, Object.keys(KINDS).map(function (k) {
         var key = state.picks[k], s = key && takes[key] && find(key.split(':')[0]);
         if (!s) return h('li', { class: 'sample is-empty' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, notes[k]), h('a', { href: '#/script/' + window.SCRIPTS.find(function (x) { return x.slot === k; }).id }, 'Record one'));
-        return h('li', { class: 'sample' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, h('a', { href: '#/script/' + s.id }, s.title), ', ' + SLOTS[+key.split(':')[1]].name.toLowerCase() + ' take'), strip(key),
+        return h('li', { class: 'sample' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, h('a', { href: '#/script/' + s.id }, s.title), ', ' + slotsOf(s)[+key.split(':')[1]].name.toLowerCase() + ' take'), strip(key),
           h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { download(key, true); } }, 'Download leveled'), h('button', { class: 'link', type: 'button', onclick: function () { download(key, false); } }, 'Original')));
       })),
       h('p', { class: 'fine measure' }, '\u201cLeveled\u201d removes low rumble, sets the average loudness to about -20 dB and holds peaks under -3 dB. It can\u2019t remove echo or background noise. Recordings live only in this browser, and clearing its data deletes them, so download anything you want to keep.')];
@@ -408,6 +429,15 @@
           h('li', null, h('b', null, 'Listen on headphones.'), ' Echo means add soft things. Popping on P and B means angle the mic further away.'))),
         h('section', null, h('h2', null, 'Before every read'), h('p', null, 'Who am I talking to? What do I want from them? What just happened? A read that sounds flat has usually skipped one of these.'),
           h('p', null, 'Then practice about 30 minutes a day, five days a week. Take the other two off.')),
+        h('section', null, h('h2', null, 'If you dream of animated films'),
+          h('p', null, 'Voice acting for animation is acting first. These four habits build it:'),
+          h('ol', { class: 'nums' },
+            h('li', null, h('b', null, 'Watch with your eyes closed.'), ' Play one scene and listen for where the character breathes, speeds up and changes their mind.'),
+            h('li', null, h('b', null, 'Move while you record.'), ' If the character is climbing, reach. The body changes the voice.'),
+            h('li', null, h('b', null, 'Play the situation.'), ' \u201cSad\u201d sounds fake. \u201cHe missed the recital\u201d doesn\u2019t. The Emotions scripts train exactly this.'),
+            h('li', null, h('b', null, 'Build voices from people.'), ' Start with how someone thinks and moves. Pitch comes last.')),
+          h('p', null, 'Studios often record temporary \u201cscratch\u201d voices while a film is being made, sometimes with their own staff. Groups of voice actors, called loop groups, fill in the crowds and background. Most people reach that work through classes, an animation demo and smaller projects first.'),
+          h('p', null, 'A good person to learn from: Dee Bradley Baker, who voiced Appa and Momo in ', h('i', null, 'Avatar: The Last Airbender'), ', runs the free site linked below.')),
         h('section', null, h('h2', null, 'Get a coach'), h('p', null, 'Paste this prompt into a Claude project or another assistant. It runs sessions, writes new scripts and comedy bits, and helps fix your sound. It works from what you tell it, so it won\u2019t replace a real listener.'),
           h('div', { class: 'row' }, copy, h('a', { href: 'coach-prompt.txt' }, 'Read it first'))),
         h('section', null, h('h2', null, 'Learn from people who do this'), h('ul', { class: 'links' },
