@@ -238,7 +238,7 @@
     var edit = h('button', { class: 'link', type: 'button', onclick: function () { editing = !editing; edit.textContent = editing ? 'Done marking' : 'Mark up script'; help.hidden = !editing; clear.hidden = !editing; draw(); } }, 'Mark up script');
     var clear = h('button', { class: 'link', type: 'button', hidden: true, onclick: function () { state.marks[s.id] = {}; save(); draw(); } }, 'Clear marks');
     draw();
-    return h('article', { class: 'sheet' },
+    return h('article', { class: 'sheet' }, h('span', { class: 'holes', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
       h('div', { class: 'sheet__bar' }, h('span', null, 'Highlight = key word, / = breath'), h('span', { class: 'sheet__tools' }, clear, edit)),
       help, box, s.source ? h('p', { class: 'sheet__src' }, 'From ' + s.source) : null);
   }
@@ -254,7 +254,7 @@
       }));
       var pack = PACKS.find(function (p) { return p[0] === tab; }), out = [h('p', { class: 'pack__about' }, pack[2])];
       if (tab === 'plan') Object.keys(WEEKS).forEach(function (w) {
-        out.push(h('section', { class: 'week' }, h('h3', null, 'Week ' + w, h('span', null, WEEKS[w])),
+        out.push(h('section', { class: 'week' }, h('h3', null, h('span', { class: 'tape' }, 'week ' + w), WEEKS[w]),
           h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.week == w; }).map(card))));
       });
       else if (tab === 'yours') out.push(h('ul', { class: 'cards' }, state.custom.map(card), h('li', null, h('a', { class: 'card card--add', href: '#/new' }, 'Add a script'))));
@@ -269,7 +269,7 @@
           h('h1', null, 'Practice voice acting'),
           h('p', { class: 'lead' }, 'Here are 31 scripts and a recorder. Read one out loud three times, listen back, and keep the take you like. You don\u2019t need any experience or a fancy mic.'),
           h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/script/' + next.id }, (started ? 'Next: ' : 'Start with ') + next.title), h('a', { class: 'btn btn--ghost', href: '#/guide' }, 'How to set up'))),
-        h('div', { class: 'console' }, meter, roomCheck())),
+        h('div', { class: 'console' }, h('span', { class: 'tape' }, 'drink some water first'), meter, roomCheck())),
       h('h2', null, 'Scripts'), tabs, list
     ];
   }
@@ -308,10 +308,10 @@
     function row(slot, i) {
       var key = s.id + ':' + i, t = takes[key], picked = state.picks[s.slot] === key;
       var rec = h('button', { class: t ? 'link' : 'btn btn--rec', type: 'button', 'aria-label': (t ? 'Record again: ' : 'Record: ') + slot.name, onclick: function () { go(i); } }, t ? 'Record again' : 'Record');
-      if (!t) return h('li', { class: 'take' }, h('div', { class: 'take__head' }, h('div', null, h('b', null, slot.name), h('p', null, slot.how)), rec));
+      if (!t) return h('li', { class: 'take' }, h('div', { class: 'take__head' }, h('div', null, h('b', { class: 'tape' }, slot.name), h('p', null, slot.how)), rec));
       var a = levelAdvice(t.peak == null ? -Infinity : t.peak);
       return h('li', { class: 'take is-done' },
-        h('div', { class: 'take__head' }, h('b', null, slot.name), picked ? h('span', { class: 'tag' }, KINDS[s.slot] + ' sample') : null),
+        h('div', { class: 'take__head' }, h('b', { class: 'tape' }, slot.name), picked ? h('span', { class: 'tag' }, KINDS[s.slot] + ' sample') : null),
         strip(key),
         h('p', { class: 'take__level' }, h('b', { class: a[0] }, 'Peak ' + fmt(t.peak == null ? -Infinity : t.peak) + '.'), ' ' + a[1]),
         h('div', { class: 'take__do' },
@@ -349,7 +349,7 @@
       h('div', { class: 'studio' },
         h('div', { class: 'studio__left' }, sheet, s.secs > 40 ? h('label', { class: 'check' }, auto, 'Scroll the script for me while I record') : null),
         h('div', { class: 'studio__right' },
-          h('dl', { class: 'direct' }, h('dt', null, 'You\u2019re talking to'), h('dd', null, s.to || 'Pick a real person you know.'), h('dt', null, 'Direction'), h('dd', null, s.note || 'Figure out what just happened and why you\u2019re saying this.')),
+          h('dl', { class: 'direct' }, h('dt', null, 'talking to:'), h('dd', null, s.to || 'Pick a real person you know.'), h('dt', null, 'how:'), h('dd', null, s.note || 'Figure out what just happened and why you\u2019re saying this.')),
           h('h2', { class: 'h2--sm' }, 'Your takes'), err, rows,
           h('label', { class: 'label', for: 'note' }, 'Notes'), note,
           String(s.id).charAt(0) === 'c' ? h('button', { class: 'link', type: 'button', onclick: async function () {
