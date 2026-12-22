@@ -91,6 +91,8 @@
   #v-tuner.songmode .tfree, #v-tuner:not(.songmode) .tsong { display: none !important; }
   #tStart { font-size: 18px; padding: 14px 26px; }
   #tHearRow { align-items: center; gap: 14px; }
+  #v-tuner.songmode .tlearn { display: none !important; }
+  .notesnote { margin: 12px 0 0; padding: 10px 14px; background: var(--wash); border-radius: 12px; }
   #tHearHint.on { color: var(--good); font-weight: 600; }
   .topts > summary { cursor: pointer; font: 600 15px var(--round); color: var(--ink-soft); list-style: none; padding: 4px 0; }
   .topts > summary::before { content: '⚙ '; }
@@ -499,6 +501,7 @@
         <label class="inline" id="pBackLbl"><input type="checkbox" id="pBack"> Backing chords</label>
         <label class="inline" id="pMetroLbl"><input type="checkbox" class="metroBox"> Metronome</label>
         <label class="inline" id="pYtLbl" hidden><input type="checkbox" id="pYt" checked> Sing with the video</label>
+        <span class="inline" id="pNudge" hidden title="If the notes run ahead of or behind the singer, move them.">Notes vs video <button class="btn small" data-nudge="-0.25">◀ earlier</button><button class="btn small" data-nudge="0.25">later ▶</button><span class="fine" id="pNudgeVal"></span></span>
       </div>
       </details>
       <div class="host" data-stage="song"></div>
@@ -517,8 +520,8 @@
 
       <div class="step"><i>1</i><h3>Where's the tune from?</h3></div>
       <div class="tiles">
-        <button class="tile" id="eUpload"><b>Sheet music</b><span>MusicXML, MIDI, PDF or photo</span></button>
-        <button class="tile" id="audGo"><b>A recording</b><span>MP3, M4A or WAV · learned in seconds</span></button>
+        <button class="tile" id="eUpload"><b>Sheet music</b><span>MusicXML or MIDI for the notes · PDF or photo to show</span></button>
+        <button class="tile" id="audGo" hidden><b>A recording</b><span>MP3, M4A or WAV</span></button>
         <button class="tile" id="tabGo"><b>Tab or chords</b><span>Paste the text</span></button>
         <button class="tile" id="ytGo"><b>YouTube</b><span>Sing along with a video</span></button>
         <button class="tile" id="capGo"><b>Sing it</b><span>Pip writes it down</span></button>
@@ -539,10 +542,9 @@
           <li id="ys2"><b>Find where the singing starts</b>
             <span class="fine">Play the video, pause just before the first word, then press the button.</span>
             <div class="row" style="margin-top:6px"><button class="btn small" id="eYtNow">Singing starts here</button><label class="inline">at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label></div></li>
-          <li id="ys3"><b>Let Pip learn the tune</b>
-            <span class="fine">Press Start. In Chrome's box choose <b>This tab</b> and turn on <b>Also share tab audio</b>. Pip plays the video from step 2 and writes down the notes; press <b>Done</b> when the part you want ends. Chrome or Edge on a computer; best with one clear voice.</span>
-            <div class="row" style="margin-top:6px"><button class="btn primary small" id="eYtLearn">🎧 Start learning</button></div>
-            <span class="fine">Have the song as an audio file? <button class="linkbtn" id="eYtAud">Upload it instead</button>: Pip learns it in seconds, no playing through.</span></li>
+          <li id="ys3"><b>Add the notes (optional)</b>
+            <span class="fine">For a staff and note-by-note scoring, add <b>Sheet music</b> (MusicXML or MIDI) or a <b>Tab</b> above. Without notes you still sing with the video and the words, and Pip shows your own notes.</span>
+            <span hidden><button id="eYtLearn"></button><button id="eYtAud"></button></span></li>
           <li id="ys4"><b>Save</b>
             <span class="fine">Then practise it. To sing in another key, change Key under Options in Practice.</span></li>
         </ol>
@@ -659,23 +661,24 @@
     <div class="videobox" id="tVideo" hidden></div>
     <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn primary" id="tStart">▶ Start singing</button><span class="fine" id="tHearHint"></span><button class="btn small" id="tHear" hidden>🎧 Let Pip hear the video</button></div>
     <div class="along" id="tAlong" hidden>
+      <p class="fine notesnote tsong" id="tNotesNote">Want the notes on a staff and note-by-note scoring? <button class="linkbtn" id="tAddNotes">Add sheet music or a tab</button> (MusicXML, MIDI, a guitar tab or chords).</p>
       <details class="topts"><summary>Options</summary>
       <div class="row">
-        <label class="inline" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
-        <label class="inline" id="tTuneLbl" hidden title="The video can't change key, so Pip plays the tune it has learned, in your key. Only as good as what Pip has heard so far."><input type="checkbox" id="tTune"> Pip plays the tune in my key</label>
+        <label class="inline tlearn" title="Sets the key Pip checks you in and sings the tune in. The video's own sound can't change key.">Your key <select id="tShift"></select></label>
+        <label class="inline tlearn" id="tTuneLbl" hidden title="The video can't change key, so Pip plays the tune it has learned, in your key. Only as good as what Pip has heard so far."><input type="checkbox" id="tTune"> Pip plays the tune in my key</label>
         <label class="inline">Video volume <input type="range" id="tVol" min="0" max="100" value="100" style="width:120px"></label>
         <button class="btn small ghost" id="tWordsBtn">Edit words</button>
       </div>
-      <p class="fine" id="tFit" style="margin:8px 0 0" hidden></p>
+      <p class="fine tlearn" id="tFit" style="margin:8px 0 0" hidden></p>
       <p class="fine" id="tWordsMsg" style="margin:8px 0 0" hidden></p>
-      <p class="fine" id="tAlongMsg" style="margin:4px 0 0"></p>
+      <p class="fine tlearn" id="tAlongMsg" style="margin:4px 0 0"></p>
       <div id="tWords" hidden style="margin-top:10px">
         <div class="row" style="margin:0 0 10px"><button class="btn small primary" id="tWordsHear">👂 Let Pip hear the words</button><button class="btn small" id="tWordsFind">Look the words up again</button></div>
         <p class="fine" style="margin:0 0 6px">Or paste your own, one line per line.</p>
         <textarea id="tWordsText" rows="6" placeholder="Paste the lyrics here, one line per line"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn small" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear the tune and words</button></div>
       </div>
-      <div class="row" style="margin-top:10px"><button class="btn small" id="tRelearn">Relearn the tune</button><span class="fine">Pip forgets the notes it wrote down and listens again as the video plays (keeps the words).</span></div>
+      <div class="row tlearn" style="margin-top:10px"><button class="btn small" id="tRelearn">Relearn the tune</button><span class="fine">Pip forgets the notes it wrote down and listens again as the video plays (keeps the words).</span></div>
       </details>
     </div>
     </div>
@@ -693,6 +696,7 @@
       <div class="host" data-stage="tuner"></div>
       <div class="row" style="margin-top:12px">
         <button id="rec" class="btn rec"><span class="dot"></span><span class="lbl">Record a take</span></button>
+        <label class="inline fine" id="recVidLbl" hidden title="Chrome asks to share this tab's sound so Pip can record the video with you."><input type="checkbox" id="recVid"> Also save a version with the video</label>
         <span id="recTime" class="fine"></span>
       </div>
     </div>
@@ -712,7 +716,7 @@
       
       <a id="download" download>Download audio</a>
       <div id="mixBox" hidden style="margin-top:10px"><p class="fine" style="margin:0 0 4px"><b>You with the video</b></p><audio id="mixAudio" controls preload="metadata" style="width:100%;max-width:420px"></audio> <a id="mixDl" download>Download</a></div>
-      <p class="fine" id="mixHint" hidden style="margin-top:8px">To also save a version with the video, press “🎧 Match the singer” before you record (Pip needs to hear the tab’s sound).</p>
+      <p class="fine" id="mixHint" hidden style="margin-top:8px">To also save a version with the video, tick “Also save a version with the video” next to Record before you start.</p>
     </div>
     <audio id="audio" preload="auto"></audio>
     <h3>Where to look</h3>
@@ -1082,7 +1086,7 @@ function hearUI() {
   if (!h) return;
   h.classList.toggle('on', !!refAn);
   if (tabShift) { h.innerHTML = 'The video plays through Pip\'s small sound window now: keep it open. <button class="linkbtn" id="tNoPlay">Can\'t hear the video?</button>'; return; }
-  if (song) h.textContent = refAn ? '✓ Pip is following the singer' : $('#tStart').dataset.asked ? 'Pip can\'t hear the video, so it can\'t check you against her.' : 'Pip will ask to hear this tab, so it can follow the singer.';
+  if (song) { h.textContent = 'Pip counts you in, then shows your notes as you sing.'; if (b) b.hidden = true; return; }
   else h.textContent = refAn ? 'Pip hears the singer and checks you against them, in your octave.' : 'Pip listens to the video for the tune, the words and key changes (Chrome or Edge).';
 }
 // ===================================================================
@@ -1163,7 +1167,7 @@ function vtFrame(t) {
   // Learn while the video plays out loud and Pip hears it.
   let loud = true; try { loud = !(pl.isMuted && pl.isMuted()) && !(pl.getVolume && pl.getVolume() < 30); } catch (e) {}
   // Not while Pip sings the tune: the tab's sound would include Pip.
-  if (c.playing && refAn && loud && !$('#tTune').checked) {
+  if (c.playing && refAn && loud && !$('#tTune').checked && !tunerSong) {
     const i = Math.floor((c.v - 0.12) * VT_HZ);
     // Stick with the note before while the singer is still near it (a slightly flat note shouldn't split in two).
     if (i >= 0) { const pv = vt.bins[i - 1]; let m = refMidi != null ? Math.round(refMidi) : -1; if (m >= 0 && pv != null && pv >= 0 && Math.abs(refMidi - pv) < 0.75) m = pv; if (vt.bins[i] !== m) { vt.bins[i] = m; vt.dirty = vt.stale = true; } }
@@ -1808,6 +1812,14 @@ function nearestInKey(midi, k) {
   return best;
 }
 function freeOrMatch(midi, t) {
+  if (act === 'tuner' && tunerSong) {
+    // A song page: Pip checks your own notes (the nearest note, in the song's key if known).
+    // It doesn't compare you with the singer: picking one voice out of a band isn't reliable.
+    if (midi == null) return null;
+    if (freeTarget != null && Math.abs(midi - freeTarget) < 0.7 && t - lastVoicedT < 0.25) return freeTarget;
+    freeTarget = nearestInKey(midi, tunerSong.key || '');
+    return freeTarget;
+  }
   if (act === 'tuner' && tmode === 'free') {
     // Match the singer: their note (live, or as Pip learned it), in your key and octave.
     const gd = guideNow();
@@ -1858,7 +1870,7 @@ function updateTuner(p, ownTone) {
     else if (act === 'drill') msg = 'Ready when you are';
     else if (act === 'capture') msg = 'Listening…';
     else if (ownTone) msg = 'Listen…';
-    else msg = tunerSong ? (refAn ? 'Sing along' : 'Press ▶ Start singing') : tmode === 'match' ? 'Now sing it' : 'Sing a note';
+    else msg = tunerSong ? (vidPlaying ? 'Sing along' : 'Press ▶ Start singing') : tmode === 'match' ? 'Now sing it' : 'Sing a note';
     st.textContent = msg;
     $('#needle').style.left = (50 + needle) + '%';
     setMood(stagePip, (run || drill) ? 'listen' : 'idle');
@@ -2148,7 +2160,7 @@ function drawStage(t) {
 function drawTrace(t) {
   const { g, W, H } = fit($('#trace'));
   const now = t - outLat();
-  const along = act === 'tuner' && tmode === 'free' && vt && vt.cur && vt.notes.length;
+  const along = act === 'tuner' && tmode === 'free' && !tunerSong && vt && vt.cur && vt.notes.length;
   const nowX = drill ? W * 0.55 : along ? W * 0.6 : W * 0.86;
   const pps = (nowX - 34) / 6;
   const xOf = s => nowX + (s - now) * pps;
@@ -2836,10 +2848,11 @@ let tunerSong = null;
 function openSong(id) {
   const s = songById(id);
   if (!s) return go('library');
-  if (!s.yt) return openPractice(id);
+  if (!s.yt || s.notes.some(n => n.m != null)) return openPractice(id, true);
   const r0 = routing; routing = true; go('tuner'); routing = r0;
   tunerSong = s;
   $('#v-tuner').classList.add('songmode');
+  $('#recVidLbl').hidden = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === 'songs' ? 'page' : 'false'));
   $('#tTitle').textContent = s.title;
   $('#tSongBy').textContent = (s.builtin ? s.by + ' · ' : '') + 'YouTube · sing along';
@@ -2849,6 +2862,7 @@ function openSong(id) {
   tunerVideo(s.yt, s.ytStart || 0, s.title);
   setRoute('#/song/' + s.id); document.title = s.title + ' · Pip';
 }
+$('#tAddNotes').addEventListener('click', () => { if (tunerSong) { openEditor(tunerSong.id); emsg('Add the notes with Sheet music (MusicXML or MIDI) or Tab or chords above, then Save.'); } });
 $('#tSongPractice').addEventListener('click', () => { if (tunerSong) openPractice(tunerSong.id, true); });
 $('#tSongEdit').addEventListener('click', () => { if (tunerSong) openEditor(tunerSong.id); });
 // Start: hear the singer (share this tab's sound), then play the video.
@@ -2857,11 +2871,6 @@ $('#tStart').addEventListener('click', async () => {
   let st = -1; try { st = pl.getPlayerState(); } catch (e) {}
   if (st === 1) { pl.pauseVideo(); return; }
   if (!(await ensureMic())) return;
-  if (!refAn && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !$('#tStart').dataset.asked) {
-    $('#tStart').dataset.asked = '1';
-    await hearTab(vt && vt.shift !== 0);
-    hearUI();
-  }
   if (st === 2) { try { pl.seekTo(Math.max(0, pl.getCurrentTime() - 3), true); } catch (e) {} }
   await countIn();
   try { pl.playVideo(); } catch (e) {}
@@ -2882,16 +2891,18 @@ async function countIn(beat = 0.7) {
   setTimeout(() => { if (el.textContent.includes('Sing!')) { el.hidden = true; el.innerHTML = ''; } }, 1000);
   counting = false;
 }
+let vidPlaying = false;
 setInterval(() => {
   if (view !== 'tuner' || !tunerSong) return;
   const pl = $('#tVideo')._pl; let st = -1; try { st = pl.getPlayerState(); } catch (e) {}
+  vidPlaying = st === 1;
   const t = st === 1 ? '⏸ Pause' : st === 2 ? '▶ Keep singing' : '▶ Start singing';
   if ($('#tStart').textContent !== t) $('#tStart').textContent = t;
 }, 400);
 function openPractice(id, lines) {
   const s = songById(id);
   if (!s) return go('library');
-  if (s.yt && !s.builtin && !lines) return openSong(id);
+  if (s.yt && !s.notes.some(n => n.m != null)) return openSong(id);
   if (!s.notes.some(n => n.m != null)) return s.yt ? openSong(id) : openEditor(id);
   const fit = songFit(s);
   pr.song = s; pr.part = 'all'; pr.tr = prefs[s.id] && 'tr' in prefs[s.id] ? prefs[s.id].tr : fit ? fit.t : 0;
@@ -2901,7 +2912,7 @@ function openPractice(id, lines) {
   fillKeySelect(s);
   renderSheet('#pSheet', null);
   const link = safeLink(s.link);
-  $('#pYtLbl').hidden = !s.yt; $('#pYt').checked = true;
+  $('#pYtLbl').hidden = !s.yt; $('#pYt').checked = true; $('#pNudge').hidden = !s.yt; $('#pNudgeVal').textContent = s.yt ? 'starts at ' + fmtT(s.ytStart || 0) : '';
   if (s.yt) mountYT($('#pVideo'), s.yt, s.ytStart || 0); else unmountYT($('#pVideo'));
   $('#pLinks').innerHTML = (link ? '<a class="btn small" href="' + esc(link) + '" target="_blank" rel="noopener">Open tab ↗</a>' : '') + (s.sheet ? '<button class="btn small" id="pSheetBtn">Show sheet music</button>' : '');
   if (s.sheet) $('#pSheetBtn').addEventListener('click', async e => {
@@ -2917,7 +2928,7 @@ function openPractice(id, lines) {
   renderFit();
   go('practice');
   renderWatch();
-  setRoute('#/song/' + s.id + (s.yt && !s.builtin ? '/notes' : '')); document.title = s.title + ' · Pip';
+  setRoute('#/song/' + s.id); document.title = s.title + ' · Pip';
 }
 function syncPracticeControls() {
   $$('#pMode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === pr.mode));
@@ -3412,7 +3423,7 @@ function renderLibrary() {
       (() => { const f = songFit(s); if (!f) return ''; const where = f.t === 0 ? '' : s.key ? ' in ' + keyName(shiftKey(s.key, f.t)) : ' ' + shiftWords(f.t); return '<span class="badge ' + (f.over > 1 ? 'stretch' : 'fit') + '">' + (f.over > 1 ? 'A stretch for your range' : f.t === 0 ? 'Fits your voice' : 'Fits you' + where) + '</span>'; })() +
       (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Last run ' + last + '% on pitch</span>' : '') +
       '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small ghost del" data-del="' + s.id + '" aria-label="Delete ' + esc(s.title) + '" title="Delete"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button class="btn small" data-edit="' + s.id + '">Edit</button>') +
-      '<button class="btn primary" data-practice="' + s.id + '">' + (s.yt && !s.builtin ? '▶ Sing' : 'Practice') + '</button></div></li>';
+      '<button class="btn primary" data-practice="' + s.id + '">' + (s.yt && !s.notes.some(n => n.m != null) ? '▶ Sing' : 'Practice') + '</button></div></li>';
   };
   $('#songList').innerHTML =
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
@@ -4551,7 +4562,7 @@ function go(v) {
   audio.pause();
   view = v;
   if (v !== 'practice') unmountYT($('#pVideo'));
-  if (v !== 'tuner') { unmountYT($('#tVideo')); vtClose(); $('#tHearRow').hidden = true; tunerSong = null; $('#v-tuner').classList.remove('songmode'); }
+  if (v !== 'tuner') { unmountYT($('#tVideo')); vtClose(); $('#tHearRow').hidden = true; tunerSong = null; $('#recVidLbl').hidden = true; $('#v-tuner').classList.remove('songmode'); }
   if (v !== 'warmup' && lesson) leaveLesson();
   if (v !== 'tuner' && v !== 'edit' && refAn) unhearTab();
   if (v !== 'edit') unmountYT($('#eVideo'));
@@ -4621,6 +4632,14 @@ $('#pMode').addEventListener('click', e => { const b = e.target.closest('button'
 $('#pPart').addEventListener('change', e => { pr.part = e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
 $('#pSpeed').addEventListener('change', e => { pr.speed = +e.target.value; lastRun = null; drawStage(ctx ? ctx.currentTime : 0); });
 $('#pYt').addEventListener('change', syncPracticeControls);
+$('#pNudge').addEventListener('click', e => {
+  const b = e.target.closest('[data-nudge]'); if (!b || !pr.song) return;
+  const d = +b.dataset.nudge, s = pr.song;
+  s.ytStart = Math.max(0, Math.round(((s.ytStart || 0) + d) * 100) / 100);
+  if (!s.builtin) LS.set('onpitch.songs', userSongs);
+  if (run && run.yt) run.ytStart = s.ytStart;
+  $('#pNudgeVal').textContent = 'starts at ' + fmtT(s.ytStart);
+});
 $('#pBack').addEventListener('change', e => { settings.backing = e.target.checked; saveSettings(); });
 $('#pGuide').addEventListener('change', e => { if (pr.mode === 'along') pr.guideAlong = e.target.checked; else pr.guideWait = e.target.checked; });
 $('#pKey').addEventListener('change', e => {
@@ -4648,7 +4667,12 @@ $('#tMode').addEventListener('click', e => {
   $$('#v-tuner [data-for]').forEach(x => { x.hidden = x.dataset.for !== tmode; });
   if (vt) { vtStopTune(); $('#tAlong').hidden = tmode !== 'free'; vt.lyKey = null; if (tmode !== 'free') $('#lyrics').hidden = true; }
 });
-$('#rec').addEventListener('click', async () => { if (rec) stopRec(); else if (await ensureMic()) startRec(); });
+$('#rec').addEventListener('click', async () => {
+  if (rec) { stopRec(); return; }
+  if (!(await ensureMic())) return;
+  if (act === 'tuner' && tunerSong && $('#recVid').checked && !tabStream) { if (!(await hearTab(false))) toast('Recording just you: Pip couldn\'t get the video\'s sound.'); }
+  startRec();
+});
 $('#playMatch').addEventListener('click', () => hear(+$('#matchNote').value, 1.4));
 $('#matchNote').addEventListener('change', () => hear(+$('#matchNote').value, 1.4));
 document.addEventListener('keydown', e => {
