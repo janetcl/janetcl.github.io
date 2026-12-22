@@ -111,6 +111,19 @@
     for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c != null && c !== false) el.append(c); });
     return el;
   }
+  var ICONS = {
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.05 5.9L12 16.9l-5.25 2.8 1.05-5.9L3.5 9.7l5.9-.8z"/>',
+    down: '<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M4.5 19.5h15"/>',
+    redo: '<path d="M4.5 5v5h5M5 10a7.5 7.5 0 1 1-.4 4.5"/>',
+    bin: '<path d="M4 6.5h16M9 6.5V4h6v2.5M6.5 6.5l.8 13h9.4l.8-13M10 10.5v5.5M14 10.5v5.5"/>',
+    mix: '<path d="M3 7h3.5c4.5 0 6 10 10.5 10h4M3 17h3.5c1.7 0 2.9-1.4 4-3.2M13.5 10c1-1.7 2-3 3.5-3h4M18.5 4.5L21 7l-2.5 2.5M18.5 14.5L21 17l-2.5 2.5"/>',
+    pen: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/>',
+    copy: '<path d="M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  function icon(n) { var s = h('span', { class: 'ico', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24">' + ICONS[n] + '</svg>'; return s; }
+  // A button that is only an icon; the label shows on hover and is read aloud.
+  function iconBtn(n, label, fn, on) { return h('button', { class: 'icon' + (on ? ' is-on' : ''), type: 'button', title: label, 'aria-label': label, onclick: fn }, icon(n)); }
   function clock(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function all() { return window.SCRIPTS.concat(state.custom); }
   function find(id) { return all().find(function (s) { return s.id === id; }); }
@@ -291,12 +304,12 @@
       var ms = marks(), i = b.dataset.i; ms[i] = ((ms[i] || 0) + 1) % 4; if (!ms[i]) delete ms[i];
       save(); draw(); box.querySelector('[data-i="' + i + '"]').focus();
     });
-    var help = h('p', { class: 'sheet__help', hidden: true }, 'Tap a word to step through: highlight, breath after it, both, clear.');
-    var edit = h('button', { class: 'link', type: 'button', onclick: function () { editing = !editing; edit.textContent = editing ? 'Done marking' : 'Mark up script'; help.hidden = !editing; clear.hidden = !editing; draw(); } }, 'Mark up script');
+    var help = h('p', { class: 'sheet__help', hidden: true }, 'Tap a word: highlight, breath, both, clear.');
+    var edit = h('button', { class: 'link', type: 'button', onclick: function () { editing = !editing; edit.lastChild.textContent = editing ? 'Done' : 'Mark up'; help.hidden = !editing; clear.hidden = !editing; draw(); } }, icon('pen'), 'Mark up');
     var clear = h('button', { class: 'link', type: 'button', hidden: true, onclick: function () { state.marks[s.id] = {}; save(); draw(); } }, 'Clear marks');
     draw();
     return h('article', { class: 'sheet' }, h('span', { class: 'holes', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-      h('div', { class: 'sheet__bar' }, h('span', null, 'Highlight = key word, / = breath'), h('span', { class: 'sheet__tools' }, clear, edit)),
+      h('div', { class: 'sheet__bar' }, h('span', null, '/ = breathe'), h('span', { class: 'sheet__tools' }, clear, edit)),
       help, box, s.source ? h('p', { class: 'sheet__src' }, 'From ' + s.source) : null);
   }
 
@@ -340,7 +353,7 @@
   function roomCheck() {
     var out = h('p', { class: 'room__out' }), btn = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Check my room');
     function show() {
-      if (!state.room) { out.textContent = 'Be quiet for five seconds and I\u2019ll tell you if the room is too noisy.'; return; }
+      if (!state.room) { out.textContent = 'Too noisy to record? Stay quiet for five seconds.'; return; }
       var r = state.room.rms == null ? -Infinity : state.room.rms, a = roomAdvice(r);
       out.replaceChildren(h('b', { class: a[0] }, a[1] + ' (' + fmt(r) + ')'), ' ' + a[2]); btn.textContent = 'Check again';
     }
@@ -366,7 +379,7 @@
       var pool = MOODS.filter(function (m) { return used.indexOf(m.name) < 0; });
       state.dirs[s.id] = slots.map(function (x, i) { return takes[s.id + ':' + i] ? x.name : pool.splice(Math.floor(Math.random() * pool.length), 1)[0].name; });
       save(); draw();
-    } }, 'Shuffle'), usual = h('button', { class: 'link', type: 'button', onclick: function () { delete state.dirs[s.id]; save(); draw(); shuffle.focus(); } }, 'Back to the usual three');
+    } }, icon('mix'), 'Shuffle'), usual = iconBtn('redo', 'Back to the usual three', function () { delete state.dirs[s.id]; save(); draw(); shuffle.focus(); });
     function draw() {
       slots = slotsOf(s); rows.replaceChildren.apply(rows, slots.map(row));
       shuffle.hidden = !!s.slots || slots.every(function (x, i) { return takes[s.id + ':' + i]; });
@@ -382,17 +395,16 @@
     }
     function row(slot, i) {
       var key = s.id + ':' + i, t = takes[key], picked = state.picks[s.slot] === key;
-      var rec = h('button', { class: t ? 'link' : 'btn btn--rec', type: 'button', 'aria-label': (t ? 'Record again: ' + takeName(s, key) : 'Record: ' + slot.name), onclick: function () { go(i); } }, t ? 'Record again' : 'Record');
+      var rec = t ? iconBtn('redo', 'Record again: ' + takeName(s, key), function () { go(i); }) : h('button', { class: 'btn btn--rec', type: 'button', 'aria-label': 'Record: ' + slot.name, onclick: function () { go(i); } }, 'Record');
       if (!t) return h('li', { class: 'take' }, h('div', { class: 'take__head' }, h('div', null, picker(slot, i), h('p', null, slot.how)), rec));
       var a = levelAdvice(t.peak == null ? -Infinity : t.peak);
       return h('li', { class: 'take is-done' },
         h('div', { class: 'take__head' }, h('b', { class: 'tape' }, takeName(s, key)), picked ? h('span', { class: 'tag' }, KINDS[s.slot] + ' sample') : null),
         strip(key),
-        h('p', { class: 'take__level' }, h('b', { class: a[0] }, 'Peak ' + fmt(t.peak == null ? -Infinity : t.peak) + '.'), ' ' + a[1]),
-        h('div', { class: 'take__do' },
-          h('button', { class: 'link', type: 'button', onclick: function () { if (picked) delete state.picks[s.slot]; else state.picks[s.slot] = key; save(); draw(); } }, picked ? 'Remove from samples' : 'Use as my ' + KINDS[s.slot].toLowerCase() + ' sample'),
-          h('button', { class: 'link', type: 'button', onclick: function () { download(key, false); } }, 'Download'), rec,
-          h('button', { class: 'link', type: 'button', onclick: async function () { if (confirm('Delete this take? You can\u2019t get it back.')) { stopPlayback(); await dropTake(key); draw(); } } }, 'Delete')));
+        h('div', { class: 'take__do' }, h('p', { class: 'take__level ' + a[0] }, a[1]), h('span', null,
+          iconBtn('star', picked ? 'Remove from samples' : 'Use as my ' + KINDS[s.slot].toLowerCase() + ' sample', function () { if (picked) delete state.picks[s.slot]; else state.picks[s.slot] = key; save(); draw(); rows.children[i].querySelector('.icon').focus(); }, picked),
+          iconBtn('down', 'Download', function () { download(key, false); }), rec,
+          iconBtn('bin', 'Delete', async function () { if (confirm('Delete this take? You can\u2019t get it back.')) { stopPlayback(); await dropTake(key); draw(); } }))));
     }
     async function go(i) {
       var key = s.id + ':' + i, as = moodNamed(takes[key] && takeName(s, key)) || slots[i]; err.hidden = true;
@@ -422,16 +434,16 @@
       h('a', { class: 'back', href: '#/' }, 'All scripts'),
       h('div', { class: 'title' }, h('h1', { class: 'h1--sm' }, s.title), h('p', null, [s.type, s.level, 'about ' + clock(s.secs)].filter(Boolean).join(' \u00b7 '))),
       h('div', { class: 'studio' },
-        h('div', { class: 'studio__left' }, sheet, s.secs > 40 ? h('label', { class: 'check' }, auto, 'Scroll the script for me while I record') : null),
+        h('div', { class: 'studio__left' }, sheet, s.secs > 40 ? h('label', { class: 'check' }, auto, 'Scroll while I record') : null),
         h('div', { class: 'studio__right' },
-          h('dl', { class: 'direct' }, s.who ? [h('dt', null, 'who you are:'), h('dd', null, s.who)] : null, s.scene ? [h('dt', null, 'what\u2019s going on:'), h('dd', null, s.scene)] : null, h('dt', null, 'talking to:'), h('dd', null, s.to || 'Pick a real person you know.'), h('dt', null, 'how:'), h('dd', null, s.note || 'Figure out what just happened and why you\u2019re saying this.')),
+          h('dl', { class: 'direct' }, [['you', s.who], ['scene', s.scene], ['talking to', s.to], ['tip', s.note]].filter(function (x) { return x[1]; }).map(function (x) { return h('div', null, h('dt', null, x[0] + ':'), ' ', h('dd', null, x[1])); })),
           h('div', { class: 'takes__head' }, h('h2', { class: 'h2--sm' }, 'Your takes'), h('span', null, usual, shuffle)), err, rows,
           h('label', { class: 'label', for: 'note' }, 'Notes'), note,
           String(s.id).charAt(0) === 'c' ? h('button', { class: 'link', type: 'button', onclick: async function () {
             if (!confirm('Delete this script and its takes?')) return;
             for (var i = 0; i < 3; i++) if (takes[s.id + ':' + i]) await dropTake(s.id + ':' + i);
             state.custom = state.custom.filter(function (c) { return c.id !== s.id; }); delete state.marks[s.id]; delete state.notes[s.id]; delete state.dirs[s.id]; save(); location.hash = '#/';
-          } }, 'Delete this script') : null))
+          } }, icon('bin'), 'Delete script') : null))
     ];
   }
 
@@ -442,7 +454,7 @@
       h('form', { class: 'form', onsubmit: function (e) {
         e.preventDefault();
         var body = text.value.replace(/\r/g, '').replace(/[*|]/g, '').trim().replace(/\n\s*\n+/g, '\n\n'); if (!body || !title.value.trim()) return;
-        var s = { id: 'c' + Date.now(), title: title.value.trim(), type: KINDS[kind.value], slot: kind.value, who: who.value.trim(), scene: scene.value.trim(), to: to.value.trim(), note: '', secs: Math.max(5, Math.round(body.split(/\s+/).length / 150 * 12) * 5), text: body };
+        var s = { id: 'c' + Date.now(), title: title.value.trim(), type: KINDS[kind.value], slot: kind.value, who: who.value.trim(), scene: scene.value.trim(), to: to.value.trim() || 'Someone you know', note: '', secs: Math.max(5, Math.round(body.split(/\s+/).length / 150 * 12) * 5), text: body };
         state.custom.push(s); save(); location.hash = '#/script/' + s.id;
       } },
         h('label', { class: 'label', for: 'nt' }, 'Title'), title, h('label', { class: 'label', for: 'nk' }, 'Kind'), kind,
@@ -472,7 +484,7 @@
       warmTimer = setInterval(function () { left--; big.textContent = clock(left); if (left <= 0) step(at + 1); }, 1000);
     }
     btn.addEventListener('click', function () { step(0); skip.focus(); }); skip.addEventListener('click', function () { step(at + 1); if (at >= STEPS.length) btn.focus(); });
-    var last = -1, tw = h('p', { class: 'twist__line', role: 'status' }), more = h('button', { class: 'btn btn--ghost', type: 'button', onclick: twist }, 'Another one');
+    var last = -1, tw = h('p', { class: 'twist__line', role: 'status' }), more = h('button', { class: 'btn btn--ghost', type: 'button', onclick: twist }, icon('mix'), 'Another one');
     function twist() { var i; do i = Math.floor(Math.random() * TWISTERS.length); while (i === last); last = i; tw.textContent = TWISTERS[i]; }
     twist();
     return [h('h1', { class: 'h1--sm' }, 'Five-minute warm-up'), h('p', { class: 'lead' }, 'One minute each. Stop if your throat hurts.'),
@@ -484,52 +496,52 @@
   function samplesView() {
     var notes = { commercial: 'An ad where you sound like yourself.', narration: 'A story or an explainer.', character: 'Anybody but you.' };
     return [h('h1', { class: 'h1--sm' }, 'Your samples'),
-      h('p', { class: 'lead' }, 'Pick one of each to send people. That\u2019s plenty for student films and volunteer projects. A \u201cdemo\u201d usually means a professional one, so call these samples.'),
+      h('p', { class: 'lead' }, 'Star one take of each kind to send people.'),
       h('ul', { class: 'samples' }, Object.keys(KINDS).map(function (k) {
         var key = state.picks[k], s = key && takes[key] && find(key.split(':')[0]);
         if (!s) return h('li', { class: 'sample is-empty' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, notes[k]), h('a', { href: '#/script/' + window.SCRIPTS.find(function (x) { return x.slot === k; }).id }, 'Record one'));
         return h('li', { class: 'sample' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, h('a', { href: '#/script/' + s.id }, s.title), ', ' + takeName(s, key).toLowerCase() + ' take'), strip(key),
-          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { download(key, true); } }, 'Download leveled'), h('button', { class: 'link', type: 'button', onclick: function () { download(key, false); } }, 'Original')));
+          h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { download(key, true); } }, icon('down'), 'Download'), h('button', { class: 'link', type: 'button', onclick: function () { download(key, false); } }, 'Unedited')));
       })),
-      h('p', { class: 'fine measure' }, '\u201cLeveled\u201d means the volume is evened out (about -20 dB on average, peaks under -3 dB). It won\u2019t fix echo or background noise. Everything is saved in this browser only, so download the ones you care about.')];
+      h('p', { class: 'fine measure' }, 'Downloads have the volume evened out. Recordings only live in this browser, so save the ones you like.')];
   }
 
   function guideView() {
     var L = function (href, t) { return h('a', { href: href, target: '_blank', rel: 'noopener' }, t); };
     var copy = h('button', { class: 'btn', type: 'button', onclick: async function () {
-      try { var r = await fetch('coach-prompt.txt'); if (!r.ok) throw 0; await navigator.clipboard.writeText(await r.text()); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Couldn\u2019t copy. Open it below.'; }
-      setTimeout(function () { copy.textContent = 'Copy the prompt'; }, 2500);
-    } }, 'Copy the prompt');
-    return [h('h1', { class: 'h1--sm' }, 'How to set up'), h('p', { class: 'lead' }, 'Your phone or laptop mic is fine for now. A quiet room with soft stuff in it matters more.'),
+      try { var r = await fetch('coach-prompt.txt'); if (!r.ok) throw 0; await navigator.clipboard.writeText(await r.text()); copy.lastChild.textContent = 'Copied'; } catch (e) { copy.lastChild.textContent = 'Couldn\u2019t copy. Open it below.'; }
+      setTimeout(function () { copy.lastChild.textContent = 'Copy the prompt'; }, 2500);
+    } }, icon('copy'), 'Copy the prompt');
+    return [h('h1', { class: 'h1--sm' }, 'How to set up'), h('p', { class: 'lead' }, 'Your phone or laptop mic is fine. Find a quiet room with soft stuff in it.'),
       h('div', { class: 'guide' },
         h('section', null, h('h2', null, 'Your room and mic'), h('ol', { class: 'nums' },
-          h('li', null, h('b', null, 'Go in the closet.'), ' Clothes soak up echo. If you don\u2019t fit, face a bed or a couch.'),
-          h('li', null, h('b', null, 'Turn off noisy things.'), ' Fans, heat, phone notifications. Then try the ', h('a', { href: '#/' }, 'room check'), '.'),
-          h('li', null, h('b', null, 'Put the mic about a hand away.'), ' Mouth height, slightly to the side so you\u2019re not breathing on it.'),
+          h('li', null, h('b', null, 'Go in the closet.'), ' Clothes soak up echo. A bed or couch works too.'),
+          h('li', null, h('b', null, 'Turn off noisy things.'), ' Then try the ', h('a', { href: '#/' }, 'room check'), '.'),
+          h('li', null, h('b', null, 'Put the mic about a hand away.'), ' A little to the side, so you\u2019re not breathing on it.'),
           h('li', null, h('b', null, 'Check the needle.'), ' Your loudest words should hit the green part.'),
-          h('li', null, h('b', null, 'Listen back on headphones.'), ' If it\u2019s echoey, add blankets. If your Ps and Bs pop, move the mic more to the side.'))),
-        h('section', null, h('h2', null, 'Before you record'), h('p', null, 'Figure out who you\u2019re talking to, what you want from them, and what happened right before this. If a take sounds flat, it\u2019s usually because you didn\u2019t.'),
-          h('p', null, 'Half an hour a day is plenty. Take days off so your voice can rest.')),
+          h('li', null, h('b', null, 'Listen back on headphones.'), ' Echo? Add blankets. Popping Ps? Move the mic to the side.'))),
+        h('section', null, h('h2', null, 'Before you record'), h('p', null, 'Know who you\u2019re talking to and what just happened. If a take sounds flat, start there.'),
+          h('p', null, 'Half an hour a day is plenty. Take days off.')),
         h('section', null, h('h2', null, 'If you want to do cartoons and movies'),
           h('ol', { class: 'nums' },
-            h('li', null, 'Play a scene you like and close your eyes. Notice where they breathe, and where they speed up.'),
-            h('li', null, 'Move around while you record. If the character is climbing something, reach for it.'),
-            h('li', null, 'Think about what\u2019s happening to the character and let the feeling follow. Trying to sound sad usually sounds fake.'),
-            h('li', null, 'Base voices on people you know. An uncle is easier to do than \u201cgruff.\u201d')),
-          h('p', null, 'While a movie is being made, studios use temporary \u201cscratch\u201d voices, sometimes from people who work there. Voice actors called loop groups do the crowds and background talking. Classes, a good animation demo and smaller projects are the usual way in.'),
-          h('p', null, 'Dee Bradley Baker, who did Appa and Momo in ', h('i', null, 'Avatar: The Last Airbender'), ', has a free site about all of this. It\u2019s linked below.')),
-        h('section', null, h('h2', null, 'Use an AI coach'), h('p', null, 'Paste this prompt into Claude or something like it. It\u2019ll run practice sessions with you and write you new scripts. It can\u2019t hear you, so ask a real person for feedback too.'),
+            h('li', null, 'Play a scene with your eyes closed. Listen for the breaths.'),
+            h('li', null, 'Move around. If the character is climbing, reach.'),
+            h('li', null, 'Think about what\u2019s happening to them. Trying to sound sad sounds fake.'),
+            h('li', null, 'Base voices on people you know.')),
+          h('p', null, 'Most people get in through classes, an animation demo and small projects.'),
+          h('p', null, 'Dee Bradley Baker, who did Appa and Momo in ', h('i', null, 'Avatar: The Last Airbender'), ', has a free site. It\u2019s linked below.')),
+        h('section', null, h('h2', null, 'Use an AI coach'), h('p', null, 'Paste this into Claude for practice sessions and new scripts. It can\u2019t hear you, so ask a real person too.'),
           h('div', { class: 'row' }, copy, h('a', { href: 'coach-prompt.txt' }, 'Read it first'))),
         h('section', null, h('h2', null, 'Good places to learn'), h('ul', { class: 'links' },
-          h('li', null, L('https://iwanttobeavoiceactor.com/starting-from-zero/', 'Dee Bradley Baker\u2019s site'), ' Honest advice from someone who does this for a living.'),
-          h('li', null, L('https://wiki.librivox.org/index.php/Newbie_Guide_to_Recording', 'LibriVox'), ' Send them a one-minute recording and volunteers will tell you how it sounds. You can record audiobooks for them after that.'),
-          h('li', null, L('https://edgestudio.com/free-voice-over-scripts', 'Edge Studio scripts'), ' Tons of free practice scripts. They\u2019d rather you didn\u2019t use them word for word on a demo.'),
-          h('li', null, L('https://www.castingcall.club', 'Casting Call Club'), ' Fan projects and indie games. Beginners are welcome, and a lot of it is unpaid.'),
-          h('li', null, L('https://support.audacityteam.org/audio-editing/audiobook-mastering', 'Audacity\u2019s mastering guide'), ' For when you want to edit your own recordings.'))),
+          h('li', null, L('https://iwanttobeavoiceactor.com/starting-from-zero/', 'Dee Bradley Baker\u2019s site'), ' Start here.'),
+          h('li', null, L('https://wiki.librivox.org/index.php/Newbie_Guide_to_Recording', 'LibriVox'), ' Send a one-minute test and volunteers tell you how it sounds.'),
+          h('li', null, L('https://edgestudio.com/free-voice-over-scripts', 'Edge Studio scripts'), ' Free, for practice only.'),
+          h('li', null, L('https://www.castingcall.club', 'Casting Call Club'), ' Fan projects and indie games, mostly unpaid.'),
+          h('li', null, L('https://support.audacityteam.org/audio-editing/audiobook-mastering', 'Audacity\u2019s mastering guide'), ' For editing.'))),
         h('section', null, h('h2', null, 'Scams and contracts'), h('ul', { class: 'links' },
-          h('li', null, 'Don\u2019t pay for a demo yet. Wait until a coach who isn\u2019t selling you one says you\u2019re ready.'),
-          h('li', null, 'If someone pays you too much and asks for some of it back, it\u2019s a scam. ', L('https://navavoices.org/vo-scams-red-flags/', 'NAVA has a list of others'), ' (they\u2019re the voice actors\u2019 association).'),
-          h('li', null, 'Look for AI wording in contracts, like \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), ' you can add.'))))];
+          h('li', null, 'Don\u2019t pay for a demo until a coach who isn\u2019t selling one says you\u2019re ready.'),
+          h('li', null, 'Overpaid and asked for some back? It\u2019s a scam. ', L('https://navavoices.org/vo-scams-red-flags/', 'More scams, from NAVA')),
+          h('li', null, 'Check contracts for \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), ' you can add.'))))];
   }
   function missing() { return [h('h1', { class: 'h1--sm' }, 'Can\u2019t find that script'), h('p', { class: 'lead' }, 'If you added it yourself, it\u2019s only in the browser you used.'), h('a', { class: 'btn', href: '#/' }, 'See all scripts')]; }
 
