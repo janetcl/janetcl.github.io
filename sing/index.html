@@ -749,7 +749,7 @@
         <span class="fine" id="warmRangeNote"></span>
       </div>
       <div id="guidedBox">
-        <p class="soft" style="margin:0 0 8px" id="guidedIntro">A 4-step routine that walks up your range: gentle hum, forward ring, arpeggio, and steady breath.</p>
+        <div class="row" style="margin:0 0 8px;align-items:center;gap:12px"><p class="soft" style="margin:0" id="guidedIntro">Today’s 3-minute routine. The four steps always go gentle → resonance → range → control; the exercises change every day.</p><button class="btn small ghost" id="guidedShuffle">↻ Different routine</button></div>
         <div class="routine-steps" id="routineSteps"></div>
         <div class="coach-cue" id="guidedCue"></div>
       </div>
@@ -3011,34 +3011,70 @@ const PATTERNS = {
   long:   { name: 'Long tones (hold each 4 beats)', deg: [0, 2, 4, 5, 7], beats: 4, cue: 'Take a quiet, low breath before each note and keep the volume steady so the pitch doesn\'t sag at the end.' },
   minor:  { name: 'Minor 5-note (1 2 ♭3 4 5 4 ♭3 2 1)', deg: [0, 2, 3, 5, 7, 5, 3, 2, 0], minor: true, cue: 'Listen closely for the lowered 3rd (♭3 / me) — it sits a half step lower than a major scale.' },
   ring:   { name: 'Forward resonance (“nyah”, 5-note)', deg: [0, 2, 4, 5, 7, 5, 4, 2, 0], syl: 'nyah', ring: true, cue: 'Sing “nyah” bright and buzzy like a cheeky kid. Smile gently and feel the buzz behind your nose.' },
+  vvv:    { name: 'Easy airflow: 5-note on “vvv”', deg: [0, 2, 4, 5, 7, 5, 4, 2, 0], syl: 'vvv', cue: 'A light buzzing “vvv” on your lips and teeth. The back-pressure keeps your throat easy while the air wakes up.' },
+  stac:   { name: 'Clean starts: staccato triad on “ha”', deg: [0, 4, 7, 4, 0], syl: 'ha', stac: true, cue: 'Short and bouncy, each “ha” its own little puff from your belly. No breathy leak, no click in the throat.' },
+  mum:    { name: 'Smooth the break: 5-note on “mum”', deg: [0, 2, 4, 5, 7, 5, 4, 2, 0], syl: 'mum', cue: 'Keep the “m” buzzing at your lips and the “uh” lazy and relaxed, so you glide across the break without a bump.' },
+  gee:    { name: 'Clear high notes: arpeggio on “gee”', deg: [0, 4, 7, 12, 7, 4, 0], syl: 'gee', cue: 'A crisp “g” and a narrow, bright “ee”. Let the top note get lighter and thinner, not louder.' },
+  nay:    { name: 'Mix & high notes: octave repeat on “nay”', deg: [0, 4, 7, 12, 12, 12, 12, 7, 4, 0], syl: 'nay', cue: 'Bright “nay”, and repeat the top note four times at the same easy volume. If it flips or strains, stay lighter.' },
+  goog:   { name: 'Open throat: 9-tone scale on “goog”', deg: [0, 2, 4, 5, 7, 9, 11, 12, 14, 12, 11, 9, 7, 5, 4, 2, 0], syl: 'goog', cue: 'A round, dopey “goog” keeps your throat low and open as you pass the octave. Don\'t reach up with your chin.' },
+  penta:  { name: 'Runs & riffs: pentatonic on “la”', deg: [0, 2, 4, 7, 9, 7, 4, 2, 0], syl: 'la', cue: 'Light and quick, like a little riff. Aim for every note to be clear rather than smeared together.' },
+  vowels: { name: 'Steady tone: one note, five vowels', deg: [0, 0, 0, 0, 0], syls: ['ee', 'eh', 'ah', 'oh', 'oo'], cue: 'Hold one pitch and change only your mouth shape: ee, eh, ah, oh, oo. The note shouldn\'t move when the vowel does.' },
+  ladder: { name: 'Ear training: interval ladder (1 2 1 3 1 4 1 5 1)', deg: [0, 2, 0, 4, 0, 5, 0, 7, 0], cue: 'Come home to 1 between each leap. Hear the next note in your head before you sing it.' },
 };
 let warmMode = 'guided';
 let userPickedTonic = false;
+// Four phases in a fixed, safe order (gentle airflow → resonance → range → control);
+// which exercise fills each phase changes every day, and "Different routine" reshuffles.
+const GUIDED_POOLS = [
+  [ // 1. Wake up (gentle airflow)
+    { pat: 'major', syl: 'mm', say: '“mm” or “brrr”', sub: '8-note scale', bpm: 108, cue: 'Full scale up and down on a loose hum (“mm”) or lip trill (“brrr”). One easy breath, no pushing.' },
+    { pat: 'five', syl: 'mm', say: '“mm”', sub: '5-note scale', bpm: 92, cue: 'A loose, lazy hum with your lips together and teeth apart. Feel it buzz at your lips.' },
+    { pat: 'vvv', say: '“vvv”', sub: '5-note scale', bpm: 92 },
+  ],
+  [ // 2. Resonance & clean starts
+    { pat: 'ring', say: '“nyah”', sub: '5-note scale', bpm: 96, ring: true, cue: 'Bright, cheeky “nyah” all the way up and down. Feel a light buzz behind your nose without getting loud.' },
+    { pat: 'mum', say: '“mum”', sub: '5-note scale', bpm: 92 },
+    { pat: 'gee', say: '“gee”', sub: 'Arpeggio', bpm: 88 },
+    { pat: 'stac', say: '“ha”, short', sub: 'Staccato triad', bpm: 100 },
+  ],
+  [ // 3. Range & agility
+    { pat: 'arp', syl: 'ah', say: '“ah”', sub: 'Arpeggio', bpm: 88, cue: 'Drop your jaw on the top note and let “ah” feel tall and effortless. Never lift your chin to reach.' },
+    { pat: 'nay', say: '“nay”', sub: 'Octave repeat', bpm: 92 },
+    { pat: 'goog', say: '“goog”', sub: '9-tone scale', bpm: 112 },
+    { pat: 'penta', say: '“la”', sub: 'Pentatonic riff', bpm: 104 },
+    { pat: 'thirds', syl: 'ah', say: '“ah”', sub: 'Thirds', bpm: 96 },
+  ],
+  [ // 4. Control
+    { pat: 'long', deg: [0, 4, 7], syl: 'ah', say: '“ah”', sub: 'Long tones', bpm: 64, beats: 4, cue: 'Take one quiet, low breath before each note. Hold the pitch as a steady, level line right to the end.' },
+    { pat: 'vowels', say: 'ee · eh · ah · oh · oo', sub: 'One note, five vowels', bpm: 60, beats: 1 },
+    { pat: 'ladder', syls: ['1', '2', '1', '3', '1', '4', '1', '5', '1'], say: '1 2 1 3 1 4 1 5 1', sub: 'Interval ladder', bpm: 80 },
+  ],
+];
+const GUIDED_NAMES = ['1. Wake up', '2. Resonance', '3. Range & agility', '4. Control'];
+const dayNum = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 60000) / 86400000); };
+function guidedShuffle() { const w = LS.get('onpitch.warmShuffle', null); return w && w.day === dayNum() ? w.n : 0; }
 function buildGuidedRoutine() {
   const R = myRange() || { lo: 53, hi: 72 };
-  const lo = clamp(R.lo, 38, 67), hi = clamp(R.hi, lo + 7, 84), span = hi - lo;
-  // Stage 1: full 8-note scale up and down (falls back to 5-note only if range is under an octave)
-  const useFull1 = span >= 12;
-  const top1 = useFull1 ? 12 : 7;
-  const r1 = clamp(lo + 3, 40, Math.max(40, hi - top1 - 2));
-  const stepCount1 = Math.min(3, Math.max(1, hi - (r1 + top1) + 1));
-  // Stage 2: forward resonance ("nyah") in mid range
-  const r2 = clamp(r1 + 2, 42, Math.max(42, hi - 9));
-  const stepCount2 = span >= 11 ? 3 : 2;
-  // Stage 3: agility / range stretch (arpeggio if span >= 13, else 5-note upper stretch)
-  const useArp = span >= 13;
-  const topSpan = useArp ? 12 : 7;
-  const r3 = clamp(hi - topSpan - 2, lo + 2, Math.max(lo + 2, hi - topSpan));
-  const stepCount3 = Math.min(3, Math.max(1, hi - (r3 + topSpan) + 1));
-  // Stage 4: steady breath on long tones in the sweet spot
-  const r4 = clamp(Math.round((lo + hi) / 2) - 4, lo + 2, Math.max(lo + 2, hi - 7));
-  const seq = (start, n) => Array.from({ length: n }, (_, i) => start + i);
-  return [
-    { name: '1. Wake up', say: '“mm” or “brrr”', sub: useFull1 ? '8-note scale' : '5-note scale', deg: useFull1 ? PATTERNS.major.deg : PATTERNS.five.deg, roots: seq(r1, stepCount1), bpm: useFull1 ? 108 : 92, syl: 'mm', beats: 1, cue: 'Full scale up and down on a loose hum (“mm”) or lip trill (“brrr”). One easy breath, zero throat push.' },
-    { name: '2. Forward ring', say: '“nyah”', sub: '5-note scale', deg: PATTERNS.ring.deg, roots: seq(r2, stepCount2), bpm: 96, syl: 'nyah', beats: 1, ring: true, cue: 'Bright, cheeky “nyah” all the way up and down. Feel a light buzz behind your nose without getting loud.' },
-    { name: '3. Range & agility', say: '“ah”', sub: useArp ? 'Arpeggio' : '5-note scale', deg: useArp ? PATTERNS.arp.deg : PATTERNS.five.deg, roots: seq(r3, stepCount3), bpm: 88, syl: 'ah', beats: 1, cue: 'Drop your jaw on the top note and let “ah” feel tall and effortless — never lift your chin to reach.' },
-    { name: '4. Breath control', say: '“ah”', sub: 'Long tones', deg: [0, 4, 7], roots: [r4], bpm: 64, syl: 'ah', beats: 4, cue: 'Take one quiet, low breath before each note. Hold the pitch as a steady, level line right to the end.' },
-  ];
+  const lo = clamp(R.lo, 38, 67), hi = clamp(R.hi, lo + 7, 84), span = hi - lo, mid = Math.round((lo + hi) / 2);
+  const day = dayNum(), shuf = guidedShuffle();
+  const fits = o => Math.max(...(o.deg || PATTERNS[o.pat].deg)) + 2 <= span;
+  let r1 = null;
+  return GUIDED_POOLS.map((pool, ph) => {
+    // Pick today's option; skip ones too wide for this voice.
+    const n = pool.length, first = ((day * 7 + shuf * 3 + ph * 5) % n + n) % n;
+    let o = null;
+    for (let k = 0; k < n && !o; k++) { const c = pool[(first + k) % n]; if (fits(c)) o = c; }
+    if (!o) o = { pat: 'five', syl: ph === 0 ? 'mm' : 'ah', say: ph === 0 ? '“mm”' : '“ah”', sub: '5-note scale', bpm: 92 };
+    const p = PATTERNS[o.pat], deg = o.deg || p.deg, top = Math.max(...deg);
+    let start, steps;
+    if (ph === 0) { start = clamp(lo + 3, 40, Math.max(40, hi - top - 2)); steps = Math.min(3, Math.max(1, hi - (start + top) + 1)); r1 = start; }
+    else if (ph === 1) { start = clamp(r1 + 2, 42, Math.max(42, hi - top - 2)); steps = clamp(hi - (start + top) + 1, 1, span >= 11 ? 3 : 2); }
+    else if (ph === 2) { start = clamp(hi - top - 2, lo + 2, Math.max(lo + 2, hi - top)); steps = Math.min(3, Math.max(1, hi - (start + top) + 1)); }
+    else { start = clamp(mid - 4, lo + 2, Math.max(lo + 2, hi - top)); steps = 1; }
+    const roots = Array.from({ length: steps }, (_, i) => start + i);
+    return { name: GUIDED_NAMES[ph], say: o.say, sub: o.sub, deg, roots, bpm: o.bpm, beats: o.beats || p.beats || 1,
+      syl: o.syl || p.syl || (o.syls || p.syls ? null : 'ah'), syls: o.syls || p.syls || null, stac: !!p.stac, ring: !!(o.ring || p.ring), cue: o.cue || p.cue };
+  });
 }
 function sylCallout(syl) {
   if (syl === 'mm') return '<span class="syl-pill">Hum “mm”</span><span class="syl-sub">or lip trill “brrr”</span>';
@@ -3047,6 +3083,8 @@ function sylCallout(syl) {
   if (syl === 'ee') return '<span class="syl-pill">Sing “ee”</span><span class="syl-sub">bright vowel</span>';
   if (syl === 'oo') return '<span class="syl-pill">Sing “oo”</span><span class="syl-sub">steady, focused</span>';
   if (syl === 'da') return '<span class="syl-pill">Sing “da”</span><span class="syl-sub">clean start on the note</span>';
+  const SUBS = { vvv: 'buzzy lips and teeth', mum: 'lazy “uh”, buzzing “m”', gee: 'crisp “g”, narrow “ee”', nay: 'bright, easy volume', goog: 'round and dopey', la: 'light and quick', ha: 'short, bouncy puffs' };
+  if (SUBS[syl]) return '<span class="syl-pill">Sing “' + esc(syl) + '”</span><span class="syl-sub">' + SUBS[syl] + '</span>';
   return '<span class="syl-pill">Sing “' + esc(syl) + '”</span>';
 }
 let drillPromptKey = '';
@@ -3063,7 +3101,7 @@ function renderDrillIdlePrompt() {
     nextHtml = half.map(s => label(s.m)).join(' · ');
   } else if (warmMode === 'guided') {
     const st = buildGuidedRoutine()[0];
-    curHtml = sylCallout(st.syl);
+    curHtml = sylCallout(st.syl || st.say);
     nextHtml = 'Step 1: ' + st.sub + ' up & down · starting on ' + label(st.roots[0]);
   } else {
     const p = PATTERNS[$('#drillPattern').value], mode = $('#drillSyl').value, tonic = +$('#drillTonic').value;
@@ -3112,6 +3150,11 @@ function renderGuided(activeIdx = -1, activeNote = null) {
   const cur = stages[activeIdx >= 0 ? activeIdx : 0];
   $('#guidedCue').innerHTML = '<b>Coach tip:</b> <span>' + esc(cur.cue) + (activeNote ? ' (' + activeNote + ')' : '') + '</span>';
 }
+$('#guidedShuffle').addEventListener('click', () => {
+  if (drill) return;
+  LS.set('onpitch.warmShuffle', { day: dayNum(), n: guidedShuffle() + 1 });
+  renderGuided(-1); renderDrillIdlePrompt();
+});
 function syncWarmMode() {
   const inLesson = !!lesson;
   $('#warmModeRow').hidden = inLesson;
@@ -3141,7 +3184,7 @@ const SYL_HINT = {
   ah: 'Sing every note on an open “ah”, mouth relaxed, one breath per run if you can.',
   hum: 'Hum on “mm” or do a lip trill (“brrr”) through every note. Gentlest way to start.',
 };
-const sylOf = (d, mode, p) => p && p.syl ? p.syl : mode === 'solfege' ? SOLF[d] : mode === 'num' ? NUMS[d] : mode === 'ah' ? 'ah' : 'mm';
+const sylOf = (d, mode, p, i) => p && p.syls ? p.syls[i] : p && p.syl ? p.syl : mode === 'solfege' ? SOLF[d] : mode === 'num' ? NUMS[d] : mode === 'ah' ? 'ah' : 'mm';
 // ===================================================================
 // Coach: turn the biggest problem in a run into a short targeted exercise
 // ===================================================================
@@ -3247,7 +3290,7 @@ function renderCoach(take) {
 }
 function drillHint() {
   const mode = $('#drillSyl').value, p = PATTERNS[$('#drillPattern').value], tonic = +$('#drillTonic').value;
-  $('#drillSyl').disabled = !!p.syl;
+  $('#drillSyl').disabled = !!(p.syl || p.syls);
   const walk = $('#drillWalk') && $('#drillWalk').checked;
   const hiDeg = Math.max(...p.deg), loDeg = Math.min(...p.deg);
   const topNote = tonic + hiDeg + (walk ? 3 : 0), botNote = tonic + loDeg;
@@ -3292,7 +3335,7 @@ async function startDrill() {
       const nd = st.b * beat;
       listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
       rd.items.push({ m: st.m, syl: st.syl, ls: t, le: t + nd });
-      nodes.push(playTone(st.m, t, nd * 0.9));
+      nodes.push(playTone(st.m, t, nd * (st.stac ? 0.42 : 0.9)));
       t += nd;
     }
     t += beat;
@@ -3320,7 +3363,7 @@ async function startDrill() {
       const beat = 60 / st.bpm;
       if (st.ring) hasRing = true;
       st.roots.forEach((rt, kIdx) => {
-        const steps = st.deg.map(d => ({ m: rt + d, b: st.beats || 1, syl: st.syl }));
+        const steps = st.deg.map((d, i) => ({ m: rt + d, b: st.beats || 1, syl: st.syls ? st.syls[i] : st.syl, stac: st.stac }));
         // Keep every scale/arpeggio unbroken up and down; only give each 4-beat long tone its own breath round.
         const parts = (st.beats || 1) >= 4 ? steps.map(x => [x]) : [steps];
         parts.forEach(part => addRound(part, beat, {
@@ -3344,7 +3387,7 @@ async function startDrill() {
     const roots = Array.from({ length: maxStep }, (_, i) => tonic + i);
     hasRing = !!p.ring;
     roots.forEach((rt, rIdx) => {
-      const steps = p.deg.map(d => ({ m: rt + d, b: p.beats || 1, syl: sylOf(d, mode, p) }));
+      const steps = p.deg.map((d, i) => ({ m: rt + d, b: p.beats || 1, syl: sylOf(d, mode, p, i), stac: !!p.stac }));
       // Keep every scale/arpeggio/thirds pattern intact up and down; only split 4-beat long tones so you can breathe.
       const parts = (p.beats || 1) >= 4 ? steps.map(x => [x]) : [steps];
       const rk = (p.minor ? 'm' : 'M') + pcOf(rt);
