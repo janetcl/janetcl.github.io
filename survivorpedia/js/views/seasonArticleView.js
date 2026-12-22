@@ -1,5 +1,6 @@
 import { SEASONS, ERAS } from '../data/seasons.js';
 import { SEASON_PALETTES } from '../data/palettes.js';
+import { SEASON_LOGOS } from '../data/seasonLogos.js';
 import { getPlayerPhoto } from '../data/playerPhotos.js';
 import { FUN_FACTS } from '../data/facts.js';
 import { icon } from '../utils/icons.js';
@@ -11,6 +12,7 @@ export function renderSeasonArticleView(container, app, seasonNum) {
   const prevSeason = SEASONS.find(x => x.num === s.num - 1);
   const nextSeason = SEASONS.find(x => x.num === s.num + 1);
   const winnerPhoto = getPlayerPhoto(s.winner);
+  const seasonLogo = SEASON_LOGOS[String(s.num)];
 
   const matchingFacts = FUN_FACTS.filter(f =>
     f.season.includes(`S${s.num} `) ||
@@ -77,11 +79,12 @@ export function renderSeasonArticleView(container, app, seasonNum) {
           </div>
         </div>
 
-        <!-- Classic Right-Hand Survivor Wiki Infobox with Winner Portrait -->
+        <!-- Classic Right-Hand Survivor Wiki Infobox with Official Logo & Winner Portrait -->
         <aside class="infobox" aria-label="Season summary infobox">
-          <div class="infobox-banner" style="background:linear-gradient(135deg, ${pal.c1} 0%, ${pal.c2} 100%);">
-            <div class="infobox-banner-num">Season ${s.num} · ${s.year}</div>
-            <div class="infobox-banner-title">${s.title}</div>
+          <div class="infobox-logo-wrap" style="background:linear-gradient(135deg, ${pal.c1} 0%, ${pal.c2} 100%);">
+            ${seasonLogo
+              ? `<img src="${seasonLogo}" alt="Survivor: ${s.title} official logo" class="infobox-logo-img" />`
+              : `<div class="infobox-banner-num">Season ${s.num} · ${s.year}</div><div class="infobox-banner-title">${s.title}</div>`}
           </div>
           ${winnerPhoto ? `
             <div class="infobox-portrait-wrap">

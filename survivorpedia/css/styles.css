@@ -4,11 +4,12 @@
    ========================================================================== */
 
 :root {
-  /* Playful Survivor Buff Theme Tokens (Default: Malakal — Micronesia Orange & Teal!) */
+  /* Real Survivor Buff Theme Tokens (Default: Malolo — S36 Orange Buff!) */
   --buff-1: #e85d24;
   --buff-2: #0e9aa7;
-  --buff-3: #f4a261;
+  --buff-3: #f59e0b;
   --buff-bg-base: #fff6ea;
+  --buff-img: url('../assets/buffs/malolo.png');
   --buff-ink: #2b1d14;
 
   --bg: var(--buff-bg-base);
@@ -43,45 +44,49 @@
   --radius: 10px;
 }
 
-/* Live Tribe Buff Theme Swatches */
+/* Live Real Survivor Buff Theme Swatches */
 :root[data-buff="tika"] {
   --buff-1: #7c3aed;
-  --buff-2: #f59e0b;
-  --buff-3: #c084fc;
-  --buff-bg-base: #f7f2ff;
+  --buff-2: #d946ef;
+  --buff-3: #f59e0b;
+  --buff-bg-base: #f7f1ff;
+  --buff-img: url('../assets/buffs/tika.png');
   --surface-2: #faf7ff;
   --border: #dfd3f5;
   --border-light: #ede6fa;
   --accent-hover: #6d28d9;
 }
 
-:root[data-buff="heroes"] {
+:root[data-buff="sele"] {
   --buff-1: #0284c7;
-  --buff-2: #eab308;
-  --buff-3: #38bdf8;
-  --buff-bg-base: #eef8ff;
-  --surface-2: #f5fbff;
+  --buff-2: #0ea5e9;
+  --buff-3: #facc15;
+  --buff-bg-base: #edf7ff;
+  --buff-img: url('../assets/buffs/sele.png');
+  --surface-2: #f4faff;
   --border: #cbe4f5;
   --border-light: #e1f0fa;
   --accent-hover: #0369a1;
 }
 
-:root[data-buff="villains"] {
+:root[data-buff="dakal"] {
   --buff-1: #dc2626;
   --buff-2: #f97316;
   --buff-3: #fb7185;
-  --buff-bg-base: #fff2f2;
+  --buff-bg-base: #fff1f1;
+  --buff-img: url('../assets/buffs/dakal.png');
   --surface-2: #fff8f7;
   --border: #f3d2d2;
   --border-light: #fae4e4;
   --accent-hover: #b91c1c;
 }
 
-:root[data-buff="luzon"] {
+:root[data-buff="soka"] {
   --buff-1: #15803d;
-  --buff-2: #eab308;
-  --buff-3: #4ade80;
-  --buff-bg-base: #f0fdf4;
+  --buff-2: #22c55e;
+  --buff-3: #eab308;
+  --buff-bg-base: #eefdf3;
+  --buff-img: url('../assets/buffs/soka.png');
   --surface-2: #f7fef9;
   --border: #cdecd6;
   --border-light: #e2f6e8;
@@ -109,19 +114,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Playful repeating Survivor Buff fabric pattern (recolors automatically with active tribe buff!) */
+/* Real Tiled Survivor Buff Fabric Background (switches live with your Buff picker!) */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.22;
-  background: linear-gradient(135deg, var(--buff-1) 0%, var(--buff-2) 55%, var(--buff-3) 100%);
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 24 L16 8 L32 24 L48 8 L64 24 L80 8 L96 24 L112 8 L128 24 L144 8 L160 24'/%3E%3Cpath d='M0 104 Q20 88 40 104 T80 104 T120 104 T160 104'/%3E%3Cpath d='M0 116 Q20 100 40 116 T80 116 T120 116 T160 116' stroke-width='1.8'/%3E%3Cpolygon points='40,46 56,64 40,82 24,64'/%3E%3Ccircle cx='40' cy='64' r='4.5' fill='%23000' stroke='none'/%3E%3Ccircle cx='120' cy='64' r='14' stroke-dasharray='4 5'/%3E%3Ccircle cx='120' cy='64' r='5.5' fill='%23000' stroke='none'/%3E%3Cpath d='M80 142 L88 130 L80 154 L72 130 Z' fill='%23000' stroke='none'/%3E%3Cpath d='M16 144 L24 134 L32 144 M128 144 L136 134 L144 144'/%3E%3C/g%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 24 L16 8 L32 24 L48 8 L64 24 L80 8 L96 24 L112 8 L128 24 L144 8 L160 24'/%3E%3Cpath d='M0 104 Q20 88 40 104 T80 104 T120 104 T160 104'/%3E%3Cpath d='M0 116 Q20 100 40 116 T80 116 T120 116 T160 116' stroke-width='1.8'/%3E%3Cpolygon points='40,46 56,64 40,82 24,64'/%3E%3Ccircle cx='40' cy='64' r='4.5' fill='%23000' stroke='none'/%3E%3Ccircle cx='120' cy='64' r='14' stroke-dasharray='4 5'/%3E%3Ccircle cx='120' cy='64' r='5.5' fill='%23000' stroke='none'/%3E%3Cpath d='M80 142 L88 130 L80 154 L72 130 Z' fill='%23000' stroke='none'/%3E%3Cpath d='M16 144 L24 134 L32 144 M128 144 L136 134 L144 144'/%3E%3C/g%3E%3C/svg%3E");
-  -webkit-mask-size: 160px 160px;
-  mask-size: 160px 160px;
+  opacity: 0.24;
+  background-image: var(--buff-img);
+  background-size: 250px auto;
+  background-repeat: repeat;
+  filter: saturate(1.1);
 }
 
 .page-wrap,
@@ -835,6 +839,66 @@ a:hover, .wiki-link:hover {
   font-size: 0.83rem;
   line-height: 1.15;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* Official Oval Season Logo Badge on Photo Cards & Logo Gallery */
+.poster-logo-badge {
+  position: absolute;
+  top: 8px;
+  left: 6px;
+  z-index: 3;
+  height: 30px;
+  width: auto;
+  max-width: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+  pointer-events: none;
+}
+
+.logo-gallery-head {
+  position: relative;
+  height: 118px;
+  padding: 0.6rem;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.logo-gallery-img {
+  max-width: 92%;
+  max-height: 92px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  transition: transform 0.2s ease;
+}
+
+.season-poster:hover .logo-gallery-img {
+  transform: scale(1.06);
+}
+
+.infobox-logo-wrap {
+  padding: 0.75rem 0.85rem;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.infobox-logo-img {
+  max-width: 225px;
+  max-height: 132px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+.search-logo-thumb {
+  width: 38px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .infobox-portrait-wrap {

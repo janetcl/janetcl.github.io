@@ -1,5 +1,6 @@
 import { SEASONS } from '../data/seasons.js';
 import { SEASON_PALETTES } from '../data/palettes.js';
+import { SEASON_LOGOS } from '../data/seasonLogos.js';
 import { getPlayerPhoto, PLAYER_PHOTOS } from '../data/playerPhotos.js';
 import { FUN_FACTS, RECORDS } from '../data/facts.js';
 import { TRIVIA_QUESTIONS } from '../data/trivia.js';
@@ -112,11 +113,42 @@ export function renderHomeView(container, app) {
       `;
     }
 
+    if (state.viewMode === 'logos') {
+      return `
+        <div class="poster-grid">
+          ${list.map(s => {
+            const pal = SEASON_PALETTES[s.num] || { c1: '#334155', c2: '#0f172a' };
+            const logo = SEASON_LOGOS[String(s.num)];
+            const photo = getPlayerPhoto(s.winner);
+            const isFav = favSeasons.includes(s.num);
+            return `
+              <div class="season-poster" data-open-season="${s.num}" role="button" tabindex="0" title="Open Season ${s.num}: ${s.title} Wiki Page">
+                <div class="logo-gallery-head" style="background:linear-gradient(135deg, ${pal.c1} 0%, ${pal.c2} 100%);">
+                  ${logo ? `<img src="${logo}" alt="Survivor: ${s.title} logo" class="logo-gallery-img" loading="lazy" />` : `<div class="poster-title">${s.title}</div>`}
+                  <button class="poster-fav-btn ${isFav ? 'active' : ''}" data-fav="${s.num}" title="${isFav ? 'Remove from favorites' : 'Star as favorite season'}" aria-label="Favorite Season ${s.num}">★</button>
+                </div>
+                <div class="poster-meta">
+                  <div style="display:flex;align-items:center;gap:0.4rem;">
+                    ${photo ? `<img src="${photo}" alt="${s.winner}" class="mini-avatar" loading="lazy" />` : ''}
+                    <div style="min-width:0;">
+                      <div class="poster-winner">${s.winner}</div>
+                      <div style="font-size:0.68rem;color:var(--text-3);">S${String(s.num).padStart(2, '0')} · ${s.year} · ${s.vote}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     return `
       <div class="poster-grid">
         ${list.map(s => {
           const pal = SEASON_PALETTES[s.num] || { c1: '#334155', c2: '#0f172a' };
           const photo = getPlayerPhoto(s.winner);
+          const logo = SEASON_LOGOS[String(s.num)];
           const isFav = favSeasons.includes(s.num);
           return `
             <div class="season-poster" data-open-season="${s.num}" role="button" tabindex="0" title="Open Season ${s.num}: ${s.title} Wiki Page">
@@ -125,6 +157,7 @@ export function renderHomeView(container, app) {
                   ? `<img src="${photo}" alt="${s.winner}, winner of Survivor: ${s.title}" class="poster-photo" loading="lazy" />`
                   : `<div class="poster-fallback" style="background:linear-gradient(135deg,${pal.c1},${pal.c2});"></div>`}
                 <div class="poster-buff-bar" style="background:linear-gradient(90deg, ${pal.c1}, ${pal.c2});"></div>
+                ${logo ? `<img src="${logo}" alt="" class="poster-logo-badge" loading="lazy" />` : ''}
                 <button class="poster-fav-btn ${isFav ? 'active' : ''}" data-fav="${s.num}" title="${isFav ? 'Remove from favorites' : 'Star as favorite season'}" aria-label="Favorite Season ${s.num}">★</button>
                 <div class="poster-photo-scrim">
                   <div class="poster-scrim-num">S${String(s.num).padStart(2, '0')} · ${s.year}</div>
@@ -177,7 +210,8 @@ export function renderHomeView(container, app) {
             <div class="wiki-box-head">
               <h2 class="wiki-box-title">${icon('grid', 15)} All 50 Seasons &amp; Sole Survivors <span style="font-weight:500;color:var(--text-3);">(${list.length})</span></h2>
               <div class="seg-toggle" role="group" aria-label="View mode">
-                <button class="${state.viewMode === 'posters' ? 'active' : ''}" data-view="posters">${icon('grid', 13)} Photos</button>
+                <button class="${state.viewMode === 'posters' ? 'active' : ''}" data-view="posters">${icon('grid', 13)} Winners</button>
+                <button class="${state.viewMode === 'logos' ? 'active' : ''}" data-view="logos">${icon('award', 13)} Logos</button>
                 <button class="${state.viewMode === 'table' ? 'active' : ''}" data-view="table">${icon('table', 13)} Table</button>
               </div>
             </div>

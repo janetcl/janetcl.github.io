@@ -1,4 +1,5 @@
 import { SEASONS } from './data/seasons.js';
+import { SEASON_LOGOS } from './data/seasonLogos.js';
 import { FUN_FACTS } from './data/facts.js';
 import { renderHomeView } from './views/homeView.js';
 import { renderSeasonArticleView } from './views/seasonArticleView.js';
@@ -102,15 +103,21 @@ function runGlobalSearch(raw) {
   }
 
   searchResults.innerHTML = [
-    ...seasonMatches.map(s => `
-      <button class="search-item" data-pick-season="${s.num}">
-        <div>
-          <div class="search-item-title">S${s.num}: ${s.title} (${s.year})</div>
-          <div class="search-item-sub">Winner: ${s.winner} · ${s.location}</div>
-        </div>
-        <span class="search-item-type">Season</span>
-      </button>
-    `),
+    ...seasonMatches.map(s => {
+      const logo = SEASON_LOGOS[String(s.num)];
+      return `
+        <button class="search-item" data-pick-season="${s.num}">
+          <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;">
+            ${logo ? `<img src="${logo}" alt="" class="search-logo-thumb" />` : ''}
+            <div style="min-width:0;">
+              <div class="search-item-title">S${s.num}: ${s.title} (${s.year})</div>
+              <div class="search-item-sub">Winner: ${s.winner} · ${s.location}</div>
+            </div>
+          </div>
+          <span class="search-item-type">Season</span>
+        </button>
+      `;
+    }),
     ...factMatches.map(f => `
       <button class="search-item" data-pick-vault="1">
         <div>
@@ -162,18 +169,18 @@ soundToggleBtn.addEventListener('click', () => {
 const savedRank = localStorage.getItem('torchlight_rank');
 if (savedRank) bestRankEl.textContent = savedRank.split(' (')[0];
 
-// Live Tribe Buff Theme Switcher
+// Live Real Survivor Buff Theme Switcher
 const BUFF_NAMES = {
-  malakal: 'Malakal Buff (Micronesia)',
+  malolo: 'Malolo Buff (S36 Ghost Island)',
   tika: 'Tika Buff (Survivor 44)',
-  heroes: 'Heroes Buff (S20)',
-  villains: 'Villains Buff (S20)',
-  luzon: 'Luzon Buff (Cagayan)'
+  sele: 'Sele Buff (S40 Winners at War)',
+  dakal: 'Dakal Buff (S40 Winners at War)',
+  soka: 'Soka Buff (Survivor 44)'
 };
 
 function applyBuffTheme(theme, announce = false) {
-  const clean = BUFF_NAMES[theme] ? theme : 'malakal';
-  if (clean === 'malakal') document.documentElement.removeAttribute('data-buff');
+  const clean = BUFF_NAMES[theme] ? theme : 'malolo';
+  if (clean === 'malolo') document.documentElement.removeAttribute('data-buff');
   else document.documentElement.setAttribute('data-buff', clean);
   localStorage.setItem('sp_buff_theme', clean);
   document.querySelectorAll('.buff-pick').forEach(btn => {
@@ -181,13 +188,13 @@ function applyBuffTheme(theme, announce = false) {
   });
   if (announce) {
     audio.playDrum(130, 0.1);
-    app.toast(`Switched to ${BUFF_NAMES[clean]}`);
+    app.toast(`Wearing ${BUFF_NAMES[clean]}`);
   }
 }
 
 document.querySelectorAll('.buff-pick').forEach(btn => {
   btn.addEventListener('click', () => applyBuffTheme(btn.dataset.buffTheme, true));
 });
-applyBuffTheme(localStorage.getItem('sp_buff_theme') || 'malakal', false);
+applyBuffTheme(localStorage.getItem('sp_buff_theme') || 'malolo', false);
 
 app.navigate('home');
