@@ -64,7 +64,7 @@ header.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--p
 
 .planner{margin-top:30px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:22px;display:grid;grid-template-columns:auto 1fr;gap:22px 32px;box-shadow:0 1px 0 var(--line),0 18px 40px -24px rgba(60,40,20,.35)}
 @media (max-width:720px){.planner{grid-template-columns:1fr;padding:18px}}
-.plab{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px;display:block}
+.plab{font-size:15px;font-weight:650;color:var(--ink-2);margin-bottom:8px;display:block}
 .heads{display:flex;align-items:center;gap:6px}
 .heads button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);background:transparent;font-size:22px;font-weight:600;line-height:1;transition:transform .16s var(--ease),background .16s}
 .heads button:hover{background:var(--paper-2)}
@@ -107,7 +107,7 @@ header.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--p
 .pk__art svg{width:100%;height:100%;display:block}
 .pk__fit{position:absolute;left:12px;top:12px;background:var(--card);border-radius:99px;font-size:12.5px;font-weight:700;padding:5px 10px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .pk__body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:4px;flex:1}
-.pk__rest{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
+.pk__rest{font-size:14px;font-weight:600;color:var(--ink-3)}
 .pk__name{font-size:21px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
 .pk__tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .tag{font-size:12px;font-weight:650;padding:3px 8px;border-radius:6px;background:var(--paper-2);color:var(--ink-2)}
@@ -226,8 +226,8 @@ dialog[open] .dlg{animation:pop .35s var(--ease) both}
 footer.foot{max-width:1320px;margin:0 auto;padding:30px clamp(16px,3vw,32px) 60px;color:var(--ink-2);font-size:15px;border-top:1px solid var(--line);display:flex;gap:20px;justify-content:space-between;flex-wrap:wrap}
 footer.foot a{font-weight:650}
 
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:99px;font-weight:650;font-size:15px;z-index:90;transition:transform .4s var(--ease);white-space:nowrap}
-.toast.on{transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);opacity:0;visibility:hidden;background:var(--ink);color:var(--paper);padding:11px 18px;border-radius:99px;font-weight:650;font-size:15px;z-index:90;transition:transform .4s var(--ease);white-space:nowrap}
+.toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
 @media (max-width:1020px){.toast{bottom:84px}}
 .fab{display:none}
 @media (max-width:1020px){
@@ -259,9 +259,8 @@ footer.foot a{font-weight:650}
 <div class="shell">
   <main>
     <section class="hero">
-      <p class="eyebrow">Catering from Nassau Street, for student groups</p>
-      <h1>Feed the <em>meeting.<svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="M2 14 C40 4, 90 18, 130 8 S190 10, 198 6" stroke="#1C1814" stroke-width="5" fill="none" stroke-linecap="round"/></svg></em></h1>
-      <p class="hero__sub">Tell us how many people are coming. We'll show what each tray costs per person and how close your order is to feeding everyone.</p>
+            <h1>Feed the meeting.</h1>
+      <p class="hero__sub">Catering from Nassau Street for student groups. Tell us how many people are coming. We'll show what each tray costs per person and how close your order is to feeding everyone.</p>
 
       <div class="planner" role="group" aria-label="Plan your order">
         <div>
