@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Survivorpedia — Interactive Survivor Wiki, Data Visuals, Trivia &amp; Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Classic Wiki + Database Top Header with Instant Global Search -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="site-logo" data-route="home" aria-label="Survivorpedia Home">
+          <span class="logo-badge" aria-hidden="true">S</span>
+          <span class="logo-text">
+            <span class="logo-name">Survivorpedia</span>
+            <span class="logo-tag">US Seasons 1–50</span>
+          </span>
+        </button>
+
+        <div class="global-search-wrap" id="global-search-wrap">
+          <svg class="search-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="search" id="global-search-input" class="global-search-input" placeholder="Search 50 seasons, winners, twists, players…" autocomplete="off" />
+          <div id="global-search-results" class="search-dropdown hidden" role="listbox"></div>
+        </div>
+      </div>
+
+      <nav class="top-tabs" role="tablist" aria-label="Site sections">
+        <button class="tab-btn active" data-route="home" role="tab">Wiki Home</button>
+        <button class="tab-btn" data-route="viz" role="tab">Visualizations</button>
+        <button class="tab-btn" data-route="vault" role="tab">Lore &amp; Facts</button>
+        <button class="tab-btn" data-route="challenges" role="tab">Challenges</button>
+        <button class="tab-btn" data-route="trivia" role="tab">Trivia</button>
+        <button class="tab-btn tab-sim" data-route="play" role="tab">Simulator</button>
+      </nav>
+
+      <div class="header-util">
+        <span class="user-rank-chip" id="nav-best-rank" title="Highest earned rank">Castaway</span>
+        <button class="util-icon-btn" id="sound-toggle" title="Toggle sound effects" aria-label="Toggle sound effects">
+          <span id="sound-icon"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Wiki Content -->
+  <main id="app-main" class="page-wrap" role="main"></main>
+
+  <!-- Toast Stack -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Minimal Wiki Footer -->
+  <footer class="wiki-footer">
+    <div class="wiki-footer-inner">
+      <span><strong>Survivorpedia</strong> · US Survivor Seasons 1–50 (2000–2026)</span>
+      <span class="footer-links">
+        <button class="text-link" data-route="home">Main Page</button> ·
+        <button class="text-link" data-route="viz">Data &amp; Charts</button> ·
+        <button class="text-link" data-route="challenges">Challenge Minigames</button> ·
+        <button class="text-link" data-route="trivia">Tribal Trivia</button> ·
+        <button class="text-link" data-route="play">Season Simulator</button>
+      </span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js?v=2"></script>
+</body>
+</html>

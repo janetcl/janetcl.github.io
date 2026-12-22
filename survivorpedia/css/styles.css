@@ -1,0 +1,1716 @@
+/* ==========================================================================
+   SURVIVORPEDIA — Authentic Wiki + Visual Database Stylesheet
+   Inspired by Wikipedia, Fandom Survivor Wiki, Letterboxd, & Sports-Reference
+   ========================================================================== */
+
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #f8f9fa;
+  --surface-3: #eef0f3;
+  --border: #d8dce3;
+  --border-light: #e7eaef;
+
+  --text: #1c2026;
+  --text-2: #4b5563;
+  --text-3: #6b7280;
+
+  /* Classic Wiki & Survivor Accent Colors */
+  --link: #0b63b8;
+  --link-hover: #084a8c;
+  --header-bg: #17202a;
+  --header-border: #2a3746;
+  --accent: #d9531e;
+  --accent-hover: #b84214;
+  --teal: #0f766e;
+  --green: #15803d;
+  --red: #b91c1c;
+  --amber: #b45309;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-wiki: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-hand: 'Caveat', cursive;
+
+  --max-w: 1260px;
+  --radius: 6px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ui-icon {
+  display: inline-block;
+  vertical-align: -2px;
+  flex-shrink: 0;
+}
+
+a, .wiki-link {
+  color: var(--link);
+  text-decoration: none;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+}
+
+a:hover, .wiki-link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   Site Header (Wiki + Database Utility Bar)
+   ========================================================================== */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  background: var(--header-bg);
+  color: #f3f5f8;
+  border-bottom: 1px solid var(--header-border);
+}
+
+.header-inner {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 1rem;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.site-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+  text-align: left;
+}
+
+.logo-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #e67e22, #c0392b);
+  color: #fff;
+  font-family: var(--font-wiki);
+  font-weight: 700;
+  font-size: 1.15rem;
+  display: grid;
+  place-items: center;
+}
+
+.logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.logo-name {
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: -0.01em;
+}
+
+.logo-tag {
+  font-size: 0.67rem;
+  color: #9aa7b8;
+  font-weight: 500;
+}
+
+/* Global Search */
+.global-search-wrap {
+  position: relative;
+  flex: 1;
+  max-width: 340px;
+  min-width: 160px;
+}
+
+.search-ic {
+  position: absolute;
+  left: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #8c9aab;
+  pointer-events: none;
+}
+
+.global-search-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 0.7rem 0 2.05rem;
+  border-radius: 5px;
+  border: 1px solid #334355;
+  background: #222e3c;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.global-search-input::placeholder {
+  color: #8c9aab;
+}
+
+.global-search-input:focus {
+  border-color: #60a5fa;
+  background: #1b2531;
+}
+
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+  max-height: 360px;
+  overflow-y: auto;
+  z-index: 200;
+}
+
+.search-dropdown.hidden {
+  display: none;
+}
+
+.search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: none;
+  border-bottom: 1px solid var(--border-light);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+.search-item:hover {
+  background: var(--surface-2);
+}
+
+.search-item-title {
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+
+.search-item-sub {
+  font-size: 0.73rem;
+  color: var(--text-3);
+}
+
+.search-item-type {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-3);
+  background: var(--surface-3);
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Top Nav Tabs */
+.top-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.tab-btn {
+  padding: 0.42rem 0.75rem;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: #c5d0dc;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s;
+}
+
+.tab-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.tab-btn.active {
+  background: #2b3a4b;
+  color: #fff;
+}
+
+.tab-sim:not(.active) {
+  color: #fdba74;
+}
+
+.header-util {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.user-rank-chip {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #d8e1eb;
+  background: #243140;
+  border: 1px solid #35475b;
+  padding: 0.22rem 0.55rem;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.util-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  border: 1px solid #35475b;
+  background: #222e3c;
+  color: #c5d0dc;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.util-icon-btn:hover {
+  color: #fff;
+  border-color: #64748b;
+}
+
+/* ==========================================================================
+   Main Page Shell & Wiki Boxes
+   ========================================================================== */
+
+.page-wrap {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 1.15rem 1rem 3rem;
+  min-height: calc(100vh - 115px);
+}
+
+/* Compact Wiki Welcome Strip (NOT a marketing hero!) */
+.wiki-welcome-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.8rem 1.1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.wiki-welcome-text h1 {
+  font-family: var(--font-wiki);
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.wiki-welcome-text p {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.wiki-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+/* Two-Column Main Page Layout (Wikipedia / Fandom / Letterboxd style) */
+.wiki-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.wiki-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.wiki-box-head {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0.62rem 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.wiki-box-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.wiki-box-body {
+  padding: 0.95rem;
+}
+
+/* Buttons & Chips */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.13s, border-color 0.13s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: #9ca3af;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-blue {
+  background: var(--link);
+  border-color: var(--link);
+  color: #fff;
+}
+
+.btn-blue:hover:not(:disabled) {
+  background: var(--link-hover);
+}
+
+.btn-teal {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+.btn-teal:hover:not(:disabled) {
+  background: #0d5e58;
+  border-color: #0d5e58;
+  color: #fff;
+}
+
+.btn-danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+  border-color: #991b1b;
+  color: #fff;
+}
+
+.btn-xs {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.74rem;
+}
+
+.pill-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.chip {
+  padding: 0.28rem 0.65rem;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: #94a3b8;
+  color: var(--text);
+}
+
+.chip.active {
+  background: var(--header-bg);
+  border-color: var(--header-bg);
+  color: #fff;
+}
+
+.seg-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.seg-toggle button {
+  padding: 0.28rem 0.6rem;
+  border: none;
+  background: transparent;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.seg-toggle button.active {
+  background: var(--header-bg);
+  color: #fff;
+}
+
+/* ==========================================================================
+   Letterboxd / Fandom Style 50-Season Poster Wall
+   ========================================================================== */
+
+.poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 0.7rem;
+}
+
+.season-poster {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.season-poster:hover {
+  transform: translateY(-2px);
+  border-color: #64748b;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+}
+
+.poster-art {
+  position: relative;
+  height: 82px;
+  padding: 0.55rem 0.65rem;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+/* Subtle diagonal tribal buff weave overlay */
+.poster-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.06) 0px,
+    rgba(255, 255, 255, 0.06) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+  pointer-events: none;
+}
+
+.poster-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.92;
+}
+
+.poster-title {
+  position: relative;
+  z-index: 1;
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.poster-meta {
+  padding: 0.5rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+}
+
+.poster-winner {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poster-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  color: var(--text-3);
+}
+
+.vote-pill {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--teal);
+  background: #e6f4f1;
+  padding: 0.08rem 0.35rem;
+  border-radius: 3px;
+}
+
+/* Classic Wikipedia / Sports-Reference Data Table */
+.data-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 4px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  background: var(--surface);
+}
+
+.data-table th {
+  background: var(--surface-2);
+  border-bottom: 2px solid var(--border);
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 0.48rem 0.65rem;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-2);
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.data-table tbody tr:hover {
+  background: #eef5fc;
+  cursor: pointer;
+}
+
+.swatch-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 0.35rem;
+  vertical-align: -1px;
+}
+
+/* ==========================================================================
+   Sidebar Widgets (Did You Know, Mini-Quiz, Records)
+   ========================================================================== */
+
+.dyk-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.dyk-list li {
+  font-size: 0.82rem;
+  color: var(--text-2);
+  line-height: 1.48;
+}
+
+.dyk-list strong {
+  color: var(--text);
+}
+
+.mini-quiz-opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.48rem 0.65rem;
+  margin-bottom: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.mini-quiz-opt:hover:not(:disabled) {
+  border-color: var(--link);
+  background: #eef5fc;
+}
+
+.mini-quiz-opt.correct {
+  background: #dcfce7;
+  border-color: var(--green);
+  font-weight: 600;
+}
+
+.mini-quiz-opt.wrong {
+  background: #fee2e2;
+  border-color: var(--red);
+}
+
+.kv-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.kv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.8rem;
+}
+
+.kv-row:last-child {
+  border-bottom: none;
+}
+
+.kv-k {
+  color: var(--text-3);
+}
+
+.kv-v {
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+}
+
+/* ==========================================================================
+   Full Wikipedia / Survivor Wiki Season Article Page
+   ========================================================================== */
+
+.wiki-article-shell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.35rem 1.5rem 2rem;
+}
+
+.wiki-breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--text-3);
+  margin-bottom: 0.6rem;
+}
+
+.wiki-article-h1 {
+  font-family: var(--font-wiki);
+  font-size: 1.95rem;
+  font-weight: 700;
+  margin: 0 0 0.9rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.wiki-article-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.wiki-article-body p {
+  margin: 0 0 0.95rem;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.wiki-h2 {
+  font-family: var(--font-wiki);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 1.35rem 0 0.55rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* Classic Right-Hand Wikipedia Infobox */
+.infobox {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 0.8rem;
+}
+
+.infobox-banner {
+  padding: 0.9rem 0.85rem;
+  color: #fff;
+  text-align: center;
+}
+
+.infobox-banner-num {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.infobox-banner-title {
+  font-family: var(--font-wiki);
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-top: 0.1rem;
+}
+
+.infobox-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.infobox-table th,
+.infobox-table td {
+  padding: 0.45rem 0.7rem;
+  border-top: 1px solid var(--border-light);
+  vertical-align: top;
+}
+
+.infobox-table th {
+  width: 40%;
+  text-align: left;
+  font-weight: 700;
+  color: var(--text-2);
+  background: #f1f3f6;
+}
+
+.infobox-table td {
+  color: var(--text);
+}
+
+/* ==========================================================================
+   Visualizations Page (50-Season Heatmap Strip, World Map, Legend Scatter)
+   ========================================================================== */
+
+.heatmap-strip {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.heat-cell {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 4px;
+  padding: 0.4rem 0.35rem;
+  text-align: center;
+  cursor: pointer;
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.heat-cell:hover {
+  transform: scale(1.06);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+}
+
+.heat-cell strong {
+  display: block;
+  font-size: 0.76rem;
+}
+
+.viz-2col {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 1rem;
+}
+
+.dot-map-box {
+  background: #17202a;
+  border-radius: 5px;
+  padding: 0.65rem;
+}
+
+.bar-item {
+  display: grid;
+  grid-template-columns: 120px 1fr 44px;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.42rem 0.3rem;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 0.8rem;
+}
+
+.bar-item:last-child {
+  border-bottom: none;
+}
+
+.bar-track {
+  height: 11px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+/* ==========================================================================
+   Lore & Fun Facts Grid
+   ========================================================================== */
+
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.8rem;
+}
+
+.fact-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.fact-cat-badge {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--teal);
+  background: #e6f4f1;
+  padding: 0.12rem 0.45rem;
+  border-radius: 3px;
+}
+
+/* ==========================================================================
+   Trivia Arena (Crisp Sporcle / Quiz Layout)
+   ========================================================================== */
+
+.trivia-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.hud-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 0.9rem;
+}
+
+.hud-item {
+  padding: 0.65rem 0.75rem;
+  text-align: center;
+  border-right: 1px solid var(--border-light);
+}
+
+.hud-item:last-child {
+  border-right: none;
+}
+
+.hud-lbl {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.hud-num {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.quiz-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--link);
+  background: #f0f6fc;
+}
+
+.quiz-key {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.quiz-option.correct {
+  border-color: var(--green);
+  background: #dcfce7;
+}
+
+.quiz-option.wrong {
+  border-color: var(--red);
+  background: #fee2e2;
+}
+
+.quiz-option.eliminated {
+  opacity: 0.35;
+  text-decoration: line-through;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   BrantSteele × Survivor Wiki Simulator
+   ========================================================================== */
+
+.sim-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.sim-console {
+  background: #17202a;
+  color: #f3f5f8;
+  border-radius: var(--radius);
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.sim-console h2 {
+  font-family: var(--font-wiki);
+  font-size: 1.3rem;
+  margin: 0.25rem 0 0.45rem;
+  color: #fff;
+}
+
+.sim-actions-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+}
+
+.sim-act-card {
+  background: #222e3c;
+  border: 1px solid #35475b;
+  border-radius: 5px;
+  padding: 0.75rem;
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+}
+
+.sim-act-card:hover {
+  border-color: #f59e0b;
+  background: #283647;
+}
+
+.sim-act-card strong {
+  display: block;
+  font-size: 0.84rem;
+  margin-bottom: 0.15rem;
+}
+
+.sim-act-card span {
+  font-size: 0.74rem;
+  color: #9aa7b8;
+  display: block;
+}
+
+.parchment-slip {
+  background: linear-gradient(160deg, #f6ead0, #e5d2a7);
+  color: #1f170d;
+  border: 1px solid #b59b65;
+  border-radius: 4px;
+  padding: 1rem;
+  text-align: center;
+  margin: 0.75rem 0;
+}
+
+.parchment-slip.negated .parchment-hand {
+  text-decoration: line-through;
+  text-decoration-color: var(--red);
+  opacity: 0.65;
+}
+
+.parchment-hand {
+  font-family: var(--font-hand);
+  font-size: 2.35rem;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.cast-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 0.55rem;
+}
+
+.cast-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--buff-color, #64748b);
+  border-radius: 5px;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cast-tile.is-player {
+  background: #fffbeb;
+  border-color: #d97706;
+}
+
+.cast-tile.eliminated {
+  opacity: 0.5;
+  background: var(--surface-2);
+}
+
+.cast-tile.selectable {
+  cursor: pointer;
+  border-color: var(--accent);
+}
+
+.cast-tile.selectable:hover {
+  background: #fff7ed;
+}
+
+.cast-badge {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 0.08rem 0.35rem;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+.cb-immune { background: #ccfbf1; color: #0f766e; }
+.cb-idol { background: #fef3c7; color: #b45309; }
+.cb-ally { background: #dcfce7; color: #15803d; }
+.cb-jury { background: #e5e7eb; color: #374151; }
+
+.mini-meter {
+  display: grid;
+  grid-template-columns: 34px 1fr 22px;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--text-3);
+}
+
+.mini-meter-bar {
+  height: 4px;
+  background: var(--surface-3);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.mini-meter-fill {
+  height: 100%;
+}
+
+/* Color-Coded Survivor Wiki Voting History Matrix */
+.vote-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+}
+
+.vote-matrix th,
+.vote-matrix td {
+  padding: 0.4rem 0.45rem;
+  border: 1px solid var(--border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vote-matrix th {
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+
+.vote-matrix td:first-child {
+  text-align: left;
+  font-weight: 700;
+}
+
+.vm-out { background: #fee2e2; color: #991b1b; font-weight: 700; }
+.vm-imm { background: #ccfbf1; color: #0f766e; font-weight: 600; }
+.vm-win { background: #fef3c7; color: #92400e; font-weight: 800; }
+.vm-dead { background: #f3f4f6; color: #9ca3af; }
+
+.log-feed {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.log-row {
+  font-size: 0.79rem;
+  padding: 0.42rem 0.6rem;
+  border-left: 3px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.log-row.highlight { border-left-color: var(--link); color: var(--text); }
+.log-row.idol { border-left-color: var(--amber); background: #fffbeb; color: var(--text); }
+.log-row.elim { border-left-color: var(--red); background: #fef2f2; color: var(--text); }
+.log-row.win { border-left-color: var(--green); background: #f0fdf4; color: var(--text); }
+
+/* ==========================================================================
+   Survivor Challenge Minigames (Arcade)
+   ========================================================================== */
+
+.challenge-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.challenge-nav-card {
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.challenge-nav-card:hover {
+  border-color: #94a3b8;
+  background: var(--surface);
+}
+
+.challenge-nav-card.active {
+  border-color: var(--accent);
+  background: #fff7ed;
+}
+
+.simm-stage-wrap {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #1e293b;
+  background: #090d16;
+}
+
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(9, 13, 22, 0.56);
+  backdrop-filter: blur(4px);
+  padding: 1rem;
+}
+
+.game-overlay.hidden {
+  display: none;
+}
+
+.game-overlay-card {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  text-align: center;
+  max-width: 380px;
+  color: #f8fafc;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.game-overlay-title {
+  font-family: var(--font-wiki);
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.game-overlay-sub {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  margin: 0 0 0.95rem;
+  line-height: 1.48;
+}
+
+.simm-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.simm-controls-3 {
+  grid-template-columns: 1fr 1.15fr 1fr;
+}
+
+.pedal-drop {
+  justify-content: center;
+  gap: 0.5rem;
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.pedal-drop.ready {
+  background: #fffbeb;
+  border-color: #d97706;
+  color: #92400e;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+
+.pedal-drop.ready:hover {
+  background: #fef3c7;
+}
+
+@media (max-width: 640px) {
+  .simm-controls-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pedal-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: transform 0.08s, border-color 0.12s, background 0.12s;
+}
+
+.pedal-btn:active {
+  transform: scale(0.985);
+}
+
+.pedal-left {
+  border-left: 4px solid #0284c7;
+}
+.pedal-left:hover {
+  background: #f0f9ff;
+  border-color: #0284c7;
+}
+
+.pedal-right {
+  border-right: 4px solid #0f766e;
+  flex-direction: row-reverse;
+}
+.pedal-right:hover {
+  background: #f0fdfa;
+  border-color: #0f766e;
+}
+
+.pedal-label {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.pedal-key {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-3);
+  background: var(--surface-3);
+  padding: 0.18rem 0.45rem;
+  border-radius: 4px;
+}
+
+/* Photographic Idol Mosaic Slide Puzzle */
+.mosaic-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) 150px;
+  gap: 1.15rem;
+  align-items: start;
+  justify-content: center;
+}
+
+.mosaic-board {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  background: #17202a;
+  border-radius: 8px;
+  aspect-ratio: 1 / 1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.mosaic-tile {
+  position: relative;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
+}
+
+.mosaic-tile:hover {
+  transform: scale(0.975);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.65);
+}
+
+.mosaic-tile.correct {
+  box-shadow: inset 0 0 0 1.5px rgba(253, 224, 71, 0.65);
+}
+
+.mosaic-tile.empty {
+  background: #0f172a;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.mosaic-num {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.72);
+  padding: 0.08rem 0.34rem;
+  border-radius: 3px;
+}
+
+@media (max-width: 640px) {
+  .mosaic-wrap {
+    grid-template-columns: 1fr;
+  }
+  .mosaic-ref {
+    max-width: 160px;
+  }
+}
+
+.totem-board {
+  background: linear-gradient(160deg, #1b2430, #121821);
+  border-radius: 8px;
+  padding: 1rem;
+  border: 1px solid #2b384a;
+}
+
+.totem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.totem-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1.4rem 0.75rem;
+  border-radius: 7px;
+  border: 1px solid #334155;
+  background: linear-gradient(155deg, #273344, #1c2633);
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.25);
+  transition: transform 0.1s, background 0.14s, color 0.14s, box-shadow 0.14s, border-color 0.14s;
+}
+
+.totem-btn:hover {
+  border-color: var(--sym-color);
+  color: #fff;
+}
+
+.totem-btn.lit {
+  background: var(--sym-color);
+  border-color: #fef08a;
+  color: #fff;
+  box-shadow: 0 0 26px var(--sym-color), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transform: scale(0.97);
+}
+
+.timing-track {
+  position: relative;
+  height: 30px;
+  background: #17202a;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.timing-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 41.5%;
+  width: 17%;
+  background: rgba(217, 83, 30, 0.65);
+  border-left: 2px solid #facc15;
+  border-right: 2px solid #facc15;
+}
+
+.timing-cursor {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 6px;
+  margin-left: -3px;
+  background: #ffffff;
+  border-radius: 2px;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.85);
+}
+
+/* Toast & Footer */
+.toast-container {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.toast {
+  background: var(--header-bg);
+  color: #fff;
+  padding: 0.55rem 0.9rem;
+  border-radius: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.wiki-footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  padding: 1rem;
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+
+.wiki-footer-inner {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.text-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Tested cleanly for 768px split pane & 1280px desktop)
+   ========================================================================== */
+
+@media (max-width: 1060px) {
+  .wiki-home-grid,
+  .wiki-article-layout,
+  .viz-2col,
+  .trivia-layout,
+  .sim-grid,
+  .challenge-layout {
+    grid-template-columns: 1fr;
+  }
+  .logo-tag {
+    display: none;
+  }
+}
+
+@media (max-width: 880px) {
+  .header-inner {
+    flex-wrap: wrap;
+    padding: 0.55rem 0.85rem;
+    gap: 0.5rem;
+  }
+  .top-tabs {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0.35rem 0 0.15rem;
+    border-top: 1px solid var(--header-border);
+  }
+  .top-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .heatmap-strip {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .header-left {
+    flex-wrap: wrap;
+    flex: 1 1 100%;
+    gap: 0.5rem;
+  }
+  .global-search-wrap {
+    order: 2;
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .header-util {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.85rem;
+  }
+  .sim-actions-2col,
+  .hud-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .poster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
