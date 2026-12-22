@@ -177,20 +177,27 @@
   .hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; margin: 26px 0 10px; }
   .hero .pip { width: clamp(160px, 20vw, 270px); height: auto; }
   .hero > [data-pip] { align-self: start; margin-top: 8px; }
-  .gamecta { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 8px; margin: 10px 0 18px; border-radius: 24px; overflow: hidden; background: linear-gradient(180deg, #bcd6e8, #efe3cf); box-shadow: var(--lift); min-height: 230px; }
-  [data-theme="dark"] .gamecta { background: linear-gradient(180deg, #1d1840, #2c2152); }
-  .gamecta__txt { order: -1; padding: 26px 8px 26px 30px; }
+  .gamecta { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 8px; margin: 10px 0 18px; border-radius: 24px; overflow: hidden; background: radial-gradient(circle at 74% 112%, #ffe7a3 0 52px, rgba(255,200,130,.75) 54px, rgba(255,150,120,0) 210px), linear-gradient(180deg, #1e1645 0%, #5a2a78 36%, #c4517a 64%, #f2836b 84%, #ffc488 100%); box-shadow: var(--lift); min-height: 230px; color: #fff; }
+  .gamecta::before { content: ''; position: absolute; inset: 0 0 45% 0; pointer-events: none;
+    background-image: radial-gradient(1.6px 1.6px at 12% 22%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 26% 12%, #fff8e6, transparent), radial-gradient(1.8px 1.8px at 44% 30%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 58% 10%, #fff8e6, transparent), radial-gradient(1.6px 1.6px at 70% 24%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 83% 14%, #fff8e6, transparent), radial-gradient(1.6px 1.6px at 93% 32%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 36% 44%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 6% 48%, #fff8e6, transparent);
+    animation: gStars 3.2s ease-in-out infinite; }
+  .gamecta::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; pointer-events: none; background: radial-gradient(120% 90px at 30% 100%, rgba(60,24,70,.9) 60%, transparent 61%), radial-gradient(90% 70px at 85% 100%, rgba(110,45,100,.7) 60%, transparent 61%); }
+  @keyframes gStars { 50% { opacity: .45; } }
+  .gamecta p { color: rgba(255,240,235,.85) !important; }
+  .gamecta .btn:not(.primary) { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.3); }
+  .gamecta .btn:not(.primary):hover { background: rgba(255,255,255,.24); }
+  .gamecta__txt { order: -1; padding: 26px 8px 34px 30px; position: relative; z-index: 1; }
+  .gamecta__sky { z-index: 1; }
   .gamecta h2 { margin: 8px 0 4px; font-size: clamp(24px, 3vw, 34px); }
   .gamecta p { margin: 0 0 16px; color: var(--soft); }
-  .gtag { display: inline-block; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.75); color: var(--brand); border-radius: 999px; padding: 4px 12px; }
-  [data-theme="dark"] .gtag { background: rgba(255,255,255,.1); }
+  .gtag { display: inline-block; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.16); color: #ffe7a3; border-radius: 999px; padding: 4px 12px; }
   .gsongs { display: flex; flex-wrap: wrap; gap: 8px; }
   .gamecta__sky { position: relative; height: 100%; min-height: 230px; }
   .gp { position: absolute; left: var(--x); top: 0; bottom: 0; width: 18px; }
-  .gp::before, .gp::after { content: ''; position: absolute; left: 0; right: 0; background: linear-gradient(90deg, #5cc98f, #3aa56f); border-radius: 6px; }
+  .gp::before, .gp::after { content: ''; position: absolute; left: 0; right: 0; background: linear-gradient(90deg, #6fe0b8, #2f9e86); border-radius: 6px; box-shadow: 0 0 12px rgba(111,224,184,.35); }
   .gp::before { top: -8px; bottom: calc(100% - var(--gy) + 30px); }
   .gp::after { top: calc(var(--gy) + 30px); bottom: -8px; }
-  .gs { position: absolute; left: var(--x); top: var(--gy); transform: translate(-50%, -50%); color: #ffc93c; font-size: 22px; animation: gTw 1.6s ease-in-out infinite; }
+  .gs { position: absolute; left: var(--x); top: var(--gy); transform: translate(-50%, -50%); color: #ffd76a; font-size: 24px; text-shadow: 0 0 10px rgba(255,215,106,.8); animation: gTw 1.6s ease-in-out infinite; }
   .gbird { position: absolute; left: 6%; width: 88px; top: 30%; animation: gFly 4.5s ease-in-out infinite; -webkit-user-drag: none; }
   @keyframes gFly { 0%, 100% { transform: translate(0, 20px) rotate(-4deg); } 30% { transform: translate(40px, -18px) rotate(6deg); } 60% { transform: translate(80px, 30px) rotate(-6deg); } }
   @keyframes gTw { 50% { transform: translate(-50%, -50%) scale(1.25) rotate(12deg); } }
@@ -218,6 +225,54 @@
   .lload img { width: 72px; animation: pSplash 1s ease-in-out infinite; }
   .lload small { color: var(--ink-soft); font-weight: 500; }
   @media (prefers-reduced-motion: reduce) { .splash img, .lload img, .splash i { animation: none; } }
+  .side { position: fixed; left: 0; top: 0; bottom: 0; width: 248px; z-index: 30; overflow-y: auto; background: var(--white); border-right: 1px solid var(--line); padding: calc(env(safe-area-inset-top) + 16px) 12px 24px; transform: translateX(-100%); transition: transform .22s ease; }
+  .side.open { transform: none; box-shadow: var(--lift); }
+  .sscrim { position: fixed; inset: 0; z-index: 29; background: rgba(0,0,0,.35); }
+  .snav { display: grid; gap: 2px; margin-bottom: 14px; }
+  .sitem { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; color: var(--ink); font: 600 15px var(--round); padding: 9px 10px; border-radius: 12px; cursor: pointer; }
+  .sitem:hover { background: var(--wash); }
+  .sitem[aria-current="page"] { background: var(--wash); color: var(--brand); }
+  .sitem small { margin-left: auto; color: var(--ink-faint); font-weight: 500; }
+  .si { width: 22px; text-align: center; }
+  .shead { display: flex; align-items: center; justify-content: space-between; margin: 12px 10px 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+  .sadd { border: 0; background: var(--wash); color: var(--brand); width: 26px; height: 26px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+  .slogo { display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer; padding: 4px 8px 14px; color: var(--ink); }
+  .slogo img { width: 40px; -webkit-user-drag: none; }
+  .slogo b { font: 700 24px var(--round); letter-spacing: -0.02em; }
+  .slist li { min-width: 0; }
+  .sitem { min-width: 0; }
+  .slist { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+  .slist .sitem { font-weight: 550; font-size: 14.5px; padding: 8px 10px; }
+  .slist .sitem span.t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slist .sitem small { font-variant-numeric: tabular-nums; }
+  .slist .sempty { padding: 6px 10px; color: var(--ink-faint); font-size: 14px; }
+  .srange { margin: 18px 10px 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-soft); }
+  .menubtn { order: -1; }
+  @media (min-width: 1100px) {
+    .side { transform: none; }
+    header.top .logo, header.top .by { display: none; }
+    body { padding-left: 248px; }
+    .menubtn, .sscrim { display: none !important; }
+  }
+  .rail { display: grid; gap: 14px; margin: 18px 0; }
+  .rcard2 { background: var(--white); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .rcard2 h3 { margin: 0 0 10px; font-size: 16px; }
+  .rsteps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+  .rsteps li { display: flex; justify-content: space-between; gap: 8px; }
+  .rsteps .chip { background: var(--wash); color: var(--brand); border-radius: 999px; padding: 1px 9px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .rstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+  .rstats b { display: block; font-size: 22px; }
+  .rstats span { font-size: 12px; color: var(--ink-soft); }
+  .rruns { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .rruns button { display: flex; width: 100%; gap: 8px; align-items: baseline; border: 0; background: none; color: var(--ink); padding: 6px 4px; border-radius: 8px; cursor: pointer; text-align: left; font: inherit; font-size: 14px; }
+  .rruns button:hover { background: var(--wash); }
+  .rruns .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .rruns small { color: var(--ink-faint); }
+  @media (min-width: 1360px) {
+    #v-library { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 28px; align-items: start; }
+    #v-library > :not(.rail) { grid-column: 1; }
+    #v-library > .rail { grid-column: 2; grid-row: 1 / span 6; position: sticky; top: 16px; margin-top: 24px; }
+  }
   .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 8px; }
   .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
   .start:hover { border-color: var(--brand); }
@@ -613,7 +668,23 @@
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true"><img src="pip/logo.webp" alt=""><b>Pip</b><span>tuning up<i>.</i><i>.</i><i>.</i></span></div>
+<aside class="side" id="side" aria-label="Menu">
+  <button class="slogo" data-s="home" aria-label="Pip, home"><img src="pip/logo.webp" alt="" draggable="false"><b>Pip</b></button>
+  <nav class="snav">
+    <button class="sitem" data-s="home"><span class="si">🏠</span>Home</button>
+    <button class="sitem" data-s="game"><span class="si">🎮</span>Game</button>
+    <button class="sitem" data-s="warm"><span class="si">🔥</span>Warm up<small>3 min</small></button>
+    <button class="sitem" data-s="just"><span class="si">🎤</span>Just sing</button>
+  </nav>
+  <div class="shead"><span>Your songs</span><button class="sadd" data-s="add" title="Add a song" aria-label="Add a song">＋</button></div>
+  <ul class="slist" id="sideMine"></ul>
+  <div class="shead"><span>Practice songs</span></div>
+  <ul class="slist" id="sideBuilt"></ul>
+  <div class="srange" id="sideRange"></div>
+</aside>
+<div class="sscrim" id="sideScrim" hidden></div>
 <header class="top wrap">
+  <button class="gear menubtn" id="sideBtn" aria-label="Menu" aria-expanded="false" title="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <button class="logo" data-go="library" aria-label="Pip the canary, home"><span data-pip="idle"></span><b>Pip</b></button>
   <span class="by">anyone can sing</span>
   <span class="topgap"></span>
@@ -667,6 +738,7 @@
       <button class="start" data-just><b>Just sing</b><span>Live pitch meter</span></button>
     </div>
     <ul class="songs" id="songList"></ul>
+    <aside class="rail" id="rail" aria-label="Today"></aside>
   </section>
 
   <!-- ===== Practice a song ===== -->
@@ -2688,24 +2760,43 @@ function drawGame(t) {
   const ms = notes.filter(n => n.m != null).map(n => n.m), lo = Math.min(...ms) - 3, hi = Math.max(...ms) + 3;
   const yOf = m => H - 14 - (m - lo) / (hi - lo) * (H - 40);
   const semi = (H - 40) / (hi - lo);
-  // Sky, hills, drifting clouds.
+  // A sunset: violet to coral to peach, a low glowing sun, twinkling stars, pink clouds, plum hills.
   const sky = g.createLinearGradient(0, 0, 0, H);
-  if (dark) { sky.addColorStop(0, '#1d1840'); sky.addColorStop(1, '#2c2152'); } else { sky.addColorStop(0, '#bcd6e8'); sky.addColorStop(1, '#efe3cf'); }
+  sky.addColorStop(0, '#1e1645'); sky.addColorStop(0.35, '#5a2a78'); sky.addColorStop(0.62, '#c4517a'); sky.addColorStop(0.82, '#f2836b'); sky.addColorStop(1, '#ffc488');
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
   const drift = (pos * beatSec);
-  g.fillStyle = dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.55)';
-  for (let i = 0; i < 6; i++) {
-    const cx = ((i * 233 - drift * 18) % (W + 160) + W + 160) % (W + 160) - 80, cy = 22 + (i * 37) % Math.max(30, H * 0.35);
-    g.beginPath(); g.ellipse(cx, cy, 34, 11, 0, 0, 7); g.ellipse(cx + 20, cy - 7, 20, 11, 0, 0, 7); g.ellipse(cx - 18, cy - 4, 16, 9, 0, 0, 7); g.fill();
+  // stars in the upper sky, each twinkling at its own pace
+  for (let i = 0; i < 46; i++) {
+    const sx = ((i * 137.5 - drift * 3) % W + W) % W, sy = ((i * 71) % 100) / 100 * H * 0.5;
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.8 + (i % 5) * 0.35) + i));
+    g.globalAlpha = tw * (1 - sy / (H * 0.55)); g.fillStyle = '#fff8e6';
+    const r = i % 7 === 0 ? 1.8 : 1.1; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill();
+    if (i % 9 === 0) { g.fillRect(sx - 4, sy - 0.4, 8, 0.8); g.fillRect(sx - 0.4, sy - 4, 0.8, 8); }
   }
-  if (dark) { g.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 24; i++) { const sx = ((i * 97 - drift * 4) % W + W) % W, sy = (i * 53) % (H * 0.6); g.fillRect(sx, sy, 1.5, 1.5); } }
-  g.fillStyle = dark ? 'rgba(80,200,150,.12)' : 'rgba(110,200,140,.28)';
-  g.beginPath(); g.moveTo(0, H);
-  for (let x = 0; x <= W; x += 16) g.lineTo(x, H - 10 - 8 * Math.sin((x + drift * 30) / 70));
-  g.lineTo(W, H); g.fill();
+  g.globalAlpha = 1;
+  // the sun, low on the horizon, with a warm glow
+  const sunX = W * 0.74, sunY = H - 18, sunR = Math.max(34, H * 0.14);
+  const glow = g.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 3.2);
+  glow.addColorStop(0, 'rgba(255,214,140,.75)'); glow.addColorStop(1, 'rgba(255,150,120,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const sunG = g.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+  sunG.addColorStop(0, '#ffe7a3'); sunG.addColorStop(1, '#ff9a6a');
+  g.fillStyle = sunG; g.beginPath(); g.arc(sunX, sunY, sunR, 0, 7); g.fill();
+  // soft pink clouds drifting by
+  g.fillStyle = 'rgba(255,190,200,.22)';
+  for (let i = 0; i < 6; i++) {
+    const cx = ((i * 233 - drift * 18) % (W + 160) + W + 160) % (W + 160) - 80, cy = H * 0.28 + (i * 37) % Math.max(30, H * 0.3);
+    g.beginPath(); g.ellipse(cx, cy, 44, 9, 0, 0, 7); g.ellipse(cx + 24, cy - 6, 24, 9, 0, 0, 7); g.ellipse(cx - 22, cy - 3, 18, 7, 0, 0, 7); g.fill();
+  }
+  // two layers of plum hills
+  [['rgba(110,45,100,.55)', 26, 18, 90, 12], ['rgba(60,24,70,.85)', 12, 10, 60, 30]].forEach(([c, base, amp, wl, sp]) => {
+    g.fillStyle = c; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 12) g.lineTo(x, H - base - amp * (0.5 + 0.5 * Math.sin((x + drift * sp) / wl)));
+    g.lineTo(W, H); g.fill();
+  });
   // Pipes: one column per note, with a gap at the note's pitch.
   const tolC = gameTol(), gapH = Math.max(30, semi * (2 * tolC / 100 + 1.4));
-  const pipeCol = dark ? ['#3fae7c', '#2d8a61'] : ['#5bb98a', '#3d9a6c'];
+  const pipeCol = ['#6fe0b8', '#2f9e86'];
   notes.forEach((n, k) => {
     if (n.m == null) return;
     const x0 = xOf(n.b0) + 3, x1 = xOf(n.b1) - 3;
@@ -2729,7 +2820,7 @@ function drawGame(t) {
       g.fillStyle = '#ffc93c'; g.font = '700 ' + Math.round(Math.min(20, gapH * 0.8)) + 'px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', 0, 1); g.restore();
     }
     if (hasWord(n)) {
-      g.font = '650 12px ' + FONT(); g.fillStyle = dark ? 'rgba(255,255,255,.8)' : 'rgba(43,34,56,.75)'; g.textAlign = 'left'; g.textBaseline = 'top';
+      g.font = '650 12px ' + FONT(); g.fillStyle = 'rgba(255,245,235,.9)'; g.textAlign = 'left'; g.textBaseline = 'top';
       g.save(); g.beginPath(); g.rect(x0 + w + 2, cy + gapH * 0.24, span - w, 18); g.clip(); g.fillText(clean(n.l), x0 + w + 4, cy + gapH * 0.24 + 2); g.restore();
     }
   });
@@ -2779,8 +2870,8 @@ function drawGame(t) {
   g.textAlign = 'left'; g.textBaseline = 'top'; g.font = '800 18px ' + FONT();
   const hud = G ? '★ ' + G.stars + ' / ' + G.total : '★ 0 / ' + ms.length;
   const hw = g.measureText(hud).width + 22;
-  g.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.8)'; g.beginPath(); g.roundRect(10, 10, hw, 30, 15); g.fill();
-  g.fillStyle = dark ? '#ffd76a' : '#b07800'; g.fillText(hud, 21, 16);
+  g.fillStyle = 'rgba(20,10,40,.45)'; g.beginPath(); g.roundRect(10, 10, hw, 30, 15); g.fill();
+  g.fillStyle = '#ffd76a'; g.fillText(hud, 21, 16);
   if (G && G.combo >= 2) { g.font = '700 14px ' + FONT(); g.fillStyle = COL.brand; g.fillText('combo ×' + G.combo, hw + 22, 18); }
   if (!run) {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 16px ' + FONT();
@@ -5692,6 +5783,57 @@ $('#recWhat').addEventListener('click', e => {
   $$('#recWhat button').forEach(x => x.setAttribute('aria-pressed', x === b));
 });
 setInterval(() => { const l = $('#recVidLbl'); if (l) l.classList.toggle('locked', !!rec); }, 400);
+// ---- Sidebar: always there on wide screens, a drawer on narrow ones.
+function renderSide() {
+  const cur = view === 'practice' && pr.song ? pr.song.id : view === 'tuner' && tunerSong ? tunerSong.id : null;
+  const best = s => { const h = histStore[s.id]; return h && h.runs.length ? Math.max(...h.runs.map(r => r.pct || 0)) : null; };
+  const item = s => { const b = best(s); return '<li><button class="sitem" data-song="' + esc(s.id) + '"' + (s.id === cur ? ' aria-current="page"' : '') + ' title="' + esc(s.title) + '"><span class="si">' + (s.yt && !s.notes.some(n => n.m != null) ? '🎬' : '🎵') + '</span><span class="t">' + esc(s.title) + '</span>' + (b != null ? '<small>' + b + '%</small>' : '') + '</button></li>'; };
+  $('#sideMine').innerHTML = userSongs.length ? userSongs.map(item).join('') : '<li class="sempty">None yet. Tap ＋ to add one.</li>';
+  $('#sideBuilt').innerHTML = BUILTIN.map(item).join('');
+  const gaming = view === 'practice' && pr.game;
+  $$('.snav .sitem').forEach(b => b.setAttribute('aria-current', ({ home: view === 'library', game: gaming, warm: view === 'warmup', just: view === 'tuner' && !tunerSong })[b.dataset.s] ? 'page' : 'false'));
+  const R = myRange();
+  $('#sideRange').innerHTML = R ? 'Your range <b>' + label(R.lo) + '–' + label(R.hi) + '</b> · <button class="linkbtn" data-range>Redo</button>' : '<button class="linkbtn" data-range>Find your range (30 s)</button>';
+}
+function renderRail() {
+  const el = $('#rail'); if (!el) return;
+  let steps = []; try { steps = buildGuidedRoutine(); } catch (e) {}
+  const warm = '<div class="rcard2"><h3>🔥 Today\'s warm-up</h3><ul class="rsteps">' +
+    steps.map(st => '<li><span>' + esc(st.name.replace(/^\d\.\s*/, '')) + '</span><span class="chip">' + esc(st.say || '') + '</span></li>').join('') +
+    '</ul><button class="btn primary small" data-rgo="warm">Start · 3 min</button></div>';
+  const all = []; allSongs().forEach(sg => { const h = histStore[sg.id]; if (h && h.runs) h.runs.forEach(r => all.push({ s: sg, at: r.at || 0, pct: r.pct || 0 })); });
+  all.sort((a, b) => b.at - a.at);
+  const week = all.filter(r => Date.now() - r.at < 7 * 864e5).length;
+  const songsN = new Set(all.map(r => r.s.id)).size;
+  const top = all.reduce((a, r) => !a || r.pct > a.pct ? r : a, null);
+  const ago = at => { const m = Math.round((Date.now() - at) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  const stats = '<div class="rcard2"><h3>📈 Your practice</h3>' + (all.length
+    ? '<div class="rstats"><div><b>' + week + '</b><span>runs this week</span></div><div><b>' + songsN + '</b><span>songs</span></div><div><b>' + (top ? top.pct + '%' : '–') + '</b><span>best run</span></div></div>' +
+      '<h3 style="margin:16px 0 4px">Recent runs</h3><ul class="rruns">' + all.slice(0, 5).map(r => '<li><button data-rsong="' + esc(r.s.id) + '"><span class="t">' + esc(r.s.title) + '</span><b>' + r.pct + '%</b><small>' + ago(r.at) + '</small></button></li>').join('') + '</ul>'
+    : '<p class="fine" style="margin:0">Sing a song and your runs show up here.</p>') + '</div>';
+  el.innerHTML = warm + stats;
+}
+$('#rail').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rgo === 'warm') go('warmup');
+  else if (b.dataset.rsong) openSong(b.dataset.rsong);
+});
+function sideOpen(on) { $('#side').classList.toggle('open', on); $('#sideScrim').hidden = !on; $('#sideBtn').setAttribute('aria-expanded', on); }
+$('#sideBtn').addEventListener('click', () => sideOpen(!$('#side').classList.contains('open')));
+$('#sideScrim').addEventListener('click', () => sideOpen(false));
+$('#side').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.hasAttribute('data-range')) return;
+  const k = b.dataset.s;
+  if (b.dataset.song) openSong(b.dataset.song);
+  else if (k === 'home') go('library');
+  else if (k === 'warm') go('warmup');
+  else if (k === 'just') go('tuner');
+  else if (k === 'add') openEditor(null);
+  else if (k === 'game') location.hash = '#/song/' + (pr.song && !(pr.song.yt && !pr.song.notes.some(n => n.m != null)) ? pr.song.id : 'twinkle') + '/game';
+  sideOpen(false); window.scrollTo({ top: 0 });
+  setTimeout(renderSide, 0);
+});
+setInterval(() => { const k = view + '|' + (pr.song && pr.song.id) + '|' + (tunerSong && tunerSong.id) + '|' + pr.game + '|' + userSongs.length + '|' + Object.values(histStore).reduce((a, h) => a + ((h && h.runs && h.runs.length) || 0), 0) + '|' + JSON.stringify(settings.range || null); if (k !== renderSide.k) { renderSide.k = k; renderSide(); if (view === 'library') renderRail(); } }, 500);
 $('#gPlay').addEventListener('click', () => { if (run) return; $('#pGo').click(); setTimeout(() => { const l = $('#lyrics'); (l && !l.hidden ? l : $('#trace')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); });
 $('#gStop').addEventListener('click', () => { if (run) $('#pGo').click(); });
 $('#tempoSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; const sel = $('#pSpeed'); sel.value = b.dataset.sp; sel.dispatchEvent(new Event('change')); syncPracticeControls(); });
