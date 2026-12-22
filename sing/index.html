@@ -15,7 +15,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Pip, a yellow cartoon bird with a microphone, next to the words: Learn your song, note by note.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#FFF9F1">
+<meta name="theme-color" content="#FFF9F1" id="themeMeta">
+<script>(function(){try{var s=JSON.parse(localStorage.getItem('onpitch')||'{}'),t=s.theme||'auto',d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches);if(d){document.documentElement.dataset.theme='dark';var m=document.getElementById('themeMeta');if(m)m.content='#16121F';}}catch(e){}})();</script>
 <link rel="icon" href="pip/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="pip/favicon-32x32.png">
 <link rel="apple-touch-icon" href="pip/apple-touch-icon.png">
@@ -27,11 +28,21 @@
     --paper: #FFF9F1; --ink: #2B2238; --ink-soft: #5E5468; --ink-faint: #9A90A3;
     --brand: #6C4DF6; --brand-dark: #5236D6; --wash: #F2EEFF;
     --sun: #FFC93C; --sun-soft: #FFF1C9; --blush: #FF9EB5; --beak: #FF7A3D;
-    --white: #fff; --line: rgba(43,34,56,.10);
+    --white: #fff; --canvas: #FFFDF8; --line: rgba(43,34,56,.10);
     --good: #1FA971; --flat: #2F7BF0; --sharp: #F0752A;
     --round: 'Instrument Sans', system-ui, -apple-system, sans-serif;
     --sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
     --lift: 0 2px 4px rgba(43,34,56,.05), 0 14px 32px rgba(43,34,56,.08);
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --paper: #16121F; --ink: #F4EFFA; --ink-soft: #B9B0C7; --ink-faint: #847A96;
+    --brand: #8B72FF; --brand-dark: #7458F5; --wash: #2B2440;
+    --sun: #FFD15C; --sun-soft: #362C1E; --blush: #FF9EB5; --beak: #FF8C47;
+    --white: #211C2E; --canvas: #1B1626; --line: rgba(244,239,250,.12);
+    --good: #2DD492; --flat: #5BA0FF; --sharp: #FF8C47;
+    --lift: 0 2px 6px rgba(0,0,0,.35), 0 14px 32px rgba(0,0,0,.45);
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -199,9 +210,9 @@
   .lyrics .cur span.slow { color: var(--sharp); }
   .lyrics .next { color: var(--ink-faint); font-size: clamp(17px, 1.8vw, 21px); }
   .lane { position: relative; margin-top: 10px; }
-  canvas { display: block; width: 100%; border-radius: 16px; background: #FFFDF8; border: 1.5px solid var(--line); touch-action: manipulation; }
+  canvas { display: block; width: 100%; border-radius: 16px; background: var(--canvas); border: 1.5px solid var(--line); touch-action: manipulation; }
   #trace { height: 260px; }
-  .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(88px, 11vw, 136px) var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 #fff, 0 0 24px #fff; }
+  .count { position: absolute; inset: 0; display: grid; place-items: center; font: 650 clamp(88px, 11vw, 136px) var(--round); letter-spacing: -0.04em; color: var(--brand); pointer-events: none; text-shadow: 0 2px 0 var(--canvas), 0 0 24px var(--canvas); }
   .count.pop { animation: pop .35s ease-out; }
   .count > div { text-align: center; line-height: 1; }
   .count small { display: block; font-size: clamp(20px, 2.2vw, 28px); letter-spacing: 0; margin-bottom: 6px; }
@@ -236,7 +247,7 @@
   .player a { font-size: 16px; margin-left: auto; }
   ol.pointers { list-style: none; padding: 0; margin: 0; }
   ol.pointers li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-  ol.pointers .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--sun); font: 700 14px var(--round); display: grid; place-items: center; }
+  ol.pointers .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--sun); color: #2B2238; font: 700 14px var(--round); display: grid; place-items: center; }
   ol.pointers .when { font-variant-numeric: tabular-nums; color: var(--ink-faint); font-size: 15.5px; min-width: 48px; }
   ol.pointers .what { flex: 1; min-width: 180px; }
   ol.pointers .what b { margin-right: 6px; }
@@ -256,7 +267,7 @@
   .step h3 { margin: 0; }
   .nrow { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; background: var(--paper); border-radius: 16px; min-height: 72px; align-items: flex-start; }
   .nrow .lb { flex-basis: 100%; height: 0; }
-  .nrow.score { display: block; max-height: 460px; overflow-y: auto; background: #FFFDF8; border: 1.5px solid var(--line); }
+  .nrow.score { display: block; max-height: 460px; overflow-y: auto; background: var(--canvas); border: 1.5px solid var(--line); }
   .nrow.score canvas { display: block; border: 0; border-radius: 0; background: none; cursor: pointer; }
   .nchip { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 5px 6px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font: 600 17px var(--round); line-height: 1.15; }
   .nchip small { font: 500 13.5px var(--sans); color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -297,7 +308,7 @@
   /* settings & about */
   .gear { border: 0; background: var(--white); box-shadow: var(--lift); border-radius: 999px; width: 52px; height: 52px; display: grid; place-items: center; cursor: pointer; color: var(--ink-soft); flex: none; transition: color .15s, transform .3s; }
   .gear svg { width: 26px; height: 26px; }
-  .gear:hover svg { transform: rotate(30deg); transition: transform .3s; }
+  #setOpen:hover svg { transform: rotate(30deg); transition: transform .3s; }
   .gear:hover, .gear[aria-expanded="true"] { color: var(--brand); }
   :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 10px; }
   .scrim { position: fixed; inset: 0; background: rgba(43,34,56,.28); z-index: 40; }
@@ -401,6 +412,36 @@
   .timing-bar b { color: var(--ink); }
   .pstats { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; padding: 6px 13px; border-radius: 999px; background: var(--white); border: 1px solid var(--line); font-size: 14.5px; color: var(--ink-soft); }
   .pstats b { color: var(--ink); }
+  /* dark mode overrides */
+  [data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23B9B0C7'/%3E%3C/svg%3E"); }
+  [data-theme="dark"] .seg button[aria-pressed="true"] { background: #342C49; color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  [data-theme="dark"] .badge { color: #C9BDFF; }
+  [data-theme="dark"] .badge.fit, [data-theme="dark"] .fitline, [data-theme="dark"] .win-banner, [data-theme="dark"] .rstep.done { background: #183329; color: #7EE8BA; }
+  [data-theme="dark"] .badge.stretch, [data-theme="dark"] .coach-cue.warn { background: #3A2418; color: #FFB47E; }
+  [data-theme="dark"] ul.watch .ic.hist { background: #3A2418; }
+  [data-theme="dark"] .banner { background: #3D1C1E; color: #FFB4AE; }
+  [data-theme="dark"] .toast { background: #322A46; color: #fff; border: 1px solid rgba(244,239,250,.16); }
+  [data-theme="dark"] .lyrics .cur span.miss { color: #584E68; }
+  [data-theme="dark"] .sheet .good { background: rgba(45,212,146,.18); color: #7EE8BA; }
+  [data-theme="dark"] .sheet .flat { background: rgba(91,160,255,.18); color: #96C2FF; }
+  [data-theme="dark"] .sheet .sharp, [data-theme="dark"] .sheet .slow { background: rgba(255,140,71,.20); color: #FFB47E; }
+  [data-theme="dark"] .sheet .miss { background: rgba(244,239,250,.08); color: #7A708D; }
+  [data-theme="dark"] .takes button[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  [data-theme="dark"] .kbd .w { background: #E9E4F2; border-color: #362E48; color: #5E5468; }
+  [data-theme="dark"] .kbd .w:active, [data-theme="dark"] .kbd .w.hit { background: #FFE69C; }
+  [data-theme="dark"] .kbd .w.out { background: #352E45; color: #766C89; }
+  [data-theme="dark"] .kbd .b { background: #120E1A; }
+  [data-theme="dark"] .kbd .b.out { background: #262034; }
+  [data-theme="dark"] .rkeys .w { fill: #E6E0F0; stroke: #362E48; }
+  [data-theme="dark"] .rkeys .b { fill: #120E1A; }
+  [data-theme="dark"] .rkeys .w.in { fill: #77CBA4; }
+  [data-theme="dark"] .rkeys .b.in { fill: #1F7A52; }
+  [data-theme="dark"] .rkeys .w.end { fill: #2DD492; }
+  [data-theme="dark"] .rkeys .b.end { fill: #179A66; }
+  [data-theme="dark"] .rkeys text.lab { fill: #7EE8BA; }
+  [data-theme="dark"] .sheetview { background: var(--white); }
+  [data-theme="dark"] .drawer { box-shadow: -12px 0 40px rgba(0,0,0,.55); }
+  [data-theme="dark"] .scrim, [data-theme="dark"] .rangebox { background: rgba(8,5,14,.62); }
   /* wide screens: use the room */
   .egrid { display: block; }
   .pgrid { display: flex; flex-direction: column; }
@@ -444,7 +485,8 @@
   @media (max-width: 640px) {
     nav.tabs { margin-left: 0; width: 100%; justify-content: space-between; }
     nav.tabs { order: 5; }
-    .gear { margin-left: auto; width: 46px; height: 46px; }
+    .gear { width: 46px; height: 46px; }
+    #themeBtn { margin-left: auto; }
     .gear svg { width: 24px; height: 24px; }
     nav.tabs button { flex: 1; padding: 8px 6px; }
     .hero { grid-template-columns: 1fr; }
@@ -467,6 +509,7 @@
     <button data-tab="songs" aria-current="page">Songs</button>
     <button data-tab="warmup">Warm-ups</button>
   </nav>
+  <button class="gear" id="themeBtn" aria-label="Switch to dark mode" title="Toggle dark mode"><svg id="themeIco" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
   <button class="gear" id="setOpen" aria-label="Settings" aria-expanded="false" title="Settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </header>
 
@@ -791,6 +834,9 @@
   <div class="scrim" id="scrim" hidden></div>
   <aside class="drawer" id="settings" hidden aria-label="Settings">
     <div class="head"><h2>Settings</h2><button class="btn small" id="setClose" aria-label="Close settings">✕</button></div>
+    <div class="row"><span>Appearance</span>
+      <div class="seg tolseg" id="themeSeg"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+    </div>
     <div class="row"><span>How strict</span>
       <div class="seg tolseg" id="tolSeg"><button data-tol="10">Strict ±10¢</button><button data-tol="20">Normal ±20¢</button><button data-tol="35">Relaxed ±35¢</button></div>
     </div>
@@ -865,7 +911,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({ tol: 20, a4: 440, sens: 60, nudge: 0, backing: true, metro: false }, LS.get('onpitch', {}));
+const settings = Object.assign({ tol: 20, a4: 440, sens: 60, nudge: 0, backing: true, metro: false, theme: 'auto' }, LS.get('onpitch', {}));
 const saveSettings = () => LS.set('onpitch', settings);
 function syncViewSeg() { document.querySelectorAll('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (settings.view || 'staff'))); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#viewSeg button'); if (!b) return; settings.view = b.dataset.view; saveSettings(); syncViewSeg(); LK.code = null; drawStage(ctx ? ctx.currentTime : 0); });
@@ -887,7 +933,41 @@ const intervalName = s => { s = Math.abs(s); return s <= 12 ? INTERVALS[s] : 'oc
 const clean = l => (l || '').replace(/-$/, '');
 const hasWord = n => n.l && n.l !== '_';
 
-const COL = { good: '#1FA971', flat: '#2F7BF0', sharp: '#F0752A', ink: '#2B2238', faint: '#9A90A3' };
+const COL = {
+  good: '#1FA971', flat: '#2F7BF0', sharp: '#F0752A', ink: '#2B2238', faint: '#9A90A3',
+  soft: '#6E6478', canvas: '#FFFDF8', canvasRGB: '255,253,248', inkRGB: '43,34,56',
+  brand: '#6C4DF6', brandRGB: '108,77,246',
+};
+const darkMQ = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+function isDarkTheme() { return settings.theme === 'dark' || (settings.theme === 'auto' && !!(darkMQ && darkMQ.matches)); }
+function applyTheme(redraw) {
+  const dark = isDarkTheme();
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const meta = $('#themeMeta'); if (meta) meta.content = dark ? '#16121F' : '#FFF9F1';
+  Object.assign(COL, dark ? {
+    good: '#2DD492', flat: '#5BA0FF', sharp: '#FF8C47', ink: '#F4EFFA', faint: '#847A96',
+    soft: '#B9B0C7', canvas: '#1B1626', canvasRGB: '27,22,38', inkRGB: '244,239,250',
+    brand: '#8B72FF', brandRGB: '139,114,255',
+  } : {
+    good: '#1FA971', flat: '#2F7BF0', sharp: '#F0752A', ink: '#2B2238', faint: '#9A90A3',
+    soft: '#6E6478', canvas: '#FFFDF8', canvasRGB: '255,253,248', inkRGB: '43,34,56',
+    brand: '#6C4DF6', brandRGB: '108,77,246',
+  });
+  const tb = $('#themeBtn'), ico = $('#themeIco');
+  if (tb && ico) {
+    tb.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    tb.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    ico.innerHTML = dark
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'
+      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }
+  $$('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.th === (settings.theme || 'auto')));
+  if (redraw) {
+    drawStage(ctx ? ctx.currentTime : 0);
+    drawTake();
+    if (view === 'edit' && ed.song && ed.song.notes.length) renderNotes();
+  }
+}
 // Singing with a video, the target is a live singer, not a printed note: allow a little more.
 const TOL = () => act === 'tuner' && (refAn || (vt && vt.notes.length)) ? Math.max(settings.tol, 35) : settings.tol;
 const colFor = (c, tol = TOL()) => Math.abs(c) <= tol ? COL.good : c < 0 ? COL.flat : COL.sharp;
@@ -2121,7 +2201,7 @@ const TREBLE = [64, 67, 71, 74, 77], BASS = [43, 47, 50, 53, 57];
 // The background of the lane: staff lines, or one row per note of the scale.
 function drawLaneBack(g, W, H, map) {
   const { yOf, lo, hi } = map, x0 = 34;
-  const line = (y, a, dash, w) => { if (y < -2 || y > H + 2) return; g.strokeStyle = 'rgba(43,34,56,' + a + ')'; g.lineWidth = w || 1; g.setLineDash(dash ? [4, 5] : []); g.beginPath(); g.moveTo(x0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
+  const line = (y, a, dash, w) => { if (y < -2 || y > H + 2) return; g.strokeStyle = 'rgba(' + COL.inkRGB + ',' + a + ')'; g.lineWidth = w || 1; g.setLineDash(dash ? [4, 5] : []); g.beginPath(); g.moveTo(x0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
   if (laneView() === 'staff') {
     const solid = staffMode === 'treble' ? TREBLE : staffMode === 'bass' ? BASS : TREBLE.concat(BASS);
     const sT = solid.map(m => Math.floor(m / 12) * 7 + MIX_L[m % 12]);
@@ -2146,9 +2226,9 @@ function drawLaneFront(g, W, H, map) {
   const { yOf, step, lo, hi } = map;
   if (laneView() === 'staff') {
     const sig = Math.abs(LK.fifths), sx0 = 22 + step * 3.2, sw = Math.max(8, step * 1.6), pw = sx0 + sig * sw + 18;
-    const gr = g.createLinearGradient(pw - 14, 0, pw + 6, 0); gr.addColorStop(0, 'rgba(255,253,248,1)'); gr.addColorStop(1, 'rgba(255,253,248,0)');
-    g.fillStyle = '#FFFDF8'; g.fillRect(0, 0, pw - 14, H); g.fillStyle = gr; g.fillRect(pw - 14, 0, 20, H);
-    g.fillStyle = 'rgba(43,34,56,.6)'; g.textAlign = 'center';
+    const gr = g.createLinearGradient(pw - 14, 0, pw + 6, 0); gr.addColorStop(0, 'rgba(' + COL.canvasRGB + ',1)'); gr.addColorStop(1, 'rgba(' + COL.canvasRGB + ',0)');
+    g.fillStyle = COL.canvas; g.fillRect(0, 0, pw - 14, H); g.fillStyle = gr; g.fillRect(pw - 14, 0, 20, H);
+    g.fillStyle = 'rgba(' + COL.inkRGB + ',.68)'; g.textAlign = 'center';
     const clef = (glyph, mAt, size) => { const y = yOf(mAt); if (y < -20 || y > H + 20) return; g.font = Math.round(size) + 'px "Noto Music","Segoe UI Symbol","Apple Symbols",serif'; g.textBaseline = 'alphabetic'; g.fillText(glyph, 20, y); };
     if (staffMode !== 'bass') clef('𝄞', 64, step * 9.5);
     if (staffMode !== 'treble') clef('𝄢', 43, step * 7.2);
@@ -2163,7 +2243,7 @@ function drawLaneFront(g, W, H, map) {
     }
     return;
   }
-  g.fillStyle = '#FFFDF8'; g.fillRect(0, 0, 32, H);
+  g.fillStyle = COL.canvas; g.fillRect(0, 0, 32, H);
   g.font = '600 12.5px ' + FONT(); g.textAlign = 'left'; g.textBaseline = 'middle';
   for (let m = Math.floor(lo); m <= Math.ceil(hi); m++) {
     const r = ((m - LK.tonic) % 12 + 12) % 12;
@@ -2195,7 +2275,7 @@ function drawHead(g, x, m, map, col, beats) {
   }
   const rx = Math.max(4, step * 1.25), ry = Math.max(3, step * 0.9), st = stepOfInt(mm);
   // ledger lines when the head sits off the staff
-  g.strokeStyle = 'rgba(43,34,56,.4)'; g.lineWidth = 1;
+  g.strokeStyle = 'rgba(' + COL.inkRGB + ',.42)'; g.lineWidth = 1;
   const tTop = stepOfIntNat(77), tBot = stepOfIntNat(64), bTop = stepOfIntNat(57), bBot = stepOfIntNat(43);
   const drawLedger = s2 => { const yy = y - (s2 - st) * step; g.beginPath(); g.moveTo(x - rx - 4, yy); g.lineTo(x + rx + 4, yy); g.stroke(); };
   const top = staffMode === 'bass' ? bTop : tTop, bot = staffMode === 'treble' ? tBot : bBot;
@@ -2232,9 +2312,9 @@ function drawLanes(g, W, H, lo, hi, yOf) {
     const y = yOf(m);
     if ([1, 3, 6, 8, 10].includes(pcOf(m))) {
       const h = Math.abs(yOf(m - 0.5) - yOf(m + 0.5));
-      g.fillStyle = 'rgba(43,34,56,.025)'; g.fillRect(0, y - h / 2, W, h);
+      g.fillStyle = 'rgba(' + COL.inkRGB + ',.035)'; g.fillRect(0, y - h / 2, W, h);
     }
-    g.strokeStyle = pcOf(m) === 0 ? 'rgba(43,34,56,.16)' : 'rgba(43,34,56,.06)';
+    g.strokeStyle = pcOf(m) === 0 ? 'rgba(' + COL.inkRGB + ',.18)' : 'rgba(' + COL.inkRGB + ',.07)';
     g.lineWidth = 1; g.beginPath(); g.moveTo(34, y); g.lineTo(W, y); g.stroke();
     if (Math.abs(yOf(m - 1) - y) >= 11 || pcOf(m) === 0) { g.fillStyle = pcOf(m) === 0 ? COL.ink : COL.faint; g.fillText(label(m), 6, y); }
   }
@@ -2248,10 +2328,10 @@ function drawBar(g, x0, x1, m, yOf, tol, opt = {}) {
   roundRect(g, x0, y - half, x1 - x0, half * 2, Math.min(half, 6)); g.fill();
   g.strokeStyle = opt.stroke || 'rgba(31,169,113,.65)'; g.lineWidth = opt.now ? 2.5 : 1.5;
   g.beginPath(); g.moveTo(x0 + 2, y); g.lineTo(x1 - 2, y); g.stroke();
-  if (opt.map && x0 > 36) drawHead(g, x0 + Math.max(6, opt.map.step * 1.25) + 1, m, opt.map, opt.now ? (laneView() === 'staff' ? COL.ink : '#6C4DF6') : (laneView() === 'staff' ? 'rgba(43,34,56,.5)' : 'rgba(108,77,246,.55)'), opt.beats);
+  if (opt.map && x0 > 36) drawHead(g, x0 + Math.max(6, opt.map.step * 1.25) + 1, m, opt.map, opt.now ? (laneView() === 'staff' ? COL.ink : COL.brand) : (laneView() === 'staff' ? 'rgba(' + COL.inkRGB + ',.58)' : 'rgba(' + COL.brandRGB + ',.62)'), opt.beats);
   if (opt.text) {
     g.font = (opt.now ? '600 15px ' : '13.5px ') + FONT(); g.textBaseline = 'top'; g.textAlign = 'left';
-    g.fillStyle = opt.now ? COL.ink : '#6E6478';
+    g.fillStyle = opt.now ? COL.ink : COL.soft;
     g.fillText(opt.text, x0 + (opt.map ? (laneView() === 'staff' ? opt.map.step * 2.6 + 6 : 34) : 2), y + half + 3);
   }
   g.globalAlpha = 1;
@@ -2322,7 +2402,7 @@ function drawTrace(t) {
   }
   const sh = drill ? lag() - outLat() : 0;
   drawLine(g, live, p => xOf(p.t - sh - (drill ? outLat() : 0)), yOf, 0.12);
-  g.strokeStyle = 'rgba(43,34,56,.25)'; g.lineWidth = 1;
+  g.strokeStyle = 'rgba(' + COL.inkRGB + ',.28)'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
   drawLaneFront(g, W, H, map);
 }
@@ -2361,7 +2441,7 @@ function drawSong(t) {
     drawBar(g, x0, x1, n.m, yOf, settings.tol, { fill, text: hasWord(n) ? clean(n.l) : '', now: k === curK, map, beats: n.d });
   });
   if (R) drawLine(g, live.filter(p => p.run === R.id && p.pos != null), p => xOf(p.pos), yOf, 0.12);
-  g.strokeStyle = 'rgba(108,77,246,.45)'; g.lineWidth = 2;
+  g.strokeStyle = 'rgba(' + COL.brandRGB + ',.55)'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
   drawLaneFront(g, W, H, map);
 }
@@ -2850,7 +2930,7 @@ function drawTake() {
     if (!n.num) continue;
     const x = Math.max(44, xOf(n.t0)), y = Math.max(10, yOf(n.target + 0.5) - 12);
     g.fillStyle = '#FFC93C'; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
-    g.fillStyle = COL.ink; g.fillText(n.num, x, y + 0.5);
+    g.fillStyle = '#2B2238'; g.fillText(n.num, x, y + 0.5);
   }
   g.textAlign = 'left';
   if (t.url && audio.src) {
@@ -4388,24 +4468,24 @@ function drawScore(box, N, sel) {
     const top = r * sysH + 4, mid = top + (stTop - cStep) * step;
     const map = { step, yOf: m => mid - (stepOf(m) - cStep) * step };
     const solid = staffMode === 'treble' ? TREBLE : staffMode === 'bass' ? BASS : TREBLE.concat(BASS);
-    g.strokeStyle = 'rgba(43,34,56,.32)'; g.lineWidth = 1;
+    g.strokeStyle = 'rgba(' + COL.inkRGB + ',.32)'; g.lineWidth = 1;
     solid.forEach(m => { const y = map.yOf(m); g.beginPath(); g.moveTo(6, y); g.lineTo(W - 4, y); g.stroke(); });
     if (staffMode === 'grand') { g.beginPath(); g.moveTo(6, map.yOf(77)); g.lineTo(6, map.yOf(43)); g.stroke(); }
     g.save(); g.beginPath(); g.rect(0, top, W, sysH); g.clip(); g.translate(0, 0);
     drawLaneFront(g, W, top + sysH, Object.assign({}, map, { lo: 0, hi: 0 })); g.restore();
     row.forEach(({ i, x, w }) => {
-      const n = N[i], on = i === sel, col = on ? '#6C4DF6' : COL.ink;
-      if (on) { g.fillStyle = 'rgba(108,77,246,.10)'; roundRect(g, x - 2, top, w - 2, sysH - 6, 8); g.fill(); }
+      const n = N[i], on = i === sel, col = on ? COL.brand : COL.ink;
+      if (on) { g.fillStyle = 'rgba(' + COL.brandRGB + ',.14)'; roundRect(g, x - 2, top, w - 2, sysH - 6, 8); g.fill(); }
       if (n.m == null) {
         // a rest: a small block for long ones, a squiggle for short ones, with its length
-        const y = map.yOf(staffMode === 'bass' ? 50 : 71); g.fillStyle = on ? col : 'rgba(43,34,56,.55)';
+        const y = map.yOf(staffMode === 'bass' ? 50 : 71); g.fillStyle = on ? col : 'rgba(' + COL.inkRGB + ',.55)';
         if (n.d >= 2) g.fillRect(x + 6, y - (n.d >= 4 ? step * 2 : step), step * 2.6, step);
         else { g.strokeStyle = g.fillStyle; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 8, y - step * 3); g.lineTo(x + 12, y - step); g.lineTo(x + 7, y + step * 0.5); g.lineTo(x + 12, y + step * 2.5); g.stroke(); }
         if (n.d > 2) { g.font = '600 11px ' + FONT(); g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(n.d + '', x + 6, y - step * 2.6); }
       } else {
         drawHead(g, x + step * 2 + 6, n.m, map, col, n.d);
         const wd = hasWord(n) ? clean(n.l) : n.l === '_' ? '' : '';
-        if (wd) { g.font = (on ? '600 ' : '') + '13px ' + FONT(); g.fillStyle = on ? col : '#5E5468'; g.textAlign = 'left'; g.textBaseline = 'bottom';
+        if (wd) { g.font = (on ? '600 ' : '') + '13px ' + FONT(); g.fillStyle = on ? col : COL.soft; g.textAlign = 'left'; g.textBaseline = 'bottom';
           let t = wd; while (t.length > 1 && g.measureText(t).width > w - 4) t = t.slice(0, -1); g.fillText(t + (t !== wd ? '…' : ''), x + 2, top + sysH - 6); }
       }
       hits.push({ x0: x - 2, x1: x + w - 2, y0: top, y1: top + sysH, i });
@@ -5200,7 +5280,15 @@ function updateZone() {
   $$('#tolSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.tol === settings.tol));
 }
 $$('#tolSeg button').forEach(b => b.addEventListener('click', () => {
-  settings.tol = +b.dataset.tol; saveSettings(); updateZone();
+  settings.tol = +b.dataset.tol; saveSettings(); $$('#themeSeg button').forEach(b => b.addEventListener('click', () => {
+  settings.theme = b.dataset.th; saveSettings(); applyTheme(true);
+}));
+$('#themeBtn').addEventListener('click', () => {
+  settings.theme = isDarkTheme() ? 'light' : 'dark'; saveSettings(); applyTheme(true);
+});
+if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', () => { if ((settings.theme || 'auto') === 'auto') applyTheme(true); });
+applyTheme(false);
+updateZone();
   if (shown && !$('#review').hidden) { shown.tol = settings.tol; shown.a = shown.meta.kind === 'song' ? analyzeSong(shown) : analyze(shown); showTake(shown, false); }
 }));
 $('#a4').value = settings.a4;
@@ -5237,6 +5325,14 @@ window.addEventListener('resize', () => { drawTake(); if (act === 'song' && !run
   for (let s = -12; s <= 12; s++) pk.add(new Option(s === 0 ? 'Original key' : (s > 0 ? '+' : '−') + Math.abs(s) + (Math.abs(s) === 12 ? ' (an octave ' + (s > 0 ? 'up' : 'down') + ')' : s > 0 ? ' (higher)' : ' (lower)'), s));
 })();
 
+$$('#themeSeg button').forEach(b => b.addEventListener('click', () => {
+  settings.theme = b.dataset.th; saveSettings(); applyTheme(true);
+}));
+$('#themeBtn').addEventListener('click', () => {
+  settings.theme = isDarkTheme() ? 'light' : 'dark'; saveSettings(); applyTheme(true);
+});
+if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', () => { if ((settings.theme || 'auto') === 'auto') applyTheme(true); });
+applyTheme(false);
 updateZone();
 syncViewSeg();
 let scoreRz = 0; window.addEventListener('resize', () => { clearTimeout(scoreRz); scoreRz = setTimeout(() => { if (view === 'edit' && ed.song && ed.song.notes.length) renderNotes(); }, 150); });
