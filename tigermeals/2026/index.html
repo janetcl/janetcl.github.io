@@ -71,6 +71,13 @@ header.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--p
 .heads button:active{transform:scale(.92)}
 .heads input{width:92px;text-align:center;font-size:44px;font-weight:800;letter-spacing:-.03em;border:0;background:transparent;padding:0;-moz-appearance:textfield}
 .heads input::-webkit-inner-spin-button{display:none}
+.budget{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;max-width:190px}
+.budget:focus-within{border-color:var(--ink)}
+.budget span{font-size:22px;font-weight:700;color:var(--ink-2)}
+.budget input{width:100%;border:0;background:transparent;font-size:24px;font-weight:750;letter-spacing:-.02em;padding:9px 0;-moz-appearance:textfield;outline:none}
+.budget input::-webkit-inner-spin-button{display:none}
+.budget input::placeholder{font-size:17px;font-weight:550;color:var(--ink-3);letter-spacing:0}
+.budget__pp{display:block;font-size:14px;color:var(--ink-2);margin-top:6px;min-height:1.3em}
 .heads small{font-size:15px;color:var(--ink-2);font-weight:600;margin-left:4px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1.5px solid var(--line);background:transparent;padding:8px 14px;border-radius:99px;font-size:15px;font-weight:600;transition:background .16s,border-color .16s,color .16s,transform .16s var(--ease)}
@@ -162,6 +169,7 @@ header.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--p
 .cover__hint{font-size:13.5px;color:var(--ink-2);margin-top:6px;min-height:1.4em}
 .totals{border-top:2px solid var(--ink);margin-top:12px;padding-top:10px;display:grid;gap:3px}
 .totals div{display:flex;justify-content:space-between;font-size:15px;color:var(--ink-2)}
+.totals .over{color:#B3261E;font-weight:700}
 .totals .grand{font-size:24px;font-weight:800;color:var(--ink);letter-spacing:-.02em;margin-top:4px}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .form label{display:grid;gap:4px;font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
@@ -259,8 +267,8 @@ footer.foot a{font-weight:650}
 <div class="shell">
   <main>
     <section class="hero">
-            <h1>Feed the meeting.</h1>
-      <p class="hero__sub">Catering from Nassau Street for student groups. Tell us how many people are coming. We'll show what each tray costs per person and how close your order is to feeding everyone.</p>
+            <h1>Catering for student groups.</h1>
+      <p class="hero__sub">Trays from Nassau Street restaurants, delivered to campus. Tell us how many people are coming and what you can spend. We'll show what each tray costs per person and how close your order is to feeding everyone.</p>
 
       <div class="planner" role="group" aria-label="Plan your order">
         <div>
@@ -270,6 +278,9 @@ footer.foot a{font-weight:650}
             <input id="heads" type="number" inputmode="numeric" min="1" max="500" value="30">
             <button type="button" id="plus" aria-label="More people">+</button>
           </div>
+          <label class="plab" for="budget" style="margin-top:18px">Total budget</label>
+          <div class="budget"><span aria-hidden="true">$</span><input id="budget" type="number" inputmode="numeric" min="0" step="10" placeholder="No limit" aria-describedby="budgetPP"></div>
+          <small class="budget__pp" id="budgetPP"></small>
         </div>
         <div>
           <span class="plab">What's the occasion?</span>
@@ -320,6 +331,7 @@ footer.foot a{font-weight:650}
         <div><span>Food</span><span id="tFood">$0</span></div>
         <div><span>Delivery</span><span id="tDel">$0</span></div>
         <div class="grand"><span>Total</span><span id="tAll">$0</span></div>
+        <div id="tBudRow" hidden><span>Budget</span><span id="tBud"></span></div>
         <div><span>Per person</span><span id="tPP">–</span></div>
       </div>
       <div class="form">
@@ -494,20 +506,25 @@ const WHERE = ['Frist Campus Center','Whitman College','Butler College','Rockefe
 const money = n => '$' + (Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits: n%1?2:0, maximumFractionDigits:2});
 
 /* ---------------- state ---------------- */
-const S = {heads:30, occ:'Club meeting', diets:new Set(), rest:'all', sort:'fit', cart:[]};
-try { const saved = JSON.parse(localStorage.getItem('tm26')||'null'); if (saved){ S.heads = saved.heads||30; S.cart = saved.cart||[]; S.occ = saved.occ||S.occ; } } catch(e){}
-const save = () => { try { localStorage.setItem('tm26', JSON.stringify({heads:S.heads, cart:S.cart, occ:S.occ})); } catch(e){} };
+const S = {heads:30, occ:'Club meeting', diets:new Set(), rest:'all', sort:'fit', cart:[], budget:null};
+try { const saved = JSON.parse(localStorage.getItem('tm26')||'null'); if (saved){ S.heads = saved.heads||30; S.cart = saved.cart||[]; S.occ = saved.occ||S.occ; S.budget = saved.budget>0 ? saved.budget : null; } } catch(e){}
+const save = () => { try { localStorage.setItem('tm26', JSON.stringify({heads:S.heads, cart:S.cart, occ:S.occ, budget:S.budget})); } catch(e){} };
 const $ = s => document.querySelector(s);
 const pkById = id => PK.find(p => p.id === id);
 const restById = id => RESTS.find(r => r.id === id);
 
 /* ---------------- planner ---------------- */
 const headsIn = $('#heads');
-function setHeads(n){ S.heads = Math.max(1, Math.min(500, Math.round(n)||1)); headsIn.value = S.heads; renderGrid(); renderSlip(); save(); }
+function setHeads(n){ S.heads = Math.max(1, Math.min(500, Math.round(n)||1)); headsIn.value = S.heads; budgetPP(); renderGrid(); renderSlip(); save(); }
 $('#minus').onclick = () => setHeads(S.heads - (S.heads > 20 ? 5 : 1));
 $('#plus').onclick = () => setHeads(S.heads + (S.heads >= 20 ? 5 : 1));
 headsIn.addEventListener('change', () => setHeads(+headsIn.value));
 headsIn.value = S.heads;
+const budIn = $('#budget');
+function budgetPP(){ $('#budgetPP').textContent = S.budget ? `About ${money(S.budget/S.heads)} a person, delivery included.` : 'Leave empty if there’s no limit.'; }
+if (S.budget) budIn.value = S.budget;
+budIn.addEventListener('input', () => { const v = Math.round(+budIn.value); S.budget = v > 0 ? v : null; budgetPP(); renderSlip(); save(); });
+budgetPP();
 
 const occEl = $('#occasions');
 OCC.forEach(o => { const b = document.createElement('button'); b.type='button'; b.className='chip chip--o'; b.textContent=o.n;
@@ -615,13 +632,16 @@ function renderSlip(bump){
   $('#tDel').textContent = rests ? `${money(del)}${rests>1?` (${rests} stops)`:''}` : '$0';
   $('#tAll').textContent = money(total);
   $('#tPP').textContent = S.cart.length ? money(total/S.heads) : '–';
+  $('#tBudRow').hidden = !S.budget;
+  if (S.budget){ const left = S.budget - total; const b = $('#tBud'); b.className = left < 0 ? 'over' : '';
+    b.textContent = left < 0 ? `${money(S.budget)}, ${money(-left)} over` : `${money(S.budget)}, ${money(left)} left`; }
   $('#placeBtn').disabled = !S.cart.length;
   const items = S.cart.reduce((s,c)=>s+c.qty,0);
   $('#slipCount').textContent = items;
   $('#fab').classList.toggle('on', items>0);
   $('#fabL').textContent = `View order · ${items} tray${items===1?'':'s'}`;
   $('#fabR').textContent = money(total);
-  $('#plannerNote').textContent = S.cart.length ? `${fed>=S.heads?'Covered':'So far'}: ${money(total)} for ${S.heads}, ${money(total/S.heads)} each.` : `We'll pick mains for ${S.heads}, plus drinks and something sweet.`;
+  $('#plannerNote').textContent = S.cart.length ? `${fed>=S.heads?'Covered':'So far'}: ${money(total)} for ${S.heads}, ${money(total/S.heads)} each${S.budget ? (total>S.budget ? `, ${money(total-S.budget)} over budget` : `, ${money(S.budget-total)} under budget`) : ''}.` : `We'll pick mains for ${S.heads}, plus drinks and something sweet${S.budget ? `, within ${money(S.budget)}` : ''}.`;
 }
 
 /* auto plan: cheapest mains that cover heads under diet filter, + drink + sweet */
@@ -643,6 +663,20 @@ $('#autoplan').onclick = () => {
   if (drinks[0]) S.cart.push({id:drinks[0].id, qty:Math.max(1,Math.round(S.heads/drinks[0].serves)), opts:[]});
   const sweet = PK.find(p=>p.kind==='sweet'&&ok(p));
   if (sweet) S.cart.push({id:sweet.id, qty:Math.max(1,Math.ceil(S.heads/sweet.serves)), opts:[]});
+  if (S.budget){
+    const cost = cart => cart.reduce((s,c)=>s+pkById(c.id).price*c.qty,0) + new Set(cart.map(c=>pkById(c.id).r)).size*DELIVERY;
+    const drop = kind => { if (cost(S.cart) > S.budget) S.cart = S.cart.filter(c=>pkById(c.id).kind!==kind); };
+    const extras = S.cart.filter(c=>pkById(c.id).kind!=='main');
+    drop('sweet'); drop('drink');
+    /* put back any extra that still fits, drinks first */
+    for (const kind of ['drink','sweet']){ const x = extras.find(c=>pkById(c.id).kind===kind); if (x && !S.cart.includes(x) && cost([...S.cart, x]) <= S.budget) S.cart.push(x); }
+    if (cost(S.cart) > S.budget){ const cheap = [...mains].sort((a,b)=>trays(a)*a.price-trays(b)*b.price)[0]; S.cart = [{id:cheap.id, qty:trays(cheap), opts:[]}]; }
+    const c = cost(S.cart);
+    save(); renderSlip(); renderGrid();
+    toast(c > S.budget ? `Feeding ${S.heads} costs at least ${money(c)}. That plan is on the slip.` : `Planned for ${S.heads} within ${money(S.budget)}. Edit anything on the slip.`);
+    if (innerWidth <= 1020) openSlip();
+    return;
+  }
   save(); renderSlip(); renderGrid(); toast(`Planned for ${S.heads}. Edit anything on the slip.`);
   if (innerWidth <= 1020) openSlip();
 };
