@@ -177,21 +177,25 @@
   .hero { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; margin: 26px 0 10px; }
   .hero .pip { width: clamp(160px, 20vw, 270px); height: auto; }
   .hero > [data-pip] { align-self: start; margin-top: 8px; }
-  .gamecta { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 8px; margin: 10px 0 18px; border-radius: 24px; overflow: hidden; background: radial-gradient(circle at 74% 112%, #ffe7a3 0 52px, rgba(255,200,130,.75) 54px, rgba(255,150,120,0) 210px), linear-gradient(180deg, #1e1645 0%, #5a2a78 36%, #c4517a 64%, #f2836b 84%, #ffc488 100%); box-shadow: var(--lift); min-height: 230px; color: #fff; }
-  .gamecta::before { content: ''; position: absolute; inset: 0 0 45% 0; pointer-events: none;
-    background-image: radial-gradient(1.6px 1.6px at 12% 22%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 26% 12%, #fff8e6, transparent), radial-gradient(1.8px 1.8px at 44% 30%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 58% 10%, #fff8e6, transparent), radial-gradient(1.6px 1.6px at 70% 24%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 83% 14%, #fff8e6, transparent), radial-gradient(1.6px 1.6px at 93% 32%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 36% 44%, #fff8e6, transparent), radial-gradient(1.2px 1.2px at 6% 48%, #fff8e6, transparent);
+  .gamecta { position: relative; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 8px; margin: 10px 0 18px; border-radius: 24px; overflow: hidden; background: radial-gradient(circle at 74% 112%, #ffe7a3 0 52px, rgba(255,200,130,.75) 54px, rgba(255,150,120,0) 210px), linear-gradient(180deg, #1e1645 0%, #5a2a78 36%, #c4517a 64%, #f2836b 84%, #ffc488 100%); box-shadow: var(--lift); min-height: 230px; color: #fff; }
+  .gamecta::before { content: ''; position: absolute; inset: 0 0 40% 0; pointer-events: none;
+    background-image: radial-gradient(2.4px 2.4px at 12% 22%, #fff, transparent), radial-gradient(1.8px 1.8px at 26% 12%, #fff, transparent), radial-gradient(2.6px 2.6px at 44% 30%, #fff, transparent), radial-gradient(1.8px 1.8px at 58% 10%, #fff, transparent), radial-gradient(2.4px 2.4px at 70% 24%, #fff, transparent), radial-gradient(1.8px 1.8px at 83% 14%, #fff, transparent), radial-gradient(2.4px 2.4px at 93% 32%, #fff, transparent), radial-gradient(1.8px 1.8px at 36% 44%, #fff, transparent), radial-gradient(1.8px 1.8px at 6% 48%, #fff, transparent), radial-gradient(1.8px 1.8px at 50% 52%, #fff, transparent), radial-gradient(2px 2px at 64% 40%, #fff, transparent), radial-gradient(1.6px 1.6px at 20% 6%, #fff, transparent), radial-gradient(1.6px 1.6px at 76% 6%, #fff, transparent);
     animation: gStars 3.2s ease-in-out infinite; }
+  .gtw { position: absolute; color: #fff6d8; pointer-events: none; text-shadow: 0 0 8px rgba(255,236,180,.9); animation: gTw 2.4s ease-in-out infinite; z-index: 0; line-height: 1; }
+  @keyframes gTw { 0%, 100% { opacity: .35; transform: scale(.75); } 50% { opacity: 1; transform: scale(1.1); } }
   .gamecta::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; pointer-events: none; background: radial-gradient(120% 90px at 30% 100%, rgba(60,24,70,.9) 60%, transparent 61%), radial-gradient(90% 70px at 85% 100%, rgba(110,45,100,.7) 60%, transparent 61%); }
   @keyframes gStars { 50% { opacity: .45; } }
   .gamecta p { color: rgba(255,240,235,.85) !important; }
-  .gamecta .btn:not(.primary) { background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.3); }
-  .gamecta .btn:not(.primary):hover { background: rgba(255,255,255,.24); }
+  .gamecta .btn:not(.primary) { background: #fff6ec; color: #3b1f4a; border: 0; box-shadow: 0 4px 14px rgba(40,10,50,.25); backdrop-filter: none; }
+  .gamecta .btn:not(.primary):hover { background: #ffffff; }
+  .gamecta .btn.primary { box-shadow: 0 4px 14px rgba(40,10,50,.3); }
   .gamecta__txt { order: -1; padding: 26px 8px 34px 30px; position: relative; z-index: 1; }
   .gamecta__sky { z-index: 1; }
   .gamecta h2 { margin: 8px 0 4px; font-size: clamp(24px, 3vw, 34px); }
   .gamecta p { margin: 0 0 16px; color: var(--soft); }
   .gtag { display: inline-block; font-weight: 700; font-size: 13px; background: rgba(255,255,255,.16); color: #ffe7a3; border-radius: 999px; padding: 4px 12px; }
   .gsongs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gsongs .btn { padding: 9px 14px; font-size: 14.5px; white-space: nowrap; }
   .gamecta__sky { position: relative; height: 100%; min-height: 230px; }
   .gp { position: absolute; left: var(--x); top: 0; bottom: 0; width: 18px; }
   .gp::before, .gp::after { content: ''; position: absolute; left: 0; right: 0; background: linear-gradient(90deg, #6fe0b8, #2f9e86); border-radius: 6px; box-shadow: 0 0 12px rgba(111,224,184,.35); }
@@ -246,8 +250,9 @@
   .slist .sitem span.t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .slist .sitem small { font-variant-numeric: tabular-nums; }
   .slist .sempty { padding: 6px 10px; color: var(--ink-faint); font-size: 14px; }
-  .srange { margin: 18px 10px 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-soft); }
+  .srange { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
   .menubtn { order: -1; }
+  @media (max-width: 520px) { header.top .by { display: none; } header.top { flex-wrap: nowrap; } }
   @media (min-width: 1100px) {
     .side { transform: none; }
     header.top .logo, header.top .by { display: none; }
@@ -716,6 +721,7 @@
       <span data-pip="sing"></span>
     </div>
     <div class="gamecta">
+      <i class="gtw" aria-hidden="true" style="left:8%;top:14%;font-size:16px;animation-delay:0s">✦</i><i class="gtw" aria-hidden="true" style="left:22%;top:30%;font-size:11px;animation-delay:0.6s">✦</i><i class="gtw" aria-hidden="true" style="left:38%;top:9%;font-size:14px;animation-delay:1.2s">✦</i><i class="gtw" aria-hidden="true" style="left:52%;top:26%;font-size:10px;animation-delay:0.3s">✦</i><i class="gtw" aria-hidden="true" style="left:66%;top:12%;font-size:18px;animation-delay:1.6s">✦</i><i class="gtw" aria-hidden="true" style="left:78%;top:34%;font-size:12px;animation-delay:0.9s">✦</i><i class="gtw" aria-hidden="true" style="left:90%;top:10%;font-size:15px;animation-delay:2s">✦</i><i class="gtw" aria-hidden="true" style="left:30%;top:52%;font-size:10px;animation-delay:1.4s">✦</i><i class="gtw" aria-hidden="true" style="left:60%;top:50%;font-size:9px;animation-delay:0.5s">✦</i>
       <div class="gamecta__sky" aria-hidden="true">
         <i class="gp" style="--x:38%;--gy:38%"></i><i class="gp" style="--x:60%;--gy:56%"></i><i class="gp" style="--x:82%;--gy:30%"></i>
         <b class="gs" style="--x:43%;--gy:38%">★</b><b class="gs" style="--x:65%;--gy:56%">★</b><b class="gs" style="--x:87%;--gy:30%">★</b>
@@ -2766,12 +2772,13 @@ function drawGame(t) {
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
   const drift = (pos * beatSec);
   // stars in the upper sky, each twinkling at its own pace
-  for (let i = 0; i < 46; i++) {
-    const sx = ((i * 137.5 - drift * 3) % W + W) % W, sy = ((i * 71) % 100) / 100 * H * 0.5;
+  for (let i = 0; i < 70; i++) {
+    const sx = ((i * 137.5 - drift * 3) % W + W) % W, sy = ((i * 71) % 100) / 100 * H * 0.62;
     const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.8 + (i % 5) * 0.35) + i));
-    g.globalAlpha = tw * (1 - sy / (H * 0.55)); g.fillStyle = '#fff8e6';
-    const r = i % 7 === 0 ? 1.8 : 1.1; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill();
-    if (i % 9 === 0) { g.fillRect(sx - 4, sy - 0.4, 8, 0.8); g.fillRect(sx - 0.4, sy - 4, 0.8, 8); }
+    g.globalAlpha = Math.min(1, tw * (1.25 - sy / (H * 0.7))); g.fillStyle = '#fff8e6';
+    const r = i % 6 === 0 ? 2.6 : i % 3 === 0 ? 1.9 : 1.4; g.shadowColor = 'rgba(255,240,200,.9)'; g.shadowBlur = 6; g.beginPath(); g.arc(sx, sy, r, 0, 7); g.fill();
+    if (i % 6 === 0) { const L = 7 + 4 * tw; g.fillRect(sx - L, sy - 0.6, 2 * L, 1.2); g.fillRect(sx - 0.6, sy - L, 1.2, 2 * L); }
+    g.shadowBlur = 0;
   }
   g.globalAlpha = 1;
   // the sun, low on the horizon, with a warm glow
@@ -5793,7 +5800,7 @@ function renderSide() {
   const gaming = view === 'practice' && pr.game;
   $$('.snav .sitem').forEach(b => b.setAttribute('aria-current', ({ home: view === 'library', game: gaming, warm: view === 'warmup', just: view === 'tuner' && !tunerSong })[b.dataset.s] ? 'page' : 'false'));
   const R = myRange();
-  $('#sideRange').innerHTML = R ? 'Your range <b>' + label(R.lo) + '–' + label(R.hi) + '</b> · <button class="linkbtn" data-range>Redo</button>' : '<button class="linkbtn" data-range>Find your range (30 s)</button>';
+  $('#sideRange').innerHTML = '<button class="sitem" data-range><span class="si">🎯</span>' + (R ? 'Your range<small>' + label(R.lo) + '–' + label(R.hi) + '</small>' : 'Find your range<small>30 s</small>') + '</button>';
 }
 function renderRail() {
   const el = $('#rail'); if (!el) return;
