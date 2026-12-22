@@ -3,6 +3,8 @@
 window.SCRIPTS = [
  {
   "id": "01",
+  "who": "A parent with two kids and a dog.",
+  "scene": "You’re in the kitchen before school. It’s a mess, and you finally have a cup of coffee.",
   "title": "Coffee, 6 a.m.",
   "type": "Commercial",
   "level": "Easy",
@@ -16,6 +18,8 @@ window.SCRIPTS = [
  },
  {
   "id": "04",
+  "who": "A homeowner who just had one put in.",
+  "scene": "You’re both standing in the driveway looking at the new unit.",
   "title": "How a Heat Pump Works",
   "type": "Explainer",
   "level": "Easy",
@@ -29,6 +33,8 @@ window.SCRIPTS = [
  },
  {
   "id": "12",
+  "who": "A storyteller, plus the Wind and the Sun.",
+  "scene": "The two of them are arguing over who’s stronger, and a man in a cloak walks by.",
   "title": "The Sun and the Wind",
   "type": "Fable",
   "level": "Easy",
@@ -43,6 +49,8 @@ window.SCRIPTS = [
  },
  {
   "id": "02",
+  "who": "An office worker who has given up on being organized.",
+  "scene": "Someone walked past your desk and asked if you’re okay.",
   "title": "Too Many Tabs",
   "type": "Funny commercial",
   "level": "Easy",
@@ -56,6 +64,8 @@ window.SCRIPTS = [
  },
  {
   "id": "05",
+  "who": "The person who trains new people at a warehouse.",
+  "scene": "It’s their first morning, and there’s a stack of boxes behind you.",
   "title": "Lifting a Box",
   "type": "Work training",
   "level": "Easy",
@@ -69,6 +79,8 @@ window.SCRIPTS = [
  },
  {
   "id": "06",
+  "who": "Carol, who works the front desk at a dentist’s office.",
+  "scene": "The phone system died, so she’s been pretending to be the recording all morning.",
   "title": "Brightwell Dental",
   "type": "Phone menu, sort of",
   "level": "Easy",
@@ -82,6 +94,8 @@ window.SCRIPTS = [
  },
  {
   "id": "03",
+  "who": "A mom in her forties.",
+  "scene": "It’s late, you’re up waiting for your daughter to get home, and you’ve realized you turned into your own mother.",
   "title": "Porch Light",
   "type": "Warm commercial",
   "level": "Medium",
@@ -95,6 +109,8 @@ window.SCRIPTS = [
  },
  {
   "id": "07",
+  "who": "A naturalist who’s been visiting this beach for years.",
+  "scene": "It’s early, the tide just went out, and you’re the only two people here.",
   "title": "Tide Pool",
   "type": "Nature documentary",
   "level": "Medium",
@@ -108,6 +124,8 @@ window.SCRIPTS = [
  },
  {
   "id": "10",
+  "who": "A parent, or whoever does bedtime.",
+  "scene": "It’s the last story of the night, and you’d like them to actually fall asleep.",
   "title": "The Sleepy Lighthouse",
   "type": "Bedtime story",
   "level": "Medium",
@@ -121,6 +139,8 @@ window.SCRIPTS = [
  },
  {
   "id": "11",
+  "who": "Alice, who’s polite and getting annoyed. The Cat, who’s in no hurry. And the narrator.",
+  "scene": "Alice is lost in Wonderland and finds the Cat sitting in a tree.",
   "title": "Alice and the Cheshire Cat",
   "type": "Storybook, two characters",
   "level": "Medium",
@@ -135,6 +155,8 @@ window.SCRIPTS = [
  },
  {
   "id": "08",
+  "who": "Dread Lord Vex is a villain who loves a speech. Kip is his 22-year-old intern.",
+  "scene": "Vex has just stolen the orb he’s been after for years. Kip ran up the stairs to find him.",
   "title": "The Villain and the Intern",
   "type": "Cartoon, two characters",
   "level": "Hard",
@@ -148,6 +170,8 @@ window.SCRIPTS = [
  },
  {
   "id": "09",
+  "who": "A ranger who’s been out in the woods for weeks.",
+  "scene": "You’re leading a friend through enemy land. Each line is a different moment in the game.",
   "title": "The Ranger",
   "type": "Video game lines",
   "level": "Hard",
@@ -161,6 +185,8 @@ window.SCRIPTS = [
  },
  {
   "id": "13",
+  "who": "The narrator, and Buster, a big bear who’s very pleased with himself.",
+  "scene": "Little Joe Otter just caught a trout. Buster wants it.",
   "title": "Buster Bear Goes Fishing",
   "type": "Children's book",
   "level": "Medium",
@@ -175,6 +201,8 @@ window.SCRIPTS = [
  },
  {
   "id": "14",
+  "who": "Ishmael, a sailor who’s broke, funny and a bit gloomy.",
+  "scene": "This is how he introduces himself, right before he tells you about the whale.",
   "title": "Call Me Ishmael",
   "type": "Audiobook",
   "level": "Hard",
@@ -189,6 +217,8 @@ window.SCRIPTS = [
  },
  {
   "id": "15",
+  "who": "Captain Wentworth, a naval officer.",
+  "scene": "He proposed to Anne eight years ago and she turned him down. He just overheard her say something that gives him hope, so he’s writing to her while she’s across the room.",
   "title": "Captain Wentworth’s Letter",
   "type": "Romance",
   "level": "Hard",
