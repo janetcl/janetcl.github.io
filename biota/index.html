@@ -134,7 +134,11 @@
     <article id="specimen-panel" class="journal-page" hidden>
       <div class="journal-top-bar">
         <button class="back-btn" id="specimen-back">← Back to bay</button>
-        <button class="mini-pill" id="btn-art-mode" title="Switch between Storybook Painting and Real Wild Photo">Real Photo</button>
+        <div class="view-modes" id="view-modes" role="group" aria-label="How to show this creature">
+          <button data-mode="art">Painting</button>
+          <button data-mode="photo">Photo</button>
+          <button data-mode="3d">3D</button>
+        </div>
       </div>
 
       <small class="eyebrow" id="sp-scientific"></small>

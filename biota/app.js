@@ -611,20 +611,37 @@ function renderSiteSpecies(site) {
 // ============================================================================
 // Living Picture-Book Underwater Specimen Showcase
 // ============================================================================
+function setViewModeUI(mode, hasArt) {
+  $$("#view-modes button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === mode);
+    b.disabled = b.dataset.mode === "art" && !hasArt;
+    if (b.disabled) b.title = "No painting yet for this creature";
+    else b.removeAttribute("title");
+  });
+}
+
 async function loadSpecimenVisual(sp, preferMode = "art") {
   const media = SPECIES_MEDIA[sp.id] || {};
-  const artBtn = $("#btn-art-mode");
+
+  // Compare mode: the procedural 3D model
+  if (preferMode === "3d") {
+    state.specimenArtMode = "3d";
+    state.useFallback3D = true;
+    fallback3dStage.loadSpecies(sp, state.activeSiteId);
+    setViewModeUI("3d", !!media.art);
+    return;
+  }
 
   // If we have a painted picture-book plate AND user wants art mode:
   if (preferMode === "art" && media.art) {
     state.specimenArtMode = "art";
     state.useFallback3D = false;
-    artBtn.hidden = false;
-    artBtn.textContent = "📷 Real Wild Photo";
+    setViewModeUI("art", true);
     livingStage.loadArt(media.art, (ok) => {
       if (!ok) {
         state.useFallback3D = true;
         fallback3dStage.loadSpecies(sp, state.activeSiteId);
+        setViewModeUI("3d", true);
       }
     });
     return;
@@ -632,12 +649,7 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
 
   // Otherwise load the crisp real wild underwater photograph from Wikimedia Commons!
   state.specimenArtMode = "photo";
-  if (media.art) {
-    artBtn.hidden = false;
-    artBtn.textContent = "🎨 Picture Book Art";
-  } else {
-    artBtn.hidden = true;
-  }
+  setViewModeUI("photo", !!media.art);
 
   const wildUrl = await getWildPhotoUrl(sp.id);
   if (wildUrl) {
@@ -646,11 +658,13 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
       if (!ok) {
         state.useFallback3D = true;
         fallback3dStage.loadSpecies(sp, state.activeSiteId);
+        setViewModeUI("3d", !!media.art);
       }
     });
   } else {
     state.useFallback3D = true;
     fallback3dStage.loadSpecies(sp, state.activeSiteId);
+    setViewModeUI("3d", !!media.art);
   }
 }
 
@@ -1072,12 +1086,13 @@ $("#specimen-back").onclick = () => {
   else switchToGlobe(20.2, -156.6, 4.7);
 };
 
-$("#btn-art-mode").onclick = () => {
-  const sp = SPECIES[state.activeSpeciesId];
-  if (!sp) return;
-  const next = state.specimenArtMode === "art" ? "photo" : "art";
-  loadSpecimenVisual(sp, next);
-};
+$$("#view-modes button").forEach((b) => {
+  b.onclick = () => {
+    const sp = SPECIES[state.activeSpeciesId];
+    if (!sp || b.disabled || b.dataset.mode === state.specimenArtMode) return;
+    loadSpecimenVisual(sp, b.dataset.mode);
+  };
+});
 
 $("#btn-treat").onclick = () => {
   livingStage.triggerTreat();
