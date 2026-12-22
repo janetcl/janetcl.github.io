@@ -520,7 +520,7 @@
           <button data-mode="wait" aria-pressed="false">Note by note</button>
         </div>
         <span style="flex:1"></span>
-        <button id="pHear" class="btn">▶ Listen</button>
+        <button id="pHear" class="btn" title="Listen (Space)">▶ Listen</button>
         <button id="pGo" class="btn primary big">Start</button>
       </div>
       <p class="fine" id="pModeHint" style="margin:12px 0 0"></p>
@@ -772,7 +772,7 @@
     <div class="sheet" id="sheet" hidden></div>
     <canvas id="takeCanvas" aria-label="Pitch of this take. Click to play from that point."></canvas>
     <div class="player">
-      <button id="play" class="btn small">▶ Play</button>
+      <button id="play" class="btn small" title="Play / Pause (Space)">▶ Play</button>
       <span id="playTime" class="time">0:00.0</span>
       
       <a id="download" download>Download audio</a>
@@ -2793,7 +2793,10 @@ function showTake(take, scroll) {
   const mine = takes.filter(t => t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
   $('#takes').innerHTML = mine.length > 1 ? mine.map(t => '<button class="btn small" data-n="' + t.n + '" aria-pressed="' + (t === take) + '">Run ' + t.n + (t.meta.kind === 'song' && t.meta.run.mode === 'wait' ? '' : ' · ' + Math.round(t.a.pct * 100) + '%') + '</button>').join('') : '';
   drawTake();
-  if (scroll) $('#review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (scroll) {
+    if (document.activeElement && /^(pGo|drillGo|rec)$/.test(document.activeElement.id)) document.activeElement.blur();
+    $('#review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function takeGeom(W) {
@@ -5119,9 +5122,31 @@ $('#rec').addEventListener('click', async () => {
 $('#playMatch').addEventListener('click', () => hear(+$('#matchNote').value, 1.4));
 $('#matchNote').addEventListener('change', () => { hear(+$('#matchNote').value, 1.4); drawStage(ctx ? ctx.currentTime : 0); });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && view === 'tuner' && vt && vt.lines.length && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); vtTap(); return; }
-  if (e.code !== 'Space' || view !== 'tuner' || !stream || /INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) return;
-  e.preventDefault(); rec ? stopRec() : startRec();
+  const ae = document.activeElement, tag = ae ? ae.tagName : '';
+  const typing = /INPUT|SELECT|TEXTAREA|SUMMARY|A/.test(tag) || (ae && ae.isContentEditable);
+  if (e.key === 'Enter' && view === 'tuner' && vt && vt.lines.length && !typing && tag !== 'BUTTON') { e.preventDefault(); vtTap(); return; }
+  if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (typing || rc.on || !$('#settings').hidden) return;
+  // Let keyboard users activate other focused buttons normally, except playback/transport controls.
+  if (tag === 'BUTTON' && !/^(play|pHear|ePlay|ePlayAll|tStart)$/.test(ae.id)) return;
+  // 1. If a recorded take is playing, Space always pauses it.
+  if (shown && shown.url && !audio.paused) { e.preventDefault(); stopAt = null; audio.pause(); return; }
+  // 2. If melody/score preview is playing, Space stops it.
+  if (edPlay) { e.preventDefault(); stopPlaying(); edStopPlay(); return; }
+  if (playing) { e.preventDefault(); stopPlaying(); return; }
+  // 3. If Review is open and visible in the viewport with a recording, Space plays it back.
+  if (!$('#review').hidden && shown && shown.url) {
+    const r = $('#review').getBoundingClientRect();
+    if (r.top < window.innerHeight * 0.85 && r.bottom > 60) { e.preventDefault(); stopAt = null; audio.play(); return; }
+  }
+  // 4. Otherwise, Space toggles playback for the active view.
+  if (view === 'practice' && !run && pr.song) { e.preventDefault(); $('#pHear').click(); return; }
+  if (view === 'edit' && ed.song && ed.song.notes.length) { e.preventDefault(); edPlayFrom(ed.sel >= 0 ? ed.sel : 0); return; }
+  if (view === 'tuner' && tunerSong) {
+    const pl = $('#tVideo')._pl;
+    if (pl && pl.getPlayerState) { e.preventDefault(); try { pl.getPlayerState() === 1 ? pl.pauseVideo() : pl.playVideo(); } catch (err) {} return; }
+  }
+  if (view === 'tuner' && stream) { e.preventDefault(); rec ? stopRec() : startRec(); }
 });
 
 // settings
