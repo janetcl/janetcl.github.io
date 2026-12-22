@@ -162,4 +162,32 @@ soundToggleBtn.addEventListener('click', () => {
 const savedRank = localStorage.getItem('torchlight_rank');
 if (savedRank) bestRankEl.textContent = savedRank.split(' (')[0];
 
+// Live Tribe Buff Theme Switcher
+const BUFF_NAMES = {
+  malakal: 'Malakal Buff (Micronesia)',
+  tika: 'Tika Buff (Survivor 44)',
+  heroes: 'Heroes Buff (S20)',
+  villains: 'Villains Buff (S20)',
+  luzon: 'Luzon Buff (Cagayan)'
+};
+
+function applyBuffTheme(theme, announce = false) {
+  const clean = BUFF_NAMES[theme] ? theme : 'malakal';
+  if (clean === 'malakal') document.documentElement.removeAttribute('data-buff');
+  else document.documentElement.setAttribute('data-buff', clean);
+  localStorage.setItem('sp_buff_theme', clean);
+  document.querySelectorAll('.buff-pick').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.buffTheme === clean);
+  });
+  if (announce) {
+    audio.playDrum(130, 0.1);
+    app.toast(`Switched to ${BUFF_NAMES[clean]}`);
+  }
+}
+
+document.querySelectorAll('.buff-pick').forEach(btn => {
+  btn.addEventListener('click', () => applyBuffTheme(btn.dataset.buffTheme, true));
+});
+applyBuffTheme(localStorage.getItem('sp_buff_theme') || 'malakal', false);
+
 app.navigate('home');
