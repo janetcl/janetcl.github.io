@@ -43,6 +43,13 @@
       </nav>
 
       <div id="extras">
+        <!-- Map mode switcher integrated cleanly into the top bar -->
+        <div id="map-switcher" hidden>
+          <button id="sw-globe">Globe</button>
+          <button id="sw-satellite" class="active">Satellite</button>
+          <button id="sw-storybook">Map</button>
+        </div>
+
         <div id="search-wrap">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
@@ -51,7 +58,7 @@
           <input
             id="search-input"
             type="search"
-            placeholder="Search Kahaluʻu, octopus, edible..."
+            placeholder="Kahaluʻu, octopus, edible..."
             autocomplete="off"
             aria-label="Search dive sites, islands, or marine creatures"
           />
@@ -68,20 +75,13 @@
       </div>
     </header>
 
-    <!-- Compact Map Switcher -->
-    <div id="map-switcher" hidden>
-      <button id="sw-globe">Globe</button>
-      <button id="sw-satellite" class="active">Satellite</button>
-      <button id="sw-storybook">Map</button>
-    </div>
+    <!-- Docked Left Index Folio -->
+    <aside id="list" class="folio" aria-label="Dive and snorkel sites"></aside>
 
-    <!-- Left Index Sheet -->
-    <aside id="list" class="sheet" aria-label="Dive and snorkel sites"></aside>
-
-    <!-- Hidden placeholder kept for app.js compatibility -->
+    <!-- Kept hidden for app.js compatibility -->
     <div id="quick-regions" hidden></div>
 
-    <!-- Active Species Range Ribbon -->
+    <!-- Active Species Range Strip -->
     <div id="range-banner" hidden>
       <i></i>
       <span id="range-text"></span>
@@ -98,7 +98,7 @@
       <div class="dive-counter" id="dive-counter">0 / 0 spotted</div>
     </div>
 
-    <aside id="dive-log" class="sheet" hidden>
+    <aside id="dive-log" class="dive-checklist" hidden>
       <div class="dive-log-head">
         <span>Field checklist</span>
         <small>click a name to turn toward it</small>
@@ -107,36 +107,44 @@
     </aside>
 
     <div id="dive-controls-hint" hidden>
-      drag to look around · scroll or WASD to swim · click any fish
+      drag to look · scroll or WASD to swim · click any fish
     </div>
 
-    <!-- Collapse / Open Sheet Tab -->
-    <button id="journal-toggle" hidden title="Hide or show notes">
-      <span id="journal-toggle-label">Hide</span>
+    <!-- Tuck-away Folio Tab -->
+    <button id="journal-toggle" hidden title="Hide or show sketchbook folio">
+      <span id="journal-toggle-label">‹</span>
     </button>
 
-    <!-- Dive Site Sheet -->
-    <article id="site-panel" class="sheet journal-page" hidden>
+    <!-- Docked Dive Site Folio -->
+    <article id="site-panel" class="folio journal-page" hidden>
       <div class="journal-top-bar">
-        <button class="back-btn" id="site-back">← Globe</button>
+        <button class="back-btn" id="site-back">← All bays</button>
         <button class="text-btn" id="site-zoom-island">See all islands</button>
       </div>
 
       <p class="eyebrow hand" id="site-eyebrow"></p>
       <h1 id="site-name"></h1>
 
+      <!-- Compact single-line bay telemetry -->
+      <div class="bay-meta-line" id="site-stats"></div>
+
       <button id="btn-dive-in" class="dive-cta">
-        <span class="dive-cta-title">Go scuba diving here →</span>
-        <span class="dive-cta-sub">drop underwater and swim with the reef wildlife</span>
+        <span class="dive-cta-row">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+            <path d="M2 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0" opacity="0.6" />
+            <path d="M12 4v7m0 0l-3-3m3 3l3-3" />
+          </svg>
+          <span class="dive-cta-title">Dive in &amp; swim here</span>
+        </span>
+        <span class="dive-cta-sub">explore underwater and spot moving wildlife</span>
       </button>
 
       <p class="lead" id="site-vibe"></p>
       <p class="compare-callout" id="site-compare"></p>
 
-      <div class="stat-strip" id="site-stats"></div>
-
       <div class="section-head">
-        <h3>Wildlife here</h3>
+        <h3>Who’s in this bay</h3>
         <div class="filter-pills" id="site-filters">
           <button data-filter="all" class="active">All</button>
           <button data-filter="edible">Edible</button>
@@ -144,11 +152,11 @@
         </div>
       </div>
 
-      <div id="site-species-list"></div>
+      <div id="site-species-list" class="postcard-grid"></div>
     </article>
 
-    <!-- Creature Sheet -->
-    <article id="specimen-panel" class="sheet journal-page" hidden>
+    <!-- Docked Creature Folio -->
+    <article id="specimen-panel" class="folio journal-page" hidden>
       <div class="journal-top-bar">
         <button class="back-btn" id="specimen-back">← Back</button>
         <div class="view-modes" id="view-modes" role="group" aria-label="View mode">
@@ -179,8 +187,8 @@
       <div class="region-chips" id="sp-regions"></div>
     </article>
 
-    <!-- Upcoming Biome Sheet -->
-    <aside id="biome-card" class="sheet" hidden>
+    <!-- Docked Upcoming Biome Folio -->
+    <aside id="biome-card" class="folio" hidden>
       <p class="eyebrow hand" id="biome-card-kicker"></p>
       <h2 id="biome-card-title"></h2>
       <p id="biome-card-desc"></p>
@@ -193,7 +201,7 @@
       <span id="hud-depth"></span>
     </div>
 
-    <!-- Bottom-right zoom controls -->
+    <!-- Compact bottom-right zoom controls -->
     <div id="controls">
       <button id="btn-plus" title="Zoom in">+</button>
       <button id="btn-home" title="Reset view">◎</button>
@@ -202,9 +210,8 @@
 
     <div id="toast" role="status"></div>
 
-    <footer>
-      <div id="tip">drag to spin · click any bay to zoom in &amp; dive underwater</div>
-    </footer>
+    <!-- Kept hidden so bottom edge stays clean & uncluttered -->
+    <footer hidden><div id="tip"></div></footer>
 
     <dialog id="about-dialog">
       <button class="close" onclick="this.parentElement.close()">Close</button>
@@ -212,8 +219,8 @@
       <p>
         An interactive ocean sketchbook. Spin the globe, zoom straight into real satellite imagery
         of Hawaiian bays like <em>Kahaluʻu Bay</em>, <em>Hanauma Bay</em>, <em>Kealakekua Bay</em>,
-        and <em>Molokini Crater</em>, then hit <strong>Go scuba diving here</strong> to swim
-        underwater with moving reef fish, turtles, octopuses, rays, and sharks.
+        and <em>Molokini Crater</em>, then hit <strong>Dive in &amp; swim here</strong> to explore
+        underwater among moving reef fish, turtles, octopuses, rays, and sharks.
       </p>
       <p>
         Click any swimming creature to check it off your list and read its field notes, rarity across

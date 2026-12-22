@@ -298,7 +298,7 @@ function setJournalCollapsed(collapsed) {
   state.journalCollapsed = collapsed;
   document.body.classList.toggle("journal-collapsed", collapsed);
   document.body.classList.toggle("journal-open", !collapsed && !$("#journal-toggle").hidden);
-  $("#journal-toggle-label").textContent = collapsed ? "Notes" : "Hide";
+  $("#journal-toggle-label").textContent = collapsed ? "›" : "‹";
   updateMapPanelOffset();
 }
 
@@ -306,7 +306,7 @@ function updateMapPanelOffset() {
   const w = window.innerWidth;
   const panelOpen =
     !state.journalCollapsed && (!$("#site-panel").hidden || !$("#specimen-panel").hidden);
-  reefMap.setPanelOffset(w > 960 && panelOpen ? 195 : 0);
+  reefMap.setPanelOffset(w > 960 && panelOpen ? 220 : 0);
 }
 
 // ============================================================================
@@ -362,10 +362,8 @@ function switchToGlobe(lat = 20.2, lon = -156.6, dist = 4.7) {
     document.body.classList.remove("journal-open", "journal-collapsed");
 
     $("#list").hidden = state.biome !== "ocean";
-    $("#quick-regions").hidden = state.biome !== "ocean";
-    $("footer").hidden = false;
-    $("#tip").textContent =
-      "Drag to spin Earth · Click Hawaiʻi or any bay to zoom to the coastline and dive underwater";
+    $("#quick-regions").hidden = true;
+    $("footer").hidden = true;
 
     flyGlobeTo(lat, lon, dist);
     updateMapSwitcherUI();
@@ -398,9 +396,7 @@ function switchToRegionMap(lat, lon, zoom = 7.4, keepSitePanel = false) {
       $("#list").hidden = false;
     }
 
-    $("footer").hidden = false;
-    $("#tip").textContent =
-      "Drag to explore islands & coastlines · Scroll to zoom right into reefs · Click any pin";
+    $("footer").hidden = true;
     updateMapPanelOffset();
     updateMapSwitcherUI();
   };
@@ -671,20 +667,15 @@ function renderSiteSpecies(site) {
 
     const btn = document.createElement("button");
     btn.className = "sp-row";
+    btn.title = entry.note;
     btn.innerHTML = `
       <div class="sp-thumb"><img alt="${sp.name}" loading="lazy" /></div>
       <div class="sp-row-body">
-        <div class="sp-row-top">
-          <div>
-            <strong>${sp.name}</strong>
-            <span class="local">${sp.localName}</span>
-          </div>
-          <span class="pill rarity-${entry.rarity}">${rMeta.label}</span>
-        </div>
-        <div class="sp-row-note">${entry.note}</div>
+        <strong>${sp.shortName}</strong>
+        <span class="local">${sp.localName}</span>
         <div class="sp-row-meta">
+          <span class="pill rarity-${entry.rarity}">${rMeta.label}</span>
           <span class="pill edible-${sp.edible.status}">${eMeta.badge}</span>
-          <span class="pill">${sp.group}</span>
         </div>
       </div>
     `;

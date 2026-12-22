@@ -1,20 +1,20 @@
-/* Biota — Sketchbook edition (matching janetlee.me) */
+/* Biota — Handcrafted Sketchbook Edition (sharp ink, zero generic AI chrome) */
 
 :root {
   --paper: #FAFAF7;
-  --paper-95: rgba(250, 250, 247, 0.96);
+  --paper-warm: #F4F2EC;
   --ink: #1B1B1B;
   --ink-soft: #595954;
-  --rule: rgba(27, 27, 27, 0.13);
+  --rule: rgba(27, 27, 27, 0.12);
   --rule-strong: rgba(27, 27, 27, 0.28);
   --pen: #2442C9;
   --pen-dark: #16298A;
   --peach: #FFC2A3;
-  --peach-soft: #FFE4D4;
+  --peach-soft: #FFE7D9;
   --wash: #EEF0FA;
   --sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --hand: "Reenie Beanie", cursive;
-  --lift: 0 2px 4px rgba(27, 27, 27, 0.08), 0 12px 28px rgba(27, 27, 27, 0.14);
+  --ink-shadow: 3px 3px 0 #1B1B1B;
 }
 
 *, *::before, *::after {
@@ -99,7 +99,7 @@ dialog p {
   pointer-events: none;
   background: rgba(13, 42, 64, 0.85);
   opacity: 0;
-  transition: opacity 0.22s ease;
+  transition: opacity 0.2s ease;
   z-index: 40;
 }
 #transition-veil.show {
@@ -112,18 +112,18 @@ input {
   color: inherit;
   background: transparent;
   border: 0;
+  border-radius: 0;
 }
 button {
   cursor: pointer;
-  border-radius: 2px;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 :focus-visible {
   outline: 2px solid var(--pen);
   outline-offset: 2px;
 }
 
-/* ==================== MAP & GLOBE PINS ==================== */
+/* ==================== CRISP INKED MAP & GLOBE PINS ==================== */
 .map-pin {
   position: absolute;
   left: 0;
@@ -139,8 +139,8 @@ button {
   position: absolute;
   left: 0;
   top: 0;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: var(--paper);
@@ -149,14 +149,22 @@ button {
   place-items: center;
 }
 .map-pin-dot i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--pen);
 }
-.map-pin.active .map-pin-dot i,
-.map-pin:hover .map-pin-dot i {
-  background: var(--ink);
+.map-pin.active .map-pin-dot::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--peach);
+  animation: pin-ring 1.8s ease-out infinite;
+}
+@keyframes pin-ring {
+  0% { transform: scale(0.7); opacity: 1; }
+  100% { transform: scale(1.8); opacity: 0; }
 }
 .map-pin-tag {
   position: absolute;
@@ -167,14 +175,14 @@ button {
   gap: 6px;
   padding: 4px 9px;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.22);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
   white-space: nowrap;
   color: var(--ink);
 }
 .map-pin-tag strong {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .map-pin-tag small {
   font-size: 11px;
@@ -195,10 +203,10 @@ button {
   gap: 6px;
   padding: 3px 8px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.22);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
   color: var(--ink);
   white-space: nowrap;
   transform: translate(-50%, -145%);
@@ -209,8 +217,8 @@ button {
   z-index: 10;
 }
 #labels .pin-label i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--pen);
 }
@@ -230,8 +238,8 @@ button {
   transform: translate(-50%, -125%);
   padding: 5px 10px;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.25);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
   white-space: nowrap;
 }
 #dive-hover-tag[hidden] {
@@ -239,7 +247,7 @@ button {
 }
 #dive-hover-tag strong {
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   margin-right: 6px;
 }
 #dive-hover-tag span {
@@ -247,11 +255,9 @@ button {
   color: var(--pen);
 }
 
-/* ==================== TOP BAR (SINGLE CLEAN STRIP) ==================== */
+/* ==================== SINGLE QUIET TOP BAR ==================== */
 header,
-footer,
 #list,
-#map-switcher,
 #range-banner,
 #journal-toggle,
 #dive-bar,
@@ -275,22 +281,22 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: var(--paper-95);
-  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
   z-index: 24;
 }
 
 #brand {
   display: inline-flex;
   align-items: baseline;
-  gap: 9px;
+  gap: 10px;
   color: var(--ink);
   text-decoration: none;
 }
 .wordmark {
   font-family: var(--hand);
   font-size: 38px;
-  line-height: 0.85;
+  line-height: 0.82;
   color: var(--pen);
 }
 .brand-note {
@@ -310,7 +316,6 @@ nav button {
   font-weight: 600;
   color: var(--ink-soft);
   border-bottom: 2px solid transparent;
-  border-radius: 0;
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
@@ -324,16 +329,43 @@ nav button.active {
 }
 nav button small {
   font-family: var(--hand);
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 400;
   color: var(--pen);
-  line-height: 0.7;
+  line-height: 0.65;
 }
 
 #extras {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+}
+
+/* Map mode switcher right inside header (zero extra floating island!) */
+#map-switcher {
+  display: inline-flex;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+}
+#map-switcher[hidden] {
+  display: none;
+}
+#map-switcher button {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+#map-switcher button + button {
+  border-left: 1px solid var(--rule-strong);
+}
+#map-switcher button:hover {
+  color: var(--ink);
+  background: var(--wash);
+}
+#map-switcher button.active {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 #search-wrap {
@@ -341,14 +373,14 @@ nav button small {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 4px;
-  height: 32px;
-  width: min(230px, 24vw);
-  border-bottom: 1px solid var(--rule-strong);
+  padding: 0 2px;
+  height: 30px;
+  width: min(200px, 21vw);
+  border-bottom: 1.5px solid var(--rule-strong);
   transition: width 180ms ease, border-color 140ms ease;
 }
 #search-wrap:focus-within {
-  width: min(280px, 30vw);
+  width: min(260px, 27vw);
   border-bottom-color: var(--pen);
 }
 #search-wrap svg {
@@ -371,19 +403,19 @@ nav button small {
 
 #search-results {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
   width: min(340px, 86vw);
   max-height: 400px;
   overflow: auto;
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: var(--lift);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--ink-shadow);
   padding: 6px 0;
 }
 .search-group {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--ink-soft);
@@ -397,10 +429,9 @@ nav button small {
   gap: 10px;
   text-align: left;
   padding: 8px 14px;
-  border-radius: 0;
 }
 .search-item:hover {
-  background: var(--wash);
+  background: var(--peach-soft);
 }
 .search-item strong {
   display: block;
@@ -416,19 +447,19 @@ nav button small {
   flex: none;
   font-size: 11.5px;
   color: var(--pen);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 #sound,
 #about-btn {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--ink-soft);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 14px;
 }
 #sound:hover,
@@ -458,34 +489,33 @@ nav button small {
   display: none;
 }
 
-/* ==================== PAPER SHEETS ==================== */
-.sheet {
+/* ==================== DOCKED FULL-HEIGHT SKETCHBOOK FOLIO ==================== */
+.folio {
+  left: 0;
+  top: 54px;
+  bottom: 0;
   background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  box-shadow: var(--lift);
+  border-right: 1.5px solid var(--ink);
   color: var(--ink);
+  overflow-y: auto;
+  z-index: 18;
 }
 
-/* Left Index Sheet */
+/* Left Index Folio */
 #list {
-  left: 16px;
-  top: 70px;
-  bottom: 16px;
   width: 248px;
-  padding: 14px 14px 12px;
-  overflow-y: auto;
+  padding: 18px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  z-index: 16;
 }
 #list[hidden] {
   display: none;
 }
 .list-header {
-  padding: 0 4px 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--rule);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .list-header h2 {
   margin: 0;
@@ -496,22 +526,22 @@ nav button small {
 .list-header p {
   margin: 3px 0 0;
   font-family: var(--hand);
-  font-size: 21px;
-  line-height: 1;
+  font-size: 22px;
+  line-height: 0.95;
   color: var(--pen);
 }
 #list details {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 #list summary {
   list-style: none;
   cursor: pointer;
-  padding: 6px 4px;
+  padding: 6px 2px;
   color: var(--ink-soft);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -551,225 +581,36 @@ nav button small {
 }
 #list .surprise-btn {
   margin-top: auto;
-  padding: 9px 12px;
+  padding: 10px 12px;
   background: var(--pen);
   color: #fff;
-  font-weight: 600;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
+  font-weight: 700;
   font-size: 13.5px;
   text-align: center;
 }
 #list .surprise-btn:hover {
   background: var(--pen-dark);
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1B1B1B;
 }
 
-/* Map Switcher (flat segmented control, top-right) */
-#map-switcher {
-  top: 70px;
-  right: 16px;
-  display: flex;
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  box-shadow: var(--lift);
-  z-index: 20;
-}
-#map-switcher[hidden] {
-  display: none;
-}
-#map-switcher button {
-  padding: 6px 12px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  border-radius: 0;
-}
-#map-switcher button + button {
-  border-left: 1px solid var(--rule);
-}
-#map-switcher button:hover {
-  color: var(--ink);
-  background: var(--wash);
-}
-#map-switcher button.active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-/* Range Banner */
-#range-banner {
-  top: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px 6px 14px;
-  background: var(--peach);
-  border: 1px solid var(--ink);
-  box-shadow: var(--lift);
-  font-size: 13px;
-  font-weight: 600;
+/* Tuck-away bookmark tab attached directly to the folio's right edge */
+#journal-toggle {
+  left: 0;
+  top: 72px;
   z-index: 22;
-  white-space: nowrap;
-}
-#range-banner[hidden] {
-  display: none;
-}
-#range-banner i {
-  display: none;
-}
-#range-clear {
-  width: 22px;
-  height: 22px;
+  width: 28px;
+  height: 44px;
   padding: 0;
-  font-size: 16px;
-}
-
-/* ==================== UNDERWATER DIVE MODE ==================== */
-#dive-bar {
-  top: 70px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 7px 14px 7px 8px;
-  background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  box-shadow: var(--lift);
-  z-index: 22;
-}
-#dive-bar[hidden] {
-  display: none;
-}
-.dive-btn-surface {
-  padding: 6px 11px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 13px;
-  font-weight: 600;
-}
-.dive-btn-surface:hover {
-  background: var(--pen);
-}
-.dive-title-block {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-.dive-title-block strong {
-  font-size: 14.5px;
-  font-weight: 700;
-}
-.dive-title-block span {
-  font-size: 11.5px;
-  color: var(--ink-soft);
-}
-.dive-counter {
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 3px 8px;
-  background: var(--peach);
-  color: var(--ink);
-}
-
-#dive-log {
-  left: 16px;
-  bottom: 16px;
-  width: 248px;
-  max-height: 46vh;
-  overflow-y: auto;
-  padding: 12px 14px;
-  z-index: 20;
-}
-#dive-log[hidden] {
-  display: none;
-}
-.dive-log-head {
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--rule);
-  margin-bottom: 6px;
-}
-.dive-log-head span {
-  font-size: 13.5px;
-  font-weight: 700;
-}
-.dive-log-head small {
-  font-family: var(--hand);
-  font-size: 20px;
-  line-height: 1;
-  color: var(--pen);
-}
-#dive-log-list {
-  display: grid;
-  gap: 2px;
-}
-.dive-log-item {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  padding: 5px 4px;
-  font-size: 13.5px;
-}
-.dive-log-item:hover {
-  background: var(--wash);
-}
-.dive-log-check {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  border: 1.5px solid var(--rule-strong);
   display: grid;
   place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: transparent;
-}
-.dive-log-item.spotted .dive-log-check {
-  background: var(--pen);
-  border-color: var(--pen);
-  color: #fff;
-}
-.dive-log-item.spotted span.name {
-  text-decoration: line-through;
-  color: var(--ink-soft);
-}
-.dive-log-item em {
-  margin-left: auto;
-  font-style: normal;
-  font-size: 11px;
-  color: var(--ink-soft);
-}
-
-#dive-controls-hint {
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 5px 12px;
-  background: rgba(27, 27, 27, 0.78);
-  color: var(--paper);
-  font-size: 12.5px;
-  pointer-events: none;
-  white-space: nowrap;
-  z-index: 16;
-}
-#dive-controls-hint[hidden] {
-  display: none;
-}
-
-/* ==================== COLLAPSE TAB & JOURNAL SHEETS ==================== */
-#journal-toggle {
-  left: 16px;
-  top: 70px;
-  z-index: 22;
-  padding: 6px 12px;
   background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  box-shadow: var(--lift);
-  font-size: 12.5px;
-  font-weight: 600;
+  border: 1.5px solid var(--ink);
+  border-left: 0;
+  font-size: 18px;
+  font-weight: 700;
   transition: left 240ms ease, background-color 140ms ease;
 }
 #journal-toggle[hidden] {
@@ -779,25 +620,20 @@ nav button small {
   background: var(--peach);
 }
 body.journal-open #journal-toggle {
-  left: calc(16px + min(400px, 41vw) + 8px);
+  left: min(440px, 42vw);
 }
 
+/* Bay & Creature Docked Folios */
 article.journal-page {
-  left: 16px;
-  top: 70px;
-  bottom: 16px;
-  width: min(400px, 41vw);
-  overflow-y: auto;
-  padding: 18px 20px 28px;
-  z-index: 18;
-  transition: transform 240ms ease, opacity 200ms ease;
+  width: min(440px, 42vw);
+  padding: 18px 22px 32px;
+  transition: transform 240ms ease;
 }
 article.journal-page[hidden] {
   display: none;
 }
 body.journal-collapsed article.journal-page {
-  transform: translateX(calc(-100% - 32px));
-  opacity: 0;
+  transform: translateX(-100%);
   pointer-events: none;
 }
 
@@ -807,7 +643,7 @@ body.journal-collapsed article.journal-page {
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   border-bottom: 1px solid var(--rule);
 }
 
@@ -827,7 +663,7 @@ body.journal-collapsed article.journal-page {
 
 .view-modes {
   display: flex;
-  gap: 12px;
+  gap: 14px;
 }
 .view-modes button {
   padding: 2px 0;
@@ -835,7 +671,6 @@ body.journal-collapsed article.journal-page {
   font-weight: 600;
   color: var(--ink-soft);
   border-bottom: 2px solid transparent;
-  border-radius: 0;
 }
 .view-modes button:hover {
   color: var(--ink);
@@ -851,86 +686,104 @@ body.journal-collapsed article.journal-page {
 
 .eyebrow {
   margin: 0;
-  font-size: 24px;
-  line-height: 1;
+  font-size: 25px;
+  line-height: 0.95;
 }
 
 article h1 {
-  font-size: clamp(26px, 2.7vw, 34px);
+  font-size: clamp(28px, 2.8vw, 36px);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: 1.05;
   letter-spacing: -0.025em;
-  margin: 4px 0 12px;
+  margin: 4px 0 8px;
 }
 article h1.long {
-  font-size: clamp(20px, 2vw, 26px);
+  font-size: clamp(21px, 2.1vw, 27px);
 }
 
-/* Primary Dive Button — flat cobalt pen, zero gradient */
+/* Compact inline bay stats (keeps fish postcards above the fold!) */
+.bay-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-bottom: 14px;
+}
+.bay-meta-line .stat-box {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.bay-meta-line .stat-box span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #82827b;
+}
+.bay-meta-line .stat-box strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Tactile Dive Button — crisp inked press effect */
 .dive-cta {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
-  padding: 12px 15px;
-  margin-bottom: 16px;
+  gap: 2px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
   background: var(--pen);
   color: #fff;
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--ink-shadow);
   text-align: left;
 }
 .dive-cta:hover {
   background: var(--pen-dark);
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #1B1B1B;
+}
+.dive-cta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dive-cta svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .dive-cta-title {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
 }
 .dive-cta-sub {
   font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.84);
 }
 
 article .lead {
-  font-size: 14.5px;
-  line-height: 1.58;
+  font-size: 14px;
+  line-height: 1.56;
   color: var(--ink);
-  margin: 0 0 12px;
+  margin: 0 0 10px;
 }
 
 .compare-callout {
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.48;
   color: var(--ink);
-  background: var(--wash);
-  border-left: 3px solid var(--pen);
-  padding: 9px 12px;
+  background: var(--peach-soft);
+  border-left: 3px solid var(--ink);
+  padding: 8px 11px;
   margin: 0 0 16px;
-}
-
-/* Inline hairline stat grid (no boxed bubbles) */
-.stat-strip {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px 16px;
-  padding: 12px 0;
-  margin-bottom: 14px;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-}
-.stat-box span {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink-soft);
-}
-.stat-box strong {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 600;
-  margin-top: 1px;
 }
 
 .section-head {
@@ -938,11 +791,13 @@ article .lead {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin: 16px 0 8px;
+  margin: 14px 0 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
 }
 .section-head h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 700;
 }
 
@@ -956,36 +811,62 @@ article .lead {
   padding: 2px 0;
   color: var(--ink-soft);
   border-bottom: 2px solid transparent;
-  border-radius: 0;
 }
 .filter-pills button.active {
   color: var(--ink);
   border-bottom-color: var(--pen);
 }
 
-/* Species Rows (clean hairline list, no card borders around every row) */
-#site-species-list {
+/* ==================== 2-COLUMN TAPED SKETCHBOOK CREATURE POSTCARDS ==================== */
+.postcard-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
 }
+
 .sp-row {
+  position: relative;
   width: 100%;
   text-align: left;
-  padding: 10px 4px;
-  border-radius: 0;
-  border-top: 1px solid var(--rule);
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  gap: 12px;
-  align-items: start;
+  padding: 7px 7px 9px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transform: rotate(-0.6deg);
+}
+.sp-row:nth-child(even) {
+  transform: rotate(0.6deg);
+}
+/* Tiny peach masking-tape strip at top of each specimen card */
+.sp-row::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 34px;
+  height: 9px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: color-mix(in srgb, var(--peach) 82%, transparent);
+  pointer-events: none;
+}
+.sp-row:nth-child(even)::before {
+  transform: translateX(-50%) rotate(2.5deg);
 }
 .sp-row:hover {
-  background: var(--wash);
+  transform: rotate(0deg) translate(-1px, -2px);
+  box-shadow: 4px 4px 0 #1B1B1B;
+  z-index: 3;
 }
+
 .sp-thumb {
-  width: 64px;
-  height: 64px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   background: #d8e4ec;
+  border: 1px solid var(--rule);
 }
 .sp-thumb img {
   width: 100%;
@@ -993,56 +874,53 @@ article .lead {
   object-fit: cover;
   display: block;
 }
+
 .sp-row-body {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-.sp-row-top {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  gap: 3px;
 }
 .sp-row strong {
   display: block;
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--ink);
 }
 .sp-row .local {
   display: block;
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-.sp-row-note {
-  font-size: 12.5px;
-  line-height: 1.42;
-  color: var(--ink-soft);
+  font-family: var(--hand);
+  font-size: 19px;
+  line-height: 0.9;
+  color: var(--pen);
 }
 .sp-row-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 2px;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid var(--rule);
 }
 
-/* Quiet editorial labels instead of chunky rainbow pills */
+/* Plain editorial labels */
 .pill {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--ink-soft);
 }
 .pill.rarity-abundant,
 .pill.rarity-common {
-  color: var(--pen);
+  color: var(--ink);
 }
 .pill.rarity-uncommon,
 .pill.rarity-rare,
 .pill.rarity-seasonal {
   background: var(--peach);
   color: var(--ink);
-  padding: 1px 6px;
+  padding: 0 5px;
 }
 .pill.edible-delicacy,
 .pill.edible-edible {
@@ -1053,12 +931,12 @@ article .lead {
   color: #b42318;
 }
 
-/* ==================== SPECIMEN PAGE ==================== */
+/* ==================== CREATURE DETAIL FOLIO ==================== */
 .sp-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin: -4px 0 12px;
+  margin: -2px 0 12px;
 }
 
 .specimen-actions {
@@ -1071,16 +949,18 @@ article .lead {
   padding: 7px 12px;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid var(--rule-strong);
+  border: 1.5px solid var(--ink);
   background: var(--paper);
   color: var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
 }
 .specimen-actions button:hover {
   background: var(--wash);
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1B1B1B;
 }
 .specimen-actions button.primary-action {
   background: var(--pen);
-  border-color: var(--pen);
   color: #fff;
 }
 .specimen-actions button.primary-action:hover {
@@ -1088,16 +968,15 @@ article .lead {
 }
 .specimen-actions button.active {
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--paper);
 }
 
-/* Can You Eat It? — Sketchbook highlighter block */
 .culinary-card {
   padding: 12px 14px;
   margin-bottom: 16px;
   background: var(--peach-soft);
-  border-left: 3px solid var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
 }
 .culinary-head {
   display: flex;
@@ -1130,7 +1009,6 @@ article .lead {
   border-top: 1px solid var(--rule);
 }
 
-/* Fact Table */
 .stats-table {
   width: 100%;
   margin-bottom: 14px;
@@ -1164,12 +1042,11 @@ article .lead {
   padding: 5px 9px;
   font-size: 12.5px;
   font-weight: 600;
-  border: 1px solid var(--rule-strong);
+  border: 1.5px solid var(--ink);
   background: var(--paper);
 }
 .region-chip:hover {
   background: var(--peach);
-  border-color: var(--ink);
 }
 .region-chip i {
   width: 6px;
@@ -1186,13 +1063,181 @@ article .lead {
   color: var(--pen);
 }
 
-/* ==================== UPCOMING BIOME SHEET ==================== */
-#biome-card {
+/* ==================== UNDERWATER DIVE MODE ==================== */
+#dive-bar {
+  top: 68px;
   left: 16px;
-  top: 70px;
-  width: min(350px, 88vw);
-  padding: 18px 20px;
-  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 14px 6px 8px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--ink-shadow);
+  z-index: 22;
+}
+#dive-bar[hidden] {
+  display: none;
+}
+.dive-btn-surface {
+  padding: 6px 11px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+}
+.dive-btn-surface:hover {
+  background: var(--pen);
+}
+.dive-title-block {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.dive-title-block strong {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.dive-title-block span {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.dive-counter {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  background: var(--peach);
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+
+.dive-checklist {
+  left: 16px;
+  bottom: 16px;
+  width: 248px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--ink-shadow);
+  z-index: 20;
+}
+.dive-checklist[hidden] {
+  display: none;
+}
+.dive-log-head {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 6px;
+}
+.dive-log-head span {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.dive-log-head small {
+  font-family: var(--hand);
+  font-size: 20px;
+  line-height: 1;
+  color: var(--pen);
+}
+#dive-log-list {
+  display: grid;
+  gap: 2px;
+}
+.dive-log-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 5px 4px;
+  font-size: 13.5px;
+}
+.dive-log-item:hover {
+  background: var(--peach-soft);
+}
+.dive-log-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: transparent;
+}
+.dive-log-item.spotted .dive-log-check {
+  background: var(--pen);
+  border-color: var(--pen);
+  color: #fff;
+}
+.dive-log-item.spotted span.name {
+  text-decoration: line-through;
+  color: var(--ink-soft);
+}
+.dive-log-item em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+#dive-controls-hint {
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 16;
+}
+#dive-controls-hint[hidden] {
+  display: none;
+}
+
+/* ==================== RANGE BANNER, BIOME FOLIO, CONTROLS, DIALOG ==================== */
+#range-banner {
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  background: var(--peach);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--ink-shadow);
+  font-size: 13px;
+  font-weight: 700;
+  z-index: 22;
+  white-space: nowrap;
+}
+#range-banner[hidden] {
+  display: none;
+}
+#range-banner i {
+  display: none;
+}
+#range-clear {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 16px;
+}
+
+#biome-card {
+  width: min(360px, 88vw);
+  padding: 20px 22px;
 }
 #biome-card[hidden] {
   display: none;
@@ -1218,10 +1263,9 @@ article .lead {
   text-align: left;
   padding: 8px 4px;
   border-top: 1px solid var(--rule);
-  border-radius: 0;
 }
 .biome-preview-item:hover {
-  background: var(--wash);
+  background: var(--peach-soft);
 }
 .biome-preview-item strong {
   display: block;
@@ -1236,22 +1280,24 @@ article .lead {
 }
 #biome-return {
   width: 100%;
-  padding: 9px 14px;
+  padding: 10px 14px;
   background: var(--pen);
   color: #fff;
-  font-weight: 600;
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
+  font-weight: 700;
   font-size: 13.5px;
 }
 
-/* ==================== CONTROLS, HUD, FOOTER, DIALOG ==================== */
 #specimen-hud {
   bottom: 16px;
   right: 68px;
   padding: 6px 12px;
   background: var(--paper);
-  border: 1px solid var(--rule-strong);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   z-index: 18;
 }
 #specimen-hud[hidden] {
@@ -1263,43 +1309,23 @@ article .lead {
   bottom: 16px;
   display: grid;
   background: var(--paper);
-  border: 1px solid var(--rule-strong);
-  box-shadow: var(--lift);
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--ink-shadow);
   z-index: 20;
 }
 #controls button {
   width: 34px;
   height: 34px;
   font-size: 18px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   padding: 0;
-  border-radius: 0;
 }
 #controls button + button {
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--rule-strong);
 }
 #controls button:hover {
-  background: var(--wash);
-  color: var(--pen);
-}
-
-footer {
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-  z-index: 14;
-}
-footer[hidden] {
-  display: none;
-}
-#tip {
-  font-size: 12.5px;
-  color: var(--paper);
-  background: rgba(27, 27, 27, 0.72);
-  padding: 5px 12px;
-  white-space: nowrap;
+  background: var(--peach);
 }
 
 #toast {
@@ -1311,11 +1337,11 @@ footer[hidden] {
 }
 #toast div {
   background: var(--paper);
-  border: 1px solid var(--ink);
-  box-shadow: 2px 2px 0 rgba(27, 27, 27, 0.25);
+  border: 1.5px solid var(--ink);
+  box-shadow: 2px 2px 0 #1B1B1B;
   padding: 7px 14px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 6px;
 }
 
@@ -1324,9 +1350,9 @@ dialog {
   width: 92vw;
   padding: 24px 26px;
   background: var(--paper);
-  border: 1px solid var(--ink);
+  border: 1.5px solid var(--ink);
   color: var(--ink);
-  box-shadow: var(--lift);
+  box-shadow: 5px 5px 0 #1B1B1B;
 }
 dialog::backdrop {
   background: rgba(27, 27, 27, 0.45);
@@ -1335,15 +1361,15 @@ dialog .close {
   float: right;
   padding: 4px 10px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--pen);
 }
 dialog h2 {
   margin: 0 0 12px;
   font-family: var(--hand);
-  font-size: 42px;
+  font-size: 44px;
   font-weight: 400;
-  line-height: 0.9;
+  line-height: 0.88;
   color: var(--pen);
 }
 dialog p {
@@ -1366,12 +1392,10 @@ dialog .credit {
     display: none;
   }
   article.journal-page {
-    width: min(380px, calc(100vw - 32px));
+    width: min(390px, 90vw);
   }
   body.journal-open #journal-toggle {
-    left: 16px;
-    top: auto;
-    bottom: 16px;
+    left: min(390px, 90vw);
   }
   #specimen-hud {
     display: none;
