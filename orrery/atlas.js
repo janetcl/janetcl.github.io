@@ -3,6 +3,9 @@ import { bodies, stars, moments } from "./bodies.js";
 import { AU, DAY, GM, rad, tau, eq, ecl, orbitOf, spinOf, fromState } from "./orbits.js";
 import { Sandbox } from "./sandbox.js";
 import * as S from "./shaders.js";
+import { constellations } from "./constellations.js";
+import { sound } from "./sound.js";
+import { buildProbe, probeEnv } from "./probe.js";
 
 const V = T.Vector3,
   $ = (s) => document.querySelector(s),
@@ -122,7 +125,7 @@ function build(b) {
   b.group3 = new T.Group();
   scene.add(b.group3);
   if (b.group === "craft") {
-    b.group3.add(probe());
+    b.group3.add(buildProbe(b.name, craftEnv));
     return;
   }
   const kind = kindOf(b);
@@ -205,37 +208,11 @@ function tail(color, streak) {
   scene.add(m);
   return m;
 }
-const beam = new T.DirectionalLight(0xfff4e2, 3.2);
-scene.add(beam, beam.target, new T.AmbientLight(0xa9bbdc, 1.5));
-function probe() {
-  const g = new T.Group(),
-    white = new T.MeshStandardMaterial({ color: 0xe9e6de, roughness: 0.55, side: T.DoubleSide }),
-    gold = new T.MeshStandardMaterial({ color: 0xc79a3f, roughness: 0.35, metalness: 0.6 }),
-    dark = new T.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.8 });
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new T.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    g.add(m);
-  };
-  const dish = [...Array(20)].map((_, i) => new T.Vector2((i / 19) * 0.95, ((i / 19) ** 2) * 0.27));
-  add(new T.LatheGeometry(dish, 64), white, 0, 0.12, 0);
-  add(new T.CylinderGeometry(0.46, 0.46, 0.24, 10), gold, 0, -0.04, 0);
-  add(new T.CylinderGeometry(0.09, 0.12, 0.1, 20), dark, 0, 0.56, 0);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * tau, from = new V(Math.cos(a) * 0.7, 0.27, Math.sin(a) * 0.7), to = new V(0, 0.55, 0), mid = from.clone().add(to).multiplyScalar(0.5);
-    const m = new T.Mesh(new T.CylinderGeometry(0.011, 0.011, from.distanceTo(to), 6), white);
-    m.position.copy(mid);
-    m.quaternion.setFromUnitVectors(new V(0, 1, 0), to.clone().sub(from).normalize());
-    g.add(m);
-  }
-  add(new T.CylinderGeometry(0.014, 0.014, 3.6, 6), white, -2.1, -0.08, 0.5, 0, 0.26, Math.PI / 2);
-  add(new T.CylinderGeometry(0.022, 0.022, 1.2, 6), dark, 0.95, -0.12, 0.1, 0, 0, Math.PI / 2);
-  for (let i = 0; i < 3; i++) add(new T.CylinderGeometry(0.11, 0.11, 0.3, 14), dark, 1.2 + i * 0.33, -0.12, 0.1, 0, 0, Math.PI / 2);
-  add(new T.CylinderGeometry(0.02, 0.02, 1, 6), white, -0.2, -0.1, -0.85, Math.PI / 2);
-  add(new T.BoxGeometry(0.28, 0.22, 0.3), dark, -0.2, -0.1, -1.45);
-  return g;
-}
+const craftEnv = probeEnv(renderer);
+const beam = new T.DirectionalLight(0xfff5e4, 3.8);
+const rimBeam = new T.DirectionalLight(0x88b4ff, 1.35);
+const fillBeam = new T.HemisphereLight(0xb8ceef, 0x262018, 0.55);
+scene.add(beam, beam.target, rimBeam, rimBeam.target, fillBeam);
 bodies.forEach(build);
 const distantStar = { name: "star", group: "star", radius: AU, color: "#ffd895" };
 build(distantStar);
@@ -286,7 +263,140 @@ const lineColor = { planet: null, moon: "#9fb6d6", dwarf: "#a08fd0", comet: "#6f
 bodies.forEach((b) => {
   if (b !== sun && b.group !== "craft") b.track = track(lineColor[b.group] || b.color, b.parent ? 0 : 1);
 });
-const aim = track("#ffffff", 0); // preview in the sandbox
+const aim = track("#efc990", 0); // preview in the sandbox
+
+/* ---------- sandbox VFX: drop ring, slingshot vector, shockwaves, gravity well ---------- */
+const dropRing = (() => {
+  const pts = [];
+  for (let i = 0; i <= 64; i++) {
+    const a = (i / 64) * tau;
+    pts.push(Math.cos(a), 0, Math.sin(a));
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+  const m = new T.Line(g, new T.LineBasicMaterial({ color: 0xefc990, transparent: true, opacity: 0.75, depthWrite: false }));
+  m.visible = false;
+  m.renderOrder = 4;
+  scene.add(m);
+  return m;
+})();
+const slingshotLine = (() => {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(6), 3));
+  const m = new T.Line(g, new T.LineBasicMaterial({ color: 0xefc990, transparent: true, opacity: 0.9, depthWrite: false }));
+  m.visible = false;
+  m.frustumCulled = false;
+  m.renderOrder = 4;
+  scene.add(m);
+  return m;
+})();
+const waveGeo = new T.PlaneGeometry(2, 2);
+const shocks = [];
+function spawnShock(posAU, color = "#efc990", maxAU = 0.8, duration = 1200) {
+  const u = { color: { value: raw(color) }, opacity: { value: 1 } };
+  const mesh = new T.Mesh(waveGeo, new T.ShaderMaterial({ vertexShader: S.waveVertex, fragmentShader: S.waveFragment, uniforms: u, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 4;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  shocks.push({ mesh, u, pos: posAU.clone(), born: performance.now(), duration, maxAU });
+}
+let wellOn = false;
+const wellMesh = (() => {
+  const N = 40, span = 34, step = (span * 2) / N;
+  const idx = [];
+  for (let i = 0; i <= N; i++)
+    for (let j = 0; j < N; j++) {
+      const a = i * (N + 1) + j, b = a + 1;
+      idx.push(a, b);
+      const c = j * (N + 1) + i, d = c + (N + 1);
+      idx.push(c, d);
+    }
+  const verts = (N + 1) * (N + 1);
+  const base = new Float32Array(verts * 2);
+  for (let i = 0; i <= N; i++)
+    for (let j = 0; j <= N; j++) {
+      const k = (i * (N + 1) + j) * 2;
+      base[k] = -span + j * step;
+      base[k + 1] = -span + i * step;
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(verts * 3), 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(new Float32Array(verts * 3), 3));
+  g.setIndex(idx);
+  const m = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, blending: T.AdditiveBlending }));
+  m.visible = false;
+  m.frustumCulled = false;
+  m.renderOrder = 0;
+  m.base = base;
+  m.verts = verts;
+  scene.add(m);
+  return m;
+})();
+
+/* ---------- light-speed pulse (1c wavefront) ---------- */
+const C_AU_PER_MS = 1 / 499004.784;
+let pulse = null;
+const pulseGroup = (() => {
+  const g = new T.Group();
+  const u = { color: { value: raw("#f5d48a") }, opacity: { value: 0.9 } };
+  const mat = new T.ShaderMaterial({ vertexShader: S.waveVertex, fragmentShader: S.waveFragment, uniforms: u, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending });
+  const horiz = new T.Mesh(waveGeo, mat);
+  horiz.rotation.x = -Math.PI / 2;
+  const vert = new T.Mesh(waveGeo, mat);
+  vert.material = mat.clone();
+  vert.material.uniforms = { color: u.color, opacity: { value: 0.28 } };
+  g.add(horiz, vert);
+  g.visible = false;
+  g.renderOrder = 4;
+  g.u = u;
+  g.vu = vert.material.uniforms;
+  g.vert = vert;
+  scene.add(g);
+  return g;
+})();
+
+/* ---------- scale comparison ghost ---------- */
+let compareOn = false;
+const ghostGroup = (() => {
+  const g = new T.Group();
+  const gu = { surface: { value: blank }, tint: { value: raw("#efc990") }, textured: { value: 1 }, tick: { value: 0 } };
+  const sphere = new T.Mesh(balls[1], new T.ShaderMaterial({ vertexShader: S.ghostVertex, fragmentShader: S.ghostFragment, uniforms: gu, transparent: true, depthWrite: false }));
+  // Wireframe mountain peak for Mount Everest (height = 1 unit, centered vertically at 0)
+  const peakGeo = new T.ConeGeometry(0.95, 1, 6, 2);
+  const peakMat = new T.MeshBasicMaterial({ color: 0xefc990, wireframe: true, transparent: true, opacity: 0.65, depthWrite: false });
+  const peak = new T.Mesh(peakGeo, peakMat);
+  peak.visible = false;
+  // Minimal glowing astronaut/human silhouette (total height = 1 unit, centered at 0)
+  const human = new T.Group();
+  const hMat = new T.MeshBasicMaterial({ color: 0xefc990, wireframe: true, transparent: true, opacity: 0.78, depthWrite: false });
+  const hPart = (geo, x, y, z, rz = 0) => {
+    const m = new T.Mesh(geo, hMat);
+    m.position.set(x, y, z);
+    m.rotation.z = rz;
+    human.add(m);
+  };
+  hPart(new T.SphereGeometry(0.09, 10, 8), 0, 0.41, 0); // head
+  hPart(new T.CylinderGeometry(0.085, 0.07, 0.32, 8), 0, 0.14, 0); // torso
+  hPart(new T.CylinderGeometry(0.032, 0.026, 0.28, 6), -0.14, 0.12, 0, 0.22); // left arm
+  hPart(new T.CylinderGeometry(0.032, 0.026, 0.28, 6), 0.14, 0.12, 0, -0.22); // right arm
+  hPart(new T.CylinderGeometry(0.038, 0.03, 0.42, 6), -0.055, -0.25, 0, 0.06); // left leg
+  hPart(new T.CylinderGeometry(0.038, 0.03, 0.42, 6), 0.055, -0.25, 0, -0.06); // right leg
+  human.visible = false;
+  // Subtle halo ring so microscopic Earth next to the Sun is still easy to spot
+  const callout = new T.Line(dropRing.geometry, new T.LineBasicMaterial({ color: 0xefc990, transparent: true, opacity: 0.7, depthWrite: false }));
+  callout.visible = false;
+  g.add(sphere, peak, human, callout);
+  g.visible = false;
+  g.renderOrder = 4;
+  g.sphere = sphere;
+  g.peak = peak;
+  g.human = human;
+  g.callout = callout;
+  g.u = gu;
+  scene.add(g);
+  return g;
+})();
 
 /* ---------- belts ---------- */
 const belts = [];
@@ -346,8 +456,10 @@ const debris = (() => {
 /* ---------- sky ---------- */
 const catalog = await (await fetch("stars.json")).json();
 const coords = [], rgb = [], bright = [];
+const starPosById = new Map();
 for (const [id, ra, dec, mag, bv] of catalog) {
   const v = eq({ x: Math.cos(dec * rad) * Math.cos(ra * rad), y: Math.cos(dec * rad) * Math.sin(ra * rad), z: Math.sin(dec * rad) });
+  starPosById.set(id, v.clone());
   const s = stars.find((x) => x[0] === id);
   if (s) s.dir = v.clone();
   coords.push(...v.multiplyScalar(20).toArray());
@@ -358,6 +470,82 @@ const points = new T.BufferGeometry();
 for (const [k, a, n] of [["position", coords, 3], ["color", rgb, 3], ["mag", bright, 1]]) points.setAttribute(k, new T.Float32BufferAttribute(a, n));
 const sm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { power: { value: 1 }, px: { value: 1 }, tick: { value: 0 } }, vertexShader: S.starVertex, fragmentShader: S.starFragment });
 sky.add(new T.Points(points, sm));
+
+/* ---------- constellations & Earth POV horizon ---------- */
+let showConstellations = true, activeConst = -1, skyHorizon = false;
+let obsLat = 40, obsLon = -(new Date().getTimezoneOffset() / 4);
+const allConstVerts = [];
+constellations.forEach((c) => {
+  const pts = [], seen = new Set(), sum = new V();
+  for (const [a, b] of c.lines) {
+    const va = starPosById.get(a), vb = starPosById.get(b);
+    if (!va || !vb) continue;
+    pts.push(va.x * 20, va.y * 20, va.z * 20, vb.x * 20, vb.y * 20, vb.z * 20);
+    allConstVerts.push(va.x * 20, va.y * 20, va.z * 20, vb.x * 20, vb.y * 20, vb.z * 20);
+    if (!seen.has(a)) (seen.add(a), sum.add(va));
+    if (!seen.has(b)) (seen.add(b), sum.add(vb));
+  }
+  c.dir = sum.normalize();
+  let maxAng = 0;
+  for (const id of seen) {
+    const a = Math.acos(clamp(c.dir.dot(starPosById.get(id)), -1, 1));
+    if (a > maxAng) maxAng = a;
+  }
+  c.span = maxAng / rad;
+  c.verts = new Float32Array(pts);
+});
+const constLinesAll = (() => {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(allConstVerts, 3));
+  const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0x8fb4eb, transparent: true, opacity: 0.28, depthWrite: false }));
+  m.visible = false;
+  sky.add(m);
+  return m;
+})();
+const constLinesActive = (() => {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(new Float32Array(6), 3));
+  const m = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xefc990, transparent: true, opacity: 0.92, depthWrite: false }));
+  m.visible = false;
+  sky.add(m);
+  return m;
+})();
+const horizonGroup = (() => {
+  const g = new T.Group();
+  // Shaded lower hemisphere (below Earth's local horizon)
+  const dome = new T.Mesh(
+    new T.SphereGeometry(19.2, 48, 24, 0, tau, Math.PI / 2, Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0x030710, transparent: true, opacity: 0.78, side: T.BackSide, depthWrite: false }),
+  );
+  // Subtle golden horizon ring
+  const ringPts = [];
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * tau;
+    ringPts.push(Math.cos(a) * 19.5, 0, Math.sin(a) * 19.5);
+  }
+  const rg = new T.BufferGeometry();
+  rg.setAttribute("position", new T.Float32BufferAttribute(ringPts, 3));
+  const ring = new T.Line(rg, new T.LineBasicMaterial({ color: 0xefc990, transparent: true, opacity: 0.5, depthWrite: false }));
+  g.add(dome, ring);
+  g.visible = false;
+  sky.add(g);
+  return g;
+})();
+function earthBasis(ms) {
+  const lst = ((window.Astronomy.SiderealTime(new Date(ms)) * 15 + obsLon) * rad);
+  const lat = obsLat * rad;
+  const zenith = eq({ x: Math.cos(lat) * Math.cos(lst), y: Math.cos(lat) * Math.sin(lst), z: Math.sin(lat) }).normalize();
+  const east = eq({ x: -Math.sin(lst), y: Math.cos(lst), z: 0 }).normalize();
+  const north = eq({ x: -Math.sin(lat) * Math.cos(lst), y: -Math.sin(lat) * Math.sin(lst), z: Math.cos(lat) }).normalize();
+  return { zenith, east, north };
+}
+const compassDirs = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+function altAzOf(dir, ms) {
+  const { zenith, east, north } = earthBasis(ms);
+  const alt = Math.asin(clamp(dir.dot(zenith), -1, 1)) / rad;
+  const az = ((Math.atan2(dir.dot(east), dir.dot(north)) / rad) + 360) % 360;
+  return { alt, az, compass: compassDirs[Math.round(az / 45) % 8] };
+}
 const milky = new T.Mesh(new T.SphereGeometry(40, 72, 48), new T.MeshBasicMaterial({ map: load("milky_way_glow.png"), side: T.DoubleSide, transparent: true, depthWrite: false, color: 0xffffff }));
 {
   // The texture is in galactic coordinates with north at the bottom
@@ -425,12 +613,12 @@ function fly(from, D, yaw, pitch, quick) {
   // Leave from wherever the camera is now, measured from the body it was following
   const offset = eye.T.clone().sub((from || hub()).view);
   const span = pathBetween(eye.D, D, to.view.distanceTo(eye.T) || 0).S;
-  flight = { from: from || hub(), offset, D0: eye.D, D1: D, y0: eye.yaw, dy, p0: eye.pitch, dp: pitch - eye.pitch, t: 0, ms: calm || quick ? 1 : clamp(700 + span * 190, 1100, 5200) };
+  flight = { from: from || hub(), offset, D0: eye.D, D1: D, y0: eye.yaw, dy, p0: eye.pitch, dp: pitch - eye.pitch, t: 0, ms: calm || quick ? 1 : clamp(650 + span * 145, 950, 2600) };
   wantD = D;
   eye.vy = eye.vp = 0;
 }
 const restDist = (b) => {
-  if (b.group === "craft") return b.R * (mobile ? 11 : 7.5);
+  if (b.group === "craft") return b.R * (mobile ? 8.5 : 5.2);
   if (b.tail && b.pos.length() < 3.4) return 0.55 * b.tail * narrow();
   const k = b.rings === "saturn" ? 8.4 : b.rings ? 7.6 : b.group === "star" ? 7.5 : 5.3;
   return b.R * k * (W < H ? (b.rings ? 1.75 : 1.4) : 1);
@@ -488,9 +676,22 @@ function tag(b, text = b.name) {
   l.textContent = text;
   l.className = b.group || "";
   l.hidden = true;
+  l.setAttribute("aria-hidden", "true");
   labels.append(l);
   return l;
 }
+function setLabelVisible(el, show) {
+  el.hidden = !show;
+  if (show) el.removeAttribute("aria-hidden");
+  else el.setAttribute("aria-hidden", "true");
+}
+const ghostTag = tag({ group: "ghost-tag" }, "");
+const compassLabels = ["N", "E", "S", "W"].map((d) => tag({ group: "compass" }, d));
+const constLabels = constellations.map((c, i) => {
+  const l = tag({ group: "constellation" }, c.name);
+  l.onclick = () => selectConstellation(i);
+  return l;
+});
 bodies.forEach((b) => {
   b.label = tag(b);
   b.label.onclick = () => visit(b);
@@ -506,13 +707,67 @@ const starLabels = stars.map((s, i) => {
   return l;
 });
 let turning = null;
-function turnTo(i, enter) {
-  const [yaw, pitch] = heading(stars[i].dir.clone().negate());
+function turnToDir(dir, targetFov, onDone) {
+  const [yaw, pitch] = heading(dir.clone().negate());
   let dy = yaw - eye.yaw;
   dy -= tau * Math.round(dy / tau);
   eye.vy = eye.vp = 0;
   const turn = Math.hypot(dy, pitch - eye.pitch);
-  turning = { i, enter, t: 0, y0: eye.yaw, dy, p0: eye.pitch, dp: pitch - eye.pitch, ms: calm ? 1 : 450 + turn * 420 };
+  if (targetFov) fov = targetFov;
+  turning = { t: 0, y0: eye.yaw, dy, p0: eye.pitch, dp: pitch - eye.pitch, ms: calm ? 1 : 450 + turn * 420, onDone };
+}
+function turnTo(i, enter) {
+  turnToDir(stars[i].dir, null, () => enter && visitStar(i));
+}
+function selectConstellation(i) {
+  activeConst = i;
+  constLabels.forEach((l, k) => l.classList.toggle("active", k === i));
+  list.querySelectorAll("[data-const]").forEach((b) => b.classList.toggle("active", +b.dataset.const === i));
+  if (i < 0) {
+    $("#sky-card").hidden = true;
+    constLinesActive.visible = false;
+    return;
+  }
+  const c = constellations[i];
+  constLinesActive.geometry.setAttribute("position", new T.Float32BufferAttribute(c.verts, 3));
+  constLinesActive.geometry.computeBoundingSphere();
+  if (!showConstellations) {
+    showConstellations = true;
+    skyControls();
+  }
+  $("#sky-card-meta").textContent = `${c.meaning} · ${c.season}`;
+  $("#sky-card-name").textContent = c.name;
+  $("#sky-card-tip").textContent = c.tip;
+  const starIdx = c.star ? stars.findIndex((s) => s[1] === c.star) : -1;
+  const starBtn = $("#sky-card-star");
+  if (starIdx >= 0) {
+    starBtn.hidden = false;
+    starBtn.textContent = `Visit ${c.star} →`;
+    starBtn.onclick = () => turnTo(starIdx, true);
+  } else starBtn.hidden = true;
+  $("#sky-card").hidden = false;
+  updateConstCardAlt();
+  const targetFov = clamp(c.span * 2.9 + 18, 34, mobile ? 86 : 72);
+  turnToDir(c.dir, targetFov);
+  sound.chime(0.35 + (i % 7) * 0.09, 0.1);
+}
+function updateConstCardAlt() {
+  const el = $("#sky-card-alt"), rise = $("#sky-card-rise");
+  if (activeConst < 0 || !skyHorizon || !skyMode || starFocus >= 0) {
+    el.hidden = rise.hidden = true;
+    return;
+  }
+  const c = constellations[activeConst], { alt, compass } = altAzOf(c.dir, time);
+  el.hidden = false;
+  if (alt >= 0) {
+    el.classList.remove("below");
+    el.textContent = `Visible now · Look ${compass} · ${Math.round(alt)}° up`;
+    rise.hidden = true;
+  } else {
+    el.classList.add("below");
+    el.textContent = `Below your horizon (${Math.round(alt)}°)`;
+    rise.hidden = false;
+  }
 }
 // The part of the sky not covered by controls
 const clearSky = () => (mobile ? [52, 150, W - 52, H - 275] : [290, 120, W - 110, H - 165]);
@@ -538,24 +793,49 @@ function skyMarks(shown) {
       k = Math.min((r - l) / 2 / Math.max(Math.abs(dx / n), 1e-6), (b - t) / 2 / Math.max(Math.abs(dy / n), 1e-6));
     placed.push({ el, x: cx + (dx / n) * k, y: cy + (dy / n) * k, a: Math.atan2(dy, dx) });
   });
-  placed.sort((a, b) => a.y - b.y);
+  placed.sort((a, b) => a.y - b.y || a.x - b.x);
   placed.forEach((p, i) => {
+    if (!mobile && activeConst >= 0 && p.x > W - 430 && p.y > H - 400) p.x = W - 445;
     const down = p.y < H / 2 ? 1 : -1;
-    for (let n = 0; n < 9 && placed.some((q, j) => j < i && Math.abs(q.x - p.x) < 120 && Math.abs(q.y - p.y) < 27); n++) p.y += 27 * down;
+    const onEdgeY = Math.abs(p.y - b) < 30 || Math.abs(p.y - t) < 30;
+    for (let n = 0; n < 9 && placed.some((q, j) => j < i && Math.abs(q.x - p.x) < 146 && Math.abs(q.y - p.y) < 30); n++) {
+      if (onEdgeY) p.y -= 31 * (p.y > H / 2 ? 1 : -1);
+      else p.y += 30 * down;
+    }
     p.el.style.setProperty("--a", p.a + "rad");
     p.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(${p.x > (l + r) / 2 ? "-80%" : "-20%"},-50%)`;
-    p.el.hidden = false;
+    setLabelVisible(p.el, true);
   });
 }
 function menu() {
   list.replaceChildren();
   if (skyMode) {
+    const cd = document.createElement("details");
+    cd.open = true;
+    cd.innerHTML = "<summary>Constellations</summary>";
+    constellations.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.dataset.const = i;
+      b.classList.toggle("active", i === activeConst);
+      b.innerHTML = `<span>${c.name}</span><em>${c.season}</em>`;
+      b.onclick = () => selectConstellation(i);
+      cd.append(b);
+    });
+    const sd = document.createElement("details");
+    sd.open = mobile;
+    sd.innerHTML = "<summary>Bright stars</summary>";
     stars.forEach((s, i) => {
       const b = document.createElement("button");
       b.innerHTML = `<i class="point" style="--c:${s[5]}"></i>${s[1]}`;
       b.onclick = () => turnTo(i, true);
-      list.append(b);
+      sd.append(b);
     });
+    for (const d of [cd, sd]) {
+      d.ontoggle = () => {
+        if (d.open && !mobile) list.querySelectorAll("details").forEach((o) => o !== d && (o.open = false));
+      };
+      list.append(d);
+    }
     return;
   }
   const groups = [["Planets", [sun, ...planets]], ["Dwarf planets and asteroids", bodies.filter((b) => b.group === "dwarf")], ["Comets and visitors", bodies.filter((b) => b.group === "comet")], ["Spacecraft", bodies.filter((b) => b.group === "craft")]];
@@ -600,6 +880,8 @@ function chrome() {
   panel.hidden = !close;
   list.hidden = close || !!sandbox;
   $("#modes").hidden = close || skyMode || !!sandbox;
+  $("#sky-modes").hidden = !skyMode || close;
+  $("#sky-card").hidden = !skyMode || close || activeConst < 0;
   $("#sandbox").hidden = !sandbox || close;
   $("#ruler").hidden = skyMode;
   $("#sky").classList.toggle("active", skyMode);
@@ -622,16 +904,112 @@ function describe(name, kind, copy, link) {
   panel.classList.add("arrive");
   stats = "";
 }
+function compareMeta(b) {
+  if (!b) return null;
+  if (b.name === "Earth") return { kind: "sphere", label: "Moon", hide: "Moon", radius: 1737.4, map: "maps/moon.jpg", tint: "#d8d0c4" };
+  if (b.radius >= 50) return { kind: "sphere", label: "Earth", hide: "Earth", radius: 6371, map: "earth_daymap.jpg", tint: "#72bdff" };
+  if (b.radius >= 0.05) return { kind: "peak", label: "Mt. Everest", hide: "Mt. Everest", radius: 4.424, height: 8.848, tint: "#efc990" };
+  return { kind: "human", label: "a human", hide: "human", radius: 0.000875, height: 0.00175, tint: "#efc990" };
+}
+function updateCompareUI() {
+  const btn = $("#compare"), note = $("#compare-note");
+  if (!focus || skyMode) {
+    btn.hidden = note.hidden = true;
+    return;
+  }
+  const m = compareMeta(focus);
+  btn.hidden = false;
+  btn.classList.toggle("active", compareOn);
+  btn.textContent = compareOn ? `Hide ${m.hide}` : `Compare with ${m.label}`;
+  if (!compareOn) {
+    note.hidden = true;
+    return;
+  }
+  note.hidden = false;
+  if (m.kind === "sphere") {
+    const ratio = focus.radius / m.radius;
+    const vol = ratio ** 3;
+    note.textContent =
+      ratio >= 1.05
+        ? `${focus.name} is ${fmt(ratio, ratio < 10 ? 2 : 1)}× wider than ${m.label}${vol < 2e6 ? ` (~${fmt(vol, 0)}× the volume)` : ""}.`
+        : `${focus.name} is ${fmt(ratio, ratio < 0.1 ? 3 : 2)}× ${m.label}’s width (${fmt(1 / ratio, 1)}× smaller).`;
+  } else if (m.kind === "peak") {
+    const ratio = (focus.radius * 2) / m.height;
+    note.textContent = `${focus.name} is ${fmt(focus.radius * 2, 1)} km across — ${fmt(ratio, 2)}× the height of Mount Everest (8.85 km).`;
+  } else {
+    note.textContent = `${focus.name}’s antenna dish is ${fmt(focus.radius * 2000, 1)} m wide — shown beside a 1.75 m astronaut.`;
+  }
+}
+function updatePhotoUI(b) {
+  const fig = $("#photo"), p = b?.photo;
+  if (!p) {
+    fig.hidden = true;
+    return;
+  }
+  fig.hidden = false;
+  const img = $("#photo-img");
+  img.src = p.src;
+  img.alt = p.title;
+  img.style.objectPosition = p.spot ? `${p.spot[0]}% ${p.spot[1]}%` : "center";
+  $("#photo-title").textContent = p.title;
+  $("#photo-sub").textContent = `${p.date} · Click to inspect`;
+  const spot = $("#photo-spot");
+  spot.hidden = !p.spot;
+  if (p.spot) {
+    spot.style.left = p.spot[0] + "%";
+    spot.style.top = p.spot[1] + "%";
+  }
+}
+on("#photo-open", () => {
+  const p = focus?.photo;
+  if (!p) return;
+  $("#pb-title").textContent = p.title;
+  $("#pb-date").textContent = p.date;
+  $("#pb-img").src = p.src;
+  $("#pb-img").alt = p.title;
+  $("#pb-caption").textContent = p.caption;
+  $("#pb-credit").textContent = p.credit;
+  const spot = $("#pb-spot"), btn = $("#pb-locate");
+  spot.hidden = true;
+  btn.classList.remove("active");
+  if (p.spot) {
+    btn.hidden = false;
+    btn.textContent = `Point out ${p.spotLabel || "it"}`;
+    spot.style.left = p.spot[0] + "%";
+    spot.style.top = p.spot[1] + "%";
+    spot.querySelector("i").textContent = p.spotLabel || "";
+  } else {
+    btn.hidden = true;
+  }
+  $("#photobox").showModal();
+  sound.chime(0.7, 0.08);
+});
+on("#pb-locate", () => {
+  const p = focus?.photo;
+  if (!p?.spot) return;
+  const spot = $("#pb-spot"), btn = $("#pb-locate");
+  const show = spot.hidden;
+  spot.hidden = !show;
+  btn.classList.toggle("active", show);
+  btn.textContent = show ? `Hide ${p.spotLabel || "marker"}` : `Point out ${p.spotLabel || "it"}`;
+});
 function visit(b, camera) {
   if (skyMode) switchMap(false);
   const from = focus;
   focus = b || null;
+  compareOn = false;
   if (b) {
     if (!sandbox && b.group !== "planet" && b.group !== "star" && !b.host && !smalls) toggleSmalls();
     describe(title(b), b.type, b.text, b.group === "planet" || b === sun ? `https://science.nasa.gov/${b.name.toLowerCase()}/` : "https://en.wikipedia.org/wiki/" + (b.link || (b.host ? b.name + "_(moon)" : { Pluto: "Pluto", Ceres: "Ceres_(dwarf_planet)", Vesta: "4_Vesta", Pallas: "2_Pallas", Arrokoth: "486958_Arrokoth", Sedna: "Sedna_(dwarf_planet)" }[b.name] || b.name)));
     $("#more").hidden = !!b.thrown;
     $("#back").textContent = "←  " + (b.host ? b.host.name : sandbox ? "Sandbox" : "Solar system");
     $("#clouds").hidden = !b.under;
+    $("#clouds").textContent = b.parting ? "Bring back the clouds" : "Part the clouds";
+    $("#send-pulse").hidden = !!sandbox;
+    $("#send-pulse").classList.toggle("active", !!(pulse && pulse.origin === b));
+    $("#send-pulse").textContent = pulse && pulse.origin === b ? "Stop light pulse" : "Send light pulse";
+    updatePhotoUI(b);
+    updateCompareUI();
     const family = b.host ? kids(b.host).filter((m) => m !== b) : kids(b);
     $("#moons").replaceChildren();
     if (family.length) {
@@ -645,6 +1023,10 @@ function visit(b, camera) {
         $("#moons").append(e);
       }
     }
+    sound.chime(clamp(Math.log10(Math.max(b.radius, 0.001) + 1) / 6, 0.1, 0.9), 0.1);
+  } else {
+    updatePhotoUI(null);
+    updateCompareUI();
   }
   chrome();
   camera ? camera(from) : home(false, from);
@@ -657,8 +1039,9 @@ function visitStar(i) {
     describe(s[1], s[2], s[6], "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + s[0]);
     $("#back").textContent = "←  All stars";
     $("#moons").replaceChildren();
-    $("#clouds").hidden = true;
+    $("#clouds").hidden = $("#compare").hidden = $("#send-pulse").hidden = $("#compare-note").hidden = $("#photo").hidden = true;
     $("#more").hidden = false;
+    sound.chime(0.82, 0.11);
   }
   chrome();
   home();
@@ -666,7 +1049,13 @@ function visitStar(i) {
   if (i < 0 && last >= 0) [eye.yaw, eye.pitch] = heading(stars[last].dir.clone().negate());
 }
 function goBack() {
-  if (skyMode) return visitStar(-1);
+  flight = null;
+  turning = null;
+  if (skyMode) {
+    if (starFocus >= 0) return visitStar(-1);
+    if (activeConst >= 0) return selectConstellation(-1);
+    return;
+  }
   if (arming) return arm(null);
   if (focus) visit(focus.host || null);
 }
@@ -674,14 +1063,19 @@ function switchMap(isSky) {
   if (sandbox) leaveSandbox();
   if (skyMode === isSky) {
     if (!isSky) visit(null);
-    else visitStar(-1);
+    else if (starFocus >= 0) visitStar(-1);
+    else selectConstellation(-1);
     return;
   }
   turning = null;
   skyMode = isSky;
   focus = null;
+  compareOn = false;
   starFocus = -1;
+  activeConst = -1;
+  if (isSky) stopPulse();
   menu();
+  skyControls();
   chrome();
   if (!isSky) {
     eye.T.set(0, 0, 0);
@@ -697,8 +1091,126 @@ on("#clouds", () => {
   focus.parting = !focus.parting;
   $("#clouds").textContent = focus.parting ? "Bring back the clouds" : "Part the clouds";
 });
+on("#compare", () => {
+  if (!focus) return;
+  compareOn = !compareOn;
+  updateCompareUI();
+  if (compareOn) {
+    const m = compareMeta(focus);
+    const compR = m.kind === "sphere" ? m.radius : m.height * 0.55;
+    const needD = ((focus.radius + compR * 1.45) / AU) * (W < H ? 6.8 : 5.2);
+    if (wantD < needD) wantD = needD;
+    sound.chime(0.6, 0.1);
+  }
+});
+function startPulse(origin = sun) {
+  if (pulse && pulse.origin === origin) return stopPulse();
+  if (sandbox) leaveSandbox();
+  arrange();
+  pulse = { origin, startPos: origin.pos.clone(), startTime: time, radiusAU: 0, hit: new Set([origin]), lastHit: null };
+  // Set time flow so the 1c wavefront glides visibly at the current zoom scale
+  auto = false;
+  run = true;
+  sign = 1;
+  live = false;
+  rate = eye.D > 4 ? 600 : eye.D > 0.15 ? 60 : 1;
+  tickControls();
+  $("#pulse").classList.add("active");
+  $("#pulse").innerHTML = "Light pulse <b>On</b>";
+  if (focus === origin) {
+    $("#send-pulse").classList.add("active");
+    $("#send-pulse").textContent = "Stop light pulse";
+  }
+  $("#pulse-bar").hidden = false;
+  $("#pulse-text").textContent = `Light pulse from ${origin.name} · 0.0 seconds`;
+  sound.pulsePing();
+}
+function stopPulse() {
+  pulse = null;
+  pulseGroup.visible = false;
+  $("#pulse-bar").hidden = true;
+  $("#pulse").classList.remove("active");
+  $("#pulse").innerHTML = "Light pulse <b>Send</b>";
+  $("#send-pulse").classList.remove("active");
+  $("#send-pulse").textContent = "Send light pulse";
+}
+on("#pulse", () => startPulse(sun));
+on("#send-pulse", () => focus && startPulse(focus));
+on("#pulse-stop", stopPulse);
+on("#sound", () => {
+  const onNow = sound.toggle();
+  $("#sound").classList.toggle("active", onNow);
+  $("#sound").setAttribute("aria-pressed", String(onNow));
+});
+function skyControls() {
+  $("#sky-lines").innerHTML = "Constellations <b>" + (showConstellations ? "On" : "Off") + "</b>";
+  $("#sky-lines").classList.toggle("active", showConstellations);
+  $("#sky-lines").setAttribute("aria-pressed", String(showConstellations));
+  $("#sky-horizon").innerHTML = "Earth’s horizon <b>" + (skyHorizon ? "On" : "Off") + "</b>";
+  $("#sky-horizon").classList.toggle("active", skyHorizon);
+  $("#sky-horizon").setAttribute("aria-pressed", String(skyHorizon));
+  $("#sky-lat").hidden = !skyHorizon;
+  updateConstCardAlt();
+}
+on("#sky-lines", () => {
+  showConstellations = !showConstellations;
+  if (!showConstellations) selectConstellation(-1);
+  skyControls();
+});
+on("#sky-horizon", () => {
+  skyHorizon = !skyHorizon;
+  skyControls();
+  if (skyHorizon && activeConst < 0) {
+    // Orient comfortably facing South above the horizon
+    const { zenith, north } = earthBasis(time);
+    const viewDir = north.clone().negate().multiplyScalar(0.88).addScaledVector(zenith, 0.48).normalize();
+    turnToDir(viewDir);
+  }
+});
+document.querySelectorAll("#sky-lat button[data-lat]").forEach((b) => {
+  b.onclick = () => {
+    obsLat = +b.dataset.lat;
+    document.querySelectorAll("#sky-lat button").forEach((x) => x.classList.toggle("active", x === b));
+    updateConstCardAlt();
+  };
+});
+on("#sky-geo", () => {
+  if (!navigator.geolocation) return toast("Location isn’t available in this browser.");
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      obsLat = p.coords.latitude;
+      obsLon = p.coords.longitude;
+      document.querySelectorAll("#sky-lat button").forEach((x) => x.classList.toggle("active", x.id === "sky-geo"));
+      toast(`Sky set to ${Math.abs(obsLat).toFixed(1)}° ${obsLat >= 0 ? "N" : "S"}`);
+      updateConstCardAlt();
+    },
+    () => toast("Could not read your location — using default latitude."),
+  );
+});
+on("#sky-card-close", () => selectConstellation(-1));
+on("#sky-card-rise", () => {
+  if (activeConst < 0) return;
+  const c = constellations[activeConst];
+  // Search forward in 15-minute steps over the next 24 hours for when it rises cleanly
+  let bestT = time, bestAlt = -90;
+  for (let m = 15; m <= 24 * 60; m += 15) {
+    const t = time + m * 60000;
+    const { alt } = altAzOf(c.dir, t);
+    if (alt > bestAlt) (bestAlt = alt), (bestT = t);
+    if (alt >= 22) {
+      bestT = t;
+      break;
+    }
+  }
+  if (bestAlt < 0) return toast(`${c.name} never rises from ${Math.abs(obsLat).toFixed(0)}° ${obsLat >= 0 ? "N" : "S"}. Try switching hemisphere.`);
+  jump(bestT);
+  updateConstCardAlt();
+  turnToDir(c.dir);
+  sound.chime(0.75, 0.12);
+});
 function modes() {
   $("#scale").innerHTML = "Distance <b>" + (trueScale ? "True" : "Compact") + "</b>";
+  $("#scale").setAttribute("aria-pressed", String(trueScale));
   $("#paths").innerHTML = "Orbits <b>" + (paths ? "On" : "Off") + "</b>";
   $("#smalls").innerHTML = "Small worlds <b>" + (smalls ? "On" : "Off") + "</b>";
   document.querySelectorAll("#frames button").forEach((b) => b.classList.toggle("active", b.dataset.frame === frameName));
@@ -717,7 +1229,12 @@ on("#scale", () => {
   setScale(!trueScale);
   if (!trueScale) frameName = "home";
   modes();
-  home(false, null);
+  if (!focus) {
+    flight = null;
+    eye.T.copy(hub().view);
+    eye.D = clamp(eye.D, 1, 220);
+  }
+  home(false, focus);
 });
 on("#paths", () => {
   paths = !paths;
@@ -775,7 +1292,7 @@ const thrownKinds = {
   star: { label: "Star", m: 0.6, radius: 400000, color: "#ff9a62", type: "Thrown star", group: "star", text: "An orange dwarf with 60% of the Sun’s mass. Planets now have two masters." },
   hole: { label: "Black hole", m: 10, radius: 30 * 1.0, color: "#ff9b52", type: "Thrown black hole", hole: true, group: "star", text: "Ten times the Sun’s mass inside a sphere 60 km across. The faint ring of light marks where it is. From here on, everything answers to it." },
 };
-let arming = null, throwing = null, thrown = [], gone = new Set();
+let arming = null, throwing = null, hoverGround = null, thrown = [], gone = new Set();
 const dish = $("#throw-tip");
 function toast(text) {
   const t = document.createElement("div");
@@ -783,8 +1300,59 @@ function toast(text) {
   $("#toast").append(t);
   setTimeout(() => t.remove(), 6000);
 }
+function spawnThrown(kind, pos, vel, customM) {
+  const k = thrownKinds[kind];
+  const m = customM ?? k.m;
+  const n = thrown.filter((b) => b.kind === kind).length + 1;
+  const b = { ...k, m, kind, name: k.label + (n > 1 ? " " + n : ""), group: k.group || "planet", thrown: true, size: 0.55, gm: m, period: 0, orbit: { kind: "free" } };
+  build(b);
+  b.track = track(b.color, 0);
+  b.label = tag(b);
+  b.label.onclick = () => visit(b);
+  bodies.push(b);
+  thrown.push(b);
+  const item = { body: b, m, r: pos.clone(), v: vel.clone(), size: k.hole ? 0.03 : k.group ? 0.015 : Math.max(b.R * 4, 0.0004) };
+  sandbox.items.push(item);
+  sandbox.pull();
+  return item;
+}
+function applyPreset(name) {
+  leaveSandbox();
+  enterSandbox();
+  if (name === "binary") {
+    const sunItem = sandbox.items.find((i) => i.body === sun);
+    const m2 = 0.85, sep = 1.65, total = sunItem.m + m2;
+    const vOrb = Math.sqrt((GM * total) / sep);
+    sunItem.r.set(-sep * (m2 / total), 0, 0);
+    sunItem.v.set(0, 0, -vOrb * (m2 / total));
+    spawnThrown("star", new V(sep * (sunItem.m / total), 0, 0), new V(0, 0, vOrb * (sunItem.m / total)), m2);
+    toast("Twin suns: a companion star joins the Sun in a binary dance.");
+    fly(null, 13 * narrow(), 0.67, 0.55);
+    sound.launch("star");
+  } else if (name === "rogue") {
+    spawnThrown("star", new V(-14, 1.4, -10), new V(0.022, -0.0022, 0.012), 0.9);
+    toast("A rogue star tears across the solar system.");
+    fly(null, 24 * narrow(), 0.67, 0.55);
+    sound.launch("star");
+  } else if (name === "nosun") {
+    $("#sun-slider").value = 0;
+    masses();
+    spawnShock(sun.pos, "#ffbe73", 4.5, 1600);
+    toast("The Sun’s gravity vanished. Every world flies off on a tangent.");
+    sound.impact(true);
+  } else if (name === "superjove") {
+    $("#jove-slider").value = 2;
+    masses();
+    const j = byName.Jupiter;
+    spawnShock(j.pos, "#f0b27c", 3.5, 1400);
+    toast("Jupiter is now 100× heavier — enough to ignite as a star.");
+    fly(null, 22 * narrow(), 0.67, 0.52);
+    sound.launch("giant");
+  }
+}
 function enterSandbox() {
   if (skyMode) switchMap(false);
+  stopPulse();
   if (!trueScale) setScale(true);
   arrange();
   const items = [sun, ...planets].map((b) => ({
@@ -821,6 +1389,8 @@ function enterSandbox() {
 }
 function leaveSandbox() {
   arm(null);
+  wellMesh.visible = false;
+  dropRing.visible = slingshotLine.visible = false;
   thrown.forEach((b) => {
     scene.remove(b.group3, b.track);
     b.label.remove();
@@ -853,12 +1423,20 @@ $("#sun-slider").oninput = $("#jove-slider").oninput = masses;
 function arm(kind) {
   arming = kind;
   throwing = null;
-  aim.visible = false;
+  hoverGround = null;
+  aim.visible = dropRing.visible = slingshotLine.visible = false;
   canvas.classList.toggle("arming", !!kind);
   document.querySelectorAll("#throw button").forEach((b) => b.classList.toggle("active", b.dataset.kind === kind));
   dish.textContent = kind ? "Tap to drop it into orbit, or drag to throw it." : "Pick something to throw in.";
 }
 document.querySelectorAll("#throw button").forEach((b) => (b.onclick = () => arm(arming === b.dataset.kind ? null : b.dataset.kind)));
+document.querySelectorAll("#presets button").forEach((b) => (b.onclick = () => applyPreset(b.dataset.preset)));
+on("#well", () => {
+  wellOn = !wellOn;
+  $("#well").classList.toggle("active", wellOn);
+  $("#well").setAttribute("aria-pressed", String(wellOn));
+  $("#well").innerHTML = "Gravity well <b>" + (wellOn ? "On" : "Off") + "</b>";
+});
 on("#play-god", () => (sandbox ? visit(null) : enterSandbox()));
 on("#again", () => {
   leaveSandbox();
@@ -879,17 +1457,9 @@ function launchState() {
   return { r, v, mu, center };
 }
 function launch() {
-  const k = thrownKinds[arming], { v, center } = launchState();
-  const n = thrown.filter((b) => b.kind === arming).length + 1;
-  const b = { ...k, kind: arming, name: k.label + (n > 1 ? " " + n : ""), group: k.group || "planet", thrown: true, size: 0.55, gm: k.m, period: 0, orbit: { kind: "free" } };
-  build(b);
-  b.track = track(b.color, 0);
-  b.label = tag(b);
-  b.label.onclick = () => visit(b);
-  bodies.push(b);
-  thrown.push(b);
-  sandbox.items.push({ body: b, m: k.m, r: throwing.at.clone(), v: v.add(center.v), size: k.hole ? 0.03 : k.group ? 0.015 : Math.max(b.R * 4, 0.0004) });
-  sandbox.pull();
+  const kind = arming, { v, center } = launchState();
+  spawnThrown(kind, throwing.at, v.add(center.v));
+  sound.launch(kind);
   arm(null);
   if (!run) {
     run = true;
@@ -941,6 +1511,12 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   const old = fingers.get(e.pointerId);
   if (!old) {
+    if (sandbox && arming) {
+      hoverGround = ground(e.x, e.y);
+      canvas.classList.remove("over");
+      hover = null;
+      return;
+    }
     const h = e.pointerType === "mouse" && !arming && nearest(e.x, e.y);
     canvas.classList.toggle("over", !!h);
     hover = h ? h.b : null;
@@ -1167,8 +1743,8 @@ function layout(shown) {
     if (ok && h.x > -40 && h.x < W + 40 && yy > 0 && yy < H) {
       used.push({ x: h.x, y: yy, w });
       h.l.style.transform = `translate(${h.x.toFixed(1)}px,${yy.toFixed(1)}px) translateX(-50%)`;
-      h.l.hidden = false;
-    } else h.l.hidden = true;
+      setLabelVisible(h.l, true);
+    } else setLabelVisible(h.l, false);
   }
 }
 
@@ -1193,12 +1769,12 @@ function steer(dt) {
     }
   }
   if (turning) {
-    const k = Math.min(1, (turning.t += dt / turning.ms)), e = k * k * (3 - 2 * k), { i, enter } = turning;
+    const k = Math.min(1, (turning.t += dt / turning.ms)), e = k * k * (3 - 2 * k), { onDone } = turning;
     eye.yaw = turning.y0 + turning.dy * e;
     eye.pitch = turning.p0 + turning.dp * e;
     if (k >= 1) {
       turning = null;
-      if (enter) visitStar(i);
+      if (onDone) onDone();
     }
   }
   if (!flight) {
@@ -1263,7 +1839,15 @@ function drawBody(b, scale, tick, shown) {
   if (b.group === "craft") {
     const back = tmp.copy(byName.Earth.view).sub(b.view).normalize();
     g.quaternion.setFromUnitVectors(up, back);
-    if (b === focus) beam.position.copy(tmp2.copy(b.p).addScaledVector(b.pos, -10 / b.pos.length())), beam.target.position.copy(b.p), beam.target.updateMatrixWorld();
+    if (b === focus) {
+      const toSun = tmp2.copy(b.pos).normalize().negate();
+      beam.position.copy(b.p).addScaledVector(toSun, 10).addScaledVector(up, 3.5);
+      beam.target.position.copy(b.p);
+      beam.target.updateMatrixWorld();
+      rimBeam.position.copy(b.p).addScaledVector(toSun, -8).addScaledVector(up, -3);
+      rimBeam.target.position.copy(b.p);
+      rimBeam.target.updateMatrixWorld();
+    }
   } else {
     const detail = px < 12 ? 0 : px < 90 ? 1 : 2;
     if (b.shape && px > 3) b.globe.geometry = b.lumpy ||= shapeOf(b, b.u.seed.value);
@@ -1425,6 +2009,8 @@ function frame(now) {
       const went = sandbox.step((dt * sign * rate) / DAY, (big, small) => {
         const the = (b, cap) => (b === sun ? (cap ? "The Sun" : "the Sun") : b.thrown ? (cap ? "The " : "the ") + b.name.toLowerCase() : b.name);
         toast(`${the(small.body, 1)} ${big.m > 0.05 ? "fell into" : "crashed into"} ${the(big.body)}.`);
+        spawnShock(big.r, big.body.color || "#ffbe73", clamp(0.45 + big.m * 1.4, 0.45, 4.2), 1400);
+        sound.impact(big.m > 0.05);
         small.body.asleep = true;
         if (small.body.track) small.body.track.visible = false;
         if (focus === small.body || focus?.host === small.body) visit(big.body);
@@ -1458,8 +2044,118 @@ function frame(now) {
   hits = [];
   sun.px = 0;
   for (const b of bodies) {
-    b.label.hidden = true;
+    setLabelVisible(b.label, false);
     drawBody(b, scale, tick, shown);
+  }
+  // Light-speed pulse (1c wavefront)
+  if (pulse && !skyMode && !sandbox) {
+    const rAU = Math.max(0, (time - pulse.startTime) * C_AU_PER_MS);
+    pulse.radiusAU = rAU;
+    const centerView = pulse.origin === sun ? sun.view : squeeze(pulse.startPos, tmp2);
+    const visR = !trueScale && pulse.origin === sun ? squeeze(tmp.set(Math.max(rAU, 1e-6), 0, 0), tmp).length() : rAU;
+    pulseGroup.visible = visR > 1e-7;
+    pulseGroup.position.subVectors(centerView, eye.T).multiplyScalar(scale);
+    pulseGroup.scale.setScalar(visR * scale);
+    pulseGroup.vert.quaternion.copy(cam.quaternion);
+    pulseGroup.u.opacity.value = clamp(1.05 - smooth(rAU, 120, 260) * 0.65, 0.3, 0.95);
+    for (const b of bodies) {
+      if (pulse.hit.has(b) || b.asleep) continue;
+      if (b.pos.distanceTo(pulse.startPos) <= rAU) {
+        pulse.hit.add(b);
+        const notable = b.group === "planet" || b === sun || b === byName.Moon || b.group === "craft" || b.name === "Pluto";
+        if (notable) {
+          pulse.lastHit = b.name;
+          spawnShock(b.view, "#f5d48a", Math.max(b.R * 20, eye.D * 0.032), 950);
+          sound.chime(clamp(0.88 - Math.log10(Math.max(rAU, 0.01) + 1) * 0.3, 0.15, 0.9), 0.11);
+        }
+      }
+    }
+    $("#pulse-text").textContent =
+      `Light pulse from ${pulse.origin.name} · ${light(rAU)}` + (pulse.lastHit ? ` · reached ${pulse.lastHit}` : "");
+  } else {
+    pulseGroup.visible = false;
+  }
+  // Expanding shockwave rings (Sandbox impacts + Light pulse crossings)
+  for (let i = shocks.length - 1; i >= 0; i--) {
+    const sh = shocks[i], p = (now - sh.born) / sh.duration;
+    if (p >= 1) {
+      scene.remove(sh.mesh);
+      sh.mesh.material.dispose();
+      shocks.splice(i, 1);
+      continue;
+    }
+    const ease = 1 - (1 - p) ** 3;
+    sh.mesh.visible = !skyMode;
+    sh.mesh.position.subVectors(sh.pos, eye.T).multiplyScalar(scale);
+    sh.mesh.scale.setScalar(Math.max(1e-6, sh.maxAU * ease * scale));
+    sh.u.opacity.value = (1 - p) ** 1.4;
+  }
+  // Scale comparison ghost next to focused body
+  setLabelVisible(ghostTag, false);
+  if (compareOn && focus && !skyMode) {
+    const m = compareMeta(focus);
+    const focusSize = focus.group3.scale.x;
+    const camRight = new V(1, 0, 0).applyQuaternion(cam.quaternion);
+    const camUp = new V(0, 1, 0).applyQuaternion(cam.quaternion);
+    const ghostR = focusSize * (m.radius / focus.radius);
+    const ghostH = m.height ? focusSize * (m.height / focus.radius) : ghostR * 2;
+    const drawR = m.kind === "sphere" ? ghostR : ghostH / 2;
+    const gap = focusSize + drawR + Math.max(focusSize, drawR) * 0.32;
+    ghostGroup.visible = true;
+    ghostGroup.position.copy(focus.p).addScaledVector(camRight, gap);
+    ghostGroup.sphere.visible = m.kind === "sphere";
+    ghostGroup.peak.visible = m.kind === "peak";
+    ghostGroup.human.visible = m.kind === "human";
+    if (m.kind === "sphere") {
+      const tex = load(m.map);
+      ghostGroup.u.surface.value = tex.ready ? tex : blank;
+      ghostGroup.u.textured.value = tex.ready ? 1 : 0;
+      ghostGroup.u.tint.value.copy(raw(m.tint));
+      ghostGroup.u.tick.value = tick;
+      ghostGroup.sphere.scale.setScalar(ghostR);
+      ghostGroup.sphere.rotation.y = tick * 0.14;
+      // If ghost is tiny (e.g., Earth next to the Sun), show a crisp golden locator ring
+      const ghostPx = (lens * ghostR) / Math.max(ghostGroup.position.distanceTo(cam.position), 1e-6);
+      ghostGroup.callout.visible = ghostPx < 8;
+      if (ghostGroup.callout.visible) {
+        ghostGroup.callout.scale.setScalar((14 * ghostGroup.position.distanceTo(cam.position)) / lens);
+        ghostGroup.callout.quaternion.copy(cam.quaternion);
+        ghostGroup.callout.rotateX(Math.PI / 2);
+      }
+    } else if (m.kind === "peak") {
+      ghostGroup.peak.scale.setScalar(ghostH);
+      ghostGroup.peak.quaternion.copy(cam.quaternion);
+      ghostGroup.callout.visible = false;
+    } else {
+      ghostGroup.human.scale.setScalar(ghostH);
+      ghostGroup.human.quaternion.copy(cam.quaternion);
+      ghostGroup.callout.visible = false;
+    }
+    const labelOff = Math.max(drawR, (14 * ghostGroup.position.distanceTo(cam.position)) / lens) * 1.25;
+    const belowPos = ghostGroup.position.clone().addScaledVector(camUp, -labelOff);
+    tmp.copy(belowPos).project(cam);
+    let gx = ((tmp.x + 1) * W) / 2, gy = ((1 - tmp.y) * H) / 2;
+    // Flip label above the ghost if it would collide with the bottom-right ruler or zoom controls
+    if (gy > H - 205) {
+      const abovePos = ghostGroup.position.clone().addScaledVector(camUp, labelOff);
+      tmp.copy(abovePos).project(cam);
+      gx = ((tmp.x + 1) * W) / 2;
+      gy = ((1 - tmp.y) * H) / 2;
+    }
+    if (tmp.z > -1 && tmp.z < 1) {
+      ghostTag.textContent =
+        m.kind === "sphere"
+          ? `${m.label} (${fmt(focus.radius / m.radius, focus.radius / m.radius < 1 ? 2 : 1)}×)`
+          : m.kind === "peak"
+            ? "Mt. Everest · 8.85 km"
+            : "Human · 1.75 m";
+      const safeX = clamp(gx, 90, W - (gy > H - 290 ? 130 : 80));
+      const safeY = clamp(gy, 84, H - 150);
+      ghostTag.style.transform = `translate(${safeX.toFixed(1)}px,${safeY.toFixed(1)}px) translateX(-50%)`;
+      setLabelVisible(ghostTag, gx > -40 && gx < W + 40);
+    }
+  } else {
+    ghostGroup.visible = false;
   }
   const fade = trueScale ? smooth(eye.D, 0.25, 2.2) : smooth(eye.D, 1, 8);
   belts.forEach((m, i) => {
@@ -1478,9 +2174,55 @@ function frame(now) {
     debris.u.target.value.copy(eye.T);
     debris.u.scale.value = scale;
     debris.u.px.value = dpr;
+    // Spacetime gravity well mesh
+    wellMesh.visible = !skyMode && wellOn;
+    if (wellMesh.visible) {
+      const pos = wellMesh.geometry.attributes.position.array;
+      const col = wellMesh.geometry.attributes.color.array;
+      const base = wellMesh.base;
+      const heavy = sandbox.items.filter((it) => it.m > 1e-5);
+      for (let i = 0; i < wellMesh.verts; i++) {
+        const bx = base[i * 2], bz = base[i * 2 + 1];
+        let pot = 0;
+        for (const it of heavy) {
+          const dx = bx - it.r.x, dz = bz - it.r.z;
+          pot += it.m / Math.sqrt(dx * dx + dz * dz + 0.55);
+        }
+        const dip = Math.min(7.5, pot * 2.4);
+        const k = i * 3;
+        pos[k] = (bx - eye.T.x) * scale;
+        pos[k + 1] = (-dip - eye.T.y) * scale;
+        pos[k + 2] = (bz - eye.T.z) * scale;
+        const glowT = clamp(dip / 3.8, 0, 1);
+        col[k] = lerp(0.36, 0.96, glowT);
+        col[k + 1] = lerp(0.52, 0.78, glowT);
+        col[k + 2] = lerp(0.78, 0.54, glowT);
+      }
+      wellMesh.geometry.attributes.position.needsUpdate = true;
+      wellMesh.geometry.attributes.color.needsUpdate = true;
+    }
+    // Armed drop-ring & slingshot preview
+    const dropAt = throwing ? throwing.at : arming ? hoverGround : null;
+    dropRing.visible = !skyMode && !!dropAt;
+    if (dropRing.visible) {
+      dropRing.position.subVectors(dropAt, eye.T).multiplyScalar(scale);
+      dropRing.scale.setScalar(0.032);
+    }
+    slingshotLine.visible = !skyMode && !!(throwing && throwing.moved);
+    if (slingshotLine.visible) {
+      const sp = slingshotLine.geometry.attributes.position.array;
+      tmp.subVectors(throwing.at, eye.T).multiplyScalar(scale);
+      tmp2.subVectors(throwing.to, eye.T).multiplyScalar(scale);
+      sp[0] = tmp.x; sp[1] = tmp.y; sp[2] = tmp.z;
+      sp[3] = tmp2.x; sp[4] = tmp2.y; sp[5] = tmp2.z;
+      slingshotLine.geometry.attributes.position.needsUpdate = true;
+    }
     aim.visible = !!throwing;
     if (throwing) {
       const { r, v, mu, center } = launchState(), o = fromState(r, v, mu), u = aim.u;
+      const q = o.hyper ? -o.a * (o.e - 1) : o.a * (1 - o.e);
+      const impact = !o.hyper && q < Math.max(center.size * 2.2, 0.06);
+      u.color.value.copy(raw(impact ? "#ff6b6b" : o.hyper ? "#7fd4ff" : "#efc990"));
       u.A.value.copy(o.A);
       u.B.value.copy(o.B);
       u.E.value = o.E;
@@ -1488,10 +2230,17 @@ function frame(now) {
       u.reach.value = o.hyper ? Math.max(Math.acosh(Math.max(1.01, 60 / (Math.abs(o.a) * o.e))), Math.abs(o.E) + 0.5) : Math.PI;
       u.at.value.subVectors(tmp.copy(center.r).add(r), eye.T).multiplyScalar(scale);
       u.scale.value = scale;
-      u.px.value = 1.9 / lens;
+      u.px.value = 2.1 / lens;
       u.opacity.value = 0.95;
-      dish.textContent = `${speedOf(v)} · ${o.hyper ? "it will escape" : "it will orbit"}`;
+      const period = !o.hyper && o.a > 0 ? tau * Math.sqrt(o.a ** 3 / mu) : 0;
+      dish.textContent = impact
+        ? `${speedOf(v)} · will plunge into ${center.body === sun ? "the Sun" : center.body.name}`
+        : o.hyper
+          ? `${speedOf(v)} · will escape`
+          : `${speedOf(v)} · orbit ${span(period)}`;
     }
+  } else {
+    wellMesh.visible = dropRing.visible = slingshotLine.visible = false;
   }
   const star = distantStar;
   star.group3.visible = skyMode && starFocus >= 0;
@@ -1508,11 +2257,49 @@ function frame(now) {
     star.flare.scale.setScalar(17);
     star.flare.material.opacity = 0.25;
   }
-  starLabels.forEach((l) => (l.hidden = l.ring.hidden = true));
-  if (skyMode && starFocus < 0) skyMarks(shown);
+  starLabels.forEach((l) => (setLabelVisible(l, false), (l.ring.hidden = true)));
+  constLabels.forEach((l) => setLabelVisible(l, false));
+  compassLabels.forEach((l) => setLabelVisible(l, false));
+  const inSkyOverview = skyMode && starFocus < 0;
+  constLinesAll.visible = inSkyOverview && showConstellations;
+  constLinesActive.visible = inSkyOverview && showConstellations && activeConst >= 0;
+  horizonGroup.visible = inSkyOverview && skyHorizon;
+  if (inSkyOverview) {
+    skyMarks(shown);
+    if (showConstellations) {
+      const leftPad = mobile ? 24 : 240, rightPad = mobile ? 24 : 140;
+      constellations.forEach((c, i) => {
+        const v = tmp.copy(c.dir).multiplyScalar(20).applyMatrix4(scam.matrixWorldInverse);
+        if (v.z >= 0) return;
+        v.applyMatrix4(scam.projectionMatrix);
+        const x = ((v.x + 1) * W) / 2, y = ((1 - v.y) * H) / 2;
+        if (x > leftPad && x < W - rightPad && y > 96 && y < H - 140) {
+          constLabels[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+          setLabelVisible(constLabels[i], true);
+        }
+      });
+    }
+    if (skyHorizon) {
+      const { zenith, east, north } = earthBasis(time);
+      horizonGroup.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(east, zenith, north.clone().negate()));
+      const dirs = [north, east, north.clone().negate(), east.clone().negate()];
+      dirs.forEach((d, i) => {
+        const v = tmp.copy(d).multiplyScalar(19.5).applyMatrix4(scam.matrixWorldInverse);
+        if (v.z >= 0) return;
+        v.applyMatrix4(scam.projectionMatrix);
+        const x = ((v.x + 1) * W) / 2, y = ((1 - v.y) * H) / 2;
+        if (x > 30 && x < W - 30 && y > 80 && y < H - 110) {
+          compassLabels[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
+          setLabelVisible(compassLabels[i], true);
+        }
+      });
+      if (activeConst >= 0) updateConstCardAlt();
+    }
+  }
   layout(shown);
   if (closeUp()) info();
   if (!skyMode) ruler();
+  sound.update(eye.D, skyMode, !!sandbox, rate);
   sm.uniforms.power.value = skyMode && starFocus < 0 ? 1.9 : 1.05;
   sm.uniforms.px.value = dpr * (skyMode && starFocus < 0 ? 1.15 : 0.92);
   milky.material.opacity = skyMode && starFocus < 0 ? 1 : 0.8;
@@ -1527,6 +2314,7 @@ function frame(now) {
 resize();
 menu();
 modes();
+skyControls();
 arrange();
 tickControls();
 const query = new URLSearchParams(location.search),

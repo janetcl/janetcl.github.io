@@ -1,0 +1,192 @@
+// Iconic constellations matched to Hipparcos IDs in stars.json.
+export const constellations = [
+  {
+    name: "Orion",
+    meaning: "The Hunter",
+    season: "Winter",
+    star: "Betelgeuse",
+    tip: "Look for the three evenly spaced Belt stars; ruddy Betelgeuse marks the shoulder and blue Rigel the foot.",
+    lines: [
+      [27989, 25336], [25336, 25930], [25930, 26311], [26311, 26727], [26727, 27989],
+      [25930, 24436], [26727, 27366], [27989, 26207], [25336, 26207],
+      [25336, 22449], [22449, 22509], [22509, 22797], [22449, 22549],
+      [27989, 28614], [28614, 29426],
+    ],
+  },
+  {
+    name: "Ursa Major",
+    meaning: "The Great Bear · Big Dipper",
+    season: "North",
+    star: null,
+    tip: "The two outer stars of the Dipper’s bowl point straight toward Polaris, the North Star.",
+    lines: [
+      [54061, 53910], [53910, 58001], [58001, 59774], [59774, 54061],
+      [59774, 62956], [62956, 65378], [65378, 67301],
+    ],
+  },
+  {
+    name: "Ursa Minor",
+    meaning: "The Little Dipper",
+    season: "North",
+    star: "Polaris",
+    tip: "Polaris anchors the tip of the handle; from mid-northern latitudes the whole bowl circles it all night.",
+    lines: [
+      [11767, 85822], [85822, 82080], [82080, 77055], [77055, 72607],
+      [72607, 75097], [75097, 79822], [79822, 77055],
+    ],
+  },
+  {
+    name: "Cassiopeia",
+    meaning: "The Queen",
+    season: "North",
+    star: null,
+    tip: "A crisp W or M across the Milky Way, opposite the Big Dipper across the north celestial pole.",
+    lines: [
+      [746, 3179], [3179, 4427], [4427, 6686], [6686, 8886],
+    ],
+  },
+  {
+    name: "Canis Major",
+    meaning: "The Great Dog",
+    season: "Winter",
+    star: "Sirius",
+    tip: "Follow Orion’s Belt downward to Sirius, the brightest star in the entire night sky.",
+    lines: [
+      [32349, 30324], [32349, 33152], [32349, 34444], [34444, 33579],
+      [33579, 35904], [34444, 35264], [33579, 32349],
+    ],
+  },
+  {
+    name: "Taurus",
+    meaning: "The Bull",
+    season: "Winter",
+    star: null,
+    tip: "Follow Orion’s Belt upward to the orange eye of Aldebaran and the V-shaped Hyades cluster.",
+    lines: [
+      [21421, 20889], [20889, 20455], [20455, 20205], [20205, 20894],
+      [20894, 21421], [21421, 26451], [20889, 25428], [20205, 18724],
+    ],
+  },
+  {
+    name: "Gemini",
+    meaning: "The Twins",
+    season: "Winter",
+    star: null,
+    tip: "Two bright twins, Castor and Pollux, crown parallel lines of stars northeast of Orion.",
+    lines: [
+      [36850, 37826], [36850, 34088], [34088, 32246], [32246, 30343],
+      [37826, 35550], [35550, 31681], [35550, 34693],
+    ],
+  },
+  {
+    name: "Leo",
+    meaning: "The Lion",
+    season: "Spring",
+    star: null,
+    tip: "Spot the backwards question mark (the Sickle) anchored by Regulus, with Denebola at the tail.",
+    lines: [
+      [49669, 49583], [49583, 50583], [50583, 50335], [50335, 48455],
+      [48455, 47908], [50583, 54872], [54872, 57632], [57632, 54879],
+      [54879, 49669], [54872, 54879],
+    ],
+  },
+  {
+    name: "Boötes",
+    meaning: "The Herdsman",
+    season: "Spring",
+    star: "Arcturus",
+    tip: "Follow the arc of the Big Dipper’s handle to Arcturus, the glowing kite-tail of Boötes.",
+    lines: [
+      [69673, 71075], [71075, 72105], [72105, 74666], [74666, 73555],
+      [73555, 71053], [71053, 69673], [69673, 67927], [69673, 71795],
+    ],
+  },
+  {
+    name: "Scorpius",
+    meaning: "The Scorpion",
+    season: "Summer",
+    star: "Antares",
+    tip: "A sweeping J-hook low in the summer sky with red supergiant Antares glowing at its heart.",
+    lines: [
+      [78401, 78820], [78820, 78265], [78820, 80112], [80112, 80763],
+      [80763, 81266], [81266, 82396], [82396, 82514], [82514, 82729],
+      [82729, 84143], [84143, 86228], [86228, 86670], [86670, 85927], [85927, 85696],
+    ],
+  },
+  {
+    name: "Sagittarius",
+    meaning: "The Archer · The Teapot",
+    season: "Summer",
+    star: null,
+    tip: "Find the unmistakable Teapot; steam from its spout rises straight into the center of the Milky Way.",
+    lines: [
+      [90185, 89931], [89931, 90496], [90496, 92855], [92855, 93506],
+      [93506, 93864], [93864, 90185], [90185, 92855], [89931, 88635], [88635, 90185],
+    ],
+  },
+  {
+    name: "Lyra",
+    meaning: "The Lyre",
+    season: "Summer",
+    star: "Vega",
+    tip: "A small diamond dangling beneath brilliant blue-white Vega, one corner of the Summer Triangle.",
+    lines: [
+      [91262, 91971], [91262, 92420], [91971, 92420], [92420, 93194],
+      [93194, 92791], [92791, 91971],
+    ],
+  },
+  {
+    name: "Cygnus",
+    meaning: "The Swan · Northern Cross",
+    season: "Summer",
+    star: null,
+    tip: "Soars head-first down the glowing band of the Milky Way with Deneb at its tail.",
+    lines: [
+      [102098, 100453], [100453, 95947], [100453, 97165], [97165, 94779],
+      [100453, 102488], [102488, 104732],
+    ],
+  },
+  {
+    name: "Aquila",
+    meaning: "The Eagle",
+    season: "Summer",
+    star: null,
+    tip: "Bright Altair sits flanked by two companion stars on the southern edge of the Summer Triangle.",
+    lines: [
+      [97649, 97278], [97649, 98036], [97649, 95501], [95501, 93747],
+      [97278, 93244], [98036, 97804], [97804, 99473],
+    ],
+  },
+  {
+    name: "Pegasus",
+    meaning: "The Winged Horse",
+    season: "Autumn",
+    star: null,
+    tip: "Anchored by the Great Square of Pegasus, a spacious autumn signpost high above the southern horizon.",
+    lines: [
+      [113963, 113881], [113881, 677], [677, 1067], [1067, 113963],
+      [113963, 112029], [112029, 109427], [109427, 107315],
+    ],
+  },
+  {
+    name: "Crux",
+    meaning: "The Southern Cross",
+    season: "South",
+    star: null,
+    tip: "The smallest yet most recognizable constellation—its long axis points toward the south celestial pole.",
+    lines: [
+      [60718, 61084], [62434, 59747],
+    ],
+  },
+  {
+    name: "Centaurus",
+    meaning: "The Centaur",
+    season: "South",
+    star: "Alpha Centauri A",
+    tip: "Alpha and Beta Centauri form the Southern Pointers, aiming straight at the Southern Cross.",
+    lines: [
+      [71683, 68702], [68702, 66657], [66657, 68933], [68933, 71352],
+      [71352, 68002], [68002, 65109], [65109, 61932], [61932, 66657],
+    ],
+  },
+];

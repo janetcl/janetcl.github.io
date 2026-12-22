@@ -36,6 +36,12 @@
       </nav>
       <div id="extras">
         <button id="moments-open">Moments</button
+        ><button id="sound" aria-label="Toggle soundscape" aria-pressed="false" title="Soundscape">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+            <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.8a8.8 8.8 0 0 1 0 12.4" />
+            <path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
+          </svg></button
         ><button id="about" aria-label="About this model">i</button>
       </div>
     </header>
@@ -49,8 +55,32 @@
         ><button data-frame="beyond">Kuiper belt</button>
       </div>
       <button id="scale" aria-pressed="true"></button
-      ><button id="paths"></button><button id="smalls"></button>
+      ><button id="paths"></button><button id="smalls"></button
+      ><button id="pulse" title="Send a light-speed wave from the Sun">Light pulse <b>Send</b></button>
     </div>
+
+    <div id="sky-modes" hidden>
+      <button id="sky-lines" aria-pressed="true">Constellations <b>On</b></button
+      ><button id="sky-horizon" aria-pressed="false">Earth’s horizon <b>Off</b></button>
+      <div id="sky-lat" hidden>
+        <button data-lat="40" class="active">40° N</button
+        ><button data-lat="0">0°</button
+        ><button data-lat="-34">34° S</button
+        ><button id="sky-geo" title="Use your location">My sky</button>
+      </div>
+    </div>
+
+    <aside id="sky-card" hidden>
+      <button class="close" id="sky-card-close" aria-label="Close constellation card">×</button>
+      <small id="sky-card-meta"></small>
+      <h2 id="sky-card-name"></h2>
+      <p id="sky-card-tip"></p>
+      <div id="sky-card-alt" hidden></div>
+      <div id="sky-card-actions">
+        <button id="sky-card-rise" hidden>Fast-forward to rise</button>
+        <button id="sky-card-star" hidden></button>
+      </div>
+    </aside>
 
     <section id="sandbox" hidden>
       <h2>Break the solar system</h2>
@@ -59,11 +89,11 @@
       </p>
       <label
         >Sun’s mass <output id="sun-mass">1×</output
-        ><input type="range" id="sun-slider" min="0" max="4" step="0.05" value="1"
+        ><input type="range" id="sun-slider" aria-label="Sun’s mass" min="0" max="4" step="0.05" value="1"
       /></label>
       <label
         >Jupiter’s mass <output id="jove-mass">1×</output
-        ><input type="range" id="jove-slider" min="0" max="3" step="0.02" value="0"
+        ><input type="range" id="jove-slider" aria-label="Jupiter’s mass" min="0" max="3" step="0.02" value="0"
       /></label>
       <div id="throw">
         <button data-kind="planet"><i style="--c: #7fb6ff"></i>Planet</button
@@ -72,19 +102,49 @@
         ><button data-kind="hole"><i style="--c: #000"></i>Black hole</button>
       </div>
       <p id="throw-tip">Pick something to throw in.</p>
-      <button id="again">Start over</button>
+      <div id="presets">
+        <button data-preset="binary">Twin suns</button
+        ><button data-preset="rogue">Rogue star</button
+        ><button data-preset="nosun">No Sun</button
+        ><button data-preset="superjove">100× Jupiter</button>
+      </div>
+      <div id="sandbox-foot">
+        <button id="well" aria-pressed="false">Gravity well <b>Off</b></button>
+        <button id="again">Start over</button>
+      </div>
     </section>
 
     <article hidden>
       <button id="back"></button><small id="kind"></small>
       <h1></h1>
       <p id="copy"></p>
-      <button id="clouds" hidden>Part the clouds</button>
+      <figure id="photo" hidden>
+        <button id="photo-open" type="button" aria-label="View full photograph">
+          <div class="photo-frame">
+            <img id="photo-img" alt="" loading="lazy" />
+            <span class="photo-spot" id="photo-spot" hidden></span>
+          </div>
+          <figcaption>
+            <strong id="photo-title"></strong>
+            <span id="photo-sub"></span>
+          </figcaption>
+        </button>
+      </figure>
+      <div id="actions">
+        <button id="clouds" hidden>Part the clouds</button>
+        <button id="compare" hidden>Compare with Earth</button>
+        <button id="send-pulse" hidden>Send light pulse</button>
+      </div>
+      <p id="compare-note" hidden></p>
       <div id="stats"></div>
       <div id="moons"></div>
       <a id="more" target="_blank" rel="noopener">Explore further ↗</a>
     </article>
 
+    <div id="pulse-bar" hidden>
+      <i></i><span id="pulse-text"></span>
+      <button id="pulse-stop" aria-label="Stop light pulse">×</button>
+    </div>
     <div id="ruler"><span></span><b></b></div>
     <div id="controls">
       <button id="plus" title="Zoom in">+</button
@@ -148,6 +208,21 @@
       <button class="close" onclick="this.parentElement.close()">Close ×</button>
       <h2>Moments worth seeing</h2>
       <div id="moment-list"></div>
+    </dialog>
+
+    <dialog id="photobox">
+      <button class="close" onclick="this.parentElement.close()">Close ×</button>
+      <h2 id="pb-title"></h2>
+      <small id="pb-date"></small>
+      <div class="pb-stage">
+        <img id="pb-img" alt="" />
+        <span class="photo-spot" id="pb-spot" hidden><i></i></span>
+      </div>
+      <p id="pb-caption"></p>
+      <div class="pb-foot">
+        <button type="button" id="pb-locate" hidden>Point out Earth</button>
+        <small id="pb-credit"></small>
+      </div>
     </dialog>
 
     <dialog id="info">

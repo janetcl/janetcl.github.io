@@ -163,6 +163,15 @@ export const bodies = [
   // Spacecraft: direction in J2000 ecliptic longitude/latitude, coasting speed in AU per year
   { name: "Voyager 1", type: "Spacecraft", group: "craft", radius: 0.0019, color: "#f3d9a4", link: "Voyager_1",
     orbit: { kind: "drift", lon: 255.5, lat: 35, r: 173.1, speed: 3.565, from: Date.UTC(1990, 0) },
+    photo: {
+      src: "maps/pale_blue_dot.jpg",
+      title: "The Pale Blue Dot",
+      date: "February 14, 1990",
+      caption: "Earth suspended as a single pixel inside a beam of scattered sunlight, photographed by Voyager 1 from 6 billion km away.",
+      credit: "NASA / JPL-Caltech · PIA23645",
+      spot: [59.43, 51.91],
+      spotLabel: "Earth",
+    },
     text: "The most distant thing people have made. It left the Sun’s protective bubble in 2012 and carries a golden record of Earth’s sounds and greetings." },
   { name: "Voyager 2", type: "Spacecraft", group: "craft", radius: 0.0019, color: "#f3d9a4", link: "Voyager_2",
     orbit: { kind: "drift", lon: 289.5, lat: -37.5, r: 145.1, speed: 3.2, from: Date.UTC(1990, 0) },

@@ -275,3 +275,48 @@ export const starFragment = `
 varying vec3 c;varying float big;void main(){vec2 p=gl_PointCoord-.5;float r=length(p);
 float spike=big*.35*(exp(-abs(p.x)*90.)*exp(-abs(p.y)*9.)+exp(-abs(p.y)*90.)*exp(-abs(p.x)*9.));
 gl_FragColor=vec4(mix(c,vec3(1.),.5*exp(-90.*r*r)),(exp(-60.*r*r)+.16*exp(-13.*r*r)+spike)*smoothstep(.5,.35,r));}`;
+
+// Translucent holographic scale-comparison ghost (subtle map + lat/lon graticule + golden rim)
+export const ghostVertex = vert(`
+varying vec3 vN,vW;varying vec2 vUv;
+void main(){
+vUv=uv;vN=normalize(mat3(modelMatrix)*normal);
+vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;
+gl_Position=projectionMatrix*viewMatrix*w;
+#include <logdepthbuf_vertex>
+}`);
+export const ghostFragment = frag(`
+varying vec3 vN,vW;varying vec2 vUv;
+uniform sampler2D surface;uniform vec3 tint;uniform float textured,tick;
+void main(){
+#include <logdepthbuf_fragment>
+vec3 n=normalize(vN),v=normalize(cameraPosition-vW);
+float rim=pow(1.-max(dot(n,v),0.),2.1);
+vec2 g=abs(fract(vUv*vec2(12.,6.)+.5)-.5);
+float grid=1.-smoothstep(.02,.055,min(g.x,g.y));
+vec3 tex=textured>.5?texture2D(surface,vUv+vec2(tick*.003,0.)).rgb:tint;
+vec3 col=mix(tex*1.05,tint*1.25,.42+rim*.5)+tint*grid*.38;
+float alpha=clamp(.22+rim*.65+grid*.22,0.,.92);
+gl_FragColor=vec4(col,alpha);
+}`);
+
+// Expanding light-speed pulse or collision shockwave ring
+export const waveVertex = vert(`
+varying vec2 vP;
+void main(){
+vP=position.xy;
+vec4 w=modelMatrix*vec4(position,1.);
+gl_Position=projectionMatrix*viewMatrix*w;
+#include <logdepthbuf_vertex>
+}`);
+export const waveFragment = frag(`
+varying vec2 vP;uniform vec3 color;uniform float opacity;
+void main(){
+#include <logdepthbuf_fragment>
+float r=length(vP);
+if(r>1.)discard;
+float lead=exp(-pow((1.-r)*34.,2.));
+float trail=smoothstep(.62,1.,r)*pow(r,5.)*.42;
+float a=(lead+trail)*opacity;
+gl_FragColor=vec4(color*(1.+lead*.5),a);
+}`);
