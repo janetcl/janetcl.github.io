@@ -1712,8 +1712,21 @@ function playTone(m, when, dur, vol = 0.45) {
   o.start(when); o.stop(when + dur + 0.02);
   return o;
 }
-function click(when, accent, vol = 0.55) {
+function click(when, accent, vol = 0.55, midi = null) {
   const o = ctx.createOscillator(), g = ctx.createGain();
+  if (midi != null) {
+    const f = ctx.createBiquadFilter();
+    o.type = 'triangle';
+    o.frequency.value = toHz(midi);
+    f.type = 'lowpass'; f.frequency.value = 2400;
+    const v = accent ? vol : vol * 0.72, dur = accent ? 0.14 : 0.11;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(v, when + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    o.connect(f); f.connect(g); g.connect(out);
+    o.start(when); o.stop(when + dur + 0.02);
+    return o;
+  }
   o.frequency.value = accent ? 1600 : 1150;
   g.gain.setValueAtTime(vol, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
   o.connect(g); g.connect(out); o.start(when); o.stop(when + 0.06);
@@ -3073,8 +3086,9 @@ async function startDrill() {
     const rd = Object.assign({ s: t }, meta);
     for (const st of part) { const nd = st.b * beat; listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus }); nodes.push(playTone(st.m, t, nd * 0.9)); t += nd; }
     t += beat;
+    const startM = part.length ? part[0].m : null;
     rd.clicks = [0, 1, 2, 3].map(i => t + i * beat);
-    rd.clicks.forEach((c, i) => nodes.push(click(c, i === 0)));
+    rd.clicks.forEach((c, i) => nodes.push(click(c, i === 0, 0.5, startM)));
     rd.singStart = t + 4 * beat; t = rd.singStart;
     for (const st of part) {
       const nd = st.b * beat;
@@ -3492,7 +3506,7 @@ async function startRun() {
     const c0 = t + 2.0, firstAt = c0 + (bars * M.bar + barPos(R.startBeat, M)) * beatSec;
     R.clicks = []; R.countLabels = [];
     for (let i = 0; c0 + i * M.pulse * beatSec < firstAt - 0.02; i++) { R.clicks.push(c0 + i * M.pulse * beatSec); R.countLabels.push(i % per + 1); }
-    R.clicks.forEach((c, i) => nodes.push(click(c, i % per === 0)));
+    R.clicks.forEach((c, i) => nodes.push(click(c, i % per === 0, 0.5, first.m)));
     R.startT = firstAt - notes[0].b0 * beatSec;
     if (settings.backing) nodes.push(...scheduleBacking(R, M, key));
     R.end = R.startT + notes[notes.length - 1].b1 * beatSec;
