@@ -152,6 +152,20 @@
   .start span { display: block; color: var(--ink-faint); font-size: 15px; margin-top: 3px; }
   .start.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
   .start.primary span { color: rgba(255,255,255,.82); }
+  .c-good { color: var(--good); } .c-flat { color: var(--flat); } .c-sharp { color: var(--sharp); }
+  .ldemo { margin: 4px 0 22px; padding: 16px 20px 14px; max-width: 560px; background: var(--white); border-radius: 18px; box-shadow: var(--lift); }
+  .ldemo__line { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 650 30px/1.1 var(--round); letter-spacing: -0.02em; }
+  .ldemo .wd { display: inline-flex; gap: 1px; }
+  @media (max-width: 600px) { .ldemo__line { font-size: 24px; gap: 4px 8px; } .ldemo { padding: 14px 16px 12px; } }
+  .ldemo .w { display: inline-flex; flex-direction: column; align-items: center; color: var(--ink-faint); animation: lw 7s var(--ease, ease) infinite; animation-delay: calc(var(--i) * .45s); }
+  .ldemo .w i { font: 600 12px var(--sans); font-style: normal; letter-spacing: 0; opacity: 0; animation: lc 7s ease infinite; animation-delay: calc(var(--i) * .45s); }
+  .ldemo .w.g { --c: var(--good); } .ldemo .w.f { --c: var(--flat); } .ldemo .w.s { --c: var(--sharp); }
+  .ldemo .w i { color: var(--c); }
+  @keyframes lw { 0% { color: var(--ink-faint); } 6%, 88% { color: var(--c); } 100% { color: var(--ink-faint); } }
+  @keyframes lc { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; } }
+  .ldemo__tip { margin-top: 10px; font-size: 15px; color: var(--ink-soft); opacity: 0; animation: lt 7s ease infinite; animation-delay: 2.6s; }
+  @keyframes lt { 0%, 4% { opacity: 0; } 12%, 80% { opacity: 1; } 90%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .ldemo .w, .ldemo .w i, .ldemo__tip { animation: none; color: var(--c); opacity: 1; } .ldemo__tip { opacity: 1; } }
   .lede { font-size: 21px; color: var(--ink-soft); max-width: 640px; letter-spacing: -0.005em; }
   ul.songs { list-style: none; padding: 0; margin: 0; }
   ul.songs .sub { font: 600 13.5px var(--round); color: var(--ink-faint); margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .08em; }
@@ -527,8 +541,17 @@
   <section id="v-library" class="view">
     <div class="hero">
       <div>
-        <h1>Learn your song,<br>note by note.</h1>
-        <p class="lede">Pick a song and sing. Pip shows you which words were flat or sharp.</p>
+        <h1>Sing your song<br>in tune.</h1>
+        <p class="lede">Sing along and Pip marks every word: <b class="c-good">on pitch</b>, <b class="c-flat">flat</b> or <b class="c-sharp">sharp</b>. Then it tells you the one thing to fix.</p>
+        <div class="ldemo" aria-hidden="true">
+          <div class="ldemo__line">
+            <span class="wd"><span class="w g" style="--i:0">Si<i>+3¢</i></span><span class="w g" style="--i:1">lent<i>−6¢</i></span></span>
+            <span class="wd"><span class="w s" style="--i:2">night,<i>+24¢</i></span></span>
+            <span class="wd"><span class="w g" style="--i:3">ho<i>−4¢</i></span><span class="w f" style="--i:4">ly<i>−31¢</i></span></span>
+            <span class="wd"><span class="w g" style="--i:5">night!<i>+5¢</i></span></span>
+          </div>
+          <div class="ldemo__tip"><b>Tip:</b> “ly” was a little flat. Hear the note first, then aim for the middle.</div>
+        </div>
         <div class="pstats" id="practiceStats" hidden></div>
         <div class="fitcta" id="rangeCta" hidden><span><b>New here?</b> Find your range in 30 seconds, and every song opens in a key that fits your voice.</span><button class="btn small primary" data-range>Find my range</button></div>
         <div class="starts">
@@ -4043,11 +4066,11 @@ $('#tFit').addEventListener('click', e => {
 function renderLibrary() {
   const card = s => {
     const r = rangeOf(s.notes), n = linesOf(s.notes).length, h = histStore[s.id];
-    const last = h && h.runs.length ? h.runs[h.runs.length - 1].pct : null;
+    const best = h && h.runs.length ? Math.max(...h.runs.map(r => r.pct || 0)) : null, last = best ? best : null;
     return '<li class="song"><div class="song__main"><b>' + esc(s.title) + '</b><span class="fine">' +
       (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + '</span>' + (s.builtin ? '<span class="fine by" title="' + esc(s.by) + '">' + esc(s.by) + '</span>' : '') +
       (() => { const f = songFit(s); if (!f) return ''; const where = f.t === 0 ? '' : s.key ? ' in ' + keyName(shiftKey(s.key, f.t)) : ' ' + shiftWords(f.t); return '<span class="badge ' + (f.over > 1 ? 'stretch' : 'fit') + '">' + (f.over > 1 ? 'A stretch for your range' : f.t === 0 ? 'Fits your voice' : 'Fits you' + where) + '</span>'; })() +
-      (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Last run ' + last + '% on pitch</span>' : '') +
+      (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Best run ' + last + '% on pitch</span>' : '') +
       '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small ghost del" data-del="' + s.id + '" aria-label="Delete ' + esc(s.title) + '" title="Delete"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button class="btn small" data-edit="' + s.id + '">Edit</button>') +
       '<button class="btn primary" data-practice="' + s.id + '">' + (s.yt && !s.notes.some(n => n.m != null) ? '▶ Sing' : 'Practice') + '</button></div></li>';
   };
