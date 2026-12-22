@@ -2650,7 +2650,9 @@ function drawGame(t) {
   if (!notes.length) return;
   const G = R ? R.game : null, dark = isDarkTheme();
   const beatSec = R ? R.beatSec : 60 / (pr.song.bpm * pr.speed);
-  const pos = R && run && ctx ? (t - outLat() - R.startT) / R.beatSec : R ? R.pos : notes[0].b0 - 1.6 / beatSec;
+  // The world runs on the same clock as scoring, plus pitch-detection time, so the pipe under Pip
+  // is the note your voice (as heard by the mic) is singing right now.
+  const pos = R && run && ctx ? (t - lag() - 0.05 - R.startT) / R.beatSec : R ? R.pos : notes[0].b0 - 1.6 / beatSec;
   const nowX = Math.min(W * 0.3, 260), ppb = Math.max(70, (W / 8) * beatSec);
   const xOf = b => nowX + (b - pos) * ppb;
   // Vertical scale: the whole song's range, with room above and below.
@@ -2709,7 +2711,7 @@ function drawGame(t) {
     const dt = G.lastT == null ? 0 : Math.min(0.05, t - G.lastT); G.lastT = t;
     if (G.y == null) G.y = yOf(notes.find(n => n.m != null).m);
     if (run) {
-      if (want != null) { const ny = G.y + (clamp(want, 8, H - 8) - G.y) * Math.min(1, dt * 14); G.vy = dt ? (ny - G.y) / dt : 0; G.y = ny; }
+      if (want != null) { const ny = G.y + (clamp(want, 8, H - 8) - G.y) * Math.min(1, dt * 30); G.vy = dt ? (ny - G.y) / dt : 0; G.y = ny; }
       else { G.vy = Math.min(G.vy + 260 * dt, 160); G.y = Math.min(H - 16, G.y + G.vy * dt); }
     }
   }
