@@ -851,7 +851,7 @@ const songById = id => allSongs().find(s => s.id === id);
 
 function linesOf(notes) {
   const out = []; let a = 0;
-  if (notes.length > 12 && !notes.some(n => n.br)) {
+  if (notes.length > 12 && !notes.slice(0, -1).some(n => n.br)) {
     // No line breaks (a tune learned from a recording): break at rests, and every 10 notes at most.
     let c = 0;
     notes.forEach((n, i) => {
@@ -1087,7 +1087,7 @@ function vtCalc() {
     if (cur && cur.e - cur.s >= 3) segs.push(cur);
     cur = v != null && v >= 0 ? { s: i, e: i + 1, m: v } : null;
   }
-  vt.notes = segs.map(n => ({ s: n.s / VT_HZ, e: n.e / VT_HZ, m: n.m, w: '' }));
+  vt.notes = fixOctaves(segs.map(n => ({ s: n.s / VT_HZ, e: n.e / VT_HZ, m: n.m, w: '' })));
   vt.phrases = [];
   vt.notes.forEach((n, i) => { const p = vt.phrases[vt.phrases.length - 1]; if (p && n.s - p.e < 0.45) p.e = n.e; else vt.phrases.push({ s: n.s, e: n.e }); });
   // When each line is sung: from the lyrics' own timings, from what Pip heard, or (until then)
@@ -1805,6 +1805,62 @@ function fit(cv) {
   return { g, W: r.width, H: r.height };
 }
 const FONT = () => getComputedStyle(document.body).fontFamily;
+// Where a pitch sits on the staff, in steps (lines and spaces). Sharps and flats share their
+// letter's place, as in printed music; in-between pitches (your live voice) slide smoothly.
+const LETTER = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+const stepOfInt = m => Math.floor(m / 12) * 7 + LETTER[((m % 12) + 12) % 12];
+const stepOf = x => { const a = Math.floor(x), f = x - a; return stepOfInt(a) + (stepOfInt(a + 1) - stepOfInt(a)) * f; };
+// Which staff to show: treble, bass, or both (grand staff), sticky so it doesn't flicker.
+let staffMode = 'treble';
+function staffRange(lo, hi) {
+  const fitsT = lo >= 55 && hi <= 86, fitsB = hi <= 66 && lo >= 33;
+  if (staffMode === 'treble' && !fitsT) staffMode = fitsB ? 'bass' : 'grand';
+  else if (staffMode === 'bass' && !fitsB) staffMode = fitsT ? 'treble' : 'grand';
+  else if (staffMode === 'grand' && (lo >= 58 || hi <= 63)) staffMode = lo >= 58 ? 'treble' : 'bass';
+  let [a, b] = { treble: [55, 84], bass: [36, 66], grand: [40, 81] }[staffMode];
+  a = Math.min(a, lo - 2); b = Math.max(b, hi + 2);
+  return { center: (a + b) / 2, span: b - a };
+}
+// A staff mapping for a view centred on a pitch: returns yOf(midi) and the step size in px.
+function staffY(center, spanSemis, mid, height) {
+  const step = height / (spanSemis * 7 / 12), c = stepOf(center);
+  return { yOf: m => mid - (stepOf(m) - c) * step, step };
+}
+const TREBLE = [64, 67, 71, 74, 77], BASS = [43, 47, 50, 53, 57];
+// The staff: treble and bass lines, faint ledger lines, middle C marked.
+function drawStaff(g, W, H, yOf, step, lo, hi) {
+  const x0 = 34;
+  const line = (m, a, dash) => { const y = yOf(m); if (y < -2 || y > H + 2) return; g.strokeStyle = 'rgba(43,34,56,' + a + ')'; g.lineWidth = a > 0.2 ? 1.2 : 1; g.setLineDash(dash ? [4, 5] : []); g.beginPath(); g.moveTo(x0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); };
+  // faint ledger positions above, below and between the staves
+  const ledgers = [];
+  for (let m = Math.floor(lo) - 2; m <= Math.ceil(hi) + 2; m++) if ([0, 2, 4, 5, 7, 9, 11].includes(((m % 12) + 12) % 12)) ledgers.push(m);
+  const solid = staffMode === 'treble' ? TREBLE : staffMode === 'bass' ? BASS : TREBLE.concat(BASS);
+  ledgers.forEach(m => { const st = stepOfInt(m); if ((st - stepOfInt(64)) % 2 === 0 && !solid.includes(m)) line(m, m === 60 ? 0.16 : 0.06, true); });
+  solid.forEach(m => line(m, 0.34));
+  // clefs and a few landmarks on the left
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = 'rgba(43,34,56,.55)';
+  const clef = (glyph, mAt, size) => { const y = yOf(mAt); if (y < -20 || y > H + 20) return; g.font = Math.round(size) + 'px "Noto Music","Segoe UI Symbol","Apple Symbols",serif'; g.textBaseline = 'alphabetic'; g.fillText(glyph, 18, y); };
+  if (staffMode !== 'bass') clef('𝄞', 64, step * 9.5);   // sits on the bottom line, curls round G
+  if (staffMode !== 'treble') clef('𝄢', 43, step * 7.2);
+}
+// A note head (with its sharp or flat) at the start of a note.
+function drawHead(g, x, m, yOf, step, col) {
+  const y = yOf(Math.round(m)), rx = Math.max(4, step * 1.25), ry = Math.max(3, step * 0.9);
+  // ledger lines through or near the head when it sits off the staff
+  const st = stepOfInt(Math.round(m));
+  g.strokeStyle = 'rgba(43,34,56,.35)'; g.lineWidth = 1;
+  const tTop = stepOfInt(77), tBot = stepOfInt(64), bTop = stepOfInt(57), bBot = stepOfInt(43);
+  const drawLedger = s2 => { const yy = y - (s2 - st) * step; g.beginPath(); g.moveTo(x - rx - 4, yy); g.lineTo(x + rx + 4, yy); g.stroke(); };
+  const top = staffMode === 'bass' ? bTop : tTop, bot = staffMode === 'treble' ? tBot : bBot;
+  if (st > top) for (let s2 = top + 2; s2 <= st; s2 += 2) drawLedger(s2);
+  else if (st < bot) for (let s2 = bot - 2; s2 >= st; s2 -= 2) drawLedger(s2);
+  else if (staffMode === 'grand' && st === stepOfInt(60)) drawLedger(st);   // middle C
+  g.save(); g.translate(x, y); g.rotate(-0.33);
+  g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill();
+  g.restore();
+  const acc = NAMES[((Math.round(m) % 12) + 12) % 12].slice(1);
+  if (acc) { g.fillStyle = col; g.font = '600 ' + Math.round(Math.max(12, step * 2.8)) + 'px ' + FONT(); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(acc, x - rx - 2, y); }
+}
 function drawLanes(g, W, H, lo, hi, yOf) {
   g.font = '13px ' + FONT(); g.textBaseline = 'middle'; g.textAlign = 'left';
   for (let m = Math.floor(lo); m <= Math.ceil(hi); m++) {
@@ -1820,17 +1876,18 @@ function drawLanes(g, W, H, lo, hi, yOf) {
 }
 function drawBar(g, x0, x1, m, yOf, tol, opt = {}) {
   if (x1 <= x0) return;
-  const semi = Math.abs(yOf(m - 0.5) - yOf(m + 0.5)), half = Math.max(3, semi * tol / 100);
+  const semi = Math.abs(yOf(m - 6) - yOf(m + 6)) / 12, half = Math.max(3, semi * tol / 100);
   const y = yOf(m);
   g.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
   g.fillStyle = opt.fill || 'rgba(31,169,113,.16)';
   roundRect(g, x0, y - half, x1 - x0, half * 2, Math.min(half, 6)); g.fill();
   g.strokeStyle = opt.stroke || 'rgba(31,169,113,.65)'; g.lineWidth = opt.now ? 2.5 : 1.5;
   g.beginPath(); g.moveTo(x0 + 2, y); g.lineTo(x1 - 2, y); g.stroke();
+  if (opt.step && x0 > 36) drawHead(g, x0 + Math.max(4, opt.step * 1.25) + 1, m, yOf, opt.step, opt.now ? COL.ink : 'rgba(43,34,56,.5)');
   if (opt.text) {
     g.font = (opt.now ? '600 15px ' : '13.5px ') + FONT(); g.textBaseline = 'top'; g.textAlign = 'left';
     g.fillStyle = opt.now ? COL.ink : '#6E6478';
-    g.fillText(opt.text, x0 + 2, y + half + 3);
+    g.fillText(opt.text, x0 + (opt.step ? opt.step * 2.6 + 6 : 2), y + half + 3);
   }
   g.globalAlpha = 1;
 }
@@ -1880,14 +1937,15 @@ function drawTrace(t) {
   if (drill) { const n = drill.all.find(n => n.e > now) || drill.all[drill.all.length - 1]; want = n.m; }
   else if (act === 'tuner' && tmode === 'match' && want == null) want = +$('#matchNote').value;
   if (want != null) viewCenter += (want - viewCenter) * 0.06;
-  const span = 13, semi = H / span;
-  const yOf = m => H / 2 - (m - viewCenter) * semi;
-  drawLanes(g, W, H, viewCenter - span / 2 - 1, viewCenter + span / 2 + 1, yOf);
+  const ms = drill ? drill.all.map(n => n.m) : bars.length ? bars.map(b => b.m) : recent.length ? [Math.min(...recent), Math.max(...recent)] : [viewCenter];
+  const vr = staffRange(Math.min(...ms), Math.max(...ms));
+  const sy = staffY(vr.center, vr.span, H / 2, H - 16), yOf = sy.yOf, step = sy.step;
+  drawStaff(g, W, H, yOf, step, vr.center - vr.span / 2, vr.center + vr.span / 2);
   if (drill) {
-    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: n.syl + ' ' + label(n.m) });
-    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: n.syl + ' ' + label(n.m), now: now >= n.s && now < n.e });
+    for (const n of drill.listen) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { alpha: 0.35, text: n.syl + ' ' + label(n.m), step });
+    for (const n of drill.sing) drawBar(g, Math.max(34, xOf(n.s)), xOf(n.e) - 2, n.m, yOf, settings.tol, { text: n.syl + ' ' + label(n.m), now: now >= n.s && now < n.e, step });
   } else if (along) {
-    for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: b.now ? label(b.m) : '', now: b.now });
+    for (const b of bars) drawBar(g, Math.max(34, xOf(b.s)), xOf(b.e) - 2, b.m, yOf, settings.tol, { alpha: b.now ? 1 : 0.6, text: b.now ? label(b.m) : '', now: b.now, step });
   } else {
     for (const r of runsOf(live)) drawBar(g, Math.max(34, xOf(r.s)), Math.max(34, xOf(r.e)), r.m, yOf, settings.tol);
   }
@@ -1917,8 +1975,10 @@ function drawSong(t) {
     else { viewCenter += (wc - viewCenter) * 0.08; viewSpan += (ws - viewSpan) * 0.08; }
   }
   const top = 10, usable = H - 34;
-  const yOf = m => top + usable / 2 - (m - viewCenter) * (usable / viewSpan);
-  drawLanes(g, W, H, viewCenter - viewSpan / 2 - 1, viewCenter + viewSpan / 2 + 1, yOf);
+  const vlo = vis.length ? Math.min(...vis.map(n => n.m)) : viewCenter - 4, vhi = vis.length ? Math.max(...vis.map(n => n.m)) : viewCenter + 4;
+  const vr = staffRange(vlo, vhi);
+  const sy = staffY(vr.center, vr.span, top + usable / 2, usable), yOf = sy.yOf, step = sy.step;
+  drawStaff(g, W, H, yOf, step, vr.center - vr.span / 2, vr.center + vr.span / 2);
   const curK = R ? R.cur : null;
   notes.forEach((n, k) => {
     if (n.m == null) return;
@@ -1926,7 +1986,7 @@ function drawSong(t) {
     if (x1 < 34 || x0 > W) return;
     const res = R && R.res[k];
     const fill = res ? { good: 'rgba(31,169,113,.30)', flat: 'rgba(47,123,240,.25)', sharp: 'rgba(240,117,42,.25)', miss: 'rgba(154,144,163,.18)', slow: 'rgba(240,117,42,.25)' }[res.cls] : null;
-    drawBar(g, x0, x1, n.m, yOf, settings.tol, { fill, text: hasWord(n) ? clean(n.l) : '', now: k === curK });
+    drawBar(g, x0, x1, n.m, yOf, settings.tol, { fill, text: hasWord(n) ? clean(n.l) : '', now: k === curK, step });
   });
   if (R) drawLine(g, live.filter(p => p.run === R.id && p.pos != null), p => xOf(p.pos), yOf, 0.12);
   g.strokeStyle = 'rgba(108,77,246,.45)'; g.lineWidth = 2;
@@ -3765,6 +3825,26 @@ $('#capDone').addEventListener('click', () => {
   renderNotes();
   $('#eMsg').textContent = res.notes.filter(n => n.m != null).length + (fr.video ? ' notes learned. Tap one to hear or fix it, add the words, then Save. To change key, use Key under Options in Practice.' : ' notes added. Tap one to hear or fix it.');
 });
+// Pitch trackers sometimes land an octave off. A note about an octave away from the notes
+// around it is almost always that, not a real leap: move it back next to them.
+function fixOctaves(arr) {
+  for (let pass = 0; pass < 2; pass++) {
+    arr.forEach((n, i) => {
+      if (n.m == null) return;
+      const nb = []; for (let j = Math.max(0, i - 6); j <= Math.min(arr.length - 1, i + 6); j++) if (j !== i && arr[j].m != null) nb.push(arr[j].m);
+      if (nb.length < 4) return;
+      const md = median(nb);
+      // Only a note that stands alone: far from both the note before and the note after.
+      let pv = null, nx = null;
+      for (let j = i - 1; j >= 0; j--) if (arr[j].m != null) { pv = arr[j].m; break; }
+      for (let j = i + 1; j < arr.length; j++) if (arr[j].m != null) { nx = arr[j].m; break; }
+      if ((pv != null && Math.abs(n.m - pv) < 7) || (nx != null && Math.abs(n.m - nx) < 7)) return;
+      while (n.m - md >= 9) n.m -= 12;
+      while (md - n.m >= 9) n.m += 12;
+    });
+  }
+  return arr;
+}
 function transcribe(frames) {
   const segs = []; let cur = null;
   const close = () => { if (cur && cur.last - cur.t0 >= 0.12) segs.push({ t0: cur.t0, t1: cur.last, m: Math.round(median(cur.ms)) }); cur = null; };
@@ -3775,6 +3855,7 @@ function transcribe(frames) {
   }
   close();
   if (!segs.length) return { notes: [], bpm: 90 };
+  fixOctaves(segs);
   const spans = segs.map((s, i) => (i < segs.length - 1 ? Math.min(segs[i + 1].t0, s.t1 + 0.35) : s.t1 + 0.05) - s.t0);
   const beatSec = clamp(median(spans), 0.25, 1.5);
   const q = x => Math.round(x / beatSec * 2) / 2;
