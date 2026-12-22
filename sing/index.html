@@ -211,9 +211,9 @@
   .recwhat.locked .seg { opacity: .6; pointer-events: none; }
   .recwhat .fine { flex-basis: 100%; margin: 0; }
   .quick { margin-top: 14px; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
-  .tempo { display: flex; align-items: center; gap: 8px; }
+  .tempo { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; max-width: 100%; }
   .qlbl { font-weight: 650; }
-  .bpm { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-weight: 600; min-width: 62px; }
+  .bpm { font-variant-numeric: tabular-nums; color: var(--ink-soft); font-weight: 600; white-space: nowrap; }
   .metroq[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
   .splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--paper); transition: opacity .35s ease; }
   .splash.out { opacity: 0; pointer-events: none; }
@@ -487,9 +487,9 @@
   .gear:hover, .gear[aria-expanded="true"] { color: var(--brand); }
   :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 10px; }
   .scrim { position: fixed; inset: 0; background: rgba(43,34,56,.28); z-index: 40; }
-  .rangebox { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(43,34,56,.34); padding: 16px; }
+  .rangebox { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(43,34,56,.46); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); padding: 16px; }
   .rangebox[hidden] { display: none; }
-  .rcard { position: relative; width: min(520px, 100%); background: var(--white); border-radius: 24px; box-shadow: var(--lift); padding: 26px 28px 24px; text-align: center; }
+  .rcard { position: relative; width: min(520px, 100%); background: var(--white); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--lift); padding: 26px 28px 24px; text-align: center; }
   .rcard .x { position: absolute; top: 14px; right: 14px; }
   .rcard [data-pip] { display: block; width: 96px; margin: 0 auto 6px; }
   .rcard h2 { margin: 4px 0 8px; }
@@ -599,6 +599,7 @@
   [data-theme="dark"] .badge, [data-theme="dark"] .rstep .rsay { color: #C9BDFF; }
   [data-theme="dark"] .rstep.now .rsay { color: #fff; }
   [data-theme="dark"] .badge.fit, [data-theme="dark"] .fitline, [data-theme="dark"] .win-banner, [data-theme="dark"] .rstep.done { background: #183329; color: #7EE8BA; }
+  [data-theme="dark"] .fitline .linkbtn { color: #D9FFF0; font-weight: 600; }
   [data-theme="dark"] .badge.stretch, [data-theme="dark"] .coach-cue.warn { background: #3A2418; color: #FFB47E; }
   [data-theme="dark"] ul.watch .ic.hist { background: #3A2418; }
   [data-theme="dark"] .banner { background: #3D1C1E; color: #FFB4AE; }
@@ -623,7 +624,8 @@
   [data-theme="dark"] .rkeys text.lab { fill: #7EE8BA; }
   [data-theme="dark"] .sheetview { background: var(--white); }
   [data-theme="dark"] .drawer { box-shadow: -12px 0 40px rgba(0,0,0,.55); }
-  [data-theme="dark"] .scrim, [data-theme="dark"] .rangebox { background: rgba(8,5,14,.62); }
+  [data-theme="dark"] .scrim { background: rgba(8,5,14,.62); }
+  [data-theme="dark"] .rangebox { background: rgba(8,5,14,.84); }
   /* wide screens: use the room */
   .egrid { display: block; }
   .pgrid { display: flex; flex-direction: column; }
@@ -734,7 +736,7 @@
       <span data-pip="sing"></span>
     </div>
     <div class="gamecta">
-      <i class="gtw" aria-hidden="true" style="left:8%;top:14%;font-size:16px;animation-delay:0s">✦</i><i class="gtw" aria-hidden="true" style="left:22%;top:30%;font-size:11px;animation-delay:0.6s">✦</i><i class="gtw" aria-hidden="true" style="left:38%;top:9%;font-size:14px;animation-delay:1.2s">✦</i><i class="gtw" aria-hidden="true" style="left:52%;top:26%;font-size:10px;animation-delay:0.3s">✦</i><i class="gtw" aria-hidden="true" style="left:66%;top:12%;font-size:18px;animation-delay:1.6s">✦</i><i class="gtw" aria-hidden="true" style="left:78%;top:34%;font-size:12px;animation-delay:0.9s">✦</i><i class="gtw" aria-hidden="true" style="left:90%;top:10%;font-size:15px;animation-delay:2s">✦</i><i class="gtw" aria-hidden="true" style="left:30%;top:52%;font-size:10px;animation-delay:1.4s">✦</i><i class="gtw" aria-hidden="true" style="left:60%;top:50%;font-size:9px;animation-delay:0.5s">✦</i>
+      <i class="gtw" aria-hidden="true" style="left:48%;top:10%;font-size:15px;animation-delay:0s">✦</i><i class="gtw" aria-hidden="true" style="left:58%;top:24%;font-size:11px;animation-delay:0.6s">✦</i><i class="gtw" aria-hidden="true" style="left:66%;top:12%;font-size:18px;animation-delay:1.6s">✦</i><i class="gtw" aria-hidden="true" style="left:78%;top:34%;font-size:12px;animation-delay:0.9s">✦</i><i class="gtw" aria-hidden="true" style="left:90%;top:10%;font-size:15px;animation-delay:2s">✦</i><i class="gtw" aria-hidden="true" style="left:54%;top:48%;font-size:10px;animation-delay:1.4s">✦</i><i class="gtw" aria-hidden="true" style="left:72%;top:46%;font-size:9px;animation-delay:0.5s">✦</i>
       <div class="gamecta__sky" aria-hidden="true">
         <i class="gp" style="--x:38%;--gy:38%"></i><i class="gp" style="--x:60%;--gy:56%"></i><i class="gp" style="--x:82%;--gy:30%"></i>
         <b class="gs" style="--x:43%;--gy:38%">★</b><b class="gs" style="--x:65%;--gy:56%">★</b><b class="gs" style="--x:87%;--gy:30%">★</b>
@@ -2527,7 +2529,7 @@ function drawLaneFront(g, W, H, map) {
     g.fillText(degOf(m), 6, y);
   }
   g.font = '12px ' + FONT(); g.fillStyle = COL.faint; g.textAlign = 'right'; g.textBaseline = 'top';
-  g.fillText((settings.view === 'solf' ? 'do' : '1') + ' = ' + NAMES_KEY(LK.tonic) + (LK.minor ? ' minor' : ' major'), W - 8, 6);
+  g.fillText((settings.view === 'solf' ? 'do' : '1') + ' = ' + (LK.code ? NAMES_KEY(LK.tonic) + (LK.minor ? ' minor' : ' major') : 'C (any key)'), W - 8, 6);
 }
 const NAMES_KEY = pc => (LK.minor ? KEY_MIN : KEY_MAJ)[pc];
 // y of a natural-note position (letter only, ignoring sharps/flats) on the staff.
@@ -2590,7 +2592,7 @@ function drawLanes(g, W, H, lo, hi, yOf) {
     }
     g.strokeStyle = pcOf(m) === 0 ? 'rgba(' + COL.inkRGB + ',.18)' : 'rgba(' + COL.inkRGB + ',.07)';
     g.lineWidth = 1; g.beginPath(); g.moveTo(34, y); g.lineTo(W, y); g.stroke();
-    if (Math.abs(yOf(m - 1) - y) >= 11 || pcOf(m) === 0) { g.fillStyle = pcOf(m) === 0 ? COL.ink : COL.faint; g.fillText(label(m), 6, y); }
+    if (y >= 9 && y <= H - 9 && (Math.abs(yOf(m - 1) - y) >= 11 || pcOf(m) === 0)) { g.fillStyle = pcOf(m) === 0 ? COL.ink : COL.faint; g.fillText(label(m), 6, y); }
   }
 }
 function drawBar(g, x0, x1, m, yOf, tol, opt = {}) {
@@ -2606,7 +2608,8 @@ function drawBar(g, x0, x1, m, yOf, tol, opt = {}) {
   if (opt.text) {
     g.font = (opt.now ? '600 15px ' : '13.5px ') + FONT(); g.textBaseline = 'top'; g.textAlign = 'left';
     g.fillStyle = opt.now ? COL.ink : COL.soft;
-    g.fillText(opt.text, x0 + (opt.map ? (laneView() === 'staff' ? opt.map.step * 2.6 + 6 : 34) : 2), y + half + 3);
+    const drop = Math.max(half, opt.map && laneView() === 'staff' ? opt.map.step * 1.15 : 0);
+    g.fillText(opt.text, x0 + (opt.map ? (laneView() === 'staff' ? opt.map.step * 2.6 + 6 : 34) : 2), y + drop + 4);
   }
   g.globalAlpha = 1;
 }
@@ -2871,10 +2874,13 @@ function drawGame(t) {
   g.rotate(hit ? Math.sin(t * 30) * 0.18 : clamp((G ? G.vy : 0) / 600, -0.45, 0.6));
   if (hit) { const k = 1 - (t - G.hitAt) / 0.5; g.scale(1 + 0.12 * k, 1 - 0.12 * k); }
   const flap = run ? Math.sin(t * 14) * 2 : Math.sin(t * 3) * 3;
-  if (im && im.complete && im.naturalWidth) g.drawImage(im, -sz / 2, -sz / 2 + flap, sz, sz);
-  if (hit) { g.fillStyle = '#ffc93c'; g.font = '700 ' + Math.round(sz * 0.22) + 'px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let i = 0; i < 3; i++) { const an = t * 7 + i * 2.1; g.fillText('★', Math.cos(an) * sz * 0.42, -sz * 0.52 + Math.sin(an) * sz * 0.12); } }
-  else { g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(0, flap, sz / 3, 0, 7); g.fill(); }
+  if (im && im.complete && im.naturalWidth) {
+    g.drawImage(im, -sz / 2, -sz / 2 + flap, sz, sz);
+    if (hit) { g.fillStyle = '#ffc93c'; g.font = '700 ' + Math.round(sz * 0.22) + 'px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = 0; i < 3; i++) { const an = t * 7 + i * 2.1; g.fillText('★', Math.cos(an) * sz * 0.42, -sz * 0.52 + Math.sin(an) * sz * 0.12); } }
+  } else {
+    g.fillStyle = '#ffc93c'; g.beginPath(); g.arc(0, flap, sz / 3, 0, 7); g.fill();
+  }
   g.restore();
   // Effects: stars fly to the score; bumps make a puff.
   if (G) {
@@ -3248,8 +3254,8 @@ function showTake(take, scroll) {
       [heard ? pct + '%' : '–', 'on pitch (±' + take.tol + '¢)'],
       [a.clean + ' / ' + total, 'notes clean'],
     ];
-    mood = !total ? 'oops' : pct >= 85 ? 'happy' : pct >= 60 ? 'good' : 'almost';
-    says = !total ? 'No clear notes heard. Hold a vowel, or raise mic sensitivity.'
+    mood = !heard || !total ? 'oops' : pct >= 85 ? 'happy' : pct >= 60 ? 'good' : 'almost';
+    says = !heard || !total ? 'No voice detected yet — check your mic or headphones, or raise mic sensitivity.'
       : pct >= 85 ? 'Beautifully in tune.' : pct >= 60 ? 'Good run. A few spots to tidy.' : 'A few spots to work on.';
   }
   $('#stats').innerHTML = stats.map(([b, s]) => '<div class="stat"><b>' + esc(b) + '</b><span>' + esc(s) + '</span></div>').join('');
@@ -3383,8 +3389,8 @@ function drawTake() {
   const ms = t.points.filter(p => p.midi != null).map(p => p.midi).concat(t.a.notes.map(n => n.target), (t.bars || []).map(n => n.m));
   let lo = ms.length ? Math.min(...ms) : 57, hi = ms.length ? Math.max(...ms) : 69;
   if (hi - lo < 7) { const c = (hi + lo) / 2; lo = c - 3.5; hi = c + 3.5; }
-  lo -= 1.2; hi += 1.2;
-  const yOf = m => H - 8 - (m - lo) / (hi - lo) * (H - 22);
+  lo -= 1.4; hi += 1.4;
+  const yOf = m => H - 14 - (m - lo) / (hi - lo) * (H - 28);
   const { xOf } = takeGeom(W);
   drawLanes(g, W, H, lo, hi, yOf);
   const bars = t.bars || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
@@ -4034,7 +4040,7 @@ function syncPracticeControls() {
   const along = pr.mode === 'along', vidQ = pr.song && pr.song.yt && $('#pYt').checked && along && !pr.tr;
   $('#tempoBox').hidden = !along || vidQ; $('#metroQ').hidden = !along || vidQ;
   $$('#tempoSeg button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.sp - pr.speed) < 0.001));
-  $('#bpmOut').textContent = pr.song ? Math.round(pr.song.bpm * pr.speed) + ' BPM' : '';
+  $('#bpmOut').textContent = pr.song ? Math.round(pr.song.bpm * pr.speed / (pr.song.pulse || 1)) + ' BPM' : '';
   $('#metroQ').setAttribute('aria-pressed', !!settings.metro);
   $$('#pMode button').forEach(b => b.setAttribute('aria-pressed', pr.game ? b.dataset.mode === 'game' : b.dataset.mode === pr.mode));
   $('#pGuide').checked = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
@@ -5731,6 +5737,7 @@ function mountStage(where) {
   setCount(0, null, null);
 }
 function go(v) {
+  sideOpen(false);
   if (run) endRun();
   if (drill) endDrill();
   if (rec) stopRec();
@@ -5843,7 +5850,8 @@ function sideOpen(on) { $('#side').classList.toggle('open', on); $('#sideScrim')
 $('#sideBtn').addEventListener('click', () => sideOpen(!$('#side').classList.contains('open')));
 $('#sideScrim').addEventListener('click', () => sideOpen(false));
 $('#side').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.hasAttribute('data-range')) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-range')) { sideOpen(false); return; }
   const k = b.dataset.s;
   if (b.dataset.song) openSong(b.dataset.song);
   else if (k === 'home') go('library');
