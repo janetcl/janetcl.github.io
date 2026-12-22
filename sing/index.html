@@ -108,12 +108,12 @@
   #tStart { font-size: 18px; padding: 14px 26px; }
   #tHearRow { align-items: center; gap: 14px; }
   #v-tuner.songmode .tlearn { display: none !important; }
-  .notesnote { margin: 12px 0 0; padding: 10px 14px; background: var(--wash); border-radius: 12px; }
+  .notesnote { margin: 0 0 8px; }
   #tHearHint.on { color: var(--good); font-weight: 600; }
   .topts > summary { cursor: pointer; font: 600 15px var(--round); color: var(--ink-soft); list-style: none; padding: 4px 0; }
   .topts > summary::before { content: '⚙ '; }
   .topts[open] > summary { margin-bottom: 10px; }
-  #v-tuner.songmode #tAlong { padding: 10px 16px; }
+  #v-tuner.songmode #tAlong { padding: 0; }
   .seg.small button { padding: 5px 12px; font-size: 13.5px; }
   .stagebar .seg { margin-left: 14px; }
   .seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
@@ -198,6 +198,9 @@
   @keyframes gTw { 50% { transform: translate(-50%, -50%) scale(1.25) rotate(12deg); } }
   @media (max-width: 700px) { .gamecta { grid-template-columns: 1fr; } .gamecta__txt { order: 1; padding: 0 20px 22px; } .gamecta__sky { min-height: 150px; } .gbird { width: 64px; } }
   @media (prefers-reduced-motion: reduce) { .gbird, .gs { animation: none; } }
+  .recwhat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-basis: 100%; }
+  .recwhat.locked .seg { opacity: .6; pointer-events: none; }
+  .recwhat .fine { flex-basis: 100%; margin: 0; }
   .quick { margin-top: 14px; gap: 10px 18px; align-items: center; flex-wrap: wrap; }
   .tempo { display: flex; align-items: center; gap: 8px; }
   .qlbl { font-weight: 650; }
@@ -284,7 +287,7 @@
   .meter .ends span:first-child { color: var(--flat); } .meter .ends span:last-child { color: var(--sharp); }
   .status { font: 600 23px var(--round); letter-spacing: -0.01em; min-height: 34px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; margin-top: 8px; }
   .streak { font-size: 17px; color: var(--good); }
-  .along { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--white); border: 1.5px solid var(--line); }
+  .along { margin-top: 14px; }
   .lyrics { margin: 10px 0 4px; text-align: center; min-height: 64px; }
   .lyrics .cur { font: 600 clamp(24px, 3.4vw, 42px)/1.3 var(--round); letter-spacing: -0.02em; }
   .lyrics .cur.notesonly { font-size: clamp(18px, 2vw, 24px); letter-spacing: 0; }
@@ -574,14 +577,15 @@
   @media (min-width: 1000px) {
     #v-tuner:has(#tVideo:not([hidden])) .tgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
     #v-tuner:has(#tVideo:not([hidden])) .tgrid > .card { margin-top: 0; position: sticky; top: 12px; }
+    #v-tuner:has(#tVideo:not([hidden])) .tgrid > .card .stage { margin-top: 0; }
     #v-tuner:has(#tVideo:not([hidden])) .tgrid .videobox { margin-top: 0; }
     #v-tuner:has(#tVideo:not([hidden])) .tintro { display: none; }
     #v-tuner:has(#tVideo:not([hidden])) .tgrid .videobox { max-width: calc((100vh - 400px) * 16 / 9); min-width: 360px; }
   }
   #v-tuner > h2 { margin: 18px 0 10px; }
-  #tSong { padding: 10px 16px; margin-bottom: 12px; }
+  #tSong { padding: 0; margin-bottom: 18px; }
   @media (min-width: 1000px) {
-    #v-tuner:has(#tVideo:not([hidden])) .along { padding: 10px 14px; margin-top: 10px; }
+    #v-tuner:has(#tVideo:not([hidden])) .along { margin-top: 12px; }
     #v-tuner:has(#tVideo:not([hidden])) #tHearRow { margin-top: 10px !important; flex-wrap: nowrap; }
     #v-tuner:has(#tVideo:not([hidden])) #trace { height: clamp(120px, calc(100vh - 590px), 260px); }
   }
@@ -934,8 +938,15 @@
       </div>
       <div class="host" data-stage="tuner"></div>
       <div class="row" style="margin-top:12px">
+        <div class="recwhat" id="recVidLbl" hidden>
+          <span class="qlbl">Record</span>
+          <div class="seg small" id="recWhat" role="group" aria-label="What to record">
+            <button data-rv="0" aria-pressed="true">🎤 Just your voice</button>
+            <button data-rv="1" aria-pressed="false">🎤 + 🎬 Your voice and the video's sound</button>
+          </div>
+          <input type="checkbox" id="recVid" hidden>
+        </div>
         <button id="rec" class="btn rec"><span class="dot"></span><span class="lbl">Record a take</span></button>
-        <label class="inline fine" id="recVidLbl" hidden title="Chrome asks to share this tab's sound so Pip can record the video with you."><input type="checkbox" id="recVid"> Also save a version with the video</label>
         <span id="recTime" class="fine"></span>
       </div>
     </div>
@@ -957,7 +968,7 @@
       
       <a id="download" download>Download audio</a>
       <div id="mixBox" hidden style="margin-top:10px"><p class="fine" style="margin:0 0 4px"><b>You with the video</b></p><audio id="mixAudio" controls preload="metadata" style="width:100%;max-width:420px"></audio> <a id="mixDl" download>Download</a></div>
-      <p class="fine" id="mixHint" hidden style="margin-top:8px">To also save a version with the video, tick “Also save a version with the video” next to Record before you start.</p>
+      <p class="fine" id="mixHint" hidden style="margin-top:8px">This take is just your voice. To keep the video's sound too, choose “Your voice and the video's sound” before you press Record.</p>
     </div>
     <audio id="audio" preload="auto"></audio>
     <h3>Where to look</h3>
@@ -2733,10 +2744,17 @@ function drawGame(t) {
     if (G.y == null) G.y = yOf(notes.find(n => n.m != null).m);
     if (run) {
       if (want != null) { const ny = G.y + (clamp(want, 8, H - 8) - G.y) * Math.min(1, dt * 30); G.vy = dt ? (ny - G.y) / dt : 0; G.y = ny; }
-      else { G.vy = Math.min(G.vy + 260 * dt, 160); G.y = Math.min(H - 16, G.y + G.vy * dt); }
+      else {
+        // Before the first note, in rests and right at a note's start, Pip hovers toward the
+        // note's height; only when you go quiet in the middle of a note does she sink.
+        const nk = notes.findIndex(n => n.m != null && n.b1 > pos), nx = nk >= 0 ? notes[nk] : null;
+        const inNote = nx && pos >= nx.b0, late = inNote && (pos - nx.b0) * R.beatSec > 0.45;
+        if (nx && !late) { const ty = yOf(nx.m) + Math.sin(t * 4) * 4; const ny = G.y + (ty - G.y) * Math.min(1, dt * 4); G.vy = dt ? (ny - G.y) / dt : 0; G.y = ny; }
+        else { G.vy = Math.min(G.vy + 220 * dt, 140); G.y = Math.min(H - 16, G.y + G.vy * dt); }
+      }
     }
   }
-  const py = G && G.y != null ? G.y : yOf((notes.find(n => n.m != null) || { m: (lo + hi) / 2 }).m);
+  const py = G && G.y != null ? G.y : yOf((notes.find(n => n.m != null) || { m: (lo + hi) / 2 }).m) + Math.sin(t * 3) * 5;
   const hit = G && t - G.hitAt < 0.5, cmb = G && G.combo >= 5;
   const im = hit ? GIMG.almost : cmb ? GIMG.streak : GIMG.logo, sz = Math.max(44, Math.min(96, H * 0.16));
   g.save(); g.translate(nowX, py);
@@ -5670,6 +5688,12 @@ $$('[data-game]').forEach(b => b.addEventListener('click', () => { location.hash
   if (document.readyState === 'complete') hide(); else window.addEventListener('load', hide, { once: true });
   setTimeout(hide, 2500);
 })();
+$('#recWhat').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || rec) return;
+  $('#recVid').checked = b.dataset.rv === '1';
+  $$('#recWhat button').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+setInterval(() => { const l = $('#recVidLbl'); if (l) l.classList.toggle('locked', !!rec); }, 400);
 $('#gPlay').addEventListener('click', () => { if (run) return; $('#pGo').click(); setTimeout(() => { const l = $('#lyrics'); (l && !l.hidden ? l : $('#trace')).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); });
 $('#gStop').addEventListener('click', () => { if (run) $('#pGo').click(); });
 $('#tempoSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || run) return; const sel = $('#pSpeed'); sel.value = b.dataset.sp; sel.dispatchEvent(new Event('change')); syncPracticeControls(); });
