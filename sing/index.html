@@ -124,6 +124,9 @@
   .song { display: flex; gap: 14px; align-items: center; background: var(--white); border-radius: 18px; padding: 16px 18px; margin-bottom: 10px; box-shadow: var(--lift); flex-wrap: wrap; }
   .song__main { flex: 1; min-width: 200px; }
   .song__main .fine { display: block; }
+  .song__acts { display: flex; gap: 8px; align-items: center; }
+  .btn.del { color: var(--ink-faint); padding-left: 10px; padding-right: 10px; }
+  .btn.del:hover { color: #C4352D; }
   .song__main .by { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-faint); font-size: 13.5px; }
   .song__main .badge { margin-top: 6px; display: inline-block; }
   @media (max-width: 560px) { .song__main { min-width: 100%; } .song__acts { width: 100%; display: flex; gap: 8px; } .song__acts .btn.primary { flex: 1; } }
@@ -163,6 +166,7 @@
   .along { margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--white); border: 1.5px solid var(--line); }
   .lyrics { margin: 10px 0 4px; text-align: center; min-height: 64px; }
   .lyrics .cur { font: 600 clamp(24px, 3.4vw, 42px)/1.3 var(--round); letter-spacing: -0.02em; }
+  .lyrics .cur.notesonly { font-size: clamp(18px, 2vw, 24px); letter-spacing: 0; }
   .lyrics .cur span { color: var(--ink-faint); border-radius: 6px; transition: color .15s, background .15s; }
   .lyrics .cur span.now { color: var(--ink); background: var(--sun-soft); }
   .lyrics .cur span.good { color: var(--good); }
@@ -491,11 +495,19 @@
       <div class="step"><i>1</i><h3>Where's the tune from?</h3></div>
       <div class="tiles">
         <button class="tile" id="eUpload"><b>Sheet music</b><span>MusicXML, MIDI, PDF or photo</span></button>
+        <button class="tile" id="audGo"><b>A recording</b><span>MP3, M4A or WAV · learned in seconds</span></button>
         <button class="tile" id="tabGo"><b>Tab or chords</b><span>Paste the text</span></button>
         <button class="tile" id="ytGo"><b>YouTube</b><span>Sing along with a video</span></button>
         <button class="tile" id="capGo"><b>Sing it</b><span>Pip writes it down</span></button>
       </div>
       <input type="file" id="eFile" accept=".musicxml,.xml,.mxl,.mid,.midi,.kar,.pdf,image/*" hidden>
+      <input type="file" id="eAudio" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.oga,.flac,.webm" hidden>
+      <div class="panel" id="audPanel" hidden>
+        <p style="margin:0 0 8px"><b id="audName"></b></p>
+        <div class="hold" style="height:8px;border-radius:99px;background:var(--line);overflow:hidden"><i id="audBar" style="display:block;height:100%;width:0;background:var(--good)"></i></div>
+        <p class="fine" id="audSays" style="margin:8px 0 0">Reading the file…</p>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="audCancel">Cancel</button></div>
+      </div>
       <div class="panel row" id="partPick" hidden><span>Which part is the melody?</span><select id="partSel"></select><button class="btn primary small" id="partUse">Use this part</button></div>
       <div class="panel" id="ytPanel" hidden>
         <ol class="ysteps">
@@ -506,7 +518,8 @@
             <div class="row" style="margin-top:6px"><button class="btn small" id="eYtNow">Singing starts here</button><label class="inline">at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label></div></li>
           <li id="ys3"><b>Let Pip learn the tune</b>
             <span class="fine">Press Start. In Chrome's box choose <b>This tab</b> and turn on <b>Also share tab audio</b>. Pip plays the video from step 2 and writes down the notes; press <b>Done</b> when the part you want ends. Chrome or Edge on a computer; best with one clear voice.</span>
-            <div class="row" style="margin-top:6px"><button class="btn primary small" id="eYtLearn">🎧 Start learning</button></div></li>
+            <div class="row" style="margin-top:6px"><button class="btn primary small" id="eYtLearn">🎧 Start learning</button></div>
+            <span class="fine">Have the song as an audio file? <button class="linkbtn" id="eYtAud">Upload it instead</button>: Pip learns it in seconds, no playing through.</span></li>
           <li id="ys4"><b>Save</b>
             <span class="fine">Then practise it. To sing in another key, change Key under Options in Practice.</span></li>
         </ol>
@@ -547,7 +560,7 @@
       <div class="step"><i>2</i><h3>Words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
       <p class="fine">Split syllables with hyphens: A-ma-zing.</p>
-      <button class="btn" id="eFit">Fit words to the notes</button>
+      <div class="row"><button class="btn" id="eFind">🔎 Find the words</button><button class="btn" id="eFit">Fit words to the notes</button></div>
 
       <div class="step"><i>3</i><h3>Tempo</h3></div>
       <div class="row">
@@ -838,6 +851,15 @@ const songById = id => allSongs().find(s => s.id === id);
 
 function linesOf(notes) {
   const out = []; let a = 0;
+  if (notes.length > 12 && !notes.some(n => n.br)) {
+    // No line breaks (a tune learned from a recording): break at rests, and every 10 notes at most.
+    let c = 0;
+    notes.forEach((n, i) => {
+      if (n.m != null) c++;
+      if (i === notes.length - 1 || (n.m == null && c >= 4) || (c >= 10 && !(notes[i + 1] && notes[i + 1].m == null))) { out.push([a, i]); a = i + 1; c = 0; }
+    });
+    return out;
+  }
   notes.forEach((n, i) => { if (n.br || i === notes.length - 1) { out.push([a, i]); a = i + 1; } });
   return out;
 }
@@ -1250,16 +1272,11 @@ function cleanTitle(t) {
   return (t || '').replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' ').replace(/\b(official|lyrics?|video|audio|live|music|hd|4k|visualizer|acoustic|version|feat\.?|ft\.?)\b/gi, ' ').replace(/\s+/g, ' ').trim();
 }
 const simW = (a, b) => { const A = new Set(normW(a)), B = normW(b); if (!A.size || !B.length) return 0; return B.filter(w => A.has(w)).length / Math.max(A.size, B.length); };
-async function vtFindWords(pl, hint, again) {
-  if (!vt || (!again && (vt.lines.length || vt.look || vt.auto))) return;
-  if (again) { vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = false; vt.src = ''; vt.look = null; vtCalc(); vt.lyKey = null; }
-  let d = {}; try { d = pl.getVideoData ? pl.getVideoData() || {} : {}; } catch (e) {}
-  const title = cleanTitle(d.title || hint || ''), author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, ''));
-  if (!title) return;
-  let dur = 0; try { dur = pl.getDuration ? pl.getDuration() : 0; } catch (e) {}
-  const me = vt; me.look = 'busy'; vtMsg();
+// Look a song up on LRCLIB (an open lyrics database). Strict: title and artist must both match.
+// Loose (when you'll confirm it yourself): the title alone.
+async function lrcSearch(title, author, dur, loose) {
   const parts = title.split(/\s[-–—|]\s/);
-  const qs = [...new Set([title + (author && !title.toLowerCase().includes(author.toLowerCase()) ? ' ' + author : ''), parts[0] + ' ' + (parts[1] || author), (parts[1] || '') + ' ' + parts[0]].map(q => q.trim()).filter(q => q.length > 2))];
+  const qs = [...new Set([title + (author && !title.toLowerCase().includes(author.toLowerCase()) ? ' ' + author : ''), parts[0] + ' ' + (parts[1] || author || ''), (parts[1] || '') + ' ' + parts[0]].map(q => q.trim()).filter(q => q.length > 2))];
   let best = null;
   for (const q of qs) {
     try {
@@ -1269,16 +1286,28 @@ async function vtFindWords(pl, hint, again) {
         if (x.instrumental || !(x.plainLyrics || x.syncedLyrics)) continue;
         const ts = Math.max(simW(x.trackName, parts[0]), simW(x.trackName, parts[1] || ''), simW(x.trackName, title));
         const as = Math.max(simW(x.artistName, author), simW(x.artistName, parts[1] || ''), simW(x.artistName, parts[0]), simW(x.artistName, title));
-        if (ts < 0.6 || as < 0.5) continue;
+        if (loose ? ts < 0.75 : (ts < 0.6 || as < 0.5)) continue;
         const sc = ts * 2 + as + (x.syncedLyrics ? 0.2 : 0) + (dur && x.duration && Math.abs(x.duration - dur) < 6 ? 0.6 : 0);
         if (!best || sc > best.sc) best = { sc, x };
       }
       if (best && best.sc >= 2.5) break;
     } catch (e) {}
   }
+  return best ? best.x : null;
+}
+const lrcPlain = x => (x.plainLyrics || (x.syncedLyrics || '').replace(/^\[[^\]]*\]\s*/gm, '')).split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$|^\(.*\)$/.test(l));
+async function vtFindWords(pl, hint, again) {
+  if (!vt || (!again && (vt.lines.length || vt.look || vt.auto))) return;
+  if (again) { vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = false; vt.src = ''; vt.look = null; vtCalc(); vt.lyKey = null; }
+  let d = {}; try { d = pl.getVideoData ? pl.getVideoData() || {} : {}; } catch (e) {}
+  const title = cleanTitle(d.title || hint || ''), author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, ''));
+  if (!title) return;
+  let dur = 0; try { dur = pl.getDuration ? pl.getDuration() : 0; } catch (e) {}
+  const me = vt; me.look = 'busy'; vtMsg();
+  const found = await lrcSearch(title, author, dur);
   if (vt !== me) return;
-  if (!best) { me.look = 'none'; vtMsg(); return; }
-  const x = best.x, lines = [], sync = [];
+  if (!found) { me.look = 'none'; vtMsg(); return; }
+  const x = found, lines = [], sync = [];
   if (x.syncedLyrics && dur && x.duration && Math.abs(x.duration - dur) < 6) {
     // Same recording: use its timings as they are.
     for (const ln of x.syncedLyrics.split('\n')) {
@@ -1287,7 +1316,7 @@ async function vtFindWords(pl, hint, again) {
     }
     me.timed = true;
   } else {
-    (x.plainLyrics || x.syncedLyrics.replace(/^\[[^\]]*\]\s*/gm, '')).split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$|^\(.*\)$/.test(l)).forEach(text => lines.push({ text }));
+    lrcPlain(x).forEach(text => lines.push({ text }));
   }
   if (!lines.length) { me.look = 'none'; vtMsg(); return; }
   me.lines = lines; me.sync = sync; me.auto = false; me.src = '“' + x.trackName + '” · ' + x.artistName + ' (LRCLIB)'; me.look = 'done';
@@ -2639,8 +2668,7 @@ async function startRun() {
   const first = notes.find(n => n.m != null);
   if (!first) { toast('This part has no notes to sing.'); return; }
   const beatSec = 60 / (s.bpm * (pr.mode === 'along' ? pr.speed : 1));
-  const L = []; let a = 0;
-  notes.forEach((n, k) => { if (n.br || k === notes.length - 1) { L.push([a, k]); a = k + 1; } });
+  const L = linesOf(notes);
   const lineOf = notes.map((n, k) => L.findIndex(([x, y]) => k >= x && k <= y));
   const guide = pr.mode === 'along' ? pr.guideAlong : pr.guideWait;
   const t = ctx.currentTime + 0.15, nodes = [];
@@ -2793,6 +2821,8 @@ function renderLyrics(R) {
       html += '<span>' + esc(clean(n.l)) + '</span>' + (n.l.endsWith('-') ? '' : ' ');
     }
     $('#lyCur').innerHTML = html;
+    $('#lyCur').classList.toggle('notesonly', noWords);
+    $('#lyHeard').innerHTML = noWords && pr.song && !pr.song.builtin ? 'No words yet. <button class="linkbtn" data-edit="' + esc(pr.song.id) + '">Add the words</button> and they show here.' : '';
     R.spans = spans;
     const nx = R.lines[li + 1];
     $('#lyNext').textContent = nx ? lineText(R.notes.slice(nx[0], nx[1] + 1)) : '';
@@ -3004,7 +3034,7 @@ function renderLibrary() {
       (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + '</span>' + (s.builtin ? '<span class="fine by" title="' + esc(s.by) + '">' + esc(s.by) + '</span>' : '') +
       (() => { const f = songFit(s); if (!f) return ''; const where = f.t === 0 ? '' : s.key ? ' in ' + keyName(shiftKey(s.key, f.t)) : ' ' + shiftWords(f.t); return '<span class="badge ' + (f.over > 1 ? 'stretch' : 'fit') + '">' + (f.over > 1 ? 'A stretch for your range' : f.t === 0 ? 'Fits your voice' : 'Fits you' + where) + '</span>'; })() +
       (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Last run ' + last + '% on pitch</span>' : '') +
-      '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small" data-edit="' + s.id + '">Edit</button>') +
+      '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small ghost del" data-del="' + s.id + '" aria-label="Delete ' + esc(s.title) + '" title="Delete"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button class="btn small" data-edit="' + s.id + '">Edit</button>') +
       '<button class="btn primary" data-practice="' + s.id + '">Practice</button></div></li>';
   };
   $('#songList').innerHTML =
@@ -3016,6 +3046,7 @@ $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.practice) openPractice(b.dataset.practice);
   else if (b.dataset.edit) openEditor(b.dataset.edit);
+  else if (b.dataset.del) { if (deleteSong(b.dataset.del)) renderLibrary(); }
   else if (b.hasAttribute('data-add')) openEditor(null);
 });
 
@@ -3596,7 +3627,7 @@ $('#eFit').addEventListener('click', () => {
 });
 
 // Where's the tune from: one source panel open at a time.
-const SRC = { up: '#partPick', tab: '#tabPanel', yt: '#ytPanel', cap: '#capPanel' };
+const SRC = { up: '#partPick', tab: '#tabPanel', yt: '#ytPanel', cap: '#capPanel', aud: '#audPanel' };
 function cancelCapture() {
   if (!capFrames) return;
   if (capFrames.video) { try { capFrames.pl.pauseVideo(); } catch (e) {} unhearTab(); }
@@ -3604,7 +3635,7 @@ function cancelCapture() {
 }
 function pickSource(which, keepOpen) {
   const was = !$(SRC[which]).hidden;
-  cancelCapture();
+  cancelCapture(); if (which !== 'aud') audJob = null;
   Object.entries(SRC).forEach(([k, sel]) => { if (k !== which) $(sel).hidden = true; });
   if (which !== 'yt') { const pl = $('#eVideo')._pl; try { pl && pl.pauseVideo(); } catch (e) {} }
   $('#eMsg').textContent = '';
@@ -3617,11 +3648,92 @@ function syncYtSteps() {
   $('#ys3').classList.toggle('done', !!id && has);
 }
 function syncTiles() {
-  const on = { eUpload: !$('#partPick').hidden, tabGo: !$('#tabPanel').hidden, ytGo: !$('#ytPanel').hidden, capGo: !$('#capPanel').hidden };
+  const on = { eUpload: !$('#partPick').hidden, tabGo: !$('#tabPanel').hidden, ytGo: !$('#ytPanel').hidden, capGo: !$('#capPanel').hidden, audGo: !$('#audPanel').hidden };
   Object.entries(on).forEach(([id, v]) => $('#' + id).setAttribute('aria-pressed', v));
   if (on.ytGo) syncYtSteps();
 }
 new MutationObserver(syncTiles).observe($('.ecard'), { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+// A recording: read the whole file offline, the same way Pip picks out the singer in a
+// video, so nothing has to play. The audio never leaves this browser and isn't kept.
+let audJob = null;
+async function learnAudio(f) {
+  const job = audJob = { at: performance.now() };
+  $('#audPanel').hidden = false; $('#audName').textContent = f.name; $('#audBar').style.width = '0';
+  const says = t => { if (audJob === job) $('#audSays').textContent = t; };
+  if (f.size > 80e6) { says('That file is over 80 MB. Try a shorter clip or an MP3.'); return; }
+  says('Opening the file…');
+  ensureCtx();
+  let buf;
+  try { buf = await ctx.decodeAudioData(await f.arrayBuffer()); }
+  catch (e) { says('Pip couldn\'t open that file. MP3, M4A (AAC) and WAV work best.'); return; }
+  if (audJob !== job) return;
+  if (buf.duration > 900) { says('That recording is over 15 minutes. Trim it to the song first.'); return; }
+  const sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  let peak = 0; for (let i = 0; i < L.length; i += 4) { const a = Math.abs(L[i]), b = Math.abs(R[i]); if (a > peak) peak = a; if (b > peak) peak = b; }
+  const gain = peak > 0 ? 0.6 / peak : 1;
+  const hop = Math.round(sr / 60), bl = new Float32Array(FN), br = new Float32Array(FN), frames = [], med = [];
+  const total = Math.max(1, Math.floor((L.length - FN) / hop));
+  let pos = 0, k = 0, t0 = performance.now();
+  says('Listening for the singer…');
+  while (pos + FN <= L.length) {
+    for (let i = 0; i < FN; i++) { bl[i] = L[pos + i] * gain; br[i] = R[pos + i] * gain; }
+    const rr = detect(leadVoice(bl, br, sr), sr, 0.16, 0.002, 98);
+    med.push(rr.hz ? toMidi(rr.hz) : null); if (med.length > 7) med.shift();
+    const rv = med.filter(x => x != null), md = rv.length >= 4 ? median(rv) : null;
+    const agree = md != null ? rv.filter(x => Math.abs(x - md) < 0.8) : [];
+    frames.push({ t: pos / sr, midi: rr.hz && agree.length >= 4 ? median(agree) : null });
+    pos += hop; k++;
+    if (performance.now() - t0 > 40) {
+      $('#audBar').style.width = Math.round(k / total * 100) + '%';
+      await new Promise(r => setTimeout(r, 0)); t0 = performance.now();
+      if (audJob !== job) return;
+    }
+  }
+  $('#audBar').style.width = '100%';
+  const res = transcribe(frames);
+  const n = res.notes.filter(x => x.m != null).length;
+  if (!n) { says('Pip couldn\'t pick out a singer in that recording. A version with one clear voice works best.'); return; }
+  audJob = null; $('#audPanel').hidden = true;
+  pushUndo();
+  const wasEmpty = !ed.song.notes.length;
+  if (!wasEmpty && !confirm('Add the ' + n + ' notes after the ones already here? (Cancel replaces them.)')) { ed.song.notes = []; ed.sel = -1; }
+  const empty = !ed.song.notes.length;
+  ed.song.notes.splice(ed.sel + 1, 0, ...res.notes);
+  ed.sel = ed.sel + res.notes.length;
+  if (empty) {
+    $('#eBpm').value = res.bpm; const key = detectKey(ed.song.notes); if (key && !$('#eKey').value) $('#eKey').value = key;
+    const r = rangeOf(ed.song.notes); ed.base = clamp(12 * Math.floor(r.lo.m / 12), 36, 72); renderKbd();
+  }
+  if (!$('#eTitle').value.trim()) $('#eTitle').value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 80);
+  renderNotes();
+  emsg(n + ' notes learned from the recording (' + Math.floor(buf.duration / 60) + ':' + String(Math.round(buf.duration % 60)).padStart(2, '0') + ' read in ' + Math.max(1, Math.round((performance.now() - job.at) / 1000)) + ' s). Tap a note to hear or fix it, add the words, then Save.');
+}
+$('#audGo').addEventListener('click', () => { pickSource('aud', true); $('#audPanel').hidden = true; $('#eAudio').click(); });
+$('#eYtAud').addEventListener('click', () => { pickSource('aud', true); $('#ytPanel').hidden = true; $('#eAudio').click(); });
+$('#eAudio').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  learnAudio(f).catch(err => { $('#audSays').textContent = 'Something went wrong reading that file.'; });
+});
+$('#audCancel').addEventListener('click', () => { audJob = null; $('#audPanel').hidden = true; });
+
+$('#lyHeard').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEditor(b.dataset.edit); });
+$('#eFind').addEventListener('click', async () => {
+  let title = $('#eTitle').value.trim(), author = '';
+  const pl = $('#eVideo')._pl;
+  try { const d = pl && pl.getVideoData ? pl.getVideoData() || {} : {}; if (d.title) { author = cleanTitle((d.author || '').replace(/\s*-\s*Topic$/i, '')); if (!title) title = d.title; } } catch (e) {}
+  title = cleanTitle(title);
+  if (!title) { emsg('Type the song\'s name first, then press Find the words.'); return; }
+  const b = $('#eFind'); b.disabled = true; emsg('Looking up the words for “' + title + '”…');
+  const x = await lrcSearch(title, author, 0, true);
+  b.disabled = false;
+  if (!x) { emsg('Pip couldn\'t find words for “' + title + '”. Check the name, or paste them in.'); return; }
+  const lines = lrcPlain(x);
+  if (!confirm('Found “' + x.trackName + '” by ' + x.artistName + ' (' + lines.length + ' lines). Use these words?')) { emsg('Not used. Check the song name, or paste the words in.'); return; }
+  $('#eWords').value = lines.join('\n');
+  emsg('Words added from LRCLIB. Press Fit words to the notes; then tap any note to fix a word.');
+});
+
 // Capture: listen to a melody and write it down.
 $('#capGo').addEventListener('click', async () => {
   pickSource('cap', true);
@@ -3700,13 +3812,16 @@ $('#eSave').addEventListener('click', () => {
   toast('Saved “' + s.title + '”');
   openPractice(s.id);
 });
-$('#eDelete').addEventListener('click', () => {
-  if (!ed.song.id || !confirm('Delete “' + ed.song.title + '”? This can\'t be undone.')) return;
-  userSongs = userSongs.filter(x => x.id !== ed.song.id); delete histStore[ed.song.id];
-  IDB.del(ed.song.id).catch(() => {});
+function deleteSong(id) {
+  const s = userSongs.find(x => x.id === id);
+  if (!s || !confirm('Delete “' + s.title + '”? This can\'t be undone.')) return false;
+  userSongs = userSongs.filter(x => x.id !== id); delete histStore[id];
+  IDB.del(id).catch(() => {});
   LS.set('onpitch.songs', userSongs); LS.set('onpitch.hist', histStore);
-  go('library');
-});
+  toast('Deleted “' + s.title + '”.');
+  return true;
+}
+$('#eDelete').addEventListener('click', () => { if (ed.song.id && deleteSong(ed.song.id)) go('library'); });
 $('#eShare').addEventListener('click', async () => {
   const s = ed.song;
   const data = { t: $('#eTitle').value.trim() || 'My song', b: +$('#eBpm').value || 90, k: $('#eKey').value || '', u: safeLink($('#eLink').value), p: readTime().pulse, m: [readTime().bar, readTime().pickup], y: ytId($('#eYt').value) ? [ytId($('#eYt').value), parseT($('#eYtStart').value)] : undefined, n: s.notes.map(n => [n.m, n.d, n.l || '', n.br ? 1 : 0]) };
@@ -3745,6 +3860,7 @@ $('#eFile').addEventListener('change', async e => {
   if (!f) return;
   const nm = f.name.toLowerCase();
   $('#partPick').hidden = true;
+  if (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg|oga|flac)$/.test(nm)) { pickSource('aud', true); learnAudio(f); return; }
   try {
     if (/\.pdf$/.test(nm) || f.type === 'application/pdf' || /^image\//.test(f.type)) {
       if (f.size > 25e6) { emsg('That file is over 25 MB.'); return; }
