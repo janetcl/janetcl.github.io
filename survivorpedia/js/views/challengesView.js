@@ -7,10 +7,41 @@ function playTone(freq, dur = 0.2) {
 }
 
 const GAMES = [
+  { id: 'connections', name: 'Survivor Connections', season: 'Daily-Style Puzzle', tag: 'Word Game', desc: 'Group 16 Survivor players, twists, and moments into 4 secret categories with up to 4 mistakes.' },
   { id: 'simmotion', name: 'Simmotion', season: 'S18, S31, S40, S44', tag: 'Reflex', desc: 'Catch steel spheres as the center diverter strictly alternates Left and Right, then drop them back into the top chute.' },
   { id: 'puzzle', name: 'Idol Mosaic Puzzle', season: 'Classic Immunity', tag: 'Puzzle', desc: 'Slide the sliced tiles of the Survivor Immunity Idol mosaic back into place. Every shuffle is guaranteed solvable.' },
   { id: 'fire', name: 'Final 4 Fire-Making', season: 'S35–S50 Endgame', tag: 'Timing', desc: 'Strike flint inside the glowing sweet spot to grow your flame and burn through the rope before your rival.' },
   { id: 'memory', name: 'Memory Totem', season: 'S6, S8, S31', tag: 'Memory', desc: 'Watch and listen as six backlit island medallions chime in sequence, then repeat the pattern back.' }
+];
+
+const CONNECTIONS_BOARDS = [
+  {
+    name: 'Board 1: Legends & Blindsides',
+    groups: [
+      { title: 'TWO-TIME & PERFECT WINNERS', color: '#fef08a', items: ['SANDRA', 'TONY', 'J.T.', 'COCHRAN'] },
+      { title: 'VOTED OUT HOLDING AN IDOL (S46)', color: '#bbf7d0', items: ['HUNTER', 'TIFFANY', 'VENUS', 'Q'] },
+      { title: 'BLACK WIDOW BRIGADE (MICRONESIA)', color: '#bae6fd', items: ['PARVATI', 'CIRIE', 'AMANDA', 'NATALIE B.'] },
+      { title: '5× SINGLE-SEASON IMMUNITY WINNERS', color: '#e9d5ff', items: ['COLBY', 'OZZY', 'TERRY', 'TOM'] }
+    ]
+  },
+  {
+    name: 'Board 2: Twists & Strategy',
+    groups: [
+      { title: 'CLASSIC SURVIVOR TWISTS', color: '#fef08a', items: ['EXILE ISLAND', 'OUTCASTS', 'MUTINY', 'REDEMPTION'] },
+      { title: 'NEW ERA ADVANTAGES', color: '#bbf7d0', items: ['BEWARE IDOL', 'SHOT IN DARK', 'KNOWLEDGE IS POWER', 'BIRDCAGE'] },
+      { title: 'FAMOUS SURVIVOR BLUFFS & LIES', color: '#bae6fd', items: ['DEAD GRANDMA', 'FAKE STICK', 'SPY SHACK', 'TWO IDOLS'] },
+      { title: 'UNANIMOUS JURY SWEEPS', color: '#e9d5ff', items: ['EARL', 'JEREMY', 'ADAM', 'J.T. (S18)'] }
+    ]
+  },
+  {
+    name: 'Board 3: Tribes & Locations',
+    groups: [
+      { title: 'BORNEO & EARLY TRIBES', color: '#fef08a', items: ['TAGI', 'PAGONG', 'DRAKE', 'KOROR'] },
+      { title: 'NEW ERA STARTING TRIBES', color: '#bbf7d0', items: ['TIKA', 'REBA', 'YANU', 'GATA'] },
+      { title: 'PRE-FIJI FILMING LOCATIONS', color: '#bae6fd', items: ['PALAU', 'SAMOA', 'GABON', 'TOCANTINS'] },
+      { title: 'SURVIVOR 50 & WINNERS AT WAR', color: '#e9d5ff', items: ['AUBRY', 'FIRE TOKENS', '$2 MILLION', 'FAN VOTES'] }
+    ]
+  }
 ];
 
 const TOTEM_SYMBOLS = [
@@ -39,7 +70,7 @@ function setupHiDPICanvas(canvas, logicalW, logicalH) {
 }
 
 export function renderChallengesView(container, app) {
-  let activeGame = 'simmotion';
+  let activeGame = 'connections';
   let cleanupFn = null;
 
   function stopActive() {
@@ -54,7 +85,7 @@ export function renderChallengesView(container, app) {
       <div class="wiki-welcome-bar">
         <div class="wiki-welcome-text">
           <h1>Survivor Challenges</h1>
-          <p>Four browser minigames inspired by real Individual Immunity and Final 4 challenges.</p>
+          <p>Five browser minigames inspired by real Individual Immunity and Final 4 challenges.</p>
         </div>
         <div class="pill-strip">
           ${GAMES.map(item => `
@@ -92,6 +123,7 @@ export function renderChallengesView(container, app) {
             <div class="wiki-box-head"><h2 class="wiki-box-title">${icon('award', 14)} Personal Bests</h2></div>
             <div class="wiki-box-body" style="padding:0.35rem 0.95rem;">
               <div class="kv-list">
+                <div class="kv-row"><span class="kv-k">Connections Won</span><span class="kv-v" id="rec-connections">${getBest('connections', '0 boards')}</span></div>
                 <div class="kv-row"><span class="kv-k">Simmotion</span><span class="kv-v" id="rec-simmotion">${getBest('simmotion', '0 catches')}</span></div>
                 <div class="kv-row"><span class="kv-k">Idol Mosaic (3×3)</span><span class="kv-v" id="rec-puzzle3">${getBest('puzzle3', 'Not solved')}</span></div>
                 <div class="kv-row"><span class="kv-k">Idol Mosaic (4×4)</span><span class="kv-v" id="rec-puzzle4">${getBest('puzzle4', 'Not solved')}</span></div>
@@ -113,7 +145,8 @@ export function renderChallengesView(container, app) {
     });
 
     const stage = container.querySelector('#challenge-stage');
-    if (activeGame === 'simmotion') cleanupFn = mountSimmotion(stage, refreshRecords, app);
+    if (activeGame === 'connections') cleanupFn = mountConnections(stage, refreshRecords, app);
+    else if (activeGame === 'simmotion') cleanupFn = mountSimmotion(stage, refreshRecords, app);
     else if (activeGame === 'puzzle') cleanupFn = mountSlidePuzzle(stage, refreshRecords, app);
     else if (activeGame === 'fire') cleanupFn = mountFireMaking(stage, refreshRecords, app);
     else if (activeGame === 'memory') cleanupFn = mountMemoryTotem(stage, refreshRecords, app);
@@ -121,6 +154,7 @@ export function renderChallengesView(container, app) {
 
   function refreshRecords() {
     const map = {
+      'rec-connections': getBest('connections', '0 boards'),
       'rec-simmotion': getBest('simmotion', '0 catches'),
       'rec-puzzle3': getBest('puzzle3', 'Not solved'),
       'rec-puzzle4': getBest('puzzle4', 'Not solved'),
@@ -135,6 +169,149 @@ export function renderChallengesView(container, app) {
 
   renderShell();
   return () => stopActive();
+}
+
+/* ============================================================================
+   0. SURVIVOR CONNECTIONS — NYT-Style 4x4 Category Word Puzzle
+   ============================================================================ */
+function mountConnections(stage, refreshRecords, app) {
+  let boardIdx = 0;
+  let remaining = [];
+  let solved = [];
+  let selected = [];
+  let mistakes = 4;
+  let statusMsg = 'Pick 4 tiles that share a Survivor connection.';
+
+  function shuffleArr(arr) {
+    const c = [...arr];
+    for (let i = c.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [c[i], c[j]] = [c[j], c[i]];
+    }
+    return c;
+  }
+
+  function loadBoard(idx) {
+    boardIdx = idx;
+    const b = CONNECTIONS_BOARDS[boardIdx];
+    remaining = shuffleArr(b.groups.flatMap((g, gi) => g.items.map(text => ({ text, gi }))));
+    solved = [];
+    selected = [];
+    mistakes = 4;
+    statusMsg = 'Select 4 tiles that belong in the same Survivor group.';
+    render();
+  }
+
+  function toggleTile(text) {
+    if (mistakes <= 0 || solved.length === 4) return;
+    if (selected.includes(text)) {
+      selected = selected.filter(x => x !== text);
+    } else if (selected.length < 4) {
+      selected.push(text);
+      playTone(392 + selected.length * 30, 0.08);
+    }
+    render();
+  }
+
+  function submitGuess() {
+    if (selected.length !== 4) return;
+    const b = CONNECTIONS_BOARDS[boardIdx];
+    const pickedObjs = remaining.filter(x => selected.includes(x.text));
+    const counts = {};
+    pickedObjs.forEach(x => { counts[x.gi] = (counts[x.gi] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+
+    if (top[1] === 4) {
+      const gi = Number(top[0]);
+      solved.push(b.groups[gi]);
+      remaining = remaining.filter(x => x.gi !== gi);
+      selected = [];
+      playTone(587.33, 0.25);
+      if (solved.length === 4) {
+        statusMsg = 'Board cleared! Individual Immunity is yours!';
+        audio.playIdol();
+        const prev = parseInt(getBest('connections', '0'), 10) || 0;
+        setBest('connections', `${prev + 1} ${prev + 1 === 1 ? 'board' : 'boards'}`);
+        refreshRecords();
+      } else {
+        statusMsg = `Nailed it: ${b.groups[gi].title}!`;
+      }
+    } else {
+      mistakes -= 1;
+      audio.playSnuff();
+      if (mistakes <= 0) {
+        statusMsg = 'Out of torches! Revealing the remaining groups.';
+        b.groups.forEach(g => { if (!solved.includes(g)) solved.push(g); });
+        remaining = [];
+        selected = [];
+      } else {
+        statusMsg = top[1] === 3 ? 'So close — one away!' : 'Not a match — try another combo.';
+      }
+    }
+    render();
+  }
+
+  function render() {
+    const finished = solved.length === 4;
+    stage.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.8rem;">
+        <div class="pill-strip">
+          ${CONNECTIONS_BOARDS.map((b, i) => `
+            <button class="chip ${i === boardIdx ? 'active' : ''}" data-cboard="${i}">Board ${i + 1}</button>
+          `).join('')}
+        </div>
+        <div style="font-size:0.8rem;font-weight:600;color:var(--text-2);display:flex;align-items:center;gap:0.4rem;">
+          <span>Torches left:</span>
+          <span style="display:inline-flex;gap:3px;color:var(--accent);">
+            ${[0, 1, 2, 3].map(i => `<span style="opacity:${i < mistakes ? 1 : 0.2};">${icon('flame', 15)}</span>`).join('')}
+          </span>
+        </div>
+      </div>
+
+      <p style="margin:0 0 0.75rem;font-size:0.83rem;font-weight:600;color:var(--text-2);">${statusMsg}</p>
+
+      <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:0.6rem;">
+        ${solved.map(g => `
+          <div class="conn-solved" style="background:${g.color};">
+            <strong>${g.title}</strong>
+            <span>${g.items.join(' · ')}</span>
+          </div>
+        `).join('')}
+      </div>
+
+      ${remaining.length > 0 ? `
+        <div class="conn-grid">
+          ${remaining.map(item => `
+            <button class="conn-tile ${selected.includes(item.text) ? 'selected' : ''}" data-ctile="${item.text}">
+              ${item.text}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <div style="display:flex;gap:0.5rem;margin-top:0.85rem;flex-wrap:wrap;justify-content:center;">
+        ${finished ? `
+          <button class="btn btn-primary" id="conn-next">Play Next Board →</button>
+          <button class="btn" id="conn-replay">Replay This Board</button>
+        ` : `
+          <button class="btn" id="conn-shuf">Shuffle</button>
+          <button class="btn" id="conn-clear" ${selected.length === 0 ? 'disabled' : ''}>Deselect All</button>
+          <button class="btn btn-primary" id="conn-submit" ${selected.length !== 4 ? 'disabled' : ''}>Submit (${selected.length}/4)</button>
+        `}
+      </div>
+    `;
+
+    stage.querySelectorAll('[data-cboard]').forEach(b => b.addEventListener('click', () => loadBoard(Number(b.dataset.cboard))));
+    stage.querySelectorAll('[data-ctile]').forEach(b => b.addEventListener('click', () => toggleTile(b.dataset.ctile)));
+    stage.querySelector('#conn-shuf')?.addEventListener('click', () => { remaining = shuffleArr(remaining); render(); });
+    stage.querySelector('#conn-clear')?.addEventListener('click', () => { selected = []; render(); });
+    stage.querySelector('#conn-submit')?.addEventListener('click', submitGuess);
+    stage.querySelector('#conn-replay')?.addEventListener('click', () => loadBoard(boardIdx));
+    stage.querySelector('#conn-next')?.addEventListener('click', () => loadBoard((boardIdx + 1) % CONNECTIONS_BOARDS.length));
+  }
+
+  loadBoard(0);
+  return () => {};
 }
 
 /* ============================================================================

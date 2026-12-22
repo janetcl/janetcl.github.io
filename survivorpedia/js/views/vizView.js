@@ -1,5 +1,6 @@
-import { SEASONS, ERAS, WORLD_REGIONS } from '../data/seasons.js';
+import { SEASONS, WORLD_REGIONS } from '../data/seasons.js';
 import { STRATEGY_LEGENDS } from '../data/facts.js';
+import { getPlayerPhoto } from '../data/playerPhotos.js';
 import { buildDotMapPoints, REGION_COORDS } from '../data/worldMap.js';
 import { icon } from '../utils/icons.js';
 import { audio } from '../utils/audio.js';
@@ -17,22 +18,9 @@ const LABEL_OFFSETS = {
   'polynesia':       { dx: -8,  dy: -24, anchor: 'end', short: 'Polynesia' }
 };
 
-const LEGEND_LABEL_POS = {
-  tony:    { dx: 16,  dy: 4,   anchor: 'start' },
-  sandra:  { dx: -12, dy: 4,   anchor: 'end' },
-  parvati: { dx: 12,  dy: 6,   anchor: 'start' },
-  rob:     { dx: -12, dy: -11, anchor: 'end' },
-  cirie:   { dx: -12, dy: 4,   anchor: 'end' },
-  kim:     { dx: -13, dy: -10, anchor: 'end' },
-  ozzy:    { dx: 12,  dy: 4,   anchor: 'start' },
-  jeremy:  { dx: -12, dy: 4,   anchor: 'end' },
-  aubry:   { dx: -12, dy: 14,  anchor: 'end' },
-  rachel:  { dx: -12, dy: 4,   anchor: 'end' }
-};
-
 export function renderVizView(container, app) {
   const state = {
-    heatMetric: 'margin', // 'margin' | 'days' | 'location' | 'cast'
+    heatMetric: 'margin',
     selectedRegion: null,
     selectedLegend: STRATEGY_LEGENDS[0].id
   };
@@ -107,7 +95,7 @@ export function renderVizView(container, app) {
       return `
         <g style="cursor:pointer;" data-region="${r.id}" tabindex="0" role="button" aria-label="${r.name}: ${count} ${count === 1 ? 'season' : 'seasons'}">
           <line x1="${pt.x}" y1="${pt.y}" x2="${lx}" y2="${ly - 3}" stroke="${sel ? '#ffffff' : 'rgba(255,255,255,0.35)'}" stroke-width="1" />
-          <circle cx="${pt.x}" cy="${pt.y}" r="${rad}" fill="${sel ? '#ffffff' : '#d9531e'}" stroke="#17202a" stroke-width="2" />
+          <circle cx="${pt.x}" cy="${pt.y}" r="${rad}" fill="${sel ? '#ffffff' : '#e85d24'}" stroke="#17202a" stroke-width="2" />
           <text x="${pt.x}" y="${pt.y + 3.5}" text-anchor="middle" fill="${sel ? '#17202a' : '#ffffff'}" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700">${count}</text>
           <text x="${lx}" y="${ly}" text-anchor="${lbl.anchor}" fill="${sel ? '#ffffff' : '#cbd5e1'}" font-family="Inter, sans-serif" font-size="11" font-weight="${sel ? '700' : '500'}">${lbl.short}</text>
         </g>
@@ -123,41 +111,66 @@ export function renderVizView(container, app) {
   }
 
   function renderLegendMatrix() {
-    const padL = 56, padR = 66, padT = 36, padB = 46;
-    const W = 580, H = 370;
+    const padL = 56, padR = 44, padT = 38, padB = 46;
+    const W = 580, H = 390;
     const innerW = W - padL - padR;
     const innerH = H - padT - padB;
-    const toX = val => padL + ((val - 45) / (102 - 45)) * innerW;
-    const toY = val => padT + innerH - ((val - 20) / (104 - 20)) * innerH;
+    const toX = val => padL + ((val - 45) / (103 - 45)) * innerW;
+    const toY = val => padT + innerH - ((val - 20) / (105 - 20)) * innerH;
     const midX = toX(75);
     const midY = toY(62);
 
-    const dots = STRATEGY_LEGENDS.map(l => {
-      const cx = toX(l.outwit);
-      const cy = toY(l.outplay);
-      const off = LEGEND_LABEL_POS[l.id] || { dx: 12, dy: 4, anchor: 'start' };
+    // Subtle scatter offsets for the 2 closest points (Kim & Tony) so circular photo tokens stay cleanly separated
+    const nudge = {
+      tony: { dx: 12, dy: 8 },
+      kim: { dx: -10, dy: -12 },
+      parvati: { dx: 10, dy: 4 },
+      rob: { dx: -8, dy: -4 }
+    };
+
+    const defs = STRATEGY_LEGENDS.map(l => {
+      const off = nudge[l.id] || { dx: 0, dy: 0 };
+      const cx = toX(l.outwit) + off.dx;
+      const cy = toY(l.outplay) + off.dy;
+      const r = l.id === state.selectedLegend ? 20 : 15;
+      return `<clipPath id="clip-${l.id}"><circle cx="${cx}" cy="${cy}" r="${r}" /></clipPath>`;
+    }).join('');
+
+    // Draw selected legend last so their circular photo sits on top
+    const ordered = [...STRATEGY_LEGENDS].sort((a, b) => (a.id === state.selectedLegend ? 1 : b.id === state.selectedLegend ? -1 : 0));
+
+    const tokens = ordered.map(l => {
+      const off = nudge[l.id] || { dx: 0, dy: 0 };
+      const cx = toX(l.outwit) + off.dx;
+      const cy = toY(l.outplay) + off.dy;
       const sel = l.id === state.selectedLegend;
-      const shortName = l.name === 'Boston Rob Mariano' ? 'Boston Rob' : l.name.split(' ')[0];
+      const r = sel ? 20 : 15;
+      const photo = getPlayerPhoto(l.name);
       return `
-        <g style="cursor:pointer;" data-legend="${l.id}" tabindex="0" role="button">
-          ${sel ? `<circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="${l.color}" stroke-width="1.5" stroke-dasharray="3 3" />` : ''}
-          <circle cx="${cx}" cy="${cy}" r="${sel ? 7.5 : 5.5}" fill="${l.color}" stroke="#ffffff" stroke-width="1.8" />
-          <text x="${cx + off.dx}" y="${cy + off.dy}" text-anchor="${off.anchor}" fill="${sel ? '#111827' : '#4b5563'}" font-family="Inter, sans-serif" font-size="${sel ? '11.5' : '10.5'}" font-weight="${sel ? '700' : '500'}">${shortName}</text>
+        <g style="cursor:pointer;" data-legend="${l.id}" tabindex="0" role="button" aria-label="${l.name}">
+          ${sel ? `<circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="none" stroke="${l.color}" stroke-width="2.2" />` : ''}
+          <circle cx="${cx}" cy="${cy}" r="${r + 1}" fill="${l.color}" />
+          ${photo
+            ? `<image href="${photo}" x="${cx - r}" y="${cy - r}" width="${r * 2}" height="${r * 2}" preserveAspectRatio="xMidYMin slice" clip-path="url(#clip-${l.id})" />`
+            : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${l.color}" />`}
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffffff" stroke-width="${sel ? 2.5 : 1.8}" />
+          <title>${l.name} — Outwit ${l.outwit}, Outplay ${l.outplay}</title>
         </g>
       `;
     }).join('');
 
     return `
       <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
-        <rect x="${padL}" y="${padT}" width="${innerW}" height="${innerH}" fill="#fafbfc" stroke="#d8dce3" />
-        <line x1="${midX}" y1="${padT}" x2="${midX}" y2="${padT + innerH}" stroke="#cbd5e1" stroke-dasharray="4 4" />
-        <line x1="${padL}" y1="${midY}" x2="${padL + innerW}" y2="${midY}" stroke="#cbd5e1" stroke-dasharray="4 4" />
+        <defs>${defs}</defs>
+        <rect x="${padL}" y="${padT}" width="${innerW}" height="${innerH}" fill="#fffdf9" stroke="#e3d6c3" rx="6" />
+        <line x1="${midX}" y1="${padT}" x2="${midX}" y2="${padT + innerH}" stroke="#d6cbb8" stroke-dasharray="4 4" />
+        <line x1="${padL}" y1="${midY}" x2="${padL + innerW}" y2="${midY}" stroke="#d6cbb8" stroke-dasharray="4 4" />
         <text x="${padL + 8}" y="${padT - 10}" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">CHALLENGE TITANS</text>
         <text x="${padL + innerW}" y="${padT - 10}" text-anchor="end" fill="#c2410c" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">TRIPLE THREATS</text>
         <text x="${padL + innerW - 8}" y="${padT + innerH - 8}" text-anchor="end" fill="#0f766e" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">SOCIAL ASSASSINS</text>
         <text x="${padL + innerW / 2}" y="${H - 12}" text-anchor="middle" fill="#4b5563" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">OUTWIT (STRATEGY) →</text>
         <text x="16" y="${padT + innerH / 2}" text-anchor="middle" transform="rotate(-90 16 ${padT + innerH / 2})" fill="#4b5563" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">OUTPLAY (IMMUNITIES &amp; IDOLS) →</text>
-        ${dots}
+        ${tokens}
       </svg>
     `;
   }
@@ -166,6 +179,7 @@ export function renderVizView(container, app) {
     const regionObj = WORLD_REGIONS.find(r => r.id === state.selectedRegion);
     const regionSeasons = state.selectedRegion ? SEASONS.filter(s => s.region === state.selectedRegion) : [];
     const legend = STRATEGY_LEGENDS.find(l => l.id === state.selectedLegend) || STRATEGY_LEGENDS[0];
+    const legendPhoto = getPlayerPhoto(legend.name);
 
     const regionRanking = WORLD_REGIONS
       .map(r => ({ ...r, count: SEASONS.filter(s => s.region === r.id).length }))
@@ -175,7 +189,7 @@ export function renderVizView(container, app) {
       <!-- 50-Season Interactive Heatmap Matrix -->
       <section class="wiki-box">
         <div class="wiki-box-head">
-          <h1 class="wiki-box-title">${icon('grid', 15)} 50-Season Visual Heatmap (Click any season to open its Wiki page)</h1>
+          <h1 class="wiki-box-title">${icon('grid', 15)} 50-Season Visual Heatmap (Click any season)</h1>
           <div class="pill-strip">
             <button class="chip ${state.heatMetric === 'margin' ? 'active' : ''}" data-hm="margin">Jury Vote Margin</button>
             <button class="chip ${state.heatMetric === 'days' ? 'active' : ''}" data-hm="days">Game Length</button>
@@ -197,6 +211,45 @@ export function renderVizView(container, app) {
                 </button>
               `;
             }).join('')}
+          </div>
+        </div>
+      </section>
+
+      <!-- Outwit vs. Outplay Legend Photo Matrix -->
+      <section class="wiki-box">
+        <div class="wiki-box-head">
+          <h2 class="wiki-box-title">${icon('trophy', 14)} Outwit vs. Outplay — Click Any Player Photo</h2>
+        </div>
+        <div class="wiki-box-body">
+          <div class="viz-2col" style="align-items:center;">
+            <div>${renderLegendMatrix()}</div>
+            <div style="border:1px solid var(--border);border-radius:8px;padding:1rem;background:var(--surface-2);">
+              <div style="display:flex;align-items:center;gap:0.85rem;margin-bottom:0.75rem;">
+                ${legendPhoto ? `<img src="${legendPhoto}" alt="${legend.name}" style="width:74px;height:74px;border-radius:50%;object-fit:cover;object-position:center 15%;border:3px solid ${legend.color};flex-shrink:0;" />` : ''}
+                <div>
+                  <div style="font-family:var(--font-mono);font-size:0.68rem;color:${legend.color};text-transform:uppercase;font-weight:700;">${legend.archetype}</div>
+                  <h3 style="font-family:var(--font-wiki);font-size:1.35rem;margin:0.1rem 0 0.15rem;">${legend.name}</h3>
+                  <div style="font-size:0.75rem;color:var(--text-3);">Seasons: ${legend.seasons} · ${legend.wins > 0 ? `${legend.wins}× Winner` : 'Uncrowned Icon'}</div>
+                </div>
+              </div>
+              <p style="font-size:0.84rem;color:var(--text-2);margin:0 0 0.85rem;">${legend.quote}</p>
+
+              <div class="bar-item">
+                <span>Outwit</span>
+                <div class="bar-track"><div class="bar-fill" style="width:${legend.outwit}%;background:var(--accent);"></div></div>
+                <span style="font-family:var(--font-mono);text-align:right;">${legend.outwit}</span>
+              </div>
+              <div class="bar-item">
+                <span>Outplay</span>
+                <div class="bar-track"><div class="bar-fill" style="width:${legend.outplay}%;background:var(--teal);"></div></div>
+                <span style="font-family:var(--font-mono);text-align:right;">${legend.outplay}</span>
+              </div>
+              <div class="bar-item">
+                <span>Outlast</span>
+                <div class="bar-track"><div class="bar-fill" style="width:${legend.outlast}%;background:var(--link);"></div></div>
+                <span style="font-family:var(--font-mono);text-align:right;">${legend.outlast}</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -233,40 +286,6 @@ export function renderVizView(container, app) {
           </div>
         </section>
       </div>
-
-      <!-- Outwit vs. Outplay Legend Matrix -->
-      <section class="wiki-box">
-        <div class="wiki-box-head">
-          <h2 class="wiki-box-title">${icon('trophy', 14)} Outwit vs. Outplay — Ten Iconic Players Compared</h2>
-        </div>
-        <div class="wiki-box-body">
-          <div class="viz-2col" style="align-items:center;">
-            <div>${renderLegendMatrix()}</div>
-            <div style="border:1px solid var(--border);border-radius:5px;padding:1rem;background:var(--surface-2);">
-              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--teal);text-transform:uppercase;font-weight:700;">${legend.archetype}</div>
-              <h3 style="font-family:var(--font-wiki);font-size:1.35rem;margin:0.15rem 0 0.25rem;">${legend.name}</h3>
-              <div style="font-size:0.76rem;color:var(--text-3);margin-bottom:0.65rem;">Seasons: ${legend.seasons} · ${legend.wins > 0 ? `${legend.wins}× Sole Survivor` : 'Uncrowned Legend'}</div>
-              <p style="font-size:0.84rem;color:var(--text-2);margin:0 0 0.85rem;">${legend.quote}</p>
-
-              <div class="bar-item">
-                <span>Outwit</span>
-                <div class="bar-track"><div class="bar-fill" style="width:${legend.outwit}%;background:var(--accent);"></div></div>
-                <span style="font-family:var(--font-mono);text-align:right;">${legend.outwit}</span>
-              </div>
-              <div class="bar-item">
-                <span>Outplay</span>
-                <div class="bar-track"><div class="bar-fill" style="width:${legend.outplay}%;background:var(--teal);"></div></div>
-                <span style="font-family:var(--font-mono);text-align:right;">${legend.outplay}</span>
-              </div>
-              <div class="bar-item">
-                <span>Outlast</span>
-                <div class="bar-track"><div class="bar-fill" style="width:${legend.outlast}%;background:var(--link);"></div></div>
-                <span style="font-family:var(--font-mono);text-align:right;">${legend.outlast}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     `;
 
     container.querySelectorAll('[data-hm]').forEach(b => b.addEventListener('click', () => { state.heatMetric = b.dataset.hm; render(); }));

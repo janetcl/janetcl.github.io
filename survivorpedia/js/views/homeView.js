@@ -1,5 +1,6 @@
-import { SEASONS, ERAS } from '../data/seasons.js';
+import { SEASONS } from '../data/seasons.js';
 import { SEASON_PALETTES } from '../data/palettes.js';
+import { getPlayerPhoto, PLAYER_PHOTOS } from '../data/playerPhotos.js';
 import { FUN_FACTS, RECORDS } from '../data/facts.js';
 import { TRIVIA_QUESTIONS } from '../data/trivia.js';
 import { icon } from '../utils/icons.js';
@@ -7,6 +8,7 @@ import { audio } from '../utils/audio.js';
 
 const QUICK_FILTERS = [
   { id: 'all', label: 'All 50' },
+  { id: 'favorites', label: '★ Favorites' },
   { id: 'old-school', label: 'S1–S10' },
   { id: 'golden', label: 'S11–S20' },
   { id: 'experimental', label: 'S21–S30' },
@@ -16,22 +18,47 @@ const QUICK_FILTERS = [
   { id: 'unanimous', label: 'Unanimous / Perfect' }
 ];
 
+const FUN_QUOTES = [
+  { quote: '“Queen stays queen. Adios.”', who: 'Sandra Diaz-Twine', season: 'S20 Heroes vs. Villains', photo: PLAYER_PHOTOS['sandra-diaz-twine'] },
+  { quote: '“It’s a f***ing stick!”', who: 'Eliza Orlins (about Ozzy’s fake idol)', season: 'S16 Micronesia', photo: PLAYER_PHOTOS['ozzy-lusth'] },
+  { quote: '“I can get loud too, what the f***!”', who: 'Sandra Diaz-Twine', season: 'S7 Pearl Islands', photo: PLAYER_PHOTOS['sandra-diaz-twine'] },
+  { quote: '“Come on in! Wanna know what you’re playing for?”', who: 'Jeff Probst', season: 'Seasons 1–50', photo: PLAYER_PHOTOS['jeff-probst'] },
+  { quote: '“I’m against you, Russell.”', who: 'Sandra Diaz-Twine', season: 'S20 Heroes vs. Villains', photo: PLAYER_PHOTOS['sandra-diaz-twine'] },
+  { quote: '“I’m going to burn the shelter down if I have to, baby — Spy Shack!”', who: 'Tony Vlachos', season: 'S28 Cagayan', photo: PLAYER_PHOTOS['tony-vlachos'] },
+  { quote: '“You have to get off the couch and actually do it.”', who: 'Cirie Fields', season: 'S12 Panama', photo: PLAYER_PHOTOS['cirie-fields'] },
+  { quote: '“Black Widow Brigade strikes again.”', who: 'Parvati Shallow', season: 'S16 Micronesia', photo: PLAYER_PHOTOS['parvati-shallow'] }
+];
+
 function isUnanimous(s) {
   return s.badges.some(b => /unanimous|perfect/i.test(b)) || s.vote === '10–0–0' || s.vote === '9–0–0' || s.vote === '8–0–0' || s.vote === '7–0';
 }
 
 export function renderHomeView(container, app) {
+  let favSeasons = JSON.parse(localStorage.getItem('sp_fav_seasons') || '[16,20,28]');
   const state = {
     filter: 'all',
-    viewMode: 'posters', // 'posters' | 'table'
+    viewMode: 'posters',
     dykOffset: 0,
+    quoteIdx: Math.floor(Math.random() * FUN_QUOTES.length),
     quizIdx: Math.floor(Math.random() * TRIVIA_QUESTIONS.length),
     quizPicked: null
   };
 
+  function toggleFav(num) {
+    if (favSeasons.includes(num)) {
+      favSeasons = favSeasons.filter(x => x !== num);
+    } else {
+      favSeasons.push(num);
+      audio.playChime();
+    }
+    localStorage.setItem('sp_fav_seasons', JSON.stringify(favSeasons));
+    render();
+  }
+
   function getFiltered() {
     return SEASONS.filter(s => {
       if (state.filter === 'all') return true;
+      if (state.filter === 'favorites') return favSeasons.includes(s.num);
       if (state.filter === 'outside-fiji') return s.region !== 'fiji';
       if (state.filter === 'unanimous') return isUnanimous(s);
       return s.era === state.filter;
@@ -39,6 +66,10 @@ export function renderHomeView(container, app) {
   }
 
   function renderSeasonBrowser(list) {
+    if (list.length === 0) {
+      return `<p style="text-align:center;color:var(--text-3);padding:1.5rem 0;">No favorite seasons starred yet — click the ★ on any season card to add it here!</p>`;
+    }
+
     if (state.viewMode === 'table') {
       return `
         <div class="data-table-wrap">
@@ -57,6 +88,7 @@ export function renderHomeView(container, app) {
             <tbody>
               ${list.map(s => {
                 const pal = SEASON_PALETTES[s.num] || { c1: '#64748b', c2: '#334155' };
+                const photo = getPlayerPhoto(s.winner);
                 return `
                   <tr data-open-season="${s.num}">
                     <td style="font-family:var(--font-mono);font-size:0.74rem;"><span class="swatch-dot" style="background:${pal.c1};"></span>${s.num}</td>
@@ -64,7 +96,12 @@ export function renderHomeView(container, app) {
                     <td style="font-family:var(--font-mono);font-size:0.74rem;">${s.year}</td>
                     <td>${s.location}</td>
                     <td style="font-family:var(--font-mono);font-size:0.74rem;">${s.days}d</td>
-                    <td><strong>${s.winner}</strong></td>
+                    <td>
+                      <span style="display:inline-flex;align-items:center;gap:0.45rem;">
+                        ${photo ? `<img src="${photo}" alt="${s.winner}" class="mini-avatar" loading="lazy" />` : ''}
+                        <strong>${s.winner}</strong>
+                      </span>
+                    </td>
                     <td><span class="vote-pill">${s.vote}</span></td>
                   </tr>
                 `;
@@ -79,23 +116,29 @@ export function renderHomeView(container, app) {
       <div class="poster-grid">
         ${list.map(s => {
           const pal = SEASON_PALETTES[s.num] || { c1: '#334155', c2: '#0f172a' };
+          const photo = getPlayerPhoto(s.winner);
+          const isFav = favSeasons.includes(s.num);
           return `
-            <button class="season-poster" data-open-season="${s.num}" title="Open Season ${s.num}: ${s.title} Wiki Page">
-              <div class="poster-art" style="background:linear-gradient(135deg, ${pal.c1} 0%, ${pal.c2} 100%);">
-                <div class="poster-top">
-                  <span>S${String(s.num).padStart(2, '0')}</span>
-                  <span>${s.year}</span>
+            <div class="season-poster" data-open-season="${s.num}" role="button" tabindex="0" title="Open Season ${s.num}: ${s.title} Wiki Page">
+              <div class="poster-photo-wrap" style="--c1:${pal.c1};--c2:${pal.c2};">
+                ${photo
+                  ? `<img src="${photo}" alt="${s.winner}, winner of Survivor: ${s.title}" class="poster-photo" loading="lazy" />`
+                  : `<div class="poster-fallback" style="background:linear-gradient(135deg,${pal.c1},${pal.c2});"></div>`}
+                <div class="poster-buff-bar" style="background:linear-gradient(90deg, ${pal.c1}, ${pal.c2});"></div>
+                <button class="poster-fav-btn ${isFav ? 'active' : ''}" data-fav="${s.num}" title="${isFav ? 'Remove from favorites' : 'Star as favorite season'}" aria-label="Favorite Season ${s.num}">★</button>
+                <div class="poster-photo-scrim">
+                  <div class="poster-scrim-num">S${String(s.num).padStart(2, '0')} · ${s.year}</div>
+                  <div class="poster-title">${s.title}</div>
                 </div>
-                <div class="poster-title">${s.title}</div>
               </div>
               <div class="poster-meta">
                 <div class="poster-winner">${s.winner}</div>
                 <div class="poster-sub">
-                  <span>${s.location.split(',')[0]}</span>
+                  <span>${s.badges[0] || s.location.split(',')[0]}</span>
                   <span class="vote-pill">${s.vote}</span>
                 </div>
               </div>
-            </button>
+            </div>
           `;
         }).join('')}
       </div>
@@ -106,38 +149,44 @@ export function renderHomeView(container, app) {
     const list = getFiltered();
     const dykSlice = [0, 1, 2].map(i => FUN_FACTS[(state.dykOffset + i) % FUN_FACTS.length]);
     const q = TRIVIA_QUESTIONS[state.quizIdx];
+    const fq = FUN_QUOTES[state.quoteIdx];
 
     container.innerHTML = `
-      <!-- Compact Wiki Welcome Bar -->
+      <!-- Playful Quote & Quick Launch Strip -->
       <div class="wiki-welcome-bar">
-        <div class="wiki-welcome-text">
-          <h1>Survivorpedia</h1>
-          <p>All 50 US seasons, winners, fun facts, trivia, and a mini season simulator.</p>
+        <div class="quote-strip-left">
+          <img src="${fq.photo}" alt="${fq.who}" class="quote-avatar" />
+          <div class="wiki-welcome-text">
+            <h1>${fq.quote}</h1>
+            <p><strong>${fq.who}</strong> · ${fq.season} · <button class="wiki-link" id="next-quote-btn">Next quote ↻</button></p>
+          </div>
         </div>
         <div class="wiki-welcome-actions">
           <button class="btn" id="random-season-btn">${icon('shuffle', 14)} Random Season</button>
-          <button class="btn btn-teal" data-jump="challenges">${icon('trophy', 14)} Challenges</button>
+          <button class="btn btn-teal" data-jump="challenges">${icon('trophy', 14)} Minigames</button>
           <button class="btn btn-blue" data-jump="trivia">${icon('flame', 14)} Trivia</button>
-          <button class="btn btn-primary" data-jump="play">${icon('compass', 14)} Simulator</button>
+          <button class="btn btn-primary" data-jump="play">${icon('compass', 14)} Play Sim</button>
         </div>
       </div>
 
-      <!-- Two-Column Wikipedia / Letterboxd Main Page -->
+      <!-- Two-Column Main Page -->
       <div class="wiki-home-grid">
-        <!-- Main Column: 50-Season Poster Wall / Wiki Index -->
+        <!-- Main Column: 50-Season Castaway Photo Wall -->
         <div>
           <section class="wiki-box">
             <div class="wiki-box-head">
-              <h2 class="wiki-box-title">${icon('grid', 15)} All 50 Seasons Directory <span style="font-weight:500;color:var(--text-3);">(${list.length} shown)</span></h2>
+              <h2 class="wiki-box-title">${icon('grid', 15)} All 50 Seasons &amp; Sole Survivors <span style="font-weight:500;color:var(--text-3);">(${list.length})</span></h2>
               <div class="seg-toggle" role="group" aria-label="View mode">
-                <button class="${state.viewMode === 'posters' ? 'active' : ''}" data-view="posters">${icon('grid', 13)} Posters</button>
-                <button class="${state.viewMode === 'table' ? 'active' : ''}" data-view="table">${icon('table', 13)} Wiki Table</button>
+                <button class="${state.viewMode === 'posters' ? 'active' : ''}" data-view="posters">${icon('grid', 13)} Photos</button>
+                <button class="${state.viewMode === 'table' ? 'active' : ''}" data-view="table">${icon('table', 13)} Table</button>
               </div>
             </div>
             <div class="wiki-box-body">
               <div class="pill-strip" style="margin-bottom:0.85rem;">
                 ${QUICK_FILTERS.map(f => `
-                  <button class="chip ${state.filter === f.id ? 'active' : ''}" data-filter="${f.id}">${f.label}</button>
+                  <button class="chip ${state.filter === f.id ? 'active' : ''}" data-filter="${f.id}">
+                    ${f.id === 'favorites' ? `★ Favorites (${favSeasons.length})` : f.label}
+                  </button>
                 `).join('')}
               </div>
               ${renderSeasonBrowser(list)}
@@ -145,7 +194,7 @@ export function renderHomeView(container, app) {
           </section>
         </div>
 
-        <!-- Right Wiki Sidebar: Did You Know, Quick Trivia, Simulator Card, Records -->
+        <!-- Right Sidebar -->
         <aside>
           <!-- Did You Know? -->
           <section class="wiki-box">
@@ -162,9 +211,22 @@ export function renderHomeView(container, app) {
                 `).join('')}
               </ul>
               <div style="margin-top:0.75rem;padding-top:0.6rem;border-top:1px solid var(--border-light);display:flex;justify-content:space-between;font-size:0.78rem;">
-                <button class="wiki-link" data-jump="vault">Browse all ${FUN_FACTS.length} facts →</button>
-                <button class="wiki-link" data-jump="viz">See visual charts →</button>
+                <button class="wiki-link" data-jump="vault">All ${FUN_FACTS.length} fun facts →</button>
+                <button class="wiki-link" data-jump="viz">Maps &amp; charts →</button>
               </div>
+            </div>
+          </section>
+
+          <!-- Survivor Challenge Minigames Box -->
+          <section class="wiki-box">
+            <div class="wiki-box-head">
+              <h2 class="wiki-box-title">${icon('trophy', 14)} Challenge Minigames</h2>
+            </div>
+            <div class="wiki-box-body">
+              <p style="margin:0 0 0.7rem;font-size:0.81rem;color:var(--text-2);">
+                Play <strong>Survivor Connections</strong> (4×4 word puzzle), <strong>Simmotion</strong>, <strong>Idol Mosaic Puzzle</strong>, <strong>Final 4 Fire-Making</strong>, and <strong>Memory Totem</strong>.
+              </p>
+              <button class="btn btn-teal" style="width:100%;" data-jump="challenges">Play Challenges →</button>
             </div>
           </section>
 
@@ -197,34 +259,26 @@ export function renderHomeView(container, app) {
               ` : ''}
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:0.5rem;">
                 <button class="btn btn-xs" id="next-mini-q">Another Question</button>
-                <button class="wiki-link" style="font-size:0.78rem;" data-jump="trivia">Full Trivia Mode →</button>
+                <button class="wiki-link" style="font-size:0.78rem;" data-jump="trivia">Full Trivia →</button>
               </div>
             </div>
           </section>
 
-          <!-- Survivor Challenge Minigames Box -->
+          <!-- Play Against Legends Simulator Launch Box -->
           <section class="wiki-box">
             <div class="wiki-box-head">
-              <h2 class="wiki-box-title">${icon('trophy', 14)} Challenge Minigames</h2>
+              <h2 class="wiki-box-title">${icon('compass', 14)} Play Against Legends</h2>
             </div>
             <div class="wiki-box-body">
+              <div class="legend-face-row" style="margin-bottom:0.65rem;">
+                ${['parvati-shallow', 'tony-vlachos', 'sandra-diaz-twine', 'rob-mariano', 'cirie-fields', 'ozzy-lusth', 'aubry-bracco'].map(slug =>
+                  `<img src="${PLAYER_PHOTOS[slug]}" alt="" class="stacked-face" loading="lazy" />`
+                ).join('')}
+              </div>
               <p style="margin:0 0 0.7rem;font-size:0.81rem;color:var(--text-2);">
-                Test your reflexes and memory on 4 real Survivor challenge games: <strong>Simmotion</strong>, <strong>Tribal Slide Puzzle</strong>, <strong>Final 4 Fire-Making</strong>, and <strong>Memory Totem</strong>.
+                Drop into a Final 8 merge against Parvati, Tony, Sandra, Boston Rob, Cirie, Ozzy, and Aubry with a live voting chart.
               </p>
-              <button class="btn btn-teal" style="width:100%;" data-jump="challenges">Play Challenges →</button>
-            </div>
-          </section>
-
-          <!-- Fake Survivor Simulator Launch Box -->
-          <section class="wiki-box">
-            <div class="wiki-box-head">
-              <h2 class="wiki-box-title">${icon('compass', 14)} Fake Survivor Simulator</h2>
-            </div>
-            <div class="wiki-box-body">
-              <p style="margin:0 0 0.7rem;font-size:0.81rem;color:var(--text-2);">
-                Play an 8-person merge against 7 AI players with idol hunts, immunity challenges, Tribal Council votes, and a live voting chart.
-              </p>
-              <button class="btn btn-primary" style="width:100%;" data-jump="play">Launch Season Simulator →</button>
+              <button class="btn btn-primary" style="width:100%;" data-jump="play">Play Merge Simulator →</button>
             </div>
           </section>
 
@@ -252,6 +306,11 @@ export function renderHomeView(container, app) {
   }
 
   function bindEvents() {
+    container.querySelector('#next-quote-btn')?.addEventListener('click', () => {
+      state.quoteIdx = (state.quoteIdx + 1) % FUN_QUOTES.length;
+      render();
+    });
+
     container.querySelectorAll('[data-filter]').forEach(btn => {
       btn.addEventListener('click', () => { state.filter = btn.dataset.filter; render(); });
     });
@@ -260,10 +319,21 @@ export function renderHomeView(container, app) {
       btn.addEventListener('click', () => { state.viewMode = btn.dataset.view; render(); });
     });
 
+    container.querySelectorAll('[data-fav]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        toggleFav(Number(btn.dataset.fav));
+      });
+    });
+
     container.querySelectorAll('[data-open-season]').forEach(el => {
-      el.addEventListener('click', () => {
+      const open = () => {
         audio.playDrum(120, 0.1);
         app.openSeasonPage(Number(el.dataset.openSeason));
+      };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
       });
     });
 

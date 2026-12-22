@@ -1,5 +1,6 @@
 import { icon } from '../utils/icons.js';
 import { audio } from '../utils/audio.js';
+import { PLAYER_PHOTOS } from '../data/playerPhotos.js';
 
 const BUFFS = [
   { name: 'Orange', color: '#e67e22' },
@@ -14,6 +15,16 @@ const ARCHETYPES = [
   { id: 'mastermind', name: 'Vote Architect', desc: 'Strong whisper campaigns & blindside equity.', stats: { social: 6, strategy: 9, challenge: 5, stealth: 8 }, startThreat: 44 },
   { id: 'beast', name: 'Comp Beast', desc: 'Dominates Immunity & Final 4 Fire-Making.', stats: { social: 6, strategy: 5, challenge: 9, stealth: 5 }, startThreat: 48 },
   { id: 'hunter', name: 'Idol Hunter', desc: 'Top odds of finding Hidden Immunity Idols.', stats: { social: 6, strategy: 7, challenge: 6, stealth: 9 }, startThreat: 34 }
+];
+
+const LEGENDS_CAST = [
+  { id: 'ai1', name: 'Parvati', role: 'Black Widow · S16 Winner', photo: PLAYER_PHOTOS['parvati-shallow'], buff: '#7c3aed', social: 9, strategy: 9, challenge: 7, threat: 64, trust: 50 },
+  { id: 'ai2', name: 'Tony', role: 'Spy Shack · 2× Winner', photo: PLAYER_PHOTOS['tony-vlachos'], buff: '#e85d24', social: 7, strategy: 9, challenge: 8, threat: 70, trust: 46 },
+  { id: 'ai3', name: 'Sandra', role: 'Queen · 2× Winner', photo: PLAYER_PHOTOS['sandra-diaz-twine'], buff: '#dc2626', social: 9, strategy: 8, challenge: 3, threat: 56, trust: 54 },
+  { id: 'ai4', name: 'Boston Rob', role: 'Godfather · S22 Winner', photo: PLAYER_PHOTOS['rob-mariano'], buff: '#0284c7', social: 7, strategy: 9, challenge: 9, threat: 72, trust: 44 },
+  { id: 'ai5', name: 'Cirie', role: '3-2-1 Tactician · Icon', photo: PLAYER_PHOTOS['cirie-fields'], buff: '#15803d', social: 9, strategy: 9, challenge: 4, threat: 58, trust: 62 },
+  { id: 'ai6', name: 'Ozzy', role: 'Comp Beast · 5× Immunity', photo: PLAYER_PHOTOS['ozzy-lusth'], buff: '#0f766e', social: 6, strategy: 5, challenge: 10, threat: 66, trust: 52 },
+  { id: 'ai7', name: 'Aubry', role: 'Tactician · S50 Winner', photo: PLAYER_PHOTOS['aubry-bracco'], buff: '#d97706', social: 8, strategy: 8, challenge: 6, threat: 52, trust: 60 }
 ];
 
 const AI_CAST = [
@@ -74,6 +85,7 @@ const CHALLENGES = [
 export function renderSimulatorView(container, app) {
   const sim = {
     screen: 'setup',
+    castMode: 'legends', // 'legends' | 'original'
     playerName: 'Alex',
     playerBuff: BUFFS[0].color,
     archetypeId: 'mastermind',
@@ -123,7 +135,8 @@ export function renderSimulatorView(container, app) {
       fireSkill: 5, threat: arch.startThreat, trust: 100, idols: 0, alive: true, placement: null, isJury: false
     };
 
-    const ais = AI_CAST.map(t => ({
+    const activeRoster = sim.castMode === 'legends' ? LEGENDS_CAST : AI_CAST;
+    const ais = activeRoster.map(t => ({
       ...t, isPlayer: false, idols: Math.random() < 0.14 ? 1 : 0, fireSkill: 4 + Math.floor(Math.random() * 4),
       alive: true, placement: null, isJury: false,
       trust: Math.min(95, Math.max(25, t.trust + (arch.id === 'social' ? 10 : 0) + Math.floor(Math.random() * 11 - 5))),
@@ -615,12 +628,29 @@ export function renderSimulatorView(container, app) {
           </section>
 
           <section class="wiki-box">
-            <div class="wiki-box-head"><h2 class="wiki-box-title">${icon('users', 14)} Castaways Joining Your Beach (7 AI Rivals)</h2></div>
+            <div class="wiki-box-head">
+              <h2 class="wiki-box-title">${icon('users', 14)} Opponents on Your Beach</h2>
+              <div class="seg-toggle">
+                <button class="${sim.castMode === 'legends' ? 'active' : ''}" data-cm="legends">Legends</button>
+                <button class="${sim.castMode === 'original' ? 'active' : ''}" data-cm="original">Original</button>
+              </div>
+            </div>
             <div class="wiki-box-body" style="padding:0;">
               <table class="data-table">
-                <thead><tr><th>Castaway</th><th>Occupation</th><th>Threat</th></tr></thead>
+                <thead><tr><th>Castaway</th><th>Profile</th><th>Threat</th></tr></thead>
                 <tbody>
-                  ${AI_CAST.map(c => `<tr style="cursor:default;"><td><span class="swatch-dot" style="background:${c.buff};"></span><strong>${c.name}</strong></td><td>${c.role}</td><td style="font-family:var(--font-mono);">${c.threat}</td></tr>`).join('')}
+                  ${(sim.castMode === 'legends' ? LEGENDS_CAST : AI_CAST).map(c => `
+                    <tr style="cursor:default;">
+                      <td>
+                        <span style="display:inline-flex;align-items:center;gap:0.45rem;">
+                          ${c.photo ? `<img src="${c.photo}" alt="${c.name}" class="mini-avatar" />` : `<span class="swatch-dot" style="background:${c.buff};"></span>`}
+                          <strong>${c.name}</strong>
+                        </span>
+                      </td>
+                      <td>${c.role}</td>
+                      <td style="font-family:var(--font-mono);">${c.threat}</td>
+                    </tr>
+                  `).join('')}
                 </tbody>
               </table>
             </div>
@@ -630,6 +660,7 @@ export function renderSimulatorView(container, app) {
       container.querySelector('#s-name')?.addEventListener('input', e => { sim.playerName = e.target.value; });
       container.querySelectorAll('[data-b]').forEach(b => b.addEventListener('click', () => { sim.playerBuff = b.dataset.b; render(); }));
       container.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { sim.archetypeId = b.dataset.a; render(); }));
+      container.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => { sim.castMode = b.dataset.cm; render(); }));
       container.querySelector('#start-sim')?.addEventListener('click', startSeason);
       return;
     }
@@ -686,8 +717,15 @@ export function renderSimulatorView(container, app) {
                   const sel = sim.phase === 'camp' && sim.pendingAction && c.alive && !c.isPlayer;
                   return `
                     <div class="cast-tile ${c.isPlayer ? 'is-player' : ''} ${!c.alive ? 'eliminated' : ''} ${sel ? 'selectable' : ''}" style="--buff-color:${c.buff};" data-ct="${c.id}">
-                      <div style="font-weight:700;font-size:0.84rem;">${c.name}</div>
-                      <div style="font-size:0.7rem;color:var(--text-3);">${c.role}</div>
+                      <div style="display:flex;align-items:center;gap:0.5rem;">
+                        ${c.photo
+                          ? `<img src="${c.photo}" alt="${c.name}" class="sim-photo-avatar" />`
+                          : `<div class="sim-photo-fallback" style="background:${c.buff};">${c.name.slice(0, 2).toUpperCase()}</div>`}
+                        <div style="min-width:0;">
+                          <div style="font-weight:700;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.name}</div>
+                          <div style="font-size:0.68rem;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.role}</div>
+                        </div>
+                      </div>
                       <div style="display:flex;flex-wrap:wrap;gap:0.2rem;">
                         ${c.id === sim.immuneId ? '<span class="cast-badge cb-immune">Immune</span>' : ''}
                         ${c.isPlayer && c.idols > 0 ? `<span class="cast-badge cb-idol">${c.idols} Idol</span>` : ''}

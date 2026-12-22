@@ -1,5 +1,6 @@
 import { SEASONS, ERAS } from '../data/seasons.js';
 import { SEASON_PALETTES } from '../data/palettes.js';
+import { getPlayerPhoto } from '../data/playerPhotos.js';
 import { FUN_FACTS } from '../data/facts.js';
 import { icon } from '../utils/icons.js';
 
@@ -9,6 +10,7 @@ export function renderSeasonArticleView(container, app, seasonNum) {
   const eraObj = ERAS.find(e => e.id === s.era);
   const prevSeason = SEASONS.find(x => x.num === s.num - 1);
   const nextSeason = SEASONS.find(x => x.num === s.num + 1);
+  const winnerPhoto = getPlayerPhoto(s.winner);
 
   const matchingFacts = FUN_FACTS.filter(f =>
     f.season.includes(`S${s.num} `) ||
@@ -36,13 +38,12 @@ export function renderSeasonArticleView(container, app, seasonNum) {
       <h1 class="wiki-article-h1">Survivor: ${s.title}</h1>
 
       <div class="wiki-article-layout">
-        <!-- Left Wiki Article Text -->
         <div class="wiki-article-body">
           <p>
-            <strong><em>Survivor: ${s.title}</em></strong> is the <strong>${s.num}${ordinal(s.num)}</strong> season of the American competitive reality television series <em>Survivor</em>, broadcast in <strong>${s.year}</strong> and filmed on location in <strong>${s.location}</strong>. Across <strong>${s.days} days</strong> of competition, ${s.cast} castaways competed for the title of Sole Survivor.
+            <strong><em>Survivor: ${s.title}</em></strong> is the <strong>${s.num}${ordinal(s.num)}</strong> season of US <em>Survivor</em>, broadcast in <strong>${s.year}</strong> and filmed in <strong>${s.location}</strong>. Over <strong>${s.days} days</strong>, ${s.cast} castaways competed for the title of Sole Survivor.
           </p>
           <p>
-            At Final Tribal Council, <strong>${s.winner}</strong> defeated <strong>${s.runnersUp}</strong> by a jury vote of <strong>${s.vote}</strong> to win the season.
+            At Final Tribal Council, <strong>${s.winner}</strong> beat <strong>${s.runnersUp}</strong> by a jury vote of <strong>${s.vote}</strong>.
           </p>
 
           <h2 class="wiki-h2">Format &amp; Signature Twists</h2>
@@ -54,31 +55,40 @@ export function renderSeasonArticleView(container, app, seasonNum) {
             ${matchingFacts.map(f => `<li><strong>${f.title}:</strong> ${f.body}</li>`).join('')}
           </ul>
 
-          <h2 class="wiki-h2">More Seasons in the ${eraObj ? eraObj.label : 'Same Era'}</h2>
+          <h2 class="wiki-h2">More Seasons in ${eraObj ? eraObj.label : 'This Era'}</h2>
           <div class="poster-grid" style="grid-template-columns:repeat(auto-fill,minmax(135px,1fr));">
             ${related.map(r => {
               const rp = SEASON_PALETTES[r.num] || { c1: '#334155', c2: '#0f172a' };
+              const rPhoto = getPlayerPhoto(r.winner);
               return `
-                <button class="season-poster" data-open-season="${r.num}">
-                  <div class="poster-art" style="height:66px;background:linear-gradient(135deg,${rp.c1},${rp.c2});">
-                    <div class="poster-top"><span>S${String(r.num).padStart(2, '0')}</span><span>${r.year}</span></div>
-                    <div class="poster-title" style="font-size:0.78rem;">${r.title}</div>
+                <div class="season-poster" data-open-season="${r.num}" role="button" tabindex="0">
+                  <div class="poster-photo-wrap" style="height:105px;">
+                    ${rPhoto ? `<img src="${rPhoto}" alt="${r.winner}" class="poster-photo" loading="lazy" />` : ''}
+                    <div class="poster-buff-bar" style="background:linear-gradient(90deg,${rp.c1},${rp.c2});"></div>
+                    <span class="poster-num-pill">S${String(r.num).padStart(2, '0')}</span>
+                    <div class="poster-photo-scrim"><div class="poster-title" style="font-size:0.78rem;">${r.title}</div></div>
                   </div>
                   <div class="poster-meta" style="padding:0.4rem 0.5rem;">
                     <div class="poster-winner" style="font-size:0.74rem;">${r.winner}</div>
                   </div>
-                </button>
+                </div>
               `;
             }).join('')}
           </div>
         </div>
 
-        <!-- Classic Right-Hand Wikipedia Infobox -->
+        <!-- Classic Right-Hand Survivor Wiki Infobox with Winner Portrait -->
         <aside class="infobox" aria-label="Season summary infobox">
           <div class="infobox-banner" style="background:linear-gradient(135deg, ${pal.c1} 0%, ${pal.c2} 100%);">
             <div class="infobox-banner-num">Season ${s.num} · ${s.year}</div>
             <div class="infobox-banner-title">${s.title}</div>
           </div>
+          ${winnerPhoto ? `
+            <div class="infobox-portrait-wrap">
+              <img src="${winnerPhoto}" alt="${s.winner}, Sole Survivor of ${s.title}" class="infobox-portrait" />
+              <div class="infobox-caption">Sole Survivor: <strong>${s.winner}</strong></div>
+            </div>
+          ` : ''}
           <table class="infobox-table">
             <tbody>
               <tr><th>Sole Survivor</th><td><strong>${s.winner}</strong></td></tr>
@@ -97,7 +107,7 @@ export function renderSeasonArticleView(container, app, seasonNum) {
                 </td>
               </tr>
               <tr>
-                <th>Notable Tags</th>
+                <th>Tags</th>
                 <td>
                   <div style="display:flex;flex-wrap:wrap;gap:0.25rem;">
                     ${s.badges.map(b => `<span class="search-item-type">${b}</span>`).join('')}
