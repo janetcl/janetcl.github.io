@@ -140,6 +140,28 @@ header.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--p
 .status::before{content:"";width:8px;height:8px;border-radius:50%;background:#3E9B4F}
 .status.no{color:var(--ink-3)}.status.no::before{background:var(--ink-3)}
 
+
+.cuis{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+@media (max-width:720px){.cuis{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:0 16px}.cuis::-webkit-scrollbar{display:none}.cuis .chip{white-space:nowrap}}
+.rests{gap:10px}
+.rc{flex:none;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);text-align:left;cursor:pointer;transition:border-color .2s}
+.rc[aria-pressed="true"]{border-color:var(--ink);background:var(--paper-2)}
+.rc__img{width:54px;height:54px;border-radius:10px;overflow:hidden;flex:none;background:var(--paper-2)}
+.rc__img img{width:100%;height:100%;object-fit:cover;display:block}
+.rc__img--all{display:grid;grid-template-columns:1fr 1fr;gap:1px}
+.rc__t{display:flex;flex-direction:column;line-height:1.15}
+.rc__t b{font-size:15px;white-space:nowrap}
+.rc__t small{font-size:13px;color:var(--ink-3);font-weight:600}
+.sample{font-size:13.5px;color:var(--ink-3);margin:2px 0 0}
+.pk__art img,.dlg__art img{width:100%;height:100%;object-fit:cover;display:block;background:var(--paper-2)}
+.place{grid-template-columns:56px 1fr auto;align-items:center;gap:0 14px;background:none;border-left:0;border-right:0;border-top:0;text-align:left;width:100%;cursor:pointer;font:inherit;color:inherit}
+.place img{width:56px;height:56px;border-radius:10px;object-fit:cover;grid-row:span 2}
+.place b{align-self:end}.place span{align-self:start}
+.place__n{grid-row:1/3;grid-column:3;align-self:center!important;font-size:13px!important;font-weight:700}
+.credits{flex-basis:100%;font-size:13px;color:var(--ink-3)}
+.credits summary{cursor:pointer;font-weight:650}
+.credits p{margin-top:6px;max-width:90ch}
+
 /* ---------- slip ---------- */
 .slipwrap{position:sticky;top:84px;padding-top:clamp(36px,6vw,72px)}
 .slip{background:#FFFDF8;border-radius:6px 6px 0 0;padding:22px 22px 8px;position:relative;filter:drop-shadow(0 14px 22px rgba(60,40,20,.18)) drop-shadow(0 1px 1px rgba(60,40,20,.12))}
@@ -311,12 +333,14 @@ footer.foot a{font-weight:650}
           <button type="button" data-sort="price" aria-pressed="false">Price</button>
         </div>
       </div>
+      <div class="cuis" id="cuisines" role="group" aria-label="Cuisine"></div>
       <div class="rests" id="rests" role="group" aria-label="Restaurant"></div>
+      <p class="sample">Real Princeton restaurants, sample menus and prices. Photos are stock and show the kind of dish, not the restaurant’s own.</p>
       <div class="grid" id="grid"></div>
     </section>
 
     <section class="places" id="places" aria-labelledby="placesH">
-      <div class="bar" style="margin-bottom:0"><h2 id="placesH">On Nassau Street</h2></div>
+      <div class="bar" style="margin-bottom:0"><h2 id="placesH">The restaurants</h2></div>
       <div class="places__list" id="placeList"></div>
     </section>
   </main>
@@ -366,6 +390,7 @@ footer.foot a{font-weight:650}
 <footer class="foot">
   <span>TigerMeals began in Princeton COS 333 (2019) with Vinay Ramesh, Aliyah Taylor and Niranjan Shankar. This is a for-fun redesign.</span>
   <span><a href="../">2019 screens</a> · <a href="/">janetlee.me</a></span>
+  <details class="credits"><summary>Photo credits</summary><p>Food photos from <a href="https://unsplash.com" rel="noopener">Unsplash</a>, under the Unsplash License, by Alan Hardman, Aleksandra Tanasiienko, Allen Y, Andy Hay, Anton, Aurela Redenica, Ben Lei, blackieshoot, Brooke Lark, Bruna Santos, Burak B, Chad Montano, Chetanya Sharma, Chez Le Libanais, Christopher Chung, Clare Andrews, Claudio Schwarz, Conor Brown, Crystal Jo, Daria Nepriakhina, Diego Lozano, dion armadi, Duskfall Crew, Emanuel Ekström, Fenghua, Focused on You, Gang Hao, Haim Charbit, Herson Rodriguez, Huyen Bui, Hybrid Storytellers, ikhsan baihaqi, Imad 786, Ioannis Sarantis, Ivan Torres, Jeswin Thomas, K8, kabir cheema, Kalindu Waranga, Kirill Tonkikh, Kirsten Drew, Krista Stucchio, lap lap, Libardo Castilla, Loes Klinker, Luisa Brimble, Luke Pennystan, Luke Tokaryk, Manpreet Rattu, Markus Winkler, Masimo Grabar, MChe Lee, Michele Blackwell, Mink Mingle, Mohammad Fahim, Nawfal Sha, nikldn, Oliver Esquivel, Orijit Chatterjee, Paras Kapoor, Paul, Phil Hearing, Pooja Chaudhary, Randy Fath, Riccardo Bergamini, Richard Bell, Roger Ce, Saahil Khatkhate, Saktheeswaran Govindarajan, Sam Moghadam, Sebastian Schuster, Sergio Mena Ferreira, shayan ramesht, sheri silver, Shoeib Abolhassani, Shourav Sheikh, Snappr, sq lim, Stephen Han, Sudhan Chitgopkar, Sunira Moses, Susmitha Veganosaurus, Tasha Kostyuk, Thomas Park, Ulysse Pointcheval, Victoria Shes, X F, Yoad Shejtman, Yu, Zoshua Colah.</p></details>
 </footer>
 
 <button class="fab" id="fab" type="button"><span id="fabL">View order</span><span id="fabR">$0</span></button>
@@ -473,51 +498,275 @@ const ART = {
       b+=`<rect x="${x}" y="${y-14}" width="100" height="28" rx="14" fill="#EBD6A8"/><path d="M${x+86} ${y-14} a14 14 0 0 1 0 28z" fill="${C.g}"/><circle cx="${x+92}" cy="${y}" r="5" fill="${C.o}"/>`;
       k+=`<path d="M${x+20} ${y-12} l-6 24 M${x+44} ${y-12} l-6 24"/>`;});
     return frame('#E4E1C2',b,k);},
+  cans(){ let b='',k='';
+    [[46,C.o],[78,C.m],[110,C.pk],[142,C.g]].forEach(([x,c],i)=>{ const y=44+(i%2)*10;
+      b+=`<rect x="${x}" y="${y}" width="28" height="64" rx="6" fill="${c}"/><rect x="${x+3}" y="${y+22}" width="22" height="16" fill="${C.p}"/>`;
+      k+=`<path d="M${x+6} ${y-2} h16"/>`;});
+    return frame('#F6E2B8',b,k);},
+  jug(){ let b=`<path d="M62 36 h52 l6 14 v62 a8 8 0 0 1 -8 8 h-48 a8 8 0 0 1 -8 -8 v-62z" fill="${C.p}"/><rect x="60" y="66" width="56" height="50" rx="4" fill="${C.o}"/>`;
+    [[140,74],[164,82]].forEach(([x,y])=>b+=`<path d="M${x-12} ${y} h24 l-4 40 h-16z" fill="${C.m}"/>`);
+    let k=`<path d="M62 36 h52 l6 14 v62 a8 8 0 0 1 -8 8 h-48 a8 8 0 0 1 -8 -8 v-62z M120 56 q18 0 18 18 t-18 18"/>`;
+    return frame('#F3D7A6',b,k);},
+  baklava(){ let b='',k='';
+    for(let r=0;r<3;r++) for(let c=0;c<5;c++){ const x=40+c*30+(r%2)*15, y=40+r*30;
+      b+=`<path d="M${x} ${y-14} L${x+15} ${y} L${x} ${y+14} L${x-15} ${y}z" fill="${(r+c)%2?C.m:'#D99A4E'}"/><circle cx="${x}" cy="${y}" r="3" fill="${C.g}"/>`;}
+    return frame('#F4E3C6',b,k);},
+  bowl(){ let b=`<path d="M40 66 a60 46 0 0 0 120 0z" fill="${C.k}"/><ellipse cx="100" cy="66" rx="60" ry="12" fill="${C.g}"/>`;
+    [[78,62],[96,60],[114,62],[130,66],[88,68],[106,68],[70,68]].forEach(([x,y])=>b+=`<ellipse cx="${x}" cy="${y}" rx="8" ry="5" fill="${C.m}"/>`);
+    return frame('#DDE4C6',b,'');},
+  mochi(){ let b='',k='';
+    [[58,66,C.pk],[100,58,C.g],[142,66,C.p],[78,102,C.m],[122,102,'#D99A4E']].forEach(([x,y,c])=>{
+      b+=`<ellipse cx="${x}" cy="${y}" rx="22" ry="18" fill="${c}"/>`; k+=`<path d="M${x-12} ${y-8} q6 -6 14 -4"/>`;});
+    return frame('#F2B9AE',b,k);},
   salad(){ let b=`<path d="M36 70 a64 50 0 0 0 128 0z" fill="${C.p}"/>`;
     [[70,64,C.g],[92,58,C.g],[116,60,C.g],[134,66,C.g],[84,68,C.o],[106,66,C.m],[124,70,C.pk],[98,72,C.o]].forEach(([x,y,c])=>b+=`<circle cx="${x}" cy="${y}" r="10" fill="${c}"/>`);
     let k=`<path d="M36 70 a64 50 0 0 0 128 0 Z"/>`;
     return frame('#D9E2C3',b,k);}
 };
 
-/* ---------------- data ---------------- */
+/* ---------------- photos (Unsplash License, free) ---------------- */
+const PH = {
+tac1:['1599974579688-8dbdd335c77f','Jeswin Thomas'],tac2:['1565299585323-38d6b0865b47','Chad Montano'],tac3:['1760322328049-91bb196d41d9','Oliver Esquivel'],
+nach1:['1768252688649-13d169feadc0','lap lap'],chip1:['1776178393306-b42689a2548f','dion armadi'],guac1:['1647326588710-191fca75abb3','Paras Kapoor'],chil1:['1780283210587-29e03acf30d9','Roger Ce'],chip2:['1764025248642-6b0b403ac004','Duskfall Crew'],
+sub1:['1689774504345-6cf299b0b312','Thomas Park'],stk1:['1778449736460-9a8f2117571a','Shoeib Abolhassani'],sub3:['1749513762144-8991c898d95c','Libardo Castilla'],sub4:['1668832371334-23e25325045a','sq lim'],sub5:['1699728088621-38d201c24ac3','Yoad Shejtman'],sub6:['1738717201546-1bb877a2de30','Stephen Han'],
+wing1:['1567620832903-9fc6debc209f','Chad Montano'],wing2:['1780037384670-63862da64775','Allen Y'],
+fal1:['1786174045057-89e6449f47d9','Chez Le Libanais'],fal2:['1786174045076-1cd880429ef1','Chez Le Libanais'],hum1:['1697126248475-a537cc5cce28','Imad 786'],hum2:['1697126248437-db26a30024c5','Imad 786'],fal3:['1593001872095-7d5b3868fb1d','Anton'],kib1:['1786174044931-d395bf77e58e','Chez Le Libanais'],plat1:['1701688596783-231b3764ef67','Burak B'],skw1:['1603360946369-dc9bb6258143','Markus Winkler'],chk1:['1781334266250-a7e72fdf539f','Nawfal Sha'],pas1:['1558458601-0d69a278b8e6','Daria Nepriakhina'],
+grk1:['1606735584785-1848fdcaea57','Loes Klinker'],grk2:['1777716003985-68fed08d0c7e','X F'],gyr1:['1734974121561-11aee7d3cebd','Bruna Santos'],grk3:['1555939594-58d7cb561ad1','Victoria Shes'],grk4:['1618220623386-91d8b0b9abbb','Ioannis Sarantis'],sal1:['1592417817098-8fd3d9eb14a5','Luisa Brimble'],grk5:['1771285119318-b342c3ecc51c','Gang Hao'],chk2:['1606728035253-49e8a23146de','Claudio Schwarz'],
+ram1:['1569718212165-3a8278d5f624','Michele Blackwell'],ram2:['1623341214825-9f4f963727da','Diego Lozano'],ram3:['1638866281450-3933540af86a','Huyen Bui'],ram4:['1591325418441-ff678baf78ef','Crystal Jo'],ram5:['1612927601601-6638404737ce','ikhsan baihaqi'],gyo1:['1559329255-2e7cb2e21ca7','K8'],bun1:['1782875976147-d4dcbe74d037','Sudhan Chitgopkar'],
+sus1:['1553621042-f6e147245754','Riccardo Bergamini'],sus2:['1763647756796-af9230245bf8','Christopher Chung'],sus3:['1709984110217-57d7d18e5299','blackieshoot'],sus4:['1770164520620-a5612325635b','Hybrid Storytellers'],sus5:['1772285283419-b34f42b4a4df','MChe Lee'],
+pok1:['1768326119231-bf064c1b8fdf','Sergio Mena Ferreira'],pok2:['1771154141872-e5ad3905a385','Haim Charbit'],pok3:['1768326119213-e0ad875083a3','Sergio Mena Ferreira'],bob2:['1734770580735-796a00e42cb2','Snappr'],bob4:['1780542888193-81e577fac283','Manpreet Rattu'],
+dos1:['1668236543090-82eba5ee5976','Paul'],dos2:['1694849789325-914b71ab4075','Zoshua Colah'],idl1:['1787024231387-edccb8c44700','Susmitha Veganosaurus'],dos3:['1743517894265-c86ab035adef','Zoshua Colah'],ban1:['1625398407796-82650a8c135f','Saktheeswaran Govindarajan'],sam1:['1601050690597-df0568f70950','kabir cheema'],ind1:['1767114915989-c6ab3c8fc42e','Chetanya Sharma'],ind2:['1585937421612-70a008356fbe','Andy Hay'],tik1:['1772730064951-89b427965dbc','Mohammad Fahim'],cur1:['1764304733301-3a9f335f0c67','Kalindu Waranga'],
+noo1:['1585032226651-759b368d7246','Orijit Chatterjee'],noo2:['1631709497146-a239ef373cf1','Kirill Tonkikh'],noo3:['1664337873053-840ea51d271d','Markus Winkler'],noo4:['1634864572865-1cf8ff8bd23d','Focused on You'],dum1:['1763994679303-fa1f6a7bf687','Fenghua'],dum2:['1779333277496-a5106680169c','Sunira Moses'],dum3:['1523905330026-b8bd1f5f320e','Pooja Chaudhary'],dum4:['1678026582164-24a5460c447a','Yu'],
+piz1:['1513104890138-7c749659a591','Ivan Torres'],piz2:['1565299624946-b28f40a0ae38','Chad Montano'],piz3:['1534308983496-4fabb1a015ee','Alan Hardman'],piz4:['1604382354936-07c5d9983bd3','Shourav Sheikh'],piz5:['1571997478779-2adcbbe9ab2f','shayan ramesht'],piz6:['1571066811602-716837d681de','Masimo Grabar'],piz7:['1594007654729-407eedc4be65','Saahil Khatkhate'],sal2:['1600335895229-6e75511892c8','Luisa Brimble'],
+pst1:['1621996346565-e3dbc646d9a9','Ben Lei'],pst2:['1608897013039-887f21d8c804','Aleksandra Tanasiienko'],pst3:['1551892374-ecf8754cf8b0','Krista Stucchio'],las1:['1759409117421-1a64af35f118','Clare Andrews'],las2:['1770908811367-e1232962e81b','sheri silver'],las3:['1709429790175-b02bb1b19207','Emanuel Ekström'],cak1:['1583338917451-face2751d8d5','Ulysse Pointcheval'],
+pan1:['1528207776546-365bb710ee93','nikldn'],pan2:['1757635964104-67218db55bca','Sebastian Schuster'],pan3:['1598214886806-c87b84b7078b','Sam Moghadam'],pan4:['1538220856186-0be0e085984d','Randy Fath'],pan5:['1710533820700-dd6f6623cc97','Luke Tokaryk'],pan6:['1541288097308-7b8e3f58c4c6','Luke Pennystan'],pan7:['1464219551459-ac14ae01fbe0','Herson Rodriguez'],
+cro1:['1623334044303-241021148842','Conor Brown'],cro2:['1763207291707-e2cf471ed72b','Richard Bell'],cof1:['1763647872237-c76e660cf38b','Christopher Chung'],cin1:['1783058890700-4aee307c36a9','Tasha Kostyuk'],pas2:['1767379755386-1b213fb63c07','Phil Hearing'],don1:['1495147466023-ac5c588e2e94','Brooke Lark'],bak1:['1483695028939-5bb13f8648b0','Mink Mingle'],pas3:['1534432182912-63863115e106','Kirsten Drew'],rol1:['1651604033534-e66b281f1981','Aurela Redenica'],
+};
+const phUrl = (k, w) => `https://images.unsplash.com/photo-${PH[k][0]}?w=${w}&h=${Math.round(w*.7)}&fit=crop&q=70&auto=format`;
+const pic = (p, w=520) => PH[p.art] ? `<img src="${phUrl(p.art,w)}" srcset="${phUrl(p.art,w)} 1x, ${phUrl(p.art,w*2)} 2x" alt="" loading="lazy" decoding="async">` : ART[p.art]();
+
+/* ---------------- data ----------------
+   Real Princeton restaurants. Menus and prices below are samples, not the restaurants' own. */
 const RESTS = [
-  {id:'palmer', name:'Palmer Taqueria', addr:'Nassau St · Mexican', o:11, c:22},
-  {id:'lantern', name:'Blue Lantern Sushi', addr:'Witherspoon St · Japanese', o:11.5, c:21.5},
-  {id:'halfmoon', name:'Halfmoon Tea', addr:'Nassau St · Bubble tea', o:12, c:23},
-  {id:'mercer', name:'Mercer Street Pizza', addr:'Nassau St · Pizza', o:11, c:24},
-  {id:'saffron', name:'Saffron Room', addr:'Nassau St · Indian', o:11.5, c:22},
-  {id:'fold', name:'Lucky Fold', addr:'Chambers St · Dumplings', o:12, c:21},
-  {id:'oven', name:'Little Oven Bakery', addr:'Palmer Square · Bakery', o:7, c:18},
-  {id:'olive', name:'Olive & Fig', addr:'Nassau St · Mediterranean', o:11, c:21},
+  {id:'hoagie', name:'Hoagie Haven', addr:'242 Nassau St', cuisine:'Sandwiches', art:'sub3'},
+  {id:'tacoria', name:'Tacoria', addr:'110 Nassau St', cuisine:'Mexican', art:'tac1'},
+  {id:'mamouns', name:'Mamoun’s Falafel', addr:'20 Witherspoon St', cuisine:'Middle Eastern', art:'fal1'},
+  {id:'olives', name:'Olives', addr:'22 Witherspoon St', cuisine:'Greek', art:'grk1'},
+  {id:'ani', name:'Ani Ramen House', addr:'140 Nassau St', cuisine:'Japanese', art:'ram3'},
+  {id:'mtea', name:'MTea Sushi & Dessert', addr:'86 Nassau St', cuisine:'Japanese', art:'sus1'},
+  {id:'madras', name:'Madras Dosa Company', addr:'180 Nassau St', cuisine:'Indian', art:'dos1'},
+  {id:'xibei', name:'XiBei Cuisine', addr:'43 Witherspoon St', cuisine:'Chinese', art:'noo4'},
+  {id:'jules', name:'Jules Thin Crust', addr:'18 Witherspoon St', cuisine:'Pizza', art:'piz1'},
+  {id:'teresa', name:'Teresa Caffe', addr:'21 Palmer Square East', cuisine:'Italian', art:'las1'},
+  {id:'pjs', name:'PJ’s Pancake House', addr:'154 Nassau St', cuisine:'Breakfast', art:'pan2'},
+  {id:'smallworld', name:'Small World Coffee', addr:'14 Witherspoon St', cuisine:'Café & bakery', art:'cro1'},
 ];
+const CUISINES = [...new Set(RESTS.map(r => r.cuisine))];
 const DIETS = ['Vegetarian','Vegan','Gluten-free','Halal','Nut-free'];
 const OCC = [
   {n:'Club meeting', h:30}, {n:'Study break', h:60}, {n:'Dean\'s Date eve', h:20}, {n:'Thesis party', h:45}, {n:'Board dinner', h:12}
 ];
-const PK = [
-  {id:'tacobar', r:'palmer', name:'Taco Bar', art:'taco', serves:15, price:94, kind:'main', diet:['Vegetarian','Gluten-free','Halal','Nut-free'], desc:'Corn tortillas, chicken tinga, rajas, rice, beans, three salsas. Set up in ten minutes.', opts:['Swap chicken for halal beef','All vegetarian','Extra guac (+$12)']},
-  {id:'burrito', r:'palmer', name:'Burrito Platter', art:'burrito', serves:12, price:79, kind:'main', diet:['Vegetarian','Nut-free'], desc:'A dozen burritos cut in half, with chips, salsa and guac.', opts:['Half vegetarian','All vegetarian']},
-  {id:'maki', r:'lantern', name:'Maki Party Tray', art:'maki', serves:20, price:132, kind:'main', diet:['Nut-free'], desc:'Salmon, tuna, spicy crab and cucumber rolls. Soy, ginger and wasabi on the side.', opts:['Tamari instead of soy','No spicy rolls']},
-  {id:'vroll', r:'lantern', name:'Veggie Roll Tray', art:'veggieRoll', serves:16, price:84, kind:'main', diet:['Vegetarian','Vegan','Nut-free'], desc:'Avocado, sweet potato tempura, cucumber and pickled radish rolls.', opts:['Tamari instead of soy']},
-  {id:'boba', r:'halfmoon', name:'Bubble Tea × 50', art:'boba', serves:50, price:189, kind:'drink', diet:['Vegetarian','Vegan','Gluten-free','Halal','Nut-free'], desc:'Fifty mediums in three flavours: brown sugar, mango and taro. Oat milk on request.', opts:['Oat milk','Half sugar','No pearls in a third']},
-  {id:'boba25', r:'halfmoon', name:'Bubble Tea × 25', art:'boba', serves:25, price:99, kind:'drink', diet:['Vegetarian','Vegan','Gluten-free','Halal','Nut-free'], desc:'Twenty-five mediums, two flavours of your choice.', opts:['Oat milk','Half sugar']},
-  {id:'pies', r:'mercer', name:'Six-Pie Stack', art:'pizza', serves:24, price:96, kind:'main', diet:['Vegetarian','Nut-free'], desc:'Six large pies: two cheese, two pepperoni, one margherita, one veggie.', opts:['All cheese','One gluten-free pie (+$6)']},
-  {id:'curry', r:'saffron', name:'Curry & Rice Spread', art:'curry', serves:20, price:145, kind:'main', diet:['Vegetarian','Gluten-free','Halal','Nut-free'], desc:'Chicken tikka masala, chana masala, saag paneer, basmati rice and naan.', opts:['Make it all vegetarian','Mild only','Skip the naan']},
-  {id:'dumpling', r:'fold', name:'Dumpling Night', art:'dumpling', serves:25, price:110, kind:'main', diet:['Nut-free'], desc:'100 dumplings: pork and chive, chicken and cabbage, and mushroom. Chili oil on the side.', opts:['Half mushroom','Steamed, not fried']},
-  {id:'cookies', r:'oven', name:'Cookie & Brownie Box', art:'cookies', serves:30, price:48, kind:'sweet', diet:['Vegetarian','Nut-free'], desc:'Chocolate chip, oatmeal and sugar cookies, plus fudge brownies. For after the meeting.', opts:['Add vegan cookies (+$8)']},
-  {id:'bagels', r:'oven', name:'Bagel Breakfast', art:'bagel', serves:15, price:62, kind:'main', diet:['Vegetarian','Nut-free'], desc:'Fifteen bagels, three cream cheeses, fruit and coffee for 15.', opts:['Add gluten-free bagels (+$6)','Skip coffee']},
-  {id:'falafel', r:'olive', name:'Falafel Wrap Platter', art:'wrap', serves:15, price:84, kind:'main', diet:['Vegetarian','Vegan','Halal','Nut-free'], desc:'Falafel, hummus, tabbouleh and pickled turnip in pita, cut in halves.', opts:['Add chicken shawarma (+$10)','Sauce on the side']},
-  {id:'mezze', r:'olive', name:'Mezze Bowls', art:'salad', serves:20, price:118, kind:'main', diet:['Vegetarian','Vegan','Gluten-free','Halal','Nut-free'], desc:'Build-your-own bowls: grains, greens, roast vegetables, hummus, two dressings.', opts:['Add grilled chicken (+$18)']},
-];
+/* [id, name, photo or illustration, serves, price, kind, diet codes, description, options]
+   diet codes: V vegetarian, VG vegan, GF gluten-free, H halal, N nut-free */
+const ALLD = 'V VG GF H N';
+const MENU = {
+hoagie: [
+ ['italian','Italian Hoagie Tray','sub3',12,89,'main','N','Twelve 8-inch Italians: ham, salami, capicola, provolone, lettuce, tomato, onion, oil and oregano. Cut in halves.',['Hot peppers on the side','Hold the onion']],
+ ['club','Turkey Club Tray','sub4',12,86,'main','N','Turkey, bacon, lettuce, tomato and mayo on toasted white. Cut in quarters.',['No bacon','Mayo on the side']],
+ ['steak','Cheesesteak Platter','stk1',10,95,'main','N','Ten cheesesteaks with fried onions and American cheese.',['Provolone instead','Add peppers and mushrooms']],
+ ['chksteak','Chicken Cheesesteak Tray','sub5',10,92,'main','N','Chopped chicken, onions and melted cheese on long rolls.',['Buffalo style','Add lettuce and tomato']],
+ ['veggie','Veggie Hoagie Tray','sub6',12,78,'main','V N','Provolone, roasted peppers, lettuce, tomato, onion, pickles and oil and vinegar.',['No cheese (vegan)','Hot peppers on the side']],
+ ['build','Build-a-Hoagie Spread','sub1',20,149,'main','N','Rolls, four meats, three cheeses, sliced veg and spreads. Everyone builds their own.',['Add gluten-free rolls (+$8)','Extra turkey']],
+ ['minis','Mini Hoagie Party Tray','sub4',24,119,'main','N','Forty-eight 4-inch minis: Italian, turkey and veggie.',['All veggie','Half turkey']],
+ ['tuna','Tuna Hoagie Tray','sub3',12,82,'main','N','Tuna salad, lettuce, tomato and American cheese.',['No cheese']],
+ ['buffalo','Buffalo Wings × 60','wing1',15,84,'main','GF N','Sixty wings tossed in buffalo sauce, with ranch, celery and carrots.',['Sauce on the side','Blue cheese instead of ranch']],
+ ['honey','Honey Soy Wings × 60','wing2',15,84,'main','N','Sticky honey-soy wings with sesame and scallion.',['Extra sauce']],
+ ['chips','Chips Box','chip2',20,28,'side',ALLD,'Twenty bags of kettle chips, assorted flavours.',[]],
+ ['soda','Canned Soda × 24','cans',24,30,'drink',ALLD,'Cola, diet cola, lemon-lime and seltzer.',['All seltzer']],
+ ['cookies','Cookie Tray','cookies',24,36,'sweet','V','Chocolate chip and oatmeal raisin.',[]],
+],
+tacoria: [
+ ['tacobar','Taco Bar','tac1',15,105,'main','GF N','Corn tortillas, carne asada, chicken tinga, rice, beans, onion, cilantro and three salsas.',['Halal chicken','Extra guac (+$12)']],
+ ['vtaco','Veggie Taco Bar','tac3',15,92,'main','V GF N','Roast sweet potato, rajas, black beans, queso fresco, salsas.',['Make it vegan']],
+ ['fish','Fish Taco Tray','tac2',12,98,'main','N','Crispy fish, cabbage slaw, pico de gallo and chipotle crema.',['Grilled, not fried']],
+ ['pastor','Al Pastor Taco Tray','tac1',12,94,'main','GF N','Marinated pork with pineapple, onion and cilantro.',[]],
+ ['burrito','Burrito Platter','burrito',12,88,'main','N','A dozen burritos cut in half: chicken, steak and bean-and-cheese.',['Half vegetarian','All vegetarian']],
+ ['quesa','Quesadilla Platter','burrito',12,70,'main','V N','Cheese and rajas quesadillas, cut in wedges, with sour cream.',['Add chicken (+$12)']],
+ ['chilaq','Chilaquiles Tray','chil1',12,72,'main','V GF N','Tortilla chips simmered in salsa verde, crema, queso and onion.',['Add chicken (+$12)']],
+ ['nachos','Nachos Supreme Tray','nach1',15,64,'main','GF N','Chips, queso, beans, jalapeños, pico and sour cream.',['Add steak (+$14)']],
+ ['guac','Chips, Guac & Salsa','guac1',20,45,'side',ALLD,'Big bowl of guacamole, salsa roja and a bag of chips.',[]],
+ ['salsas','Salsa Trio & Chips','chip1',20,32,'side',ALLD,'Salsa roja, verde and pico with chips.',[]],
+ ['horchata','Horchata × 2 gallons','jug',20,34,'drink','V GF H N','Cinnamon rice drink, cups and ice.',[]],
+ ['agua','Agua Fresca × 2 gallons','jug',20,32,'drink',ALLD,'Hibiscus or watermelon. Cups and ice.',['Hibiscus','Watermelon']],
+ ['tres','Tres Leches Sheet Cake','cak1',24,58,'sweet','V N','Half-sheet tres leches with cinnamon and berries.',[]],
+],
+mamouns: [
+ ['falplat','Falafel Platter','fal1',15,85,'main','V VG H N','Falafel, hummus, tabbouleh, pickles and warm pita.',['Add tahini (+$4)']],
+ ['falsand','Falafel Sandwich Tray','fal2',12,72,'main','V VG H N','Falafel in pita with tahini, tomato and pickled turnip. Cut in halves.',['Spicy']],
+ ['falbulk','Falafel × 100','fal3',25,70,'main','V VG GF H N','A hundred falafel with tahini and pickles. Pita on request.',['Add pita (+$10)']],
+ ['kabob','Chicken Kabob Platter','skw1',12,118,'main','GF H N','Grilled chicken skewers, rice, salad and garlic sauce.',[]],
+ ['kafta','Kafta & Rice Platter','plat1',12,108,'main','GF H N','Spiced beef kafta, rice, falafel and salad.',[]],
+ ['shawarma','Chicken Shawarma Platter','chk1',12,104,'main','H N','Shawarma chicken, vermicelli rice, salad and pita.',['Garlic sauce on the side']],
+ ['mixed','Mixed Grill Platter','grk3',15,139,'main','GF H N','Chicken, kafta and lamb skewers with grilled vegetables.',[]],
+ ['kibbeh','Kibbeh Tray','kib1',20,68,'side','H N','Forty fried kibbeh with yogurt and lemon.',[]],
+ ['hummus','Hummus & Pita Tray','hum1',20,48,'side',ALLD,'Hummus with olive oil, paprika and warm pita.',[]],
+ ['hummusp','Hummus with Pine Nuts','hum2',20,52,'side','V VG H','Hummus topped with toasted pine nuts and parsley.',[]],
+ ['salads','Fattoush & Tabbouleh Bowls','sal2',20,58,'side',ALLD,'Two big salads with lemon and sumac.',[]],
+ ['lemonade','Mint Lemonade × 2 gallons','jug',20,30,'drink',ALLD,'Fresh lemonade with mint. Cups and ice.',[]],
+ ['baklava','Baklava Tray','baklava',30,48,'sweet','V H','Forty pieces of walnut and pistachio baklava.',[]],
+],
+olives: [
+ ['gyro','Gyro Platter','gyr1',12,96,'main','N','Gyro meat in pita with tomato, onion and tzatziki.',['Chicken gyro']],
+ ['souv','Chicken Souvlaki Platter','skw1',12,108,'main','GF N','Chicken skewers, fries, tomato, onion and pita.',[]],
+ ['greek','Greek Salad Bowl','grk1',20,62,'main','V GF N','Tomato, cucumber, olives, onion and a slab of feta.',['Add chicken (+$18)']],
+ ['village','Village Salad Tray','sal1',20,58,'side','V GF N','Tomato, feta and greens with oregano dressing.',[]],
+ ['grill','Mixed Grill Platter','grk5',20,165,'main','GF N','Chicken, pork, sausage and vegetables off the grill.',[]],
+ ['lamb','Lamb & Rice Platter','grk2',12,128,'main','GF N','Roast lamb with rice, pita and dips.',[]],
+ ['meats','Grilled Meats & Veg','grk3',15,138,'main','GF N','Skewers, peppers and onions with tzatziki.',[]],
+ ['shak','Shakshuka & Pita Brunch','grk4',12,66,'main','V N','Eggs baked in spiced tomato with pita and spreads.',[]],
+ ['chicken','Roast Chicken Tray','chk2',12,92,'main','GF N','Three roast chickens, carved, with lemon potatoes.',[]],
+ ['deli','Deli Sandwich Platter','sub4',15,95,'main','N','Turkey, ham and veggie sandwiches on rye and sourdough.',['All veggie']],
+ ['meze','Meze Board','hum1',20,58,'side','V N','Hummus, tzatziki, olives and pita.',[]],
+ ['tea','Iced Tea × 2 gallons','jug',20,28,'drink',ALLD,'Unsweetened and lemon. Cups and ice.',[]],
+ ['sweets','Baklava & Cookie Tray','baklava',24,44,'sweet','V','Baklava and Greek butter cookies.',[]],
+],
+ani: [
+ ['tonkotsu','Tonkotsu Ramen × 10','ram3',10,150,'main','N','Pork broth, chashu, soft egg, menma and scallion. Broth and noodles packed separately.',['Extra egg (+$15)']],
+ ['shoyu','Shoyu Ramen × 10','ram2',10,140,'main','N','Soy broth, chashu, egg and nori.',[]],
+ ['miso','Spicy Miso Ramen × 10','ram4',10,145,'main','N','Spicy miso broth, ground pork, corn and scallion.',['Mild']],
+ ['veg','Vegetable Ramen × 10','ram5',10,130,'main','V N','Vegetable broth, tofu, greens and egg.',['No egg (vegan)']],
+ ['shrimp','Shrimp Ramen × 10','ram1',10,155,'main','N','Seafood broth, shrimp, egg and greens.',[]],
+ ['chicken','Chicken Paitan Ramen × 10','ram4',10,140,'main','N','Creamy chicken broth, chicken chashu and egg.',[]],
+ ['blackg','Black Garlic Ramen × 10','ram2',10,150,'main','N','Tonkotsu with black garlic oil.',[]],
+ ['buns','Pork Buns × 24','bun1',12,62,'main','N','Chashu, cucumber and hoisin in steamed buns.',['Tofu buns']],
+ ['shrimpd','Shrimp Dumplings × 48','gyo1',15,58,'side','N','Steamed with chili soy.',[]],
+ ['wings','Glazed Wings × 50','wing2',12,72,'main','N','Soy-garlic glazed wings with sesame.',[]],
+ ['edamame','Edamame Tray','bowl',20,30,'side',ALLD,'Salted edamame.',[]],
+ ['matcha','Iced Matcha × 20','bob4',20,90,'drink','V GF N','Iced matcha lattes, oat milk on request.',['Oat milk']],
+ ['mochi','Mochi Ice Cream × 40','mochi',20,64,'sweet','V GF','Mango, green tea, strawberry and black sesame.',[]],
+],
+mtea: [
+ ['maki','Maki Party Tray','sus1',20,135,'main','N','Salmon, tuna, crab and cucumber rolls with soy, ginger and wasabi.',['Tamari instead of soy']],
+ ['boat','Sushi & Sashimi Boat','sus2',25,195,'main','N','Rolls, nigiri and sashimi for a crowd.',[]],
+ ['avocado','Avocado Roll Tray','sus3',16,76,'main','V VG N','Avocado and cucumber rolls.',['Tamari instead of soy']],
+ ['rainbow','Rainbow Roll Tray','sus4',16,118,'main','N','Rainbow and spicy tuna rolls.',['No spicy']],
+ ['sashimi','Sashimi Platter','sus5',12,142,'main','GF N','Salmon, tuna and yellowtail.',[]],
+ ['salpoke','Salmon Poke Bowls × 10','pok3',10,135,'main','N','Salmon, rice, edamame, mango and sesame.',['Brown rice']],
+ ['tunapoke','Tuna Poke Bowls × 10','pok1',10,138,'main','N','Tuna, rice, avocado and cucumber.',[]],
+ ['pokebar','Poke Bowl Bar','pok2',20,240,'main','N','Build-your-own: two fish, tofu, rice, toppings and sauces.',['Add extra tofu']],
+ ['vroll','Veggie Roll Tray','veggieRoll',16,82,'main','V VG N','Sweet potato tempura, cucumber and pickled radish rolls.',[]],
+ ['boba25','Bubble Tea × 25','bob2',25,110,'drink','V GF N','Twenty-five mediums in two flavours.',['Oat milk','Half sugar']],
+ ['boba50','Bubble Tea × 50','bob2',50,205,'drink','V GF N','Fifty mediums: brown sugar, mango and taro.',['Oat milk','Half sugar']],
+ ['matcha','Matcha Boba × 25','bob4',25,115,'drink','V GF N','Iced matcha with pearls.',['Oat milk']],
+ ['cakes','Cake & Pastry Box','cak1',20,68,'sweet','V','Mille crêpe slices and fruit tarts.',[]],
+],
+madras: [
+ ['masala','Masala Dosa Tray','dos1',10,110,'main','V GF N','Dosa with potato masala, sambar and chutneys.',['Make it vegan']],
+ ['plain','Plain Dosa Tray','dos2',10,90,'main',ALLD,'Crisp dosa with sambar and coconut chutney.',[]],
+ ['paper','Paper Dosa Tray','dos3',10,95,'main','V VG GF N','Extra-long, extra-thin dosa.',[]],
+ ['idli','Idli & Vada Platter','idl1',20,78,'main','V GF N','Steamed idli, crisp vada, sambar and chutneys.',[]],
+ ['thali','Banana Leaf Thali','ban1',12,132,'main','V GF N','Rice, sambar, rasam, two vegetables, curd and papad.',[]],
+ ['curries','Curry & Rice Spread','ind1',20,150,'main','V GF H N','Chana masala, dal, vegetable korma and basmati rice.',['Mild only']],
+ ['paneer','Paneer Masala Tray','ind2',15,112,'main','V GF N','Paneer in tomato-cream gravy with rice.',[]],
+ ['tikka','Chicken Tikka Masala','tik1',15,125,'main','GF H N','With basmati rice.',['Mild']],
+ ['curry','Chicken Curry Tray','cur1',15,120,'main','GF H N','Chettinad-style chicken curry and rice.',['Mild']],
+ ['samosa','Samosa Tray × 40','sam1',20,56,'side','V VG H N','With mint and tamarind chutneys.',[]],
+ ['lassi','Mango Lassi × 2 gallons','jug',20,42,'drink','V GF H N','Cups and ice.',[]],
+ ['chai','Masala Chai × 25','jug',25,45,'drink','V GF H N','Hot, in a carrier, with cups.',[]],
+ ['jamun','Gulab Jamun × 40','mochi',20,48,'sweet','V H N','Warm, in rose syrup.',[]],
+],
+xibei: [
+ ['lamb','Hand-Pulled Lamb Noodles','noo4',15,118,'main','H N','Thick hand-pulled noodles with cumin lamb and peppers.',[]],
+ ['vegnoo','Stir-Fried Veg Noodles','noo1',12,92,'main','V VG N','Wheat noodles with cabbage, carrot and chili.',['Mild']],
+ ['beef','Beef Noodle Soup × 10','noo2',10,130,'main','N','Clear beef broth, noodles, radish and cilantro.',[]],
+ ['dandan','Dan Dan Noodles','noo3',12,96,'main','N','Pork, chili oil and sesame.',['Mild']],
+ ['pork','Pork & Chive Dumplings × 60','dum4',15,72,'main','N','Boiled, with black vinegar.',['Pan-fried']],
+ ['soup','Soup Dumplings × 48','dum2',12,78,'main','N','Pork soup dumplings with ginger vinegar.',[]],
+ ['mush','Mushroom Dumplings × 60','dum3',15,68,'main','V VG N','Mushroom, tofu and greens.',[]],
+ ['feast','Dumpling Feast × 120','dum1',30,140,'main','N','Pork, chicken and mushroom dumplings.',['Half mushroom']],
+ ['buns','Steamed Bun Tray × 24','bun1',12,58,'main','V N','Vegetable buns with chili sauce.',[]],
+ ['skewer','Cumin Lamb Skewers × 40','skw1',15,120,'main','GF H N','Xi’an-style, with cumin and chili.',[]],
+ ['wings','Spicy Wings × 50','wing2',12,70,'main','N','Garlic, chili and scallion.',[]],
+ ['plum','Sour Plum Drink × 2 gallons','jug',20,34,'drink',ALLD,'Chilled suanmeitang.',[]],
+ ['sesame','Sesame Balls × 30','mochi',15,40,'sweet','V VG N','Red bean filling.',[]],
+],
+jules: [
+ ['marg','Margherita × 4','piz1',24,88,'main','V N','Four large thin-crust margheritas.',[]],
+ ['pep','Pepperoni × 4','piz3',24,96,'main','N','Four large pepperoni pies.',[]],
+ ['stack','Six-Pie Stack','piz2',36,138,'main','N','Two cheese, two pepperoni, one margherita, one veggie.',['All cheese']],
+ ['veggie','Veggie Pie × 4','piz6',24,92,'main','V N','Peppers, onions, mushrooms and olives.',[]],
+ ['sausage','Sausage & Mushroom × 4','piz4',24,98,'main','N','Fennel sausage, mushroom, olives.',[]],
+ ['prosc','Prosciutto & Arugula × 4','piz5',24,112,'main','N','Prosciutto, arugula and shaved parmesan.',[]],
+ ['white','White Pie × 4','piz7',24,92,'main','V N','Ricotta, mozzarella, garlic and tomato.',[]],
+ ['gf','Gluten-Free Cheese × 4','piz1',24,104,'main','V GF N','Gluten-free crust, baked separately.',[]],
+ ['vegan','Vegan Pie × 4','piz2',24,100,'main','V VG N','Vegan cheese and roast vegetables.',[]],
+ ['salad','House Salad Bowls','sal2',20,48,'side',ALLD,'Greens, vegetables and two dressings.',[]],
+ ['wings','Wings × 60','wing1',15,84,'main','GF N','Buffalo or BBQ, with ranch.',['BBQ']],
+ ['soda','Canned Soda × 24','cans',24,30,'drink',ALLD,'Cola, diet cola, lemon-lime and seltzer.',[]],
+ ['cookies','Cookie Tray','cookies',24,36,'sweet','V','Chocolate chip and sugar cookies.',[]],
+],
+teresa: [
+ ['lasagna','Lasagna Tray','las1',12,96,'main','N','Beef and ricotta lasagna, half pan.',[]],
+ ['bolo','Lasagna Bolognese','las3',12,102,'main','N','Slow-cooked bolognese and béchamel.',[]],
+ ['veglas','Vegetable Lasagna','las2',12,90,'main','V N','Spinach, zucchini, ricotta and tomato.',[]],
+ ['vodka','Penne alla Vodka','pst2',15,84,'main','V N','Tomato-cream sauce, parmesan, basil.',['Add chicken (+$16)']],
+ ['penne','Penne Bolognese','pst1',15,92,'main','N','Beef and pork ragù.',[]],
+ ['pomo','Spaghetti Pomodoro','pst3',15,78,'main','V VG N','Tomato, garlic, basil and olive oil.',['Gluten-free pasta (+$8)']],
+ ['pizza','Margherita Pizza × 3','piz5',18,72,'main','V N','Wood-fired margheritas.',[]],
+ ['chicken','Roast Chicken & Potatoes','chk2',12,118,'main','GF N','Rosemary chicken with roast potatoes.',[]],
+ ['antipasto','Antipasto Board','sub1',20,95,'side','GF N','Cured meats, cheeses, olives and vegetables.',[]],
+ ['caprese','Tomato & Cheese Salad','sal1',20,56,'side','V GF N','Tomatoes, fresh cheese, basil and olive oil.',[]],
+ ['soda','Italian Soda × 24','cans',24,42,'drink',ALLD,'Blood orange and lemon.',[]],
+ ['pastry','Pastry Tray','don1',24,62,'sweet','V','Mini fruit tarts and cream puffs.',[]],
+ ['cannoli','Cannoli & Cookies','cookies',24,58,'sweet','V','Mini cannoli and Italian cookies.',[]],
+],
+pjs: [
+ ['stack','Pancake Stack Tray','pan2',15,65,'main','V N','Buttermilk pancakes with butter and syrup.',['Gluten-free (+$10)']],
+ ['blue','Blueberry Pancakes','pan3',15,72,'main','V N','With berries and syrup.',[]],
+ ['banana','Banana Pancakes','pan1',15,70,'main','V N','With bananas and blueberries.',[]],
+ ['straw','Strawberry Pancakes','pan7',15,72,'main','V N','With strawberries and cream.',[]],
+ ['ftoast','French Toast Tray','pan4',15,68,'main','V N','With powdered sugar and syrup.',[]],
+ ['bar','Pancake & Syrup Bar','pan5',20,88,'main','V N','Pancakes with four syrups and toppings.',[]],
+ ['short','Short Stack Platter','pan6',20,62,'main','V N','Smaller stacks for a crowd.',[]],
+ ['chip','Chocolate Chip Pancakes','pan5',15,72,'main','V N','With whipped cream.',[]],
+ ['bagels','Bagel Breakfast','bagel',15,62,'main','V N','Bagels, three cream cheeses and fruit.',[]],
+ ['eggs','Scrambled Eggs & Potatoes','bowl',15,70,'main','V GF N','Eggs, home fries and toast on the side.',['Add bacon (+$15)']],
+ ['fruit','Fruit Salad Bowl','salad',20,48,'side',ALLD,'Melon, berries, pineapple and grapes.',[]],
+ ['coffee','Coffee Box × 12','cof1',12,36,'drink',ALLD,'Hot coffee, cream, sugar and cups.',[]],
+ ['oj','Orange Juice × 2 gallons','jug',20,38,'drink',ALLD,'Cups and ice.',[]],
+],
+smallworld: [
+ ['coffee12','Coffee Box × 12','cof1',12,34,'drink',ALLD,'House blend with cream, oat milk, sugar and cups.',['Decaf']],
+ ['coffee24','Coffee Box × 24','cof1',24,64,'drink',ALLD,'Two boxes, house and decaf.',[]],
+ ['coldbrew','Cold Brew × 2 gallons','jug',20,48,'drink',ALLD,'With milk and oat milk on the side.',[]],
+ ['chai','Chai Latte Box × 12','jug',12,38,'drink','V GF H N','Hot chai with cups.',['Oat milk']],
+ ['croiss','Butter Croissants × 24','cro1',24,72,'main','V N','Plain and chocolate croissants.',[]],
+ ['pbox','Croissant & Pastry Box','cro2',20,68,'main','V','Croissants, danishes and scones.',[]],
+ ['morning','Morning Pastry Assortment','pas2',20,74,'main','V','Fruit danishes, croissants and pain au chocolat.',[]],
+ ['bakery','Bakery Box','bak1',30,95,'main','V','Mixed pastries and loaf-cake slices for 30.',[]],
+ ['minis','Mini Croissant Tray','rol1',30,64,'main','V N','Sixty minis with butter and jam.',[]],
+ ['cinn','Cinnamon Buns × 18','cin1',18,58,'sweet','V N','Iced cinnamon buns.',[]],
+ ['muffins','Muffin & Scone Tray','pas3',20,56,'sweet','V','Blueberry muffins, scones and crumb cake.',[]],
+ ['tarts','Fruit Tart Tray','don1',16,62,'sweet','V','Mini fruit and custard tarts.',[]],
+ ['cookies','Cookie Tray','cookies',24,34,'sweet','V','Chocolate chip and ginger molasses.',[]],
+],
+};
+const DCODE = {V:'Vegetarian',VG:'Vegan',GF:'Gluten-free',H:'Halal',N:'Nut-free'};
+const PK = Object.entries(MENU).flatMap(([r, items]) => items.map(([id,name,art,serves,price,kind,d,desc,opts]) => {
+  const diet = d.split(' ').map(c => DCODE[c]); if (diet.includes('Vegan') && !diet.includes('Vegetarian')) diet.unshift('Vegetarian');
+  return {id:r+'-'+id, r, name, art, serves, price, kind, diet, desc, opts};
+}));
+
 const WHERE = ['Frist Campus Center','Whitman College','Butler College','Rockefeller College','Mathey College','Forbes College','Yeh College','New College West','Friend Center','Lewis Library','Carl A. Fields Center','Chancellor Green'];
 const money = n => '$' + (Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits: n%1?2:0, maximumFractionDigits:2});
 
 /* ---------------- state ---------------- */
-const S = {heads:30, occ:'Club meeting', diets:new Set(), rest:'all', sort:'fit', cart:[], budget:null};
+const S = {heads:30, occ:'Club meeting', diets:new Set(), rest:'all', cuisine:'all', sort:'fit', cart:[], budget:null};
 try { const saved = JSON.parse(localStorage.getItem('tm26')||'null'); if (saved){ S.heads = saved.heads||30; S.cart = saved.cart||[]; S.occ = saved.occ||S.occ; S.budget = saved.budget>0 ? saved.budget : null; } } catch(e){}
 const save = () => { try { localStorage.setItem('tm26', JSON.stringify({heads:S.heads, cart:S.cart, occ:S.occ, budget:S.budget})); } catch(e){} };
 const $ = s => document.querySelector(s);
 const pkById = id => PK.find(p => p.id === id);
+S.cart = S.cart.filter(c => pkById(c.id));
 const restById = id => RESTS.find(r => r.id === id);
 
 /* ---------------- planner ---------------- */
@@ -540,16 +789,28 @@ const dietEl = $('#diets');
 DIETS.forEach(d => { const b = document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=d; b.setAttribute('aria-pressed','false');
   b.onclick = () => { S.diets.has(d) ? S.diets.delete(d) : S.diets.add(d); b.setAttribute('aria-pressed', S.diets.has(d)); renderGrid(); }; dietEl.append(b); });
 
-/* ---------------- restaurants filter ---------------- */
-const restEl = $('#rests');
-[{id:'all',name:'Everywhere'}, ...RESTS].forEach(r => { const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=r.name; b.dataset.id=r.id;
-  b.setAttribute('aria-pressed', r.id===S.rest); b.onclick=()=>{ S.rest=r.id; [...restEl.children].forEach(c=>c.setAttribute('aria-pressed', c===b)); renderGrid(); }; restEl.append(b); });
+/* ---------------- cuisine + restaurant filters ---------------- */
+const cuiEl = $('#cuisines'), restEl = $('#rests');
+['all', ...CUISINES].forEach(c => { const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent = c==='all' ? 'All food' : c;
+  b.setAttribute('aria-pressed', c===S.cuisine); b.onclick=()=>{ S.cuisine=c; [...cuiEl.children].forEach(x=>x.setAttribute('aria-pressed', x===b));
+    if (S.rest!=='all' && c!=='all' && restById(S.rest).cuisine!==c) S.rest='all'; renderRests(); renderGrid(); }; cuiEl.append(b); });
+function renderRests(){
+  restEl.innerHTML='';
+  const list = RESTS.filter(r => S.cuisine==='all' || r.cuisine===S.cuisine);
+  [{id:'all', name: S.cuisine==='all' ? 'Every restaurant' : `All ${S.cuisine}`, cuisine: `${list.length} place${list.length>1?'s':''}`}, ...list].forEach(r => {
+    const b=document.createElement('button'); b.type='button'; b.className='rc'; b.setAttribute('aria-pressed', r.id===S.rest);
+    b.innerHTML = r.id==='all' ? `<span class="rc__img rc__img--all">${list.slice(0,4).map(x=>`<img src="${phUrl(x.art,120)}" alt="" loading="lazy">`).join('')}</span><span class="rc__t"><b>${r.name}</b><small>${r.cuisine}</small></span>`
+      : `<span class="rc__img"><img src="${phUrl(r.art,240)}" alt="" loading="lazy"></span><span class="rc__t"><b>${r.name}</b><small>${r.cuisine}</small></span>`;
+    b.onclick=()=>{ S.rest=r.id; [...restEl.children].forEach(x=>x.setAttribute('aria-pressed', x===b)); renderGrid(); };
+    restEl.append(b); });
+}
+renderRests();
 document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { S.sort=b.dataset.sort; document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed', x===b)); renderGrid(); });
 
 /* ---------------- grid ---------------- */
 const trays = p => Math.max(1, Math.ceil(S.heads / p.serves));
 function visible(){
-  let list = PK.filter(p => (S.rest==='all' || p.r===S.rest) && [...S.diets].every(d => p.diet.includes(d)));
+  let list = PK.filter(p => (S.rest==='all' || p.r===S.rest) && (S.cuisine==='all' || restById(p.r).cuisine===S.cuisine) && [...S.diets].every(d => p.diet.includes(d)));
   const waste = p => trays(p)*p.serves - S.heads;
   if (S.sort==='pp') list.sort((a,b)=>a.price/a.serves - b.price/b.serves);
   else if (S.sort==='price') list.sort((a,b)=>a.price-b.price);
@@ -560,11 +821,11 @@ function renderGrid(){
   const list = visible(), g = $('#grid');
   $('#count').textContent = list.length + (list.length===1?' tray':' trays');
   g.innerHTML = '';
-  if (!list.length){ g.innerHTML = `<div class="empty"><b>Nothing fits every box you ticked.</b><br>Try removing a dietary filter or picking “Everywhere”.</div>`; return; }
+  if (!list.length){ g.innerHTML = `<div class="empty"><b>Nothing fits every box you ticked.</b><br>Try removing a dietary filter, or pick “All food”.</div>`; return; }
   list.forEach((p,i) => {
     const n = trays(p), inCart = S.cart.some(c=>c.id===p.id);
     const card = document.createElement('article'); card.className='pk'; card.style.animationDelay = Math.min(i*30,300)+'ms';
-    card.innerHTML = `<button class="pk__art" type="button" aria-label="Details for ${p.name}" style="border:0;padding:0;cursor:pointer">${ART[p.art]()}<span class="pk__fit">${n} × feeds ${n*p.serves}</span></button>
+    card.innerHTML = `<button class="pk__art" type="button" aria-label="Details for ${p.name}" style="border:0;padding:0;cursor:pointer">${pic(p)}<span class="pk__fit">${n} × feeds ${n*p.serves}</span></button>
       <div class="pk__body">
         <span class="pk__rest">${restById(p.r).name}</span>
         <h3 class="pk__name">${p.name}</h3>
@@ -582,7 +843,7 @@ function renderGrid(){
 const dlg = $('#dlg'); let dlgP = null, dq = 1;
 function openDlg(p){
   dlgP = p; dq = trays(p);
-  $('#dlgArt').innerHTML = ART[p.art]();
+  $('#dlgArt').innerHTML = pic(p, 760);
   $('#dlgRest').textContent = restById(p.r).name;
   $('#dlgTitle').textContent = p.name;
   $('#dlgDesc').textContent = p.desc;
@@ -653,8 +914,11 @@ function renderSlip(bump){
 
 /* auto plan: cheapest mains that cover heads under diet filter, + drink + sweet */
 $('#autoplan').onclick = () => {
-  const ok = p => [...S.diets].every(d=>p.diet.includes(d));
-  const mains = PK.filter(p=>p.kind==='main' && ok(p));
+  const dietOk = p => [...S.diets].every(d=>p.diet.includes(d));
+  const inView = p => (S.rest==='all' || p.r===S.rest) && (S.cuisine==='all' || restById(p.r).cuisine===S.cuisine);
+  const ok = dietOk;
+  let mains = PK.filter(p=>p.kind==='main' && dietOk(p) && inView(p));
+  if (!mains.length) mains = PK.filter(p=>p.kind==='main' && dietOk(p));
   if (!mains.length){ toast('No mains fit those dietary needs'); return; }
   // pick two different mains for variety when group is big, else one best-fit
   const score = p => trays(p)*p.price;
@@ -666,9 +930,10 @@ $('#autoplan').onclick = () => {
     S.cart.push({id:a.id, qty:Math.ceil(half/a.serves), opts:[]});
     S.cart.push({id:b.id, qty:Math.ceil((S.heads-half)/b.serves), opts:[]});
   } else S.cart.push({id:sorted[0].id, qty:trays(sorted[0]), opts:[]});
-  const drinks = PK.filter(p=>p.kind==='drink'&&ok(p)).sort((a,b)=>Math.abs(a.serves-S.heads)-Math.abs(b.serves-S.heads));
+  const used = new Set(S.cart.map(c=>pkById(c.id).r)), near = p => used.has(p.r) ? 0 : 1;
+  const drinks = PK.filter(p=>p.kind==='drink'&&ok(p)).sort((a,b)=>near(a)-near(b) || Math.abs(a.serves-S.heads)-Math.abs(b.serves-S.heads));
   if (drinks[0]) S.cart.push({id:drinks[0].id, qty:Math.max(1,Math.round(S.heads/drinks[0].serves)), opts:[]});
-  const sweet = PK.find(p=>p.kind==='sweet'&&ok(p));
+  const sweet = PK.filter(p=>p.kind==='sweet'&&ok(p)).sort((a,b)=>near(a)-near(b) || a.price/a.serves-b.price/b.serves)[0];
   if (sweet) S.cart.push({id:sweet.id, qty:Math.max(1,Math.ceil(S.heads/sweet.serves)), opts:[]});
   if (S.budget){
     const cost = cart => cart.reduce((s,c)=>s+pkById(c.id).price*c.qty,0) + new Set(cart.map(c=>pkById(c.id).r)).size*DELIVERY;
@@ -715,10 +980,9 @@ $('#slipBtn').onclick = openSlip; $('#fab').onclick = openSlip; $('#slipClose').
 addEventListener('keydown', e => { if (e.key==='Escape') { closeSlip(); } });
 
 /* places */
-const hr = now.getHours() + now.getMinutes()/60;
-const fmtH = h => { const d=new Date(2000,0,1,Math.floor(h),(h%1)*60); return d.toLocaleTimeString('en-US',{hour:'numeric',minute: h%1?'2-digit':undefined}); };
-$('#placeList').innerHTML = RESTS.map(r => { const open = hr>=r.o && hr<r.c;
-  return `<div class="place"><b>${r.name}</b><span class="status ${open?'':'no'}">${open?'Open':'Closed'}</span><span>${r.addr} · ${fmtH(r.o)}–${fmtH(r.c)}</span></div>`; }).join('');
+$('#placeList').innerHTML = RESTS.map(r => `<button type="button" class="place" data-id="${r.id}"><img src="${phUrl(r.art,160)}" alt="" loading="lazy"><b>${r.name}</b><span>${r.addr} · ${r.cuisine}</span><span class="place__n">${PK.filter(p=>p.r===r.id).length} trays</span></button>`).join('');
+$('#placeList').onclick = e => { const b = e.target.closest('.place'); if (!b) return;
+  S.cuisine='all'; S.rest=b.dataset.id; [...cuiEl.children].forEach((x,i)=>x.setAttribute('aria-pressed', i===0)); renderRests(); renderGrid(); $('#menu').scrollIntoView({behavior:'smooth'}); };
 
 let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),2200); }
 
