@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Formparty · Build & guess</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <strong><i data-i="box"></i>Formparty</strong><b id="status">Free build</b
+    ><button data-i="circle-help" id="help" aria-label="Help"></button
+    ><button class="purple" id="play" data-i="users">Play with friends</button>
+  </header>
+  <main>
+    <canvas></canvas>
+    <div id="prompt"></div>
+    <section id="tools"></section>
+    <section id="palette">
+      <label>Color</label>
+      <div id="colors"></div>
+      <label>Finish</label>
+      <div id="finish"></div>
+      <div id="extra"></div>
+    </section>
+    <section id="history">
+      <button data-i="undo-2" title="Undo" id="undo"></button
+      ><button data-i="redo-2" title="Redo" id="redo"></button
+      ><button data-i="trash-2" title="Clear board" id="clearAll"></button>
+    </section>
+    <section id="view">
+      <button data-i="minus" title="Zoom out" id="out"></button
+      ><button data-i="scan" title="Reset view" id="reset"></button
+      ><button data-i="plus" title="Zoom in" id="zoom"></button>
+    </section>
+    <footer id="hint">
+      Click to place　 ·　 Drag to orbit　 ·　 Scroll to zoom
+    </footer>
+    <section hidden id="room">
+      <div id="scores"></div>
+      <div id="chat"></div>
+      <form id="guess">
+        <input maxlength="60" placeholder="Type a guess…" required />
+      </form>
+    </section>
+  </main>
+  <dialog>
+    <button
+      data-i="x"
+      aria-label="Close"
+      onclick="this.parentNode.close()"
+    ></button>
+    <article></article>
+  </dialog>
+  <script src="icons.js"></script>
+  <script src="peerjs.min.js"></script>
+  <script type="module" src="game.js"></script>
+</html>
