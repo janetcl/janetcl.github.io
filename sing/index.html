@@ -268,6 +268,11 @@
   .kbd kbd { font: 600 11px var(--sans); color: #B4ABBD; }
   .kbd .b { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; }
   .kbd .b kbd { color: #8E84A0; }
+  .kbdwrap .oct { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 64px; font-size: 22px; }
+  .kbdwrap .oct small { font-size: 11px; font-weight: 600; }
+  .kbdwrap .oct:disabled { opacity: .35; }
+  .kbd.slide { animation: kslide .25s ease; }
+  @keyframes kslide { from { opacity: .3; } to { opacity: 1; } }
   @media (hover: none) { .kbd kbd { display: none; } }
   .kbd .b:active, .kbd .b.hit { background: var(--brand); }
   .kbdwrap .oct { width: 40px; }
@@ -546,9 +551,9 @@
             <span class="fine">For a staff and note-by-note scoring, add <b>Sheet music</b> (MusicXML or MIDI) or a <b>Tab</b> above. Without notes you still sing with the video and the words, and Pip shows your own notes.</span>
             <span hidden><button id="eYtLearn"></button><button id="eYtAud"></button></span></li>
           <li id="ys4"><b>Save</b>
-            <span class="fine">Then practise it. To sing in another key, change Key under Options in Practice.</span></li>
+            <span class="fine">Then press ▶ Sing on the song. With notes added, it opens in Practice, where you can change the key under Options.</span></li>
         </ol>
-        <p class="fine" style="margin:10px 0 0">No time for steps 2–3? Just save: you can sing along with the video on the Tuner, and Pip learns the tune there as it plays.</p>
+        <p class="fine" style="margin:10px 0 0">In a hurry? Paste the link and save. You can add the start time and notes later with Edit.</p>
       </div>
       <div class="panel" id="tabPanel" hidden>
         <textarea id="tabText" rows="9" placeholder="Paste guitar tab&#10;e|-----------------|&#10;B|--1-1-8-8-10-10-8|&#10;&#10;or a chord sheet (chords above the words)"></textarea>
@@ -578,10 +583,11 @@
         <button class="btn small ghost" id="ePlay">▶ Play from here</button>
       </div>
       <div class="kbdwrap">
-        <button class="btn small oct" id="kLo" title="Lower octave">‹</button>
+        <button class="btn small oct" id="kLo" title="Lower octave (Z)">‹<small>lower</small></button>
         <div class="kbd" id="kbd" aria-label="Piano keyboard: tap a key, or type A S D F G H J K L for the white keys and W E T Y U O P for the black ones. Z and X change octave."></div>
-        <button class="btn small oct" id="kHi" title="Higher octave">›</button>
+        <button class="btn small oct" id="kHi" title="Higher octave (X)">›<small>higher</small></button>
       </div>
+      <p class="fine" style="margin:4px 0 0;text-align:center">Showing <b id="kRange"></b> · tap a key or type the letter on it · Z and X change octave</p>
 
       <div class="step"><i>2</i><h3>Words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
@@ -676,7 +682,7 @@
         <div class="row" style="margin:0 0 10px"><button class="btn small primary" id="tWordsHear">👂 Let Pip hear the words</button><button class="btn small" id="tWordsFind">Look the words up again</button></div>
         <p class="fine" style="margin:0 0 6px">Or paste your own, one line per line.</p>
         <textarea id="tWordsText" rows="6" placeholder="Paste the lyrics here, one line per line"></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn small" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear the tune and words</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn small" id="tWordsUse">Use these words</button><button class="btn small" id="tClear">Clear the words</button></div>
       </div>
       <div class="row tlearn" style="margin-top:10px"><button class="btn small" id="tRelearn">Relearn the tune</button><span class="fine">Pip forgets the notes it wrote down and listens again as the video plays (keeps the words).</span></div>
       </details>
@@ -1297,13 +1303,13 @@ function vtSync(t, k, gap = 2.2) {
 function vtWordsMsg() {
   if (vt.look === 'busy') return 'Looking up the words…';
   if (vt.auto && vt.sync.length >= 3) return 'Pip has written down ' + vt.sync.length + ' lines. From the second play on, each line shows a couple of seconds before it\'s sung, with the next one underneath. Scrub back to try.' + (asr ? ' New parts are written as they play.' : '');
-  if (vt.auto) return asr ? 'Pip writes down the words as they\'re sung. Words appear a moment late on this first play; play it again and they show ahead of time.' : 'Press “Match the singer” and Pip writes down the words it hears.';
-  if (!vt.lines.length) return refAn && asrOK() ? 'No lyrics found for this video: Pip shows the words it hears as they\'re sung.' : vt.look === 'none' ? 'No lyrics found: “Match the singer” shows the words as they\'re sung.' : '';
+  if (vt.auto) return asr ? 'Pip writes down the words as they\'re sung. Words appear a moment late on this first play; play it again and they show ahead of time.' : 'Open Edit words and press Let Pip hear the words.';
+  if (!vt.lines.length) return refAn && asrOK() ? 'No lyrics found for this video: Pip shows the words it hears as they\'re sung.' : vt.look === 'none' ? 'No lyrics found for this video. Open Edit words to paste them, or let Pip hear them.' : '';
   const from = vt.src ? 'Words: ' + vt.src + '. ' : '';
   if (vt.timed) return from + 'They follow the video.';
   if (vt.sync.length) return from + (asr ? 'Pip is lining them up with what it hears.' : 'Lined up from earlier plays.');
   if (asr) return from + 'Pip is listening to line them up.';
-  return from + (asrOK() ? '“Match the singer” lines them up.' : 'They follow the tune Pip learns; press Enter as a line starts to nudge it.');
+  return from + 'These words have no timings, so they may not scroll in step. Edit words → Let Pip hear the words times them; or press Enter as each line starts.';
 }
 
 // ---- Words without typing: look the lyrics up by the video's title (LRCLIB, an open lyrics
@@ -3964,7 +3970,7 @@ function renderNotes() {
   $('#eTools').hidden = !ed.song.notes.length;
   const box = $('#eNotes'), N = ed.song.notes;
   if (ed.song && $('#ytPanel') && !$('#ytPanel').hidden) syncYtSteps();
-  if (!N.length) { box.innerHTML = '<span class="fine" style="padding:12px">' + (ytId($('#eYt').value) ? 'No notes yet. Use step 3 above to let Pip learn them from the video, or tap the keyboard below.' : 'No notes yet. Pick where the tune comes from above, or tap the keyboard below.') + '</span>'; return; }
+  if (!N.length) { box.innerHTML = '<span class="fine" style="padding:12px">' + (ytId($('#eYt').value) ? 'No notes yet (that\'s fine for singing along). For a staff, add Sheet music or a Tab above, or tap the keyboard below.' : 'No notes yet. Pick where the tune comes from above, or tap the keyboard below.') + '</span>'; return; }
   drawScore(box, N, ed.sel);
   const cur = N[ed.sel];
   $('#eSelInfo').textContent = cur ? (cur.m == null ? 'Rest, ' + cur.d + ' beat' + (cur.d === 1 ? '' : 's') : label(cur.m) + ' · ' + cur.d + ' beat' + (cur.d === 1 ? '' : 's') + (hasWord(cur) ? ' · “' + clean(cur.l) + '”' : '')) + ' (note ' + (ed.sel + 1) + ' of ' + N.length + ')' : 'Tap a note on the staff to pick it.';
@@ -3973,19 +3979,23 @@ function renderNotes() {
 function renderKbd() {
   const k = $('#kbd'); k.innerHTML = '';
   const whites = [];
-  for (let m = ed.base; m <= ed.base + 24; m++) if (![1, 3, 6, 8, 10].includes(pcOf(m))) whites.push(m);
+  const top = ed.base + TYPE_KEYS.length - 1;
+  for (let m = ed.base; m <= top; m++) if (![1, 3, 6, 8, 10].includes(pcOf(m))) whites.push(m);
   const w = 100 / whites.length;
   const kset = $('#eKey').value ? scaleOf($('#eKey').value) : null, out = m => kset && !kset.includes(pcOf(m)) ? ' out' : '';
   const keyOf = m => { const i = m - ed.base; return i >= 0 && i < TYPE_KEYS.length ? TYPE_KEYS[i] : ''; };
-  whites.forEach(m => { const d = document.createElement('div'); d.className = 'w' + out(m); d.dataset.m = m; d.innerHTML = (keyOf(m) ? '<kbd>' + esc(keyOf(m).toUpperCase()) + '</kbd>' : '') + (pcOf(m) === 0 ? '<span>' + label(m) + '</span>' : ''); k.appendChild(d); });
+  whites.forEach(m => { const d = document.createElement('div'); d.className = 'w' + out(m); d.dataset.m = m; d.innerHTML = (keyOf(m) ? '<kbd>' + esc(keyOf(m).toUpperCase()) + '</kbd>' : '') + '<span>' + label(m) + '</span>'; k.appendChild(d); });
   whites.forEach((m, i) => {
-    if (m + 1 <= ed.base + 24 && [1, 3, 6, 8, 10].includes(pcOf(m + 1))) {
+    if (m + 1 <= top && [1, 3, 6, 8, 10].includes(pcOf(m + 1))) {
       const d = document.createElement('div'); d.className = 'b' + out(m + 1); d.dataset.m = m + 1;
       d.style.left = ((i + 1) * w - w * 0.3) + '%'; d.style.width = (w * 0.6) + '%';
       if (keyOf(m + 1)) d.innerHTML = '<kbd>' + esc(keyOf(m + 1).toUpperCase()) + '</kbd>';
       k.appendChild(d);
     }
   });
+  $('#kRange').textContent = label(ed.base) + '–' + label(top);
+  $('#kLo').disabled = ed.base <= 36; $('#kHi').disabled = ed.base >= 72;
+  k.classList.remove('slide'); void k.offsetWidth; k.classList.add('slide');
 }
 // Musical typing, like GarageBand: A S D F G H J K L ; ' are the white keys from C,
 // W E T Y U O P the black keys between them; Z and X move down or up an octave.
@@ -4003,7 +4013,7 @@ document.addEventListener('keydown', e => {
   if (k === 'z' || k === 'x') { e.preventDefault(); $(k === 'z' ? '#kLo' : '#kHi').click(); return; }
   if ((k === 'backspace' || k === 'delete') && ed.sel >= 0) { e.preventDefault(); $('#eDel').click(); return; }
   const i = TYPE_KEYS.indexOf(k);
-  if (i < 0 || ed.base + i > ed.base + 24) return;
+  if (i < 0) return;
   e.preventDefault(); pressKey(ed.base + i);
 });
 function insertNote(n) {
@@ -4041,8 +4051,26 @@ $('#eLen').addEventListener('click', e => {
   if (n) { pushUndo(); n.d = ed.len; }
   renderNotes();
 });
-$('#ePlay').addEventListener('click', () => { const N = ed.song.notes; if (!N.length) return; playNotes(N.slice(Math.max(0, ed.sel)), +$('#eBpm').value || 90); });
-$('#ePlayAll').addEventListener('click', () => { if (ed.song.notes.length) playNotes(ed.song.notes, +$('#eBpm').value || 90); });
+let edPlay = null;
+function edStopPlay() { if (!edPlay) return; clearInterval(edPlay.iv); edPlay = null; $('#ePlay').textContent = '▶ Play from here'; }
+function edPlayFrom(from) {
+  const N = ed.song.notes; if (!N.length) return;
+  if (edPlay) { stopPlaying(); edStopPlay(); return; }
+  from = Math.max(0, Math.min(from, N.length - 1));
+  const bpm = +$('#eBpm').value || 90, bs = 60 / bpm;
+  playNotes(N.slice(from), bpm, edStopPlay);
+  const t0 = ctx.currentTime + 0.08, starts = []; let t = t0;
+  for (let i = from; i < N.length; i++) { starts.push([i, t]); t += N[i].d * bs; }
+  $('#ePlay').textContent = '■ Stop';
+  edPlay = { iv: setInterval(() => {
+    if (!playing) { edStopPlay(); return; }
+    const now = ctx.currentTime; let cur = from;
+    for (const [i, s] of starts) if (s <= now) cur = i;
+    if (cur !== ed.sel) { ed.sel = cur; renderNotes(); }
+  }, 40) };
+}
+$('#ePlay').addEventListener('click', () => edPlayFrom(ed.sel));
+$('#ePlayAll').addEventListener('click', () => { if (edPlay) { stopPlaying(); edStopPlay(); } edPlayFrom(0); });
 let taps = [];
 $('#eTap').addEventListener('click', () => {
   const now = performance.now(); taps = taps.filter(x => now - x < 3000); taps.push(now);
@@ -4350,7 +4378,7 @@ $('#eFile').addEventListener('change', async e => {
   if (!f) return;
   const nm = f.name.toLowerCase();
   $('#partPick').hidden = true;
-  if (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg|oga|flac)$/.test(nm)) { pickSource('aud', true); learnAudio(f); return; }
+  if (/^audio\//.test(f.type) || /\.(mp3|m4a|wav|aac|ogg|oga|flac)$/.test(nm)) { emsg('That\'s a recording. Pip can\'t read notes reliably from a recording, so it needs MusicXML, MIDI or a tab. To sing along with the recording, add its YouTube link instead.'); return; }
   try {
     if (/\.pdf$/.test(nm) || f.type === 'application/pdf' || /^image\//.test(f.type)) {
       if (f.size > 25e6) { emsg('That file is over 25 MB.'); return; }
@@ -4438,10 +4466,10 @@ $('#tShift').addEventListener('change', () => {
     toast('YouTube can\'t change the video\'s key, so Pip turned it down and sings the tune in ' + opt + '. Pip only plays the parts it has learned.');
   } else {
     $('#tHear').classList.add('pulse'); setTimeout(() => $('#tHear').classList.remove('pulse'), 6000);
-    toast('Pip has to learn the tune before it can play it in your key. Press Match the singer and play the video once.');
+    toast('Pip can only play the tune when the song has notes. Add sheet music or a tab with Edit.');
   }
 });
-$('#tTune').addEventListener('change', () => { if (!vt) return; vtStopTune(); if ($('#tTune').checked && !vt.notes.length) toast('Pip needs to learn the tune first: turn on Match the singer and play the video.'); });
+$('#tTune').addEventListener('change', () => { if (!vt) return; vtStopTune(); if ($('#tTune').checked && !vt.notes.length) toast('Pip can only play the tune when the song has notes. Add sheet music or a tab with Edit.'); });
 $('#tVol').addEventListener('input', () => { if (tabPlay) { applyShift(); return; } const pl = $('#tVideo')._pl; try { pl.setVolume(+$('#tVol').value); if (+$('#tVol').value > 0 && pl.isMuted()) pl.unMute(); } catch (e) {} });
 $('#tWordsBtn').addEventListener('click', () => { $('#tWords').hidden = !$('#tWords').hidden; if (!$('#tWords').hidden) $('#tWordsText').focus(); });
 $('#tWordsHear').addEventListener('click', async () => {
@@ -4476,7 +4504,7 @@ $('#tRelearn').addEventListener('click', () => {
   toast('Pip will learn the tune again as the video plays. Keep “Pip is following the singer” on.');
 });
 $('#tClear').addEventListener('click', () => {
-  if (!vt || !confirm('Clear the tune and the words Pip has for this video?')) return;
+  if (!vt || !confirm('Clear the words Pip has for this video?')) return;
   vtStopTune(); vt.bins = []; vt.sync = []; vt.timed = false; vt.lines = []; vt.auto = false; vt.src = ''; vt.look = 'none';
   $('#tWordsText').value = ''; $('#lyCur').textContent = ''; $('#lyNext').textContent = ''; vt.dirty = true; vtCalc(); vt.lyKey = null; vt.keyTag = null; vtKeys(); vtMsg(); vtSave();
 });
@@ -4515,7 +4543,7 @@ $('#eYtNow').addEventListener('click', () => {
   const pl = $('#eVideo')._pl;
   if (!pl || !pl.getCurrentTime) { emsg('Add a YouTube link first.'); return; }
   $('#eYtStart').value = fmtT(pl.getCurrentTime());
-  syncYtSteps(); emsg('Start set. Next, step 3: let Pip learn the tune.');
+  syncYtSteps(); emsg('Start set. Add notes if you have them (step 3), or just save.');
 });
 $('#tabGo').addEventListener('click', () => { const open = pickSource('tab'); $('#tabPanel').hidden = !open; if (open) $('#tabText').focus(); });
 $('#tabCancel').addEventListener('click', () => { $('#tabPanel').hidden = true; });
@@ -4562,7 +4590,7 @@ function go(v) {
   audio.pause();
   view = v;
   if (v !== 'practice') unmountYT($('#pVideo'));
-  if (v !== 'tuner') { unmountYT($('#tVideo')); vtClose(); $('#tHearRow').hidden = true; tunerSong = null; $('#recVidLbl').hidden = true; $('#v-tuner').classList.remove('songmode'); }
+  { unmountYT($('#tVideo')); vtClose(); $('#tHearRow').hidden = true; tunerSong = null; $('#recVidLbl').hidden = true; $('#v-tuner').classList.remove('songmode'); }
   if (v !== 'warmup' && lesson) leaveLesson();
   if (v !== 'tuner' && v !== 'edit' && refAn) unhearTab();
   if (v !== 'edit') unmountYT($('#eVideo'));
