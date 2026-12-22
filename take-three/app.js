@@ -58,10 +58,13 @@
   var KINDS = { commercial: 'Commercial', narration: 'Narration', character: 'Character' };
   var PACKS = [
     ['plan', 'Four-week plan', 'Start here if you\u2019re new. A few short scripts each week.'],
-    ['emotions', 'Emotions', 'Say the same line again and again with something different going on, plus a sad one and some grunting.'],
-    ['movies', 'Animated movies', 'A nervous night light, a dragon\u2019s assistant, a grandpa and a hamster.'],
+    ['emotions', 'Emotions', 'Say the same line again and again with something different going on, plus a few scenes and some grunting.'],
+    ['movies', 'Animated movies', 'Nervous toys, bossy geese and a grandma in a rocket.'],
     ['epic', 'Epic adventure', 'For people who\u2019ve watched Avatar too many times.'],
-    ['ads', 'Commercials', 'A cereal pirate, a fancy car, a trampoline store and a PSA.'],
+    ['games', 'Video games', 'Lots of short lines. Do the loud ones last.'],
+    ['ads', 'Commercials', 'Pizza, monster trucks, a cereal pirate and a dog who got a haircut.'],
+    ['stories', 'Audiobooks and more', 'Audiobooks, a podcast, a documentary and a museum tour.'],
+    ['classics', 'Classics', 'From old books and plays. They\u2019re in the public domain, so you can post these.'],
     ['yours', 'Your scripts', 'Paste in whatever you want to read.']
   ];
   var tab = 'plan';
@@ -272,9 +275,10 @@
       var out = { cue: '', name: '', words: [] }, m;
       if ((m = p.match(/^\(([^)]*)\)\s*/))) { out.cue = m[1]; p = p.slice(m[0].length); }
       if ((m = p.match(/^([A-Z]{2,}):\s*/))) { out.name = m[1]; p = p.slice(m[0].length); }
-      p.split(/\s+/).filter(Boolean).forEach(function (w) {
-        out.words.push({ i: n++, t: w.replace(/[*|]/g, ''), sug: (/\*/.test(w) ? 1 : 0) + (/\|/.test(w) ? 2 : 0) });
-      });
+      var lines = p.trim().split('\n'); out.verse = lines.length > 1;
+      lines.forEach(function (line, l) { line.split(/\s+/).filter(Boolean).forEach(function (w) {
+        out.words.push({ i: n++, line: l, t: w.replace(/[*|]/g, ''), sug: (/\*/.test(w) ? 1 : 0) + (/\|/.test(w) ? 2 : 0) });
+      }); });
       return out;
     });
   }
@@ -289,11 +293,13 @@
         var el = h('p');
         if (p.name) el.append(h('b', { class: 'who' }, p.name));
         if (p.cue) el.append(h('span', { class: 'cue' }, p.cue));
+        var into = el, at = -1;
         p.words.forEach(function (w) {
+          if (p.verse && w.line !== at) { at = w.line; into = h('span', { class: 'line' }); el.append(into); }
           var m = ms[w.i] || 0, word = editing
             ? h('button', { type: 'button', 'data-i': w.i, class: 'w' + (m & 1 ? ' key' : ''), 'aria-label': w.t + ['', ', key word', ', breath after', ', key word, breath after'][m] }, w.t)
             : (m & 1 ? h('span', { class: 'key' }, w.t) : w.t);
-          el.append(word, m & 2 ? h('span', { class: 'breath', 'aria-hidden': 'true' }, ' / ') : ' ');
+          into.append(word, m & 2 ? h('span', { class: 'breath', 'aria-hidden': 'true' }, ' / ') : ' ');
         });
         return el;
       }));
@@ -337,7 +343,7 @@
       h('section', { class: 'hero' },
         h('div', { class: 'hero__text' },
           h('h1', null, 'Practice voice acting'),
-          h('p', { class: 'lead' }, 'Here are 31 scripts and a recorder. Read one out loud three times, listen back, and keep the take you like. You don\u2019t need any experience or a fancy mic.'),
+          h('p', { class: 'lead' }, 'Here are ' + window.SCRIPTS.length + ' scripts and a recorder. Read one out loud three times, listen back, and keep the take you like. You don\u2019t need any experience or a fancy mic.'),
           h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/script/' + next.id }, (started ? 'Next: ' : 'Start with ') + next.title), h('a', { class: 'btn btn--ghost', href: '#/guide' }, 'How to set up'))),
         h('div', { class: 'console' }, h('span', { class: 'tape' }, 'drink some water first'), meter, roomCheck())),
       h('h2', null, 'Scripts'), tabs, list
