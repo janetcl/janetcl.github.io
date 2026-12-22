@@ -9,12 +9,12 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Passage">
 <meta name="robots" content="noindex">
-<meta name="description" content="Live Spanish and Chinese translation of services and classes, on any phone, tablet or computer.">
+<meta name="description" content="Live translation of services and classes into Spanish, Chinese, Portuguese, French, Korean, Arabic and Hindi, on any phone, tablet or computer.">
 <title>Passage · live translation</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Passage">
 <meta property="og:title" content="Passage · Hear every word in your language">
-<meta property="og:description" content="Live Spanish and Chinese translation of services and classes, on any phone, tablet or computer. Escucha cada palabra en tu idioma · 用你的语言听懂每一句话">
+<meta property="og:description" content="Live translation of services and classes into Spanish, Chinese, Portuguese, French, Korean, Arabic and Hindi, on any phone, tablet or computer. Escucha cada palabra en tu idioma · 用你的语言听懂每一句话">
 <meta property="og:url" content="https://janetlee.me/passage/">
 <meta property="og:image" content="https://janetlee.me/passage/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -34,7 +34,7 @@
     color-scheme: light;
     --canvas: #f7f6f3; --surface: #ffffff; --surface-2: #f0eee9; --line: #e5e2dc;
     --label: #16181c; --label-2: #4f555e; --label-3: #6f747d;
-    --es: #D9703F; --zh: #3E9C7D;
+    --es: #D9703F; --zh: #3E9C7D; --pt: #7E68D6; --fr: #3E73C2; --ko: #C44D64; --ar: #A8842F; --hi: #C0702A; --zt: #2F8C77;
     --glow-a: rgba(95,183,154,.18); --glow-b: rgba(232,135,90,.14);
     --shadow: 0 1px 2px rgba(22,24,28,.04), 0 8px 24px rgba(22,24,28,.06);
   }
@@ -42,10 +42,13 @@
     color-scheme: dark;
     --canvas: #15171b; --surface: #1d2026; --surface-2: #272b33; --line: #2e323a;
     --label: #f3f4f6; --label-2: #b6bcc6; --label-3: #8a909b;
-    --es: #E8875A; --zh: #5FB79A;
+    --es: #E8875A; --zh: #5FB79A; --pt: #A896E8; --fr: #5B8FD9; --ko: #D9647A; --ar: #C9A24A; --hi: #D98A3F; --zt: #3FA68F;
     --glow-a: rgba(95,183,154,.12); --glow-b: rgba(232,135,90,.09);
     --shadow: 0 1px 2px rgba(0,0,0,.2);
   }
+  /* Brand signature: the logo's gradient as a hairline along the top. */
+  body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 10;
+                 background: linear-gradient(90deg, #5FB79A 0%, #5FB79A 58%, #E8B85A 80%, #E86A5A 100%); pointer-events: none; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; min-height: 100dvh;
@@ -87,23 +90,25 @@
             padding: clamp(20px, 2.4vw, 28px); box-shadow: var(--shadow); }
   .status-head { display: flex; align-items: flex-start; gap: 10px; font-weight: 650; font-size: 19px; margin-bottom: 6px; }
   .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--label-3); flex: none; margin-top: calc(0.775em - 5px); }
-  .pulse.on { background: var(--zh); animation: pulse 2s ease-in-out infinite; }
+  .pulse.on { background: linear-gradient(90deg, #5FB79A 0%, #5FB79A 58%, #E8B85A 80%, #E86A5A 100%); animation: pulse 2s ease-in-out infinite; }
   .pulse.wait { animation: pulse 2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
   .status p { color: var(--label-2); margin: 0; }
   .hint { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
           background: var(--surface-2); font-weight: 600; font-size: 15px; }
-  .langs { display: grid; gap: 10px; margin-top: 18px; }
+  /* A compact grid: nine languages still fit on one phone screen. */
+  .langs { display: grid; gap: 8px; margin-top: 18px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   a.lang {
-    display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px;
-    background: var(--surface-2); color: var(--label); text-decoration: none; font-size: 20px; font-weight: 650;
+    display: flex; align-items: flex-start; gap: 11px; padding: 14px 14px; border-radius: 14px;
+    background: var(--surface-2); color: var(--label); text-decoration: none; font-size: 18px; font-weight: 650; line-height: 1.25;
     border: 1px solid transparent; transition: transform 120ms ease, border-color 120ms ease;
   }
   a.lang:hover { border-color: var(--line); }
   a.lang:active { transform: scale(0.985); }
-  a.lang .sub { margin-left: auto; color: var(--label-2); font-weight: 400; font-size: 15px; }
-  a.lang .go { color: var(--label-3); font-size: 22px; }
+  a.lang .nm { display: grid; gap: 2px; min-width: 0; }
+  a.lang .sub { color: var(--label-2); font-weight: 400; font-size: 13.5px; }
+  a.lang .dot { margin-top: 6px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 
   /* The language band: one line per language, in that language, drifting left to right. */
@@ -233,13 +238,27 @@ const LANGUAGES = [
     phrase: "Escucha cada palabra en tu idioma" },
   { path: "chinese", tag: "zh-Hans", native: "中文", english: "Chinese", color: "var(--zh)",
     phrase: "用你的语言听懂每一句话" },
+  { path: "traditional-chinese", tag: "zh-Hant", page: "zh-tw", native: "繁體中文", english: "Traditional Chinese", color: "var(--zt)",
+    phrase: "用你的語言聽懂每一句話" },
+  { path: "portuguese", tag: "pt", native: "Português", english: "Portuguese", color: "var(--pt)",
+    phrase: "Ouça cada palavra no seu idioma" },
+  { path: "french", tag: "fr", native: "Français", english: "French", color: "var(--fr)",
+    phrase: "Entendez chaque mot dans votre langue" },
+  { path: "korean", tag: "ko", native: "한국어", english: "Korean", color: "var(--ko)",
+    phrase: "모든 말씀을 당신의 언어로" },
+  { path: "arabic", tag: "ar", native: "العربية", english: "Arabic · captions", color: "var(--ar)",
+    phrase: "اسمع كل كلمة بلغتك" },
+  { path: "hindi", tag: "hi", native: "हिन्दी", english: "Hindi", color: "var(--hi)",
+    phrase: "हर शब्द अपनी भाषा में सुनें" },
 ];
+// Each language's own page on this site: janetlee.me/passage/es/ and so on.
+const pageFor = (l) => `/passage/${l.page || l.tag.split("-")[0]}/`;
 
 const TEXT = {
   en: {
     eyebrow: "Live translation for services and classes",
     h1: "Hear every word in your language",
-    lead: "Live Spanish and Chinese translation of services and classes, on your phone, tablet or computer. Free, with nothing to install.",
+    lead: "Live translation of services and classes, on your phone, tablet or computer. Free, with nothing to install.",
     checking: "Checking whether we're live…",
     offTitle: "Live during services and classes",
     offBody: "Open this page when it starts. You can leave it open: it connects by itself.",
@@ -261,7 +280,7 @@ const TEXT = {
   es: {
     eyebrow: "Traducción en vivo para servicios y clases",
     h1: "Escucha cada palabra en tu idioma",
-    lead: "Traducción en vivo al español y al chino de servicios y clases, en tu teléfono, tableta o computadora. Gratis y sin instalar nada.",
+    lead: "Traducción en vivo de servicios y clases, en tu teléfono, tableta o computadora. Gratis y sin instalar nada.",
     checking: "Comprobando si estamos en vivo…",
     offTitle: "En vivo durante los servicios y las clases",
     offBody: "Abre esta página cuando empiece. Puedes dejarla abierta: se conecta sola.",
@@ -283,7 +302,7 @@ const TEXT = {
   zh: {
     eyebrow: "聚会和课程实时翻译",
     h1: "用你的语言听懂每一句话",
-    lead: "在手机、平板或电脑上实时收听聚会和课程的西班牙语和中文翻译。免费，无需安装任何应用。",
+    lead: "在手机、平板或电脑上实时收听聚会和课程的翻译。免费，无需安装任何应用。",
     checking: "正在检查翻译是否已开始…",
     offTitle: "聚会和课程期间开放",
     offBody: "开始时打开此页面。可以一直开着，它会自动连接。",
@@ -417,11 +436,11 @@ async function check() {
     return;
   }
   const wanted = new URLSearchParams(location.search).get("l");
-  const pick = wanted && LANGUAGES.find((l) => l.path === wanted || l.tag.split("-")[0] === wanted);
-  if (pick) return location.replace(`${base}/listen/${pick.path}`);
+  const pick = wanted && LANGUAGES.find((l) => l.path === wanted || l.page === wanted || l.tag.split("-")[0] === wanted);
+  if (pick) return location.replace(pageFor(pick));
   document.getElementById("langs").innerHTML = LANGUAGES.map((l) =>
-    `<a class="lang" href="${base}/listen/${l.path}" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>` +
-    `${l.native}<span class="sub">${l.english}</span><span class="go" aria-hidden="true">›</span></a>`).join("");
+    `<a class="lang" href="${base === CLOUD ? pageFor(l) : base + "/listen/" + l.path}" lang="${l.tag}"><span class="dot" style="background:${l.color}"></span>` +
+    `<span class="nm">${l.native}<span class="sub" lang="en">${l.english}</span></span></a>`).join("");
   show("live");
 }
 
