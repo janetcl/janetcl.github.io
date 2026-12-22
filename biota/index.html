@@ -5,50 +5,41 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Biota — An illustrated field atlas of Earth’s ocean wildlife. Spin the globe, zoom into real Hawaiian bays, and dive underwater to swim with the fish."
+      content="Biota — An interactive ocean field sketchbook. Spin the globe, zoom into real Hawaiian bays, and dive underwater to swim with the fish."
     />
-    <meta name="theme-color" content="#10344b" />
-    <title>Biota — Illustrated Ocean Field Atlas</title>
+    <meta name="theme-color" content="#FAFAF7" />
+    <title>Biota — Ocean Sketchbook</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Reenie+Beanie&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="biota.css" />
   </head>
   <body>
-    <!-- Layer 1: 3D Storybook Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
+    <!-- Layer 1: 3D Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
     <canvas id="stage"></canvas>
     <div id="labels"></div>
     <div id="dive-hover-tag" hidden></div>
 
-    <!-- Layer 2: High-Resolution Real Satellite / Illustrated Island & Bay Map -->
+    <!-- Layer 2: High-Resolution Real Satellite / Map View -->
     <div id="reef-map" hidden></div>
 
-    <!-- Watercolor Page-Turn Veil -->
+    <!-- Transition Veil -->
     <div id="transition-veil"></div>
 
     <header>
       <a id="brand" href="./" title="Return to 3D Earth">
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <circle cx="24" cy="24" r="16" />
-          <path d="M9.5 23.5c4.5-4.2 9.5-4.2 14.5 0s10 4.2 14.5 0" />
-          <path d="M12.5 15.5c3.6-2.4 7.8-2.4 11.5 0s7.8 2.4 11.5 0" opacity="0.65" />
-          <path d="M12.5 32.5c3.6-2.4 7.8-2.4 11.5 0s7.8 2.4 11.5 0" opacity="0.65" />
-          <circle fill="currentColor" cx="35" cy="14" r="2.6" />
-        </svg>
-        <span class="brand-words">
-          <b>Biota</b>
-          <small>Ocean Field Atlas</small>
-        </span>
+        <span class="wordmark">Biota</span>
+        <span class="brand-note">ocean sketchbook</span>
       </a>
 
-      <nav id="biome-nav" aria-label="Atlas chapters">
-        <button data-biome="ocean" class="active">Ocean &amp; Reef</button>
-        <button data-biome="safari">Safari <small>Soon</small></button>
-        <button data-biome="rainforest">Rainforest <small>Soon</small></button>
-        <button data-biome="antarctica">Antarctica <small>Soon</small></button>
+      <nav id="biome-nav" aria-label="Atlas modes">
+        <button data-biome="ocean" class="active">Ocean</button>
+        <button data-biome="safari">Safari <small>soon</small></button>
+        <button data-biome="rainforest">Rainforest <small>soon</small></button>
+        <button data-biome="antarctica">Antarctica <small>soon</small></button>
       </nav>
 
       <div id="extras">
@@ -60,100 +51,92 @@
           <input
             id="search-input"
             type="search"
-            placeholder="Search Kahaluʻu, octopus, edible…"
+            placeholder="Search Kahaluʻu, octopus, edible..."
             autocomplete="off"
             aria-label="Search dive sites, islands, or marine creatures"
           />
           <div id="search-results" hidden></div>
         </div>
-        <button id="sound" aria-label="Toggle ocean soundscape" aria-pressed="false" title="Ocean soundscape">
+        <button id="sound" aria-label="Toggle ocean soundscape" aria-pressed="false" title="Ocean sound">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
             <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.8a8.8 8.8 0 0 1 0 12.4" />
             <path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
           </svg>
         </button>
-        <button id="about-btn" aria-label="About Biota" title="About Biota">i</button>
+        <button id="about-btn" aria-label="About Biota" title="About">?</button>
       </div>
     </header>
 
-    <!-- Floating Map Mode Switcher -->
+    <!-- Compact Map Switcher -->
     <div id="map-switcher" hidden>
-      <button id="sw-globe" title="Spin the 3D Earth">3D Globe</button>
-      <button id="sw-satellite" class="active" title="Real Satellite Reef & Coastline View">Satellite</button>
-      <button id="sw-storybook" title="Illustrated Island Map">Map</button>
+      <button id="sw-globe">Globe</button>
+      <button id="sw-satellite" class="active">Satellite</button>
+      <button id="sw-storybook">Map</button>
     </div>
 
-    <!-- Left Chapter Navigator -->
-    <aside id="list" class="parchment-card" aria-label="Dive and snorkel chapters"></aside>
+    <!-- Left Index Sheet -->
+    <aside id="list" class="sheet" aria-label="Dive and snorkel sites"></aside>
 
-    <!-- Right Quick Jump Ribbon (Globe View) -->
-    <div id="quick-regions">
-      <div class="group-label">Jump to region</div>
-      <button data-jump="hawaii" class="active">Hawaiʻi Islands <b>5</b></button>
-      <button data-jump="indo">Coral Triangle <b>5</b></button>
-      <button data-jump="americas">Americas &amp; Kelp <b>3</b></button>
-      <button data-jump="redsea">Red Sea <b>1</b></button>
-      <button data-jump="globe">Full 3D Earth</button>
-    </div>
+    <!-- Hidden placeholder kept for app.js compatibility -->
+    <div id="quick-regions" hidden></div>
 
-    <!-- Active Species Global Range Ribbon -->
+    <!-- Active Species Range Ribbon -->
     <div id="range-banner" hidden>
       <i></i>
       <span id="range-text"></span>
-      <button id="range-clear" aria-label="Clear range trail">×</button>
+      <button id="range-clear" aria-label="Clear range">×</button>
     </div>
 
-    <!-- Underwater Bay Dive Overlay (shown while swimming in a bay!) -->
+    <!-- Underwater Dive Bar -->
     <div id="dive-bar" hidden>
-      <button id="dive-surface" class="dive-btn-surface">← Surface to Map</button>
+      <button id="dive-surface" class="dive-btn-surface">← Surface</button>
       <div class="dive-title-block">
         <strong id="dive-bay-name"></strong>
         <span id="dive-bay-meta"></span>
       </div>
-      <div class="dive-counter" id="dive-counter">Spotted 0 / 0</div>
+      <div class="dive-counter" id="dive-counter">0 / 0 spotted</div>
     </div>
 
-    <aside id="dive-log" class="parchment-card" hidden>
+    <aside id="dive-log" class="sheet" hidden>
       <div class="dive-log-head">
-        <span>Field Checklist</span>
-        <small>Click a name to look toward it</small>
+        <span>Field checklist</span>
+        <small>click a name to turn toward it</small>
       </div>
       <div id="dive-log-list"></div>
     </aside>
 
     <div id="dive-controls-hint" hidden>
-      Drag to look around · Scroll or WASD to swim · Click any fish to inspect
+      drag to look around · scroll or WASD to swim · click any fish
     </div>
 
-    <!-- Collapsible Bookmark Button -->
-    <button id="journal-toggle" hidden title="Hide or show field journal">
-      <span id="journal-toggle-label">Hide Journal</span>
+    <!-- Collapse / Open Sheet Tab -->
+    <button id="journal-toggle" hidden title="Hide or show notes">
+      <span id="journal-toggle-label">Hide</span>
     </button>
 
-    <!-- Dive Site Field Journal -->
-    <article id="site-panel" class="journal-page" hidden>
+    <!-- Dive Site Sheet -->
+    <article id="site-panel" class="sheet journal-page" hidden>
       <div class="journal-top-bar">
-        <button class="back-btn" id="site-back">← 3D Globe</button>
-        <button class="mini-pill" id="site-zoom-island" title="Zoom out to see surrounding islands">See all islands</button>
+        <button class="back-btn" id="site-back">← Globe</button>
+        <button class="text-btn" id="site-zoom-island">See all islands</button>
       </div>
 
-      <small class="eyebrow" id="site-eyebrow"></small>
+      <p class="eyebrow hand" id="site-eyebrow"></p>
       <h1 id="site-name"></h1>
-      <div class="wave-divider" aria-hidden="true"></div>
 
       <button id="btn-dive-in" class="dive-cta">
-        <span class="dive-cta-title">Go Scuba Diving Here</span>
-        <span class="dive-cta-sub">Swim underwater and spot the reef wildlife yourself</span>
+        <span class="dive-cta-title">Go scuba diving here →</span>
+        <span class="dive-cta-sub">drop underwater and swim with the reef wildlife</span>
       </button>
 
-      <p class="lead dropcap" id="site-vibe"></p>
-      <div class="compare-callout" id="site-compare"></div>
+      <p class="lead" id="site-vibe"></p>
+      <p class="compare-callout" id="site-compare"></p>
 
       <div class="stat-strip" id="site-stats"></div>
 
       <div class="section-head">
-        <h3>Wildlife in These Waters</h3>
+        <h3>Wildlife here</h3>
         <div class="filter-pills" id="site-filters">
           <button data-filter="all" class="active">All</button>
           <button data-filter="edible">Edible</button>
@@ -164,58 +147,53 @@
       <div id="site-species-list"></div>
     </article>
 
-    <!-- Marine Creature Page -->
-    <article id="specimen-panel" class="journal-page" hidden>
+    <!-- Creature Sheet -->
+    <article id="specimen-panel" class="sheet journal-page" hidden>
       <div class="journal-top-bar">
-        <button class="back-btn" id="specimen-back">← Back to bay</button>
-        <div class="view-modes" id="view-modes" role="group" aria-label="How to show this creature">
+        <button class="back-btn" id="specimen-back">← Back</button>
+        <div class="view-modes" id="view-modes" role="group" aria-label="View mode">
           <button data-mode="art">Painting</button>
           <button data-mode="photo">Photo</button>
           <button data-mode="3d">3D</button>
         </div>
       </div>
 
-      <small class="eyebrow" id="sp-scientific"></small>
+      <p class="eyebrow hand" id="sp-scientific"></p>
       <h1 id="sp-name"></h1>
       <div class="sp-badges" id="sp-badges"></div>
-      <div class="wave-divider" aria-hidden="true"></div>
 
-      <p class="lead dropcap" id="sp-summary"></p>
+      <p class="lead" id="sp-summary"></p>
 
       <div class="specimen-actions">
-        <button id="btn-treat" class="primary-action">Toss a Treat</button>
-        <button id="btn-range">Show Range on Earth</button>
-        <button id="btn-pause" aria-pressed="false">Pause Water</button>
+        <button id="btn-treat" class="primary-action">Toss a treat</button>
+        <button id="btn-range">Show on globe</button>
+        <button id="btn-pause" aria-pressed="false">Pause</button>
       </div>
 
       <section class="culinary-card" id="sp-culinary"></section>
       <div class="stats-table" id="sp-stats"></div>
 
       <div class="section-head">
-        <h3>Also Found In</h3>
+        <h3>Also found in</h3>
       </div>
-      <p class="micro-note">Select any bay to jump to its reef and check how common this species is there.</p>
       <div class="region-chips" id="sp-regions"></div>
     </article>
 
-    <!-- Upcoming Biome Preview Card -->
-    <aside id="biome-card" class="parchment-card" hidden>
-      <small id="biome-card-kicker"></small>
+    <!-- Upcoming Biome Sheet -->
+    <aside id="biome-card" class="sheet" hidden>
+      <p class="eyebrow hand" id="biome-card-kicker"></p>
       <h2 id="biome-card-title"></h2>
-      <div class="wave-divider" aria-hidden="true"></div>
       <p id="biome-card-desc"></p>
       <div id="biome-card-sites"></div>
-      <button id="biome-return">← Back to Ocean &amp; Reef</button>
+      <button id="biome-return">← Back to Ocean</button>
     </aside>
 
-    <!-- Floating Specimen Caption Pill -->
+    <!-- Specimen HUD -->
     <div id="specimen-hud" hidden>
       <span id="hud-depth"></span>
-      <span class="sep">·</span>
-      <span>Move mouse for depth · Scroll to zoom</span>
     </div>
 
-    <!-- Bottom-right zoom & reset controls -->
+    <!-- Bottom-right zoom controls -->
     <div id="controls">
       <button id="btn-plus" title="Zoom in">+</button>
       <button id="btn-home" title="Reset view">◎</button>
@@ -225,26 +203,25 @@
     <div id="toast" role="status"></div>
 
     <footer>
-      <div id="tip">Drag to spin Earth · Click Hawaiʻi or any bay to zoom to the coastline and dive underwater</div>
+      <div id="tip">drag to spin · click any bay to zoom in &amp; dive underwater</div>
     </footer>
 
     <dialog id="about-dialog">
-      <button class="close" onclick="this.parentElement.close()">Close ×</button>
-      <h2>About Biota</h2>
+      <button class="close" onclick="this.parentElement.close()">Close</button>
+      <h2>Biota</h2>
       <p>
-        <strong>Biota</strong> is an illustrated field atlas of Earth’s ocean wildlife.
-        Spin the globe, zoom straight into real satellite imagery of Hawaiian bays like
-        <em>Kahaluʻu Bay</em>, <em>Hanauma Bay</em>, <em>Kealakekua Bay</em>, and <em>Molokini Crater</em>,
-        then hit <strong>Go Scuba Diving Here</strong> to swim underwater among schooling reef fish,
-        sea turtles, octopuses, rays, and sharks.
+        An interactive ocean sketchbook. Spin the globe, zoom straight into real satellite imagery
+        of Hawaiian bays like <em>Kahaluʻu Bay</em>, <em>Hanauma Bay</em>, <em>Kealakekua Bay</em>,
+        and <em>Molokini Crater</em>, then hit <strong>Go scuba diving here</strong> to swim
+        underwater with moving reef fish, turtles, octopuses, rays, and sharks.
       </p>
       <p>
-        Click any swimming creature to log it in your field checklist and inspect its painted plate,
-        real wild photography, ecological facts, regional rarity, and honest tasting notes.
+        Click any swimming creature to check it off your list and read its field notes, rarity across
+        regions, and whether you can eat it (and how it tastes).
       </p>
       <p class="credit">
-        Satellite reef imagery © Esri World Imagery; basemap © CARTO / OpenStreetMap;
-        wildlife photography via Wikimedia Commons; Earth textures via Solar System Scope (CC BY 4.0).
+        Satellite tiles © Esri World Imagery · Map © CARTO / OSM · Wild photos via Wikimedia Commons ·
+        Earth textures via Solar System Scope (CC BY 4.0).
       </p>
     </dialog>
 

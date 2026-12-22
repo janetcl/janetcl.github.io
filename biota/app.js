@@ -298,7 +298,7 @@ function setJournalCollapsed(collapsed) {
   state.journalCollapsed = collapsed;
   document.body.classList.toggle("journal-collapsed", collapsed);
   document.body.classList.toggle("journal-open", !collapsed && !$("#journal-toggle").hidden);
-  $("#journal-toggle-label").textContent = collapsed ? "Open Journal" : "Hide Journal";
+  $("#journal-toggle-label").textContent = collapsed ? "Notes" : "Hide";
   updateMapPanelOffset();
 }
 
@@ -1351,8 +1351,8 @@ function updatePinLabels(w, h, elapsed) {
     const sx = (projVec.x * 0.5 + 0.5) * w;
     const sy = (-projVec.y * 0.5 + 0.5) * h;
 
-    const leftSafe = w > 960 ? 292 : 20;
-    const rightSafe = w > 960 && !$("#quick-regions").hidden ? 210 : 60;
+    const leftSafe = w > 960 ? 276 : 20;
+    const rightSafe = 60;
     if (sx < leftSafe || sx > w - rightSafe) {
       p.labelEl.style.visibility = "hidden";
       return;
