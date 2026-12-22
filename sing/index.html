@@ -230,6 +230,8 @@
   .step h3 { margin: 0; }
   .nrow { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; background: var(--paper); border-radius: 16px; min-height: 72px; align-items: flex-start; }
   .nrow .lb { flex-basis: 100%; height: 0; }
+  .nrow.score { display: block; max-height: 460px; overflow-y: auto; background: #FFFDF8; border: 1.5px solid var(--line); }
+  .nrow.score canvas { display: block; border: 0; border-radius: 0; background: none; cursor: pointer; }
   .nchip { border: 1.5px solid var(--line); background: var(--white); border-radius: 12px; padding: 5px 6px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font: 600 17px var(--round); line-height: 1.15; }
   .nchip small { font: 500 13.5px var(--sans); color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nchip.rest { color: var(--ink-faint); background: transparent; border-style: dashed; }
@@ -537,7 +539,8 @@
       </div>
       <div class="msg" id="eMsg"></div>
 
-      <div class="nrow" id="eNotes"></div>
+      <div class="nrow score" id="eNotes"></div>
+      <p class="fine" id="eSelInfo" style="margin:6px 2px 0"></p>
       <div class="etools" id="eTools">
         <button class="btn small" id="eUp" title="Raise the selected note">↑ Higher</button>
         <button class="btn small" id="eDown" title="Lower the selected note">↓ Lower</button>
@@ -1301,6 +1304,68 @@ async function lrcSearch(title, author, dur, loose) {
   return best ? best.x : null;
 }
 const lrcPlain = x => (x.plainLyrics || (x.syncedLyrics || '').replace(/^\[[^\]]*\]\s*/gm, '')).split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$|^\(.*\)$/.test(l));
+// "Artist - Title" (a file name or a video title) split into its parts.
+function splitArtist(name) {
+  const m = (name || '').match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  return m ? { author: cleanTitle(m[1]), title: cleanTitle(m[2]) } : { author: '', title: cleanTitle(name || '') };
+}
+// Find the words for a song. With no artist, only a lyric of the same length (the same recording) counts.
+async function findWordsFor(title, author, dur, ask) {
+  if (!title) return null;
+  let x = await lrcSearch(title, author, dur, !author);
+  const same = x && dur && x.duration && Math.abs(x.duration - dur) < 6;
+  if (x && !author && !same && !ask) x = null;
+  if (!x) return null;
+  const lines = [], sync = [];
+  if (same && x.syncedLyrics) {
+    for (const ln of x.syncedLyrics.split('\n')) { const m = ln.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/); if (!m || !m[3].trim()) continue; sync.push(+m[1] * 60 + +m[2]); lines.push(m[3].trim()); }
+  } else lrcPlain(x).forEach(l => lines.push(l));
+  return lines.length ? { x, lines, sync: sync.length ? sync : null } : null;
+}
+// Put lyric lines onto a tune. Timed lyrics go by when each note was sung; plain ones are spread
+// over the tune by word count, with line ends moved to the nearest rest.
+function wordsOntoNotes(N, lines, sync) {
+  N.forEach(n => { n.l = ''; n.br = false; });
+  const sung = N.map((n, i) => n.m != null ? i : -1).filter(i => i >= 0);
+  if (!sung.length || !lines.length) return 0;
+  const groups = lines.map(() => []);
+  if (sync && sung.every(i => N[i].t != null)) {
+    sung.forEach(i => { const t = N[i].t + 0.25; let k = -1; for (let j = 0; j < sync.length; j++) if (sync[j] <= t) k = j; if (k >= 0) groups[k].push(i); });
+  } else {
+    const wc = lines.map(l => l.split(/\s+/).filter(Boolean).length), tot = wc.reduce((a, b) => a + b, 0);
+    let q = 0, acc = 0;
+    lines.forEach((l, k) => {
+      acc += wc[k]; let end = Math.round(sung.length * acc / tot), best = end, bd = 9;
+      for (let e = Math.max(q + 1, end - 3); e <= Math.min(sung.length, end + 3); e++) { const nx = N[sung[e - 1] + 1]; if ((!nx || nx.m == null) && Math.abs(e - end) < bd) { bd = Math.abs(e - end); best = e; } }
+      end = Math.max(q, Math.min(sung.length, best)); groups[k] = sung.slice(q, end); q = end;
+    });
+  }
+  let placed = 0;
+  groups.forEach((g, k) => {
+    if (!g.length) return;
+    const words = lines[k].split(/\s+/).filter(Boolean);
+    if (g.length >= words.length) { words.forEach((w, j) => { N[g[Math.floor(j * g.length / words.length)]].l = w; }); g.forEach(i => { if (!N[i].l) N[i].l = '_'; }); }
+    else g.forEach((i, j) => { N[i].l = words.slice(Math.floor(j * words.length / g.length), Math.floor((j + 1) * words.length / g.length)).join(' '); });
+    N[g[g.length - 1]].br = true; placed++;
+  });
+  N[N.length - 1].br = true;
+  return placed;
+}
+// After Pip learns a tune in the editor: find its words and put them on the notes.
+async function autoWordsEditor(name, author, dur, before) {
+  if (ed.song.notes.some(hasWord) || $('#eWords').value.trim()) return;
+  const p = author ? { author: cleanTitle(author), title: cleanTitle(name) } : splitArtist(name);
+  const song = ed.song;
+  emsg(before + ' Looking up the words…');
+  const r = await findWordsFor(p.title, p.author, dur);
+  if (ed.song !== song) return;
+  if (!r) { emsg(before + ' Pip couldn\'t find the words for “' + p.title + '”. Type the song\'s name in Title and press 🔎 Find the words, or paste them in.'); return; }
+  pushUndo();
+  wordsOntoNotes(song.notes, r.lines, r.sync);
+  $('#eWords').value = r.lines.join('\n');
+  renderNotes();
+  emsg(before + ' Words added: “' + r.x.trackName + '” by ' + r.x.artistName + (r.sync ? ', lined up with the recording.' : ', spread over the tune. Tap a note to fix a word.'));
+}
 async function vtFindWords(pl, hint, again) {
   if (!vt || (!again && (vt.lines.length || vt.look || vt.auto))) return;
   if (again) { vt.lines = []; vt.sync = []; vt.timed = false; vt.auto = false; vt.src = ''; vt.look = null; vtCalc(); vt.lyKey = null; }
@@ -1844,7 +1909,8 @@ function degOf(m) {
   if (settings.view === 'solf') return SOLF12[r];
   return r === 0 && Math.round(m) - laneHome === 12 ? '8' : DEG[r];
 }
-const laneView = () => settings.view === 'num' || settings.view === 'solf' ? settings.view : 'staff';
+let scoreDraw = false;
+const laneView = () => !scoreDraw && (settings.view === 'num' || settings.view === 'solf') ? settings.view : 'staff';
 // Which staff to show: treble, bass, or both (grand staff), sticky so it doesn't flicker.
 let staffMode = 'treble';
 function staffRange(lo, hi) {
@@ -3004,7 +3070,7 @@ function renderLyrics(R) {
     }
     $('#lyCur').innerHTML = html;
     $('#lyCur').classList.toggle('notesonly', noWords);
-    $('#lyHeard').innerHTML = noWords && pr.song && !pr.song.builtin ? 'No words yet. <button class="linkbtn" data-edit="' + esc(pr.song.id) + '">Add the words</button> and they show here.' : '';
+    $('#lyHeard').innerHTML = noWords && pr.song && !pr.song.builtin ? 'No words yet. <button class="linkbtn" data-findw="' + esc(pr.song.id) + '">🔎 Find the words</button> or <button class="linkbtn" data-edit="' + esc(pr.song.id) + '">type them in</button>.' : '';
     R.spans = spans;
     const nx = R.lines[li + 1];
     $('#lyNext').textContent = nx ? lineText(R.notes.slice(nx[0], nx[1] + 1)) : '';
@@ -3693,17 +3759,75 @@ function wordsOf(notes) {
   });
   return (out + line.trim().replace(/\s+/g, ' ')).trim();
 }
+// The tune in the editor, written out on a staff, line by line. Tap a note to pick it.
+function drawScore(box, N, sel) {
+  let cv = box.querySelector('canvas.score');
+  if (!cv) { box.innerHTML = '<canvas class="score"></canvas>'; cv = box.querySelector('canvas.score'); }
+  const W = Math.max(280, box.clientWidth - 24), step = 4.5;
+  const sung = N.filter(n => n.m != null).map(n => n.m);
+  const lo = sung.length ? Math.min(...sung) : 60, hi = sung.length ? Math.max(...sung) : 72;
+  const prevMode = staffMode;
+  staffMode = lo >= 55 ? 'treble' : hi <= 67 ? 'bass' : 'grand';
+  setLaneKey($('#eKey').value || detectKey(N) || '');
+  const cStep = stepOfIntNat(staffMode === 'treble' ? 71 : staffMode === 'bass' ? 50 : 60);
+  const stTop = Math.max(stepOfIntNat(staffMode === 'bass' ? 57 : 77), ...sung.map(m => stepOfInt(m) + 7)) + 2;
+  const stBot = Math.min(stepOfIntNat(staffMode === 'treble' ? 64 : 43), ...sung.map(m => stepOfInt(m) - 3)) - 1;
+  const sysH = (stTop - stBot) * step + 30;
+  const x0 = 26 + step * 3.2 + Math.abs(LK.fifths) * 9 + 14;
+  // lay the notes out in lines (systems)
+  const sys = [[]]; let x = x0;
+  N.forEach((n, i) => {
+    const w = n.m == null ? clamp(18 + n.d * 5, 22, 54) : clamp(22 + n.d * 16, 30, 96);
+    if (x + w > W - 6 && sys[sys.length - 1].length) { sys.push([]); x = x0; }
+    sys[sys.length - 1].push({ i, x, w }); x += w;
+    if (n.br && i < N.length - 1) { sys.push([]); x = x0; }
+  });
+  if (!sys[sys.length - 1].length) sys.pop();
+  const d = window.devicePixelRatio || 1, H = sys.length * sysH + 8;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+  scoreDraw = true;
+  const hits = [];
+  sys.forEach((row, r) => {
+    const top = r * sysH + 4, mid = top + (stTop - cStep) * step;
+    const map = { step, yOf: m => mid - (stepOf(m) - cStep) * step };
+    const solid = staffMode === 'treble' ? TREBLE : staffMode === 'bass' ? BASS : TREBLE.concat(BASS);
+    g.strokeStyle = 'rgba(43,34,56,.32)'; g.lineWidth = 1;
+    solid.forEach(m => { const y = map.yOf(m); g.beginPath(); g.moveTo(6, y); g.lineTo(W - 4, y); g.stroke(); });
+    if (staffMode === 'grand') { g.beginPath(); g.moveTo(6, map.yOf(77)); g.lineTo(6, map.yOf(43)); g.stroke(); }
+    g.save(); g.beginPath(); g.rect(0, top, W, sysH); g.clip(); g.translate(0, 0);
+    drawLaneFront(g, W, top + sysH, Object.assign({}, map, { lo: 0, hi: 0 })); g.restore();
+    row.forEach(({ i, x, w }) => {
+      const n = N[i], on = i === sel, col = on ? '#6C4DF6' : COL.ink;
+      if (on) { g.fillStyle = 'rgba(108,77,246,.10)'; roundRect(g, x - 2, top, w - 2, sysH - 6, 8); g.fill(); }
+      if (n.m == null) {
+        // a rest: a small block for long ones, a squiggle for short ones, with its length
+        const y = map.yOf(staffMode === 'bass' ? 50 : 71); g.fillStyle = on ? col : 'rgba(43,34,56,.55)';
+        if (n.d >= 2) g.fillRect(x + 6, y - (n.d >= 4 ? step * 2 : step), step * 2.6, step);
+        else { g.strokeStyle = g.fillStyle; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 8, y - step * 3); g.lineTo(x + 12, y - step); g.lineTo(x + 7, y + step * 0.5); g.lineTo(x + 12, y + step * 2.5); g.stroke(); }
+        if (n.d > 2) { g.font = '600 11px ' + FONT(); g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText(n.d + '', x + 6, y - step * 2.6); }
+      } else {
+        drawHead(g, x + step * 2 + 6, n.m, map, col, n.d);
+        const wd = hasWord(n) ? clean(n.l) : n.l === '_' ? '' : '';
+        if (wd) { g.font = (on ? '600 ' : '') + '13px ' + FONT(); g.fillStyle = on ? col : '#5E5468'; g.textAlign = 'left'; g.textBaseline = 'bottom';
+          let t = wd; while (t.length > 1 && g.measureText(t).width > w - 4) t = t.slice(0, -1); g.fillText(t + (t !== wd ? '…' : ''), x + 2, top + sysH - 6); }
+      }
+      hits.push({ x0: x - 2, x1: x + w - 2, y0: top, y1: top + sysH, i });
+    });
+  });
+  scoreDraw = false; staffMode = prevMode; LK.code = null;
+  cv._hits = hits;
+  const s0 = hits.find(h => h.i === sel);
+  if (s0 && box.scrollHeight > box.clientHeight) { const y = s0.y0; if (y < box.scrollTop || y + sysH > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, y - 20); }
+}
 function renderNotes() {
   $('#eTools').hidden = !ed.song.notes.length;
   const box = $('#eNotes'), N = ed.song.notes;
   if (ed.song && $('#ytPanel') && !$('#ytPanel').hidden) syncYtSteps();
   if (!N.length) { box.innerHTML = '<span class="fine" style="padding:12px">' + (ytId($('#eYt').value) ? 'No notes yet. Use step 3 above to let Pip learn them from the video, or tap the keyboard below.' : 'No notes yet. Pick where the tune comes from above, or tap the keyboard below.') + '</span>'; return; }
-  box.innerHTML = N.map((n, i) =>
-    '<button class="nchip' + (n.m == null ? ' rest' : '') + (n.br ? ' br' : '') + '" data-i="' + i + '" aria-selected="' + (i === ed.sel) + '" style="min-width:' + Math.round(34 + n.d * 16) + 'px">' +
-    (n.m == null ? 'rest' : label(n.m)) + '<small>' + (n.m == null ? n.d + 'b' : esc(n.l === '_' ? '~' : clean(n.l)) || '&nbsp;') + '</small></button>' + (n.br ? '<span class="lb"></span>' : '')
-  ).join('');
-  const sel = $('.nchip[aria-selected="true"]', box);
-  if (sel) sel.scrollIntoView({ block: 'nearest' });
+  drawScore(box, N, ed.sel);
+  const cur = N[ed.sel];
+  $('#eSelInfo').textContent = cur ? (cur.m == null ? 'Rest, ' + cur.d + ' beat' + (cur.d === 1 ? '' : 's') : label(cur.m) + ' · ' + cur.d + ' beat' + (cur.d === 1 ? '' : 's') + (hasWord(cur) ? ' · “' + clean(cur.l) + '”' : '')) + ' (note ' + (ed.sel + 1) + ' of ' + N.length + ')' : 'Tap a note on the staff to pick it.';
   $$('#eLen button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.len === (ed.sel >= 0 && N[ed.sel] ? N[ed.sel].d : ed.len)));
 }
 function renderKbd() {
@@ -3757,8 +3881,10 @@ $('#kbd').addEventListener('pointerdown', e => {
 $('#kLo').addEventListener('click', () => { ed.base = Math.max(36, ed.base - 12); renderKbd(); });
 $('#kHi').addEventListener('click', () => { ed.base = Math.min(72, ed.base + 12); renderKbd(); });
 $('#eNotes').addEventListener('click', e => {
-  const b = e.target.closest('.nchip'); if (!b) return;
-  ed.sel = +b.dataset.i; renderNotes();
+  const cv = e.target.closest('canvas.score'); if (!cv || !cv._hits) return;
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const h = cv._hits.find(h => x >= h.x0 && x < h.x1 && y >= h.y0 && y < h.y1); if (!h) return;
+  ed.sel = h.i; renderNotes();
   const n = ed.song.notes[ed.sel]; if (n.m != null) hear(n.m, 0.6);
 });
 function withSel(fn) { const n = ed.song.notes[ed.sel]; if (!n) { toast('Tap a note first to select it.'); return; } pushUndo(); fn(n); renderNotes(); }
@@ -3888,7 +4014,9 @@ async function learnAudio(f) {
   }
   if (!$('#eTitle').value.trim()) $('#eTitle').value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 80);
   renderNotes();
-  emsg(n + ' notes learned from the recording (' + Math.floor(buf.duration / 60) + ':' + String(Math.round(buf.duration % 60)).padStart(2, '0') + ' read in ' + Math.max(1, Math.round((performance.now() - job.at) / 1000)) + ' s). Tap a note to hear or fix it, add the words, then Save.');
+  const said = n + ' notes learned from the recording (' + Math.floor(buf.duration / 60) + ':' + String(Math.round(buf.duration % 60)).padStart(2, '0') + ' read in ' + Math.max(1, Math.round((performance.now() - job.at) / 1000)) + ' s).';
+  emsg(said + ' Tap a note to hear or fix it, add the words, then Save.');
+  if (empty) autoWordsEditor(f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '), '', buf.duration, said);
 }
 $('#audGo').addEventListener('click', () => { pickSource('aud', true); $('#audPanel').hidden = true; $('#eAudio').click(); });
 $('#eYtAud').addEventListener('click', () => { pickSource('aud', true); $('#ytPanel').hidden = true; $('#eAudio').click(); });
@@ -3899,7 +4027,21 @@ $('#eAudio').addEventListener('change', e => {
 });
 $('#audCancel').addEventListener('click', () => { audJob = null; $('#audPanel').hidden = true; });
 
-$('#lyHeard').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEditor(b.dataset.edit); });
+$('#lyHeard').addEventListener('click', async e => {
+  const b = e.target.closest('[data-edit]'); if (b) { openEditor(b.dataset.edit); return; }
+  const f = e.target.closest('[data-findw]'); if (!f) return;
+  const s = songById(f.dataset.findw); if (!s) return;
+  const p = s.by ? { title: cleanTitle(s.title), author: cleanTitle(s.by) } : splitArtist(s.title);
+  f.disabled = true; f.textContent = 'Looking…';
+  const r = await findWordsFor(p.title, p.author, 0, true);
+  if (!r) { f.disabled = false; f.textContent = '🔎 Find the words'; toast('Pip couldn\'t find words for “' + p.title + '”. Check the song\'s name in Edit, or type the words in.'); return; }
+  if (!confirm('Found “' + r.x.trackName + '” by ' + r.x.artistName + '. Put these words on the tune?')) { f.disabled = false; f.textContent = '🔎 Find the words'; return; }
+  if (run) endRun();
+  wordsOntoNotes(s.notes, r.lines, null);
+  LS.set('onpitch.songs', userSongs);
+  openPractice(s.id);
+  toast('Words added. If a line is off, fix it in Edit by tapping the note.');
+});
 $('#eFind').addEventListener('click', async () => {
   let title = $('#eTitle').value.trim(), author = '';
   const pl = $('#eVideo')._pl;
@@ -3913,7 +4055,8 @@ $('#eFind').addEventListener('click', async () => {
   const lines = lrcPlain(x);
   if (!confirm('Found “' + x.trackName + '” by ' + x.artistName + ' (' + lines.length + ' lines). Use these words?')) { emsg('Not used. Check the song name, or paste the words in.'); return; }
   $('#eWords').value = lines.join('\n');
-  emsg('Words added from LRCLIB. Press Fit words to the notes; then tap any note to fix a word.');
+  if (ed.song.notes.some(n => n.m != null)) { pushUndo(); wordsOntoNotes(ed.song.notes, lines, null); renderNotes(); emsg('Words added and spread over the tune. Tap a note to fix a word.'); }
+  else emsg('Words added. Put in the tune, then press Fit words to the notes.');
 });
 
 // Capture: listen to a melody and write it down.
@@ -3936,7 +4079,10 @@ $('#capDone').addEventListener('click', () => {
     if (first && parseT($('#eYtStart').value) === 0) { try { $('#eYtStart').value = fmtT(Math.max(0, fr.pl.getCurrentTime() - (ctx.currentTime - first.t))); } catch (e) {} }
     unhearTab();
   }
+  let vOff = null, vInfo = null;
+  if (fr.video) { try { vOff = fr.pl.getCurrentTime() - ctx.currentTime; vInfo = Object.assign({ dur: fr.pl.getDuration() }, fr.pl.getVideoData ? fr.pl.getVideoData() : {}); } catch (e) {} }
   const res = transcribe(fr);
+  if (vOff != null) res.notes.forEach(n => { if (n.t != null) n.t = Math.round((n.t + vOff) * 100) / 100; });
   endCapture();
   if (!res.notes.length) { $('#eMsg').textContent = 'Pip didn\'t catch any clear notes. Try again a little louder and slower, or tap them in.'; return; }
   pushUndo();
@@ -3946,6 +4092,7 @@ $('#capDone').addEventListener('click', () => {
   if (wasEmpty) { $('#eBpm').value = res.bpm; const r = rangeOf(ed.song.notes); ed.base = 12 * Math.floor(r.lo.m / 12); renderKbd(); }
   renderNotes();
   $('#eMsg').textContent = res.notes.filter(n => n.m != null).length + (fr.video ? ' notes learned. Tap one to hear or fix it, add the words, then Save. To change key, use Key under Options in Practice.' : ' notes added. Tap one to hear or fix it.');
+  if (wasEmpty && vInfo && vInfo.title) autoWordsEditor(vInfo.title, (vInfo.author || '').replace(/\s*-\s*Topic$/i, ''), vInfo.dur, res.notes.filter(n => n.m != null).length + ' notes learned.');
 });
 // Pitch trackers sometimes land an octave off. A note about an octave away from the notes
 // around it is almost always that, not a real leap: move it back next to them.
@@ -3983,7 +4130,7 @@ function transcribe(frames) {
   const q = x => Math.round(x / beatSec * 2) / 2;
   const notes = [];
   segs.forEach((s, i) => {
-    notes.push({ m: s.m, d: Math.max(0.5, q(spans[i])), l: '' });
+    notes.push({ m: s.m, d: Math.max(0.5, q(spans[i])), l: '', t: Math.round(s.t0 * 100) / 100 });
     const next = segs[i + 1];
     if (next) { const gap = next.t0 - (s.t0 + spans[i]); if (gap > 0.3 && q(gap) >= 0.5) notes.push({ m: null, d: q(gap), l: '' }); }
   });
@@ -4372,6 +4519,7 @@ window.addEventListener('resize', () => { drawTake(); if (act === 'song' && !run
 
 updateZone();
 syncViewSeg();
+let scoreRz = 0; window.addEventListener('resize', () => { clearTimeout(scoreRz); scoreRz = setTimeout(() => { if (view === 'edit' && ed.song && ed.song.notes.length) renderNotes(); }, 150); });
 if (!importFromHash()) go('library');
 renderRangeBits();
 if (!myRange() && !LS.get('onpitch.seenRange', 0) && view === 'library') setTimeout(rangeOpen, 600);
