@@ -174,6 +174,13 @@ void main() {
   float tightGlow = pow(cosSun, 14.0) * 0.48;
   col += mix(uTopColor, vec3(0.88, 1.0, 0.97), 0.6) * (wideGlow + tightGlow);
 
+  // Project surface breaks along the sun direction into the distant haze.
+  vec2 beam = (d.xz - y * s.xz / s.y);
+  float lane = beam.x + 0.23 * beam.y + 0.008 * sin(uTime * 0.38);
+  float streak = ridgeFbm(lane * 23. + 0.1 * uTime);
+  float shafts = smoothstep(.42, .82, streak) * exp(-3. * lane * lane);
+  col += uTopColor * shafts * smoothstep(-.22, .45, y) * .42;
+
   // Subtle upward-drifting caustic light scatter in the upper water column
   float upperShimmer = sin(az * 6.0 + uTime * 0.25) * cos(y * 10.0 - uTime * 0.18) * 0.5 + 0.5;
   col += uTopColor * upperShimmer * smoothstep(0.05, 0.65, y) * 0.07;
@@ -194,6 +201,8 @@ void main() {
   col = mix(col, mix(uMidColor, uTopColor, 0.42), mistBand * 0.24);
 
   gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }
 `;
 
@@ -266,7 +275,7 @@ float fbm(vec2 p) {
 
 void main() {
   // Smooth domain-warped capillary ripples (organic liquid silk, zero polka-dots!)
-  vec2 p = vWorldPos.xz * 0.42;
+  vec2 p = vWorldPos.xz * vec2(1.15, 1.85);
   vec2 q = vec2(
     fbm(p + vec2(uTime * 0.14, -uTime * 0.09)),
     fbm(p + vec2(-uTime * 0.11, uTime * 0.15) + 4.2)
@@ -288,17 +297,21 @@ void main() {
   skyCol += vec3(1.0, 0.98, 0.90) * (sunCore * 1.15 + sunSpec * 0.75);
 
   // Outside Snell's window: silky liquid-mercury & deep turquoise total internal reflection
-  float silk = smoothstep(0.32, 0.78, w0);
+  float reflected = dot(reflect(viewToSurf, n), vec3(0.,-1.,0.));
+  float silk = smoothstep(0.18, 0.88, w0 * .62 + reflected * .65);
+  silk *= silk;
   float crest = pow(smoothstep(0.58, 0.88, w0), 2.4);
   vec3 tirCol = mix(uDeepColor * 1.25, uTopColor * 0.92, silk * 0.75);
   tirCol += mix(uTopColor, vec3(0.75, 0.98, 1.0), 0.5) * crest * 0.42;
 
-  vec3 col = mix(tirCol, skyCol, snellMask);
+  vec3 col = mix(tirCol * .62, skyCol, snellMask);
 
   float dist = length(vWorldPos.xz - cameraPosition.xz);
   float fade = 1.0 - smoothstep(10.0, 26.0, dist);
 
-  gl_FragColor = vec4(col, fade * 0.92);
+  gl_FragColor = vec4(col, fade * 0.82);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }
 `;
 
@@ -350,7 +363,7 @@ void main() {
   float s2 = noise(vec2((vUv.x - warp * 0.14) * 13.0 - uPhase * 0.7 - uTime * 0.15, vUv.y * 1.1 + uTime * 0.05));
   float ribbons = pow(smoothstep(0.24, 0.86, s1 * 0.62 + s2 * 0.38), 2.0);
 
-  float alpha = horiz * vert * facing * ribbons * 0.23;
+  float alpha = horiz * vert * facing * ribbons * 0.42;
   gl_FragColor = vec4(uColor, alpha);
 }
 `;
@@ -364,36 +377,10 @@ varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vElev;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
-float heightAt(vec2 p) {
-  float dune = noise(p * 0.14) * 0.85 + noise(p * 0.34) * 0.32;
-  // Natural current-sculpted sand ripples
-  float ripple = sin(p.x * 2.4 + noise(p * 0.45) * 3.0) * 0.055;
-  // Gently rises around the far perimeter like a natural Hawaiian cove basin
-  float bowl = smoothstep(5.5, 16.0, length(p)) * 1.45;
-  return dune + ripple + bowl;
-}
-
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-  float h = heightAt(wp.xz);
-  wp.y += h;
-
-  float e = 0.12;
-  float hx = heightAt(wp.xz + vec2(e, 0.0)) - h;
-  float hz = heightAt(wp.xz + vec2(0.0, e)) - h;
-  vNormal = normalize(vec3(-hx, e, -hz));
-  vElev = h;
+  vNormal = normal;
+  vElev = position.y;
   vUv = uv;
   vWorldPos = wp.xyz;
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -406,6 +393,9 @@ varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vElev;
 uniform float uTime;
+uniform sampler2D uContact, uSandMap, uSandN, uRubble, uRubbleN;
+uniform vec3 uOctopus;
+uniform vec2 uArms[8];
 uniform vec3 uSandColor;
 uniform vec3 uFogColor;
 uniform vec3 uSunDir;
@@ -421,65 +411,58 @@ float noise(vec2 p) {
   );
 }
 
-// Organic Fluid Wave-Interference Caustics (5-octave trigonometric refraction — ZERO geometric Voronoi polygons!)
-float fluidCaustic(vec2 uv, float t) {
-  vec2 p = mod(uv * 6.2831853, 6.2831853) - 250.0;
-  vec2 i = p;
-  float c = 1.0;
-  float inten = 0.0052;
-  for (int n = 0; n < 5; n++) {
-    float tn = t * (1.0 - (3.5 / float(n + 1)));
-    i = p + vec2(
-      cos(tn - i.x) + sin(tn + i.y),
-      sin(tn - i.y) + cos(tn + i.x)
-    );
-    c += 1.0 / length(vec2(
-      p.x / (sin(i.x + tn) / inten),
-      p.y / (cos(i.y + tn) / inten)
-    ));
-  }
-  c /= 5.0;
-  c = 1.17 - pow(c, 1.4);
-  return clamp(pow(abs(c), 8.0), 0.0, 1.6);
-}
+      float bioFluidCaustic(vec2 uv, float t) {
+        vec2 p = mod(uv * 6.2831853, 6.2831853) - 250.0;
+        vec2 i = p;
+        float c = 1.0;
+        float inten = 0.0056;
+        for (int n = 0; n < 3; n++) {
+          float tn = t * (1.0 - (2.8 / float(n + 1)));
+          i = p + vec2(cos(tn - i.x) + sin(tn + i.y), sin(tn - i.y) + cos(tn + i.x));
+          c += 1.0 / length(vec2(p.x / (sin(i.x + tn) / inten), p.y / (cos(i.y + tn) / inten)));
+        }
+        c /= 3.0;
+        c = 1.15 - pow(c, 1.35);
+        return clamp(pow(abs(c), 7.0), 0.0, 1.4);
+      }
 
-// Organic RGB Chromatic-Dispersion Fluid Caustics
-vec3 rgbCaustic(vec2 p, float t) {
-  vec2 uv1 = p * 0.145 + vec2(t * 0.012, -t * 0.008);
-  vec2 uv2 = p * 0.235 - vec2(t * 0.009, t * 0.011);
-  vec2 disp = vec2(0.0045, 0.0028);
-  float r = fluidCaustic(uv1 + disp, t * 0.42) * 0.68 + fluidCaustic(uv2 + disp, t * 0.34 + 1.9) * 0.42;
-  float g = fluidCaustic(uv1,        t * 0.42) * 0.68 + fluidCaustic(uv2,        t * 0.34 + 1.9) * 0.42;
-  float b = fluidCaustic(uv1 - disp, t * 0.42) * 0.68 + fluidCaustic(uv2 - disp, t * 0.34 + 1.9) * 0.42;
-  return vec3(r, g, b);
-}
 
 void main() {
-  vec3 n = normalize(vNormal);
+  vec2 p = vWorldPos.xz;
   vec3 l = normalize(uSunDir);
-
-  // Fine coral-sand grain + natural volcanic reef patches on elevated ridges
-  float grain = noise(vWorldPos.xz * 9.5) * 0.10 - 0.05;
-  float fineRipple = sin(vWorldPos.x * 5.2 + noise(vWorldPos.xz * 0.8) * 3.5) * 0.04;
-  float rockPatch = smoothstep(0.75, 1.35, vElev + noise(vWorldPos.xz * 0.45) * 0.45);
-
-  vec3 coralSand = uSandColor * (1.0 + grain + fineRipple);
-  vec3 reefRock = mix(vec3(0.16, 0.28, 0.30), vec3(0.32, 0.36, 0.28), noise(vWorldPos.xz * 2.2));
-  vec3 albedo = mix(coralSand, reefRock, rockPatch * 0.72);
-
-  float diff = max(dot(n, l), 0.0) * 0.75 + 0.35;
-  vec3 col = albedo * diff;
-
-  // Project organic prismatic RGB fluid caustics across the sand & reef!
-  vec3 caust = rgbCaustic(vWorldPos.xz, uTime);
-  col += caust * vec3(0.68, 0.98, 1.0) * (0.95 - 0.30 * rockPatch) * max(dot(n, vec3(0.0, 1.0, 0.0)), 0.0);
-
-  // Beer-Lambert spectral underwater attenuation (red disappears first, leaving luminous turquoise-sapphire depth!)
-  float dist = length(vWorldPos - cameraPosition);
-  vec3 absorb = exp(-dist * vec3(0.14, 0.058, 0.036));
-  col = mix(uFogColor, col * mix(vec3(1.0), absorb, 0.75), clamp(exp(-dist * 0.075), 0.0, 1.0));
+  float contact = texture2D(uContact, .5 + p * vec2(1.,-1.) / 32.).a;
+  float patches = noise(p * 1.3) * .55 + noise(p * 5.) * .30 + noise(p * 17.) * .15;
+  float debris = smoothstep(.40,.79, contact * .93 + patches * .72);
+  vec2 uv = p * .53 + .035 * vec2(noise(p*.8),noise(p*.77+5.));
+  vec2 rubbleUV = p * .79;
+  vec3 sand = texture2D(uSandMap,uv).rgb * vec3(3.3,3.9,5.);
+  vec3 rubble = texture2D(uRubble,rubbleUV).rgb * vec3(1.6,2.1,2.6);
+  vec3 detail = mix(texture2D(uSandN,uv).rgb, texture2D(uRubbleN,rubbleUV).rgb, debris)*2.-1.;
+  float ripple = p.x*24. + p.y*4. + noise(p*.96)*6. + 1.2*sin(p.y*2.2);
+  vec3 n = normalize(vNormal + vec3(detail.x*.7 + cos(ripple)*.15*(1.-debris), 0., detail.y*.7));
+  vec3 albedo = uSandColor * mix(sand,rubble,debris);
+  float dist = length(vWorldPos-cameraPosition);
+  float caust = bioFluidCaustic(p*.16 + vec2(uTime*.012,-uTime*.009), uTime*.45);
+  vec3 col = albedo * (.26 + max(dot(n,l),0.) * .83 + caust * 1.45);
+  col *= mix(vec3(.82,.97,1.),vec3(.055,.11,.15), contact);
+  // The body and arm shadows follow the live pose in world space.
+  vec2 q = (p - uOctopus.xy) / uOctopus.z;
+  if (dot(q,q) < 3.) {
+    float shade = .85*exp(-dot(q,q)*7.);
+    for(int i=0;i<8;i++) {
+      vec2 arm = (uArms[i]-uOctopus.xy)/uOctopus.z;
+      float t = clamp(dot(q,arm)/max(dot(arm,arm),.001),0.,1.);
+      vec2 delta = q-arm*t;
+      shade = max(shade, .65*exp(-dot(delta,delta)*(38.+t*65.))*(1.-.6*t));
+    }
+    col *= 1.-shade;
+  }
+  vec3 absorb = exp(-dist * vec3(0.105, 0.042, 0.018));
+  col = mix(uFogColor, col * mix(vec3(1.0), absorb, 0.75), clamp(exp(-0.005 * dist * dist), 0.0, 1.0));
 
   float edgeFade = 1.0 - smoothstep(16.0, 23.0, length(vWorldPos.xz));
   gl_FragColor = vec4(col, edgeFade);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }
 `;

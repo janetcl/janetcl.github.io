@@ -13,11 +13,11 @@ import {
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js?v=20";
+} from "./shaders.js?v=22";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=25";
-import { DiveScene } from "./diveScene.js?v=30";
+import { OceanStage } from "./creatures3d.js?v=28";
+import { DiveScene } from "./diveScene.js?v=33";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -436,6 +436,12 @@ function renderDiveLog(site) {
   }
 }
 
+$("#dive-counter").addEventListener("click", () => {
+  const log = $("#dive-log");
+  log.hidden = !log.hidden;
+  $("#dive-counter").setAttribute("aria-expanded", String(!log.hidden));
+});
+
 function enterDive(siteId, reloadScene = true) {
   const site = DIVE_SITES.find((s) => s.id === siteId);
   if (!site) return;
@@ -478,7 +484,8 @@ function enterDive(siteId, reloadScene = true) {
     $("#dive-bay-name").textContent = site.name;
     $("#dive-bay-meta").textContent = `${site.depth} · ${site.temp}`;
     $("#dive-bar").hidden = false;
-    $("#dive-log").hidden = false;
+    $("#dive-log").hidden = true;
+    $("#dive-counter").setAttribute("aria-expanded", "false");
     $("#dive-controls-hint").hidden = false;
     renderDiveLog(site);
 
@@ -1460,3 +1467,7 @@ function animate(now) {
 }
 
 requestAnimationFrame(animate);
+
+// Shareable entry into an existing dive site.
+const requestedDive = new URLSearchParams(location.search).get("dive");
+if (requestedDive) enterDive(requestedDive);

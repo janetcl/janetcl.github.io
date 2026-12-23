@@ -1477,3 +1477,81 @@ dialog .credit {
     display: none;
   }
 }
+
+/* Keep the atlas controls out of the diver's sightline. */
+body:has(#dive-bar:not([hidden])) header,
+body:has(#dive-bar:not([hidden])) #extras { display: contents; }
+body:has(#dive-bar:not([hidden])) :is(#brand, #biome-nav, #search-wrap, #about-btn) { display: none; }
+body:has(#dive-bar:not([hidden])) #sound {
+  position: fixed;
+  bottom: 155px;
+  right: 16px;
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  color: white;
+  background: #031b28be;
+  border-radius: 50%;
+  border: 1px solid #cbffff38;
+}
+#dive-bar, #dive-log, #dive-controls-hint {
+  --ink: #effffb;
+  --ink-soft: #bfdfdf;
+  --peach-soft: #ffffff18;
+  background: rgba(3, 27, 40, .76);
+  color: var(--ink);
+  border: 1px solid #cbffff38;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px #00142530;
+  backdrop-filter: blur(16px);
+}
+#dive-bar {
+  top: max(16px, env(safe-area-inset-top));
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+}
+#dive-bar button {
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  white-space: nowrap;
+  background: #ffffff14;
+  color: #ecffff;
+}
+#dive-counter::after { content: '  ⌄'; }
+#dive-counter[aria-expanded=true]::after { content: '  ⌃'; }
+#dive-bar button:hover, #dive-bar #dive-counter[aria-expanded=true] {
+  background: #a4f4df;
+  color: #052c36;
+}
+#dive-log:not([hidden]) {
+  display: block;
+  top: max(86px, calc(env(safe-area-inset-top) + 70px));
+  bottom: auto;
+  max-height: calc(100dvh - 165px);
+  width: min(285px, 90vw);
+}
+#dive-log button { color: inherit; border-radius: 8px; }
+.dive-log-check { border-radius: 50%; }
+#dive-controls-hint { padding: 9px 16px; font-weight: 500; }
+@media (max-width: 560px) {
+  #dive-bar { gap: 7px; left: 8px; max-width: calc(100vw - 16px); }
+  #dive-bar button { padding: 9px 6px; font-size: 11px; }
+  .dive-title-block span { display: none; }
+  .dive-title-block { min-width: 0; }
+  .dive-title-block strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+body:has(#dive-bar:not([hidden])) #controls {
+  background: #031b28be;
+  border: 1px solid #cbffff38;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 30px #00142530;
+}
+body:has(#dive-bar:not([hidden])) #controls button {
+  color: #effffb;
+  border-color: #cbffff38;
+  width: 42px;
+  height: 42px;
+}
+body:has(#dive-bar:not([hidden])) #controls button:hover { background: #ffffff26; }

@@ -16,7 +16,7 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=25";
+} from "./creatures3d.js?v=28";
 import { SPECIES } from "./data.js?v=12";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
@@ -35,13 +35,9 @@ const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4,
 // from codepawl/world-fish-glb & DigitalLife3D/Objaverse-clean, animated with real-time GPU swim deformation
 // (or built-in skeletal 'Swim Cycle' clips) + 3D overlapping scales + projected caustics + backlit SSS!
 const SPECIES_GLB = {
-  yellowTang:          { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent", tint: 0xfff055 },
+  yellowTang:          { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent", tint: 0xfff7ca },
   moorishIdol:         { url: "models/species/zanclus_cornutus.glb",         rotY: 0, pbr: "iridescent" },
-  humuhumu:            { url: "models/species/balistoides_conspicillum.glb", rotY: 0, pbr: "velvet" },
   longnoseButterfly:   { url: "models/species/chaetodon_auriga.glb",         rotY: 0, pbr: "iridescent" },
-  convictTang:         { url: "models/species/lutjanus_kasmira.glb",         rotY: 0, pbr: "iridescent" },
-  achillesTang:        { url: "models/species/odonus_niger.glb",             rotY: 0, pbr: "velvet" },
-  parrotfish:          { url: "models/species/coryphaena_hippurus.glb",      rotY: 0, pbr: "chrome" },
   regalTang:           { url: "models/species/paracanthurus_hepatus.glb",    rotY: 0, pbr: "iridescent" },
   clownfish:           { url: "models/species/bluemesh_clownfish.glb",       rotY: Math.PI * 0.5, pbr: "iridescent", noGpuSwim: true },
   lionfish:            { url: "models/species/pterois_volitans.glb",         rotY: 0, pbr: "velvet" },
@@ -56,7 +52,6 @@ const SPECIES_GLB = {
   garibaldi:           { url: "models/species/sebastes_norvegicus.glb",      rotY: 0, pbr: "iridescent" },
   frenchAngelfish:     { url: "models/species/pomacanthus_imperator.glb",    rotY: 0, pbr: "iridescent" },
   splendidToadfish:    { url: "models/species/epinephelus_lanceolatus.glb",  rotY: 0, pbr: "velvet" },
-  morayEel:            { url: "models/species/protopterus_annectens.glb",    rotY: 0, pbr: "velvet" },
   greenTurtle:         { url: "models/species/digital_life_turtle.glb",      rotY: Math.PI * 0.5, pbr: "turtle", noGpuSwim: true },
 };
 
@@ -88,6 +83,8 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     swim = null,
   } = opts;
 
+  // Spectral fog is applied in linear light before the display transform.
+  mat.fog = false;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBioTime = SWIM_TIME;
     shader.uniforms.uBioSun = UNDERWATER_SUN;
@@ -228,7 +225,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <dithering_fragment>",
+      "#include <tonemapping_fragment>",
       `
       vec3 bioN = normalize(vBioWorldNormal);
       vec3 bioV = normalize(cameraPosition - vBioWorldPos);
@@ -246,18 +243,18 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
 
       // 1b. Procedural 3D chromatophore mottling for matte octopus skin (works regardless of GLB UVs!)
       if (uIsDenticle > 1.5) {
-        float m1 = bioNoise3(vBioLocalPos * 0.00025);
-        float m2 = bioNoise3(vBioLocalPos * 0.0009 + 4.2);
+        float m1 = bioNoise3(vBioLocalPos * 12.0);
+        float m2 = bioNoise3(vBioLocalPos * 43.0 + 4.2);
         vec3 darkSpot = gl_FragColor.rgb * 0.42;
-        vec3 warmSpot = gl_FragColor.rgb * vec3(1.28, 0.88, 0.72);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, darkSpot, smoothstep(0.52, 0.78, m1) * 0.65);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, warmSpot, smoothstep(0.58, 0.85, m2) * 0.55);
+        vec3 warmSpot = gl_FragColor.rgb * vec3(1.6, 1.35, 1.04) + vec3(.085,.045,.018);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, darkSpot, smoothstep(0.40, 0.68, m1) * 0.90);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, warmSpot, smoothstep(0.56, 0.78, m2) * 0.85);
       }
 
       // 2. Coral-base sandy sediment transition (locks corals seamlessly into the seafloor!)
       if (uBaseSiltY > -500.0) {
-        float siltMask = smoothstep(uBaseSiltY + 0.52, uBaseSiltY - 0.04, vBioWorldPos.y);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uBioSand * 0.52, siltMask * 0.78);
+        float siltMask = 1.0 - smoothstep(uBaseSiltY, uBaseSiltY + 0.38, vBioWorldPos.y);
+        gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - siltMask * 0.65) + uBioSand * siltMask * 0.022;
       }
 
       // 3. Projected sunlit fluid caustics washing over upward-facing coral ridges & fish backs!
@@ -284,14 +281,14 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
 
       // 6. Soft grazing-edge underwater scatter veil (softens harsh cutout edges into the water!)
       float edgeVeil = pow(1.0 - bioNdv, 3.0) * 0.24;
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, uBioFog * 1.25, edgeVeil);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, uBioFog * 1.25, edgeVeil * 0.5);
 
       // 7. Unified Beer-Lambert spectral underwater absorption + distance fog (matches seabedFragment 1:1!)
-      vec3 bioAbsorb = exp(-bioDist * vec3(0.135, 0.056, 0.034));
-      float bioFogFactor = clamp(exp(-bioDist * 0.082), 0.0, 1.0);
+      vec3 bioAbsorb = exp(-bioDist * vec3(0.105, 0.042, 0.018));
+      float bioFogFactor = clamp(exp(-0.005 * bioDist * bioDist), 0.0, 1.0);
       gl_FragColor.rgb = mix(uBioFog, gl_FragColor.rgb * mix(vec3(1.0), bioAbsorb, 0.78), bioFogFactor);
 
-      #include <dithering_fragment>`
+      #include <tonemapping_fragment>`
     );
   };
   mat.customProgramCacheKey = () =>
@@ -300,11 +297,11 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
 
 // Real Smithsonian Institution CC0 3D-Scanned Coral Specimens!
 const CORAL_SCANS = [
-  { url: "models/corals/porites_hawaii.glb", tint: 0xd8a86a, size: 2.05, rotX: -Math.PI * 0.5 },
-  { url: "models/corals/pocillopora.glb",    tint: 0xe2977c, size: 1.55, rotX: 0 },
+  { url: "models/corals/porites_hawaii.glb", tint: 0xffb967, size: 2.05, rotX: -Math.PI * 0.5 },
+  { url: "models/corals/pocillopora.glb",    tint: 0xff8d65, size: 1.55, rotX: 0 },
   { url: "models/corals/acropora_stag.glb",  tint: 0xd98a6f, size: 1.85, rotX: 0 },
   { url: "models/corals/acropora_elk.glb",   tint: 0xd8b46c, size: 2.15, rotX: 0 },
-  { url: "models/corals/diploria_brain.glb", tint: 0x99b37c, size: 1.65, rotX: 0 },
+  { url: "models/corals/diploria_brain.glb", tint: 0xe2b787, size: 1.65, rotX: 0 },
   { url: "models/corals/corallium_fan.glb",  tint: 0xd46a7a, size: 1.75, rotX: 0 },
 ];
 
@@ -347,6 +344,51 @@ function loadGLB(url) {
 }
 
 // Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
+// The far mesh shares the scan's vertex buffers, UVs and material.
+const farMeshes = new WeakMap();
+// The elkhorn scan includes a rectangular museum mount below the colony.
+// Remove its faces from both index buffers without altering the original GLB.
+function trimElkhornMount(geometry) {
+  const position = geometry.attributes.position;
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const cutoff = min.y + (max.y - min.y) * 0.195;
+  const indices = geometry.index.array;
+  const kept = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    if (position.getY(indices[i]) > cutoff &&
+        position.getY(indices[i + 1]) > cutoff &&
+        position.getY(indices[i + 2]) > cutoff) {
+      kept.push(indices[i], indices[i + 1], indices[i + 2]);
+    }
+  }
+  geometry.setIndex(kept);
+}
+
+async function loadCoral({ url }) {
+  const gltf = await loadGLB(url);
+  if (!gltf) return null;
+  try {
+    const response = await fetch(url + ".lod");
+    if (!response.ok) return gltf;
+    const indices = new Uint16Array(await response.arrayBuffer());
+    gltf.scene.traverse(({ geometry }) => {
+      if (!geometry || farMeshes.has(geometry)) return;
+      const far = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(geometry.attributes)) far.setAttribute(name, attr);
+      far.setIndex(new THREE.BufferAttribute(indices, 1));
+      if (url.endsWith("acropora_elk.glb")) {
+        trimElkhornMount(geometry);
+        trimElkhornMount(far);
+      }
+      farMeshes.set(geometry, far);
+    });
+  } catch (error) {
+    console.warn("Using full coral scan", url, error);
+  }
+  return gltf;
+}
+
 function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2) {
   const clone = gltf.scene.clone(true);
   if (rotX) clone.rotation.x = rotX;
@@ -376,7 +418,7 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2
   clone.traverse((child) => {
     if (child.isMesh && child.material) {
       const m = child.material.clone();
-      if (m.color) m.color.lerp(tint, 0.42);
+      if (m.color) m.color.multiply(tint).multiplyScalar(1.55);
       if (m.emissive) {
         m.emissive.copy(bounce);
         m.emissiveIntensity = 0.20;
@@ -395,7 +437,15 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2
       child.material = m;
     }
   });
-  root.add(clone);
+
+  const far = clone.clone(true);
+  far.traverse(child => {
+    if (child.isMesh) child.geometry = farMeshes.get(child.geometry) || child.geometry;
+  });
+  const lod = new THREE.LOD();
+  lod.addLevel(clone, 0);
+  lod.addLevel(far, Math.max(2, targetSize * 2.6), 0.1);
+  root.add(lod);
   root.userData.radius = Math.max(sz2.x, sz2.z) * 0.46;
   root.userData.height = sz2.y;
   return root;
@@ -415,6 +465,7 @@ export class DiveScene {
     this.obstacles = [];
     this.decor = new THREE.Group();
     this.scene.add(this.decor);
+    this.shadowPoint = new THREE.Vector3();
     this.actorRoot = new THREE.Group();
     this.scene.add(this.actorRoot);
 
@@ -499,7 +550,10 @@ export class DiveScene {
 
   // Real 3D Smithsonian Coral Reef + Sculpted Volcanic Outcrops!
   async buildReal3DReef(site, theme, token) {
-    const loaded = await Promise.all(CORAL_SCANS.map((c) => loadGLB(c.url)));
+    const bed = this.env.bedContext;
+    bed.clearRect(0, 0, 512, 512);
+    this.env.seabedMat.uniforms.uContact.value.needsUpdate = true;
+    const loaded = await Promise.all(CORAL_SCANS.map(loadCoral));
     if (token !== this.loadToken) return;
 
     const validCorals = [];
@@ -514,14 +568,20 @@ export class DiveScene {
       metalness: 0.02,
       flatShading: false,
     });
+    const floorMaps = this.env.seabedMat.uniforms;
+    rockMat.map = floorMaps.uRubble.value;
+    rockMat.normalMap = floorMaps.uRubbleN.value;
+    rockMat.color.setHex(0xb5b9a3);
+    enhanceUnderwaterMaterial(rockMat, { key: "reef-rock", grimeStrength: .48, causticStrength: .42 });
     const makeBasaltBase = (rad, seed) => {
       const g = new THREE.IcosahedronGeometry(rad, 3);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
         const n = Math.sin(x * 2.1 + seed) * Math.cos(y * 2.4 - seed) * Math.sin(z * 1.9 + seed);
-        const sc = 1 + n * 0.28;
-        pos.setXYZ(i, x * sc * 1.35, y * sc * 0.45, z * sc * 1.15);
+        const fracture = Math.sin(x*9 + z*7 + seed) * Math.cos(y*11 - z*6);
+        const sc = 1 + n*.32 + fracture*.14;
+        pos.setXYZ(i, x * sc * 1.35, y * sc * 0.43 + rad*fracture*.09, z * sc * 1.15);
       }
       g.computeVertexNormals();
       return g;
@@ -545,7 +605,7 @@ export class DiveScene {
         seabedHeightAt(x, z - footR)
       );
       const centerSandY = seabedHeightAt(x, z);
-      const y = minSandY - targetSize * 0.16 + yOffset;
+      const y = minSandY - targetSize * 0.22 + yOffset;
 
       const coral = makeCoralInstance(gltf, targetSize, cfg.tint, cfg.rotX || 0, centerSandY);
       coral.position.set(x, y, z);
@@ -555,6 +615,21 @@ export class DiveScene {
       this.decor.add(coral);
 
       if (addObstacle) {
+        // Interlock the scans with buried, uneven limestone shelves.
+        const ledge = new THREE.Mesh(makeBasaltBase(targetSize*.39, x+z), rockMat);
+        ledge.position.set(x, centerSandY - targetSize*.067, z);
+        ledge.rotation.y = coral.rotation.y;
+        ledge.scale.y = rand(1.05, 1.55);
+        this.decor.add(ledge);
+        const px = 256 + (x - 0.07 * targetSize) * 16;
+        const py = 256 + (z + 0.095 * targetSize) * 16;
+        const radius = targetSize * 14;
+        const shade = bed.createRadialGradient(px, py, 0, px, py, radius);
+        shade.addColorStop(0, "rgba(0,0,0,.95)");
+        shade.addColorStop(0.51, "rgba(0,0,0,.87)");
+        shade.addColorStop(1, "transparent");
+        bed.fillStyle = shade;
+        bed.fillRect(px-radius, py-radius, radius*2, radius*2);
         coral.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(coral);
         const center = new THREE.Vector3();
@@ -574,6 +649,7 @@ export class DiveScene {
     };
 
     if (validCorals.length && theme !== "kelp") {
+      this.env.seabedMat.uniforms.uContact.value.needsUpdate = true;
       const isHawaii = site.region === "Hawaiʻi";
       // Indices in CORAL_SCANS:
       // 0: porites_hawaii (massive lobe), 1: pocillopora (cauliflower), 2: acropora_stag,
@@ -593,7 +669,7 @@ export class DiveScene {
         // Layer 1b: 2 interlocking shoulder boulders fused tightly against the primary base (continuous reef shelf!)
         for (let s = 0; s < 2; s++) {
           const ang = (s === 0 ? 0.8 : -1.1) + rand(-0.4, 0.4);
-          const ox = cx + Math.cos(ang) * baseSize * 0.44;
+          const ox = cx - faceDirX * Math.cos(ang) * baseSize * 0.44;
           const oz = cz + Math.sin(ang) * baseSize * 0.44;
           if (Math.hypot(ox, oz - 4.4) < 2.0) continue;
           placeCoral(ox, 0, oz, baseSize * rand(0.68, 0.88), pickBase(k + s + 1), 0.07, true);
@@ -608,14 +684,14 @@ export class DiveScene {
           const tz = cz + Math.sin(ca) * cr;
           const canopySize = scale * rand(0.85, 1.38);
           // Elevated onto the upper shelf of the boulder mound so corals form true 3D terraced tiers!
-          placeCoral(tx, moundH * rand(0.42, 0.68), tz, canopySize, pickCanopy(k + c), 0.14, false);
+          placeCoral(tx, moundH * rand(0.59, 0.79), tz, canopySize, pickCanopy(k + c), 0.14, false);
         }
 
         // Layer 3: Delicate sea fan tucked along the steep channel-facing flank (never lonely in flat sand!)
         if (k % 2 === 0) {
           const fx = cx + faceDirX * baseSize * 0.36;
           const fz = cz + rand(-0.3, 0.3);
-          placeCoral(fx, moundH * 0.28, fz, scale * rand(0.85, 1.25), 5, 0.28, false);
+          placeCoral(fx, 0, fz, scale * rand(1.15, 1.65), 5, 0.08, false);
         }
       };
 
@@ -679,8 +755,15 @@ export class DiveScene {
         const tuft = new THREE.Group();
         for (let b = 0; b < 4; b++) {
           const h = rand(0.20, 0.44);
-          const g = new THREE.PlaneGeometry(0.075, h, 1, 3);
+          const g = new THREE.PlaneGeometry(0.046, h, 1, 5);
           g.translate(0, h * 0.5, 0);
+          const vertices = g.attributes.position;
+          const bend = rand(0.08, 0.23);
+          for (let i = 0; i < vertices.count; i++) {
+            const f = vertices.getY(i) / h;
+            vertices.setX(i, vertices.getX(i) * (1 - f*f) + bend*f*f);
+          }
+          g.computeVertexNormals();
           const blade = new THREE.Mesh(g, turfMat);
           blade.rotation.y = (b / 4) * Math.PI + rand(-0.2, 0.2);
           blade.rotation.z = rand(-0.28, 0.28);
@@ -713,7 +796,7 @@ export class DiveScene {
     // Re-push any already-spawned fish cleanly outside the newly built coral AABBs!
     const closest = new THREE.Vector3();
     for (const a of this.actors) {
-      if (a.sp.archetype === "octopus") continue;
+      if (a.isBottom) continue;
       for (const obs of this.obstacles) {
         obs.box.clampPoint(a.wrapper.position, closest);
         const d = a.wrapper.position.distanceTo(closest);
@@ -771,6 +854,7 @@ export class DiveScene {
         vel: new THREE.Vector3(),
         target: new THREE.Vector3(),
         yaw: rand(0, Math.PI * 2),
+        bank: 0, pitch: 0, turnRate: 0,
         phase: rand(0, 10),
         retargetAt: 0,
         leader: null,
@@ -780,6 +864,7 @@ export class DiveScene {
         ready: false,
       };
 
+      wrapper.rotation.y = actor.yaw;
       const start = this.randomSpot(actor);
       wrapper.position.copy(start);
       actor.home = start.clone();
@@ -789,6 +874,7 @@ export class DiveScene {
         actor.leader = school[0];
         const spread = clamp(length * 2.1, 0.8, 1.9);
         actor.offset = new THREE.Vector3(rand(-spread, spread), rand(-0.55, 0.55), rand(-spread, spread));
+        actor.nextOffset = actor.offset.clone();
         wrapper.position.copy(school[0].wrapper.position).add(actor.offset);
       }
       school.push(actor);
@@ -933,22 +1019,32 @@ export class DiveScene {
         if (m.transparent && pbr !== "octopus") {
           m.transparent = false;
           m.depthWrite = true;
-          m.alphaTest = 0.35;
+          m.alphaTest = 0.16;
+          m.alphaToCoverage = true;
         }
         m.side = THREE.DoubleSide;
 
         const isFishScale = pbr === "chrome" || pbr === "iridescent" || pbr === "velvet" || pbr === "satin";
+        // The shader reads mesh-local positions. Quantized GLBs carry their
+        // physical scale on the node, so scene bounds distort the tail wave.
+        let localSwim = swimParams;
+        if (swimParams && child.geometry.attributes._fin && !cfg.isRay) {
+          child.geometry.computeBoundingBox();
+          const { min, max } = child.geometry.boundingBox;
+          const spanX = max.x - min.x;
+          localSwim = { ...swimParams, maxX: max.x, spanX, amp: spanX * 0.082 };
+        }
         enhanceUnderwaterMaterial(m, {
           key: `fish-${pbr}`,
           scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
-          scaleFreq,
+          scaleFreq: child.geometry.attributes._fin ? 20 : scaleFreq,
           isDenticle: pbr === "octopus" ? "octopus" : pbr === "satin",
           iridStrength: pbr === "chrome" ? 0.34 : pbr === "iridescent" ? 0.26 : 0.0,
           causticStrength: pbr === "octopus" ? 0.36 : 0.42,
           sssStrength: pbr === "octopus" ? 0.12 : pbr === "satin" || pbr === "turtle" ? 0.16 : 0.28,
           sssColor: new THREE.Color(pbr === "octopus" ? 0xc26e5a : pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
           grimeStrength: pbr === "octopus" || pbr === "turtle" ? 0.28 : 0.14,
-          swim: swimParams,
+          swim: localSwim,
         });
         child.material = m;
       }
@@ -987,6 +1083,10 @@ export class DiveScene {
         patched.add(child.material);
         enhanceUnderwaterMaterial(child.material, {
           key: `proc-${actor.sp.archetype}`,
+          isDenticle: isOcto && child.material.bumpMap ? "octopus" : false,
+          scaleStrength: actor.sp.archetype === "reefFish" && child.material.bumpMap ? 0.20 : 0,
+          scaleFreq: 32,
+          grimeStrength: 0,
           causticStrength: isOcto ? 0.34 : 0.46,
           sssStrength: isOcto ? 0.14 : 0.20,
           sssColor: new THREE.Color(isOcto ? 0xc26e5a : 0x76e8d2),
@@ -1002,10 +1102,9 @@ export class DiveScene {
   randomSpot(actor) {
     const a = rand(0, Math.PI * 2);
     if (actor.isBottom) {
-      const r = rand(1.8, 5.8);
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      const lift = actor.sp.archetype === "octopus" ? 0.24 : 0.32;
+      const z = actor.sp.id === "morayEel" ? rand(-5.8, -3.8) : rand(-2.4, -.65);
+      const x = Math.sin(z * 0.24) * 1.15 + Math.cos(a) * 0.85;
+      const lift = actor.sp.archetype === "octopus" ? 0.14 * (actor.procScale || 0.68) : 0.32;
       return new THREE.Vector3(x, seabedHeightAt(x, z) + lift, z);
     }
     if (actor.isOpen) {
@@ -1018,9 +1117,9 @@ export class DiveScene {
 
   pickTarget(actor) {
     if (actor.isBottom && actor.home) {
-      const tx = actor.home.x + rand(-1.4, 1.4);
-      const tz = actor.home.z + rand(-1.4, 1.4);
-      const lift = actor.sp.archetype === "octopus" ? 0.24 : 0.32;
+      const tx = actor.home.x + rand(-0.65, 0.65);
+      const tz = actor.home.z + rand(-0.65, 0.65);
+      const lift = actor.sp.archetype === "octopus" ? 0.14 * (actor.procScale || 0.68) : 0.32;
       actor.target.set(tx, seabedHeightAt(tx, tz) + lift, tz);
     } else {
       actor.target.copy(this.randomSpot(actor));
@@ -1079,10 +1178,7 @@ export class DiveScene {
   }
 
   setHovered(actor) {
-    if (this.hovered === actor) return;
-    if (this.hovered) this.hovered.wrapper.scale.setScalar(1);
     this.hovered = actor;
-    if (actor) actor.wrapper.scale.setScalar(1.08);
   }
 
   screenPosition(actor, w, h, out = new THREE.Vector3()) {
@@ -1097,6 +1193,8 @@ export class DiveScene {
     this.time += dt;
     SWIM_TIME.value = this.time;
     this.env.update(dt);
+    const bed = this.env.seabedMat.uniforms;
+    bed.uOctopus.value.set(100, 100, 1);
     for (const m of this.mixers) m.update(dt);
 
     const k = 1 - Math.exp(-dt * 7);
@@ -1141,15 +1239,16 @@ export class DiveScene {
       let speed = a.speed;
 
       if (a.leader) {
+        a.offset.lerp(a.nextOffset, 1 - Math.exp(-dt*.65));
         target = tmp.copy(a.leader.wrapper.position).add(a.offset);
         const gap = p.distanceTo(target);
         speed = a.leader.speed * (1 + clamp(gap - 0.4, 0, 2.5) * 0.6);
         if (Math.random() < dt * 0.05) {
           const s = clamp(a.length * 1.8, 0.7, 1.8);
-          a.offset.set(rand(-s, s), rand(-0.45, 0.45), rand(-s, s));
+          a.nextOffset.set(rand(-s, s), rand(-0.45, 0.45), rand(-s, s));
         }
       } else {
-        if (p.distanceTo(a.target) < 0.8 || this.time > a.retargetAt) this.pickTarget(a);
+        if (p.distanceTo(a.target) < (a.isBottom ? .12 : .8) || this.time > a.retargetAt) this.pickTarget(a);
         target = a.target;
       }
 
@@ -1158,7 +1257,10 @@ export class DiveScene {
       if (!a.isBottom) desired.y *= 0.45;
       const dist = desired.length();
       if (dist > 0.001) desired.multiplyScalar(speed / dist);
-      if (a.leader && dist < 0.3) desired.multiplyScalar(dist / 0.3);
+      if (a.leader) {
+        desired.multiplyScalar(Math.min(1, dist / 1.1));
+        desired.addScaledVector(a.leader.vel, .78);
+      }
 
       // Separation so fish & turtles never clip through each other
       for (const other of this.actors) {
@@ -1207,7 +1309,10 @@ export class DiveScene {
       if (dd < 1.25 && dd > 0.001) desired.addScaledVector(toDiver, ((1.25 - dd) * 0.32) / dd);
 
       const turn = a.length > 2 ? 0.75 : a.isBottom ? 1.0 : 1.75;
+      // Dense obstacle clusters must not multiply the cruising speed.
+      desired.clampLength(0, speed * 1.25);
       a.vel.lerp(desired, 1 - Math.exp(-dt * turn));
+      const before = p.clone();
       p.addScaledVector(a.vel, dt);
 
       // Hard Exact-AABB Collision Resolution: guarantees NO fish can EVER penetrate any coral polygon!
@@ -1253,17 +1358,24 @@ export class DiveScene {
       const localFloorY = seabedHeightAt(p.x, p.z);
       if (a.sp.archetype === "octopus") {
         // Keep the 17k-tri matte papillated octopus gliding right over the undulating sand contour!
-        const targetY = localFloorY + 0.30 * (a.procScale || 1);
+        const targetY = localFloorY + 0.14 * (a.procScale || 1);
         p.y += (targetY - p.y) * (1 - Math.exp(-dt * 8));
       } else {
-        p.y = clamp(p.y, localFloorY + (a.isBottom ? 0.32 : 0.65 + a.length * 0.18), 2.85);
+        p.y = a.isBottom
+          ? clamp(p.y, localFloorY + 0.32, localFloorY + 0.58)
+          : clamp(p.y, localFloorY + 0.65 + a.length * 0.18, 2.85);
       }
 
+      // Bound the combined correction from overlapping obstacle boxes.
+      p.sub(before).clampLength(0, dt * (speed * 1.45 + .12)).add(before);
       const v = a.vel.length();
       if (v > 0.015) {
         const desiredYaw = Math.atan2(-a.vel.z, a.vel.x);
         const yawStep = angleDiff(a.yaw, desiredYaw);
-        a.yaw += yawStep * (1 - Math.exp(-dt * (a.sp.archetype === "octopus" ? 1.8 : 3.2)));
+        const limit = a.isBottom ? .85 : a.length > 1 ? 1.25 : 2.15;
+        const rate = clamp(yawStep * 3, -limit, limit);
+        a.turnRate += (rate - a.turnRate) * (1 - Math.exp(-dt*6));
+        a.yaw += a.turnRate * dt;
 
         if (a.sp.archetype === "octopus") {
           // Align octopus body naturally to the exact seabed slope normal!
@@ -1274,8 +1386,10 @@ export class DiveScene {
         } else {
           const pitch = clamp((a.vel.y / v) * 0.28, -0.20, 0.20);
           // Natural aerodynamic/hydrodynamic body roll banking gently into turns!
-          const bankRoll = clamp(-yawStep * 0.45, -0.26, 0.26);
-          a.wrapper.rotation.set(bankRoll, a.yaw, pitch);
+          const damp = 1 - Math.exp(-dt * 4.5);
+          a.bank += (-a.turnRate * .10 - a.bank) * damp;
+          a.pitch += (pitch - a.pitch) * damp;
+          a.wrapper.rotation.set(a.bank, a.yaw, a.pitch, "YZX");
         }
       }
 
@@ -1285,6 +1399,15 @@ export class DiveScene {
             ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: seabedHeightAt }
             : null;
         a.animate(this.time + a.phase, dt, false, floorCtx);
+        const animal = a.wrapper.children.find(c => c.userData.armSpines);
+        if (animal) {
+          bed.uOctopus.value.set(p.x, p.z, a.procScale);
+          animal.updateWorldMatrix(true, false);
+          animal.userData.armSpines.forEach((spine, i) => {
+            const point = this.shadowPoint.copy(spine[Math.floor(spine.length*.76)]).applyMatrix4(animal.matrixWorld);
+            bed.uArms.value[i].set(point.x, point.z);
+          });
+        }
       }
     }
   }

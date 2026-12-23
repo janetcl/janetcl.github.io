@@ -8,9 +8,9 @@ import {
   rayFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=20";
+} from "./shaders.js?v=22";
 
-// Exact JS mirror of seabedVertex's heightAt(wp.xz) + floor.position.y (-2.85)
+// Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
 function _fract(v) { return v - Math.floor(v); }
 function _hash2(px, pz) {
@@ -243,17 +243,23 @@ function makeFishSkinTexture(sp) {
   } else if (pat === "convict") {
     paintSymmetric((g) => {
       const grad = g.createLinearGradient(0, 0, 0, H * 0.5);
-      grad.addColorStop(0, "#cfd8a6");
-      grad.addColorStop(0.45, "#ecefe9");
+      grad.addColorStop(0, "#777e51");
+      grad.addColorStop(0.45, "#c9cdb4");
       grad.addColorStop(1, "#f7f9f5");
       g.fillStyle = grad;
       g.fillRect(0, 0, W, H * 0.52);
-      // Six crisp vertical charcoal bars
+      // Bands taper around the belly and bend with the flank.
       g.fillStyle = "#181d26";
       const xs = [0.16, 0.30, 0.45, 0.60, 0.74, 0.87];
       xs.forEach((xf, idx) => {
-        const bw = idx === 5 ? 18 : 26;
-        g.fillRect(W * xf, 0, bw, H * (idx === 0 ? 0.34 : 0.46));
+        const bw = idx === 5 ? 20 : 36;
+        const h = H * (idx === 0 ? .34 : .45);
+        const x = W*xf;
+        g.beginPath();
+        g.moveTo(x,0);
+        g.bezierCurveTo(x-12,h*.4,x+5,h*.72,x+16,h);
+        g.bezierCurveTo(x+bw+6,h*.68,x+bw-8,h*.42,x+bw,0);
+        g.fill();
       });
     });
   } else if (pat === "achilles") {
@@ -616,13 +622,13 @@ function createEye(radius, irisColor = "#f0c858", horizontalSlit = false) {
   g.add(sclera);
 
   const pupilGeo = horizontalSlit
-    ? new THREE.BoxGeometry(radius * 0.95, radius * 0.34, radius * 0.6)
+    ? new THREE.SphereGeometry(radius, 20, 10).scale(.76, .18, .23)
     : new THREE.SphereGeometry(radius * 0.58, 14, 12);
   const pupil = new THREE.Mesh(
     pupilGeo,
     new THREE.MeshBasicMaterial({ color: 0x05070c })
   );
-  pupil.position.z = radius * 0.62;
+  pupil.position.z = radius * (horizontalSlit ? .86 : .62);
   g.add(pupil);
 
   // Specular catchlight glint
@@ -701,7 +707,12 @@ function getFishProfile(shape, u) {
     const headWide = 0.22 * Math.exp(-Math.pow((u - 0.2) / 0.18, 2));
     return { top: (0.16 + 0.76 * env) * 0.48, bot: -(0.16 + 0.76 * env) * 0.44, halfW: 0.18 + 0.75 * env + headWide };
   }
-  // Default fusiform / disc
+  if (shape === "disc") {
+    const env = Math.pow(Math.sin(Math.PI * Math.pow(u,.81)),1.04);
+    const cheek = Math.exp(-Math.pow((u-.2)/.14,2));
+    return { top: .06+.43*env+.06*cheek, bot: -.065-.33*env-.06*cheek, halfW: .12+.91*env };
+  }
+  // Default fusiform
   const ped = 0.15 + 0.85 * s;
   return { top: ped * 0.54, bot: -ped * 0.48, halfW: 0.14 + 0.86 * s };
 }
@@ -823,7 +834,7 @@ function createRibbonFinGeo(sp, isDorsal) {
 
   // Outer sweeping fin edge
   const finScale =
-    v.shape === "angel" ? 0.55 : v.shape === "moorish" ? 0.42 : v.shape === "lionfish" ? 0.46 : 0.30;
+    v.shape === "disc" ? .18 : v.shape === "angel" ? 0.55 : v.shape === "moorish" ? 0.42 : v.shape === "lionfish" ? 0.46 : 0.30;
   for (let i = pts.length - 1; i >= 0; i--) {
     const p = pts[i];
     const sweep = Math.sin(Math.PI * Math.pow(p.t, 0.72));
@@ -859,11 +870,11 @@ function buildReefFish(sp) {
     map: skinTex,
     bumpMap: SHARED_SCALE_BUMP,
     bumpScale: isVelvet ? 0.012 : 0.018,
-    roughness: isChrome ? 0.14 : isIridescent ? 0.20 : isVelvet ? 0.52 : 0.25,
+    roughness: isChrome ? 0.14 : isIridescent ? 0.38 : isVelvet ? 0.55 : 0.4,
     metalness: isChrome ? 0.64 : isIridescent ? 0.26 : isVelvet ? 0.05 : 0.15,
     iridescence: isChrome ? 0.85 : isIridescent ? 0.95 : isVelvet ? 0.30 : 0.58,
     iridescenceIOR: 1.38,
-    clearcoat: isVelvet ? 0.18 : 0.72,
+    clearcoat: isVelvet ? 0.10 : 0.28,
     clearcoatRoughness: isChrome ? 0.10 : 0.18,
     envMapIntensity: isChrome ? 2.1 : isVelvet ? 1.15 : 1.65,
     // Subtle sunlit underwater bounce so vivid tropical markings POP with high contrast!
@@ -892,7 +903,7 @@ function buildReefFish(sp) {
     depthWrite: false,
   });
 
-  const tailGeo = createTailFinGeo(v.tailStyle, v.height * 0.76, v.length * 0.36);
+  const tailGeo = createTailFinGeo(v.tailStyle, v.height * 0.68, v.length * 0.31);
   const tailMesh = new THREE.Mesh(tailGeo, finMat);
   tailMesh.position.set(-v.length * 0.48, 0, 0);
   root.add(tailMesh);
@@ -1251,37 +1262,38 @@ function buildOctopus(sp) {
   const skinMat = new THREE.MeshStandardMaterial({
     map: skinTex,
     bumpMap: skinBump,
-    bumpScale: 0.048,
-    roughness: 0.88,
+    bumpScale: 0.082,
+    roughness: 0.58,
     metalness: 0.0,
     emissive: v.ringColor ? new THREE.Color(0x003344) : new THREE.Color(0x0a0403),
     emissiveIntensity: v.ringColor ? 0.55 : 0.08,
   });
 
   // 1. Organically sculpted rounded muscular mantle (NO pointy chestnut/onion tip!)
-  const mantleGeo = new THREE.SphereGeometry(0.36, 40, 30);
+  const mantleGeo = new THREE.SphereGeometry(0.36, 88, 60);
   const mPos = mantleGeo.attributes.position;
   for (let i = 0; i < mPos.count; i++) {
     let x = mPos.getX(i), y = mPos.getY(i), z = mPos.getZ(i);
     // Elongate gently backward into a natural rounded bulbous sac
     const tBack = THREE.MathUtils.clamp((-x + 0.36) / 0.72, 0, 1);
     const bulge = 0.82 + 0.36 * Math.sin(tBack * Math.PI * 0.88);
-    x *= 1.38;
-    y *= 0.94 * bulge;
+    x *= 1.27;
+    y *= 0.76 * bulge;
     z *= 1.02 * bulge;
     // Slight organic flatten underneath + natural dermal folds & papillae bumps
     if (y < 0) y *= 0.82;
     const fold =
       Math.sin(x * 14.0 + z * 9.0) * 0.011 +
       Math.cos(y * 16.0 - z * 13.0) * 0.010 +
-      Math.sin((x + y + z) * 26.0) * 0.006;
+      Math.sin((x + y + z) * 26.0) * 0.006 +
+      0.022 * Math.pow(Math.max(0, Math.sin(x*56 + z*17) * Math.cos(y*61 - z*34)), 3);
     const len = Math.hypot(x, y, z) || 1;
     mPos.setXYZ(i, x + (x / len) * fold, y + (y / len) * fold, z + (z / len) * fold);
   }
   mantleGeo.computeVertexNormals();
   const mantle = new THREE.Mesh(mantleGeo, skinMat);
-  mantle.position.set(-0.22, 0.30, 0);
-  mantle.rotation.z = -0.32;
+  mantle.position.set(-0.19, 0.23, 0);
+  mantle.rotation.z = -0.13;
   root.add(mantle);
 
   // 2. Broad muscular head seamlessly bridging mantle to arms (no narrow snowman pinch)
@@ -1320,22 +1332,22 @@ function buildOctopus(sp) {
     horn.rotation.set(side * 0.28, 0, 0.22);
     root.add(horn);
 
-    const eye = createEye(0.068, v.ringColor ? "#f0cf65" : "#d9b466", true);
-    eye.position.set(0.265, 0.295, side * 0.195);
+    const eye = createEye(0.052, v.ringColor ? "#f0cf65" : "#d9b466", true);
+    eye.position.set(0.255, 0.315, side * 0.224);
     eye.rotation.y = side > 0 ? 0.55 : Math.PI - 0.55;
     root.add(eye);
   }
 
   // 4. Muscular interbrachial web (skirt) uniting the bases of all 8 arms
   const webSegs = 64;
-  const webGeo = new THREE.RingGeometry(0.08, 0.44, webSegs, 4);
+  const webGeo = new THREE.RingGeometry(0.08, 0.55, webSegs, 4);
   webGeo.rotateX(-Math.PI * 0.5);
   const wPos = webGeo.attributes.position;
   for (let i = 0; i < wPos.count; i++) {
     const x = wPos.getX(i), z = wPos.getZ(i);
     const rad = Math.hypot(x, z);
     const ang = Math.atan2(z, x);
-    const lobe = 0.88 + 0.16 * Math.cos(ang * 8);
+    const lobe = 0.88 - 0.16 * Math.cos(ang * 8);
     const nr = rad * lobe;
     const t = THREE.MathUtils.clamp((rad - 0.08) / 0.36, 0, 1);
     const y = 0.12 - t * 0.10 + Math.sin(ang * 8) * 0.015 * t;
@@ -1349,15 +1361,15 @@ function buildOctopus(sp) {
 
   // 5. Eight continuous, smooth, high-res tapered tubular arms (ZERO segmented sausage capsules!)
   //    Each arm updates its continuous vertex ring mesh in real time and clamps against the true seabed floor!
-  const RINGS = 24;
-  const RADIAL = 12;
+  const RINGS = 42;
+  const RADIAL = 16;
   const suckerMat = new THREE.MeshStandardMaterial({
     color: v.suckerColor || "#ead8c6",
     roughness: 0.78,
     metalness: 0.0,
   });
   // Recessed cup-shaped sucker geometry
-  const suckerGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.016, 10);
+  const suckerGeo = new THREE.TorusGeometry(0.019, 0.007, 6, 12).rotateX(Math.PI / 2);
 
   const arms = [];
   for (let a = 0; a < 8; a++) {
@@ -1396,7 +1408,7 @@ function buildOctopus(sp) {
 
     // Double alternating rows of ventral suckers placed strictly on the UNDERSIDE of each arm
     const suckers = [];
-    for (let s = 2; s < RINGS - 4; s += 2) {
+    for (let s = 2; s < RINGS - 4; s += 3) {
       const f = s / (RINGS - 1);
       const sScale = Math.pow(1 - f * 0.78, 0.95);
       for (const side of [-1, 1]) {
@@ -1410,14 +1422,14 @@ function buildOctopus(sp) {
     arms.push({
       angle,
       phaseOffset: a * 0.85,
-      armLen: 1.05 + (a % 2) * 0.14,
+      armLen: 1.11 + 0.21 * Math.cos(angle) + 0.09 * Math.sin(a * 4.1),
       mesh: armMesh,
       geo: armGeo,
       posArr: positions,
       spine: Array.from({ length: RINGS }, () => new THREE.Vector3()),
       radii: Array.from({ length: RINGS }, (_, s) => {
         const f = s / (RINGS - 1);
-        return 0.098 * Math.pow(1 - f * 0.91, 1.15);
+        return 0.117 * Math.pow(1 - f * 0.96, 1.12);
       }),
       suckers,
     });
@@ -1445,7 +1457,7 @@ function buildOctopus(sp) {
     }
 
     // Gentle body hover/crawl pulse (kept cleanly above the seabed!)
-    root.position.y = floorCtx ? Math.sin(t * 1.0) * 0.025 : -0.02 + Math.sin(t * 1.0) * 0.05;
+    root.position.y = floorCtx ? 0 : -0.02 + Math.sin(t * 1.0) * 0.05;
 
     // World transform helpers for exact per-ring seabed floor collision
     let cosY = 1, sinY = 0, wx0 = 0, wy0 = 0, wz0 = 0, wScale = 1;
@@ -1466,27 +1478,26 @@ function buildOctopus(sp) {
       for (let s = 0; s < RINGS; s++) {
         const f = s / (RINGS - 1);
         const r = arm.radii[s];
-        const reach = 0.14 + f * arm.armLen + Math.sin(t * spd - f * 3.6 + arm.phaseOffset) * 0.06 * f;
-        const sway =
-          Math.sin(t * spd * 0.85 - f * 4.2 + arm.phaseOffset) * 0.19 * Math.pow(f, 1.15) +
-          Math.cos(arm.angle * 2 + f * 2.5) * 0.08 * f;
-
-        // Horizontal-first foraging posture: gentle downward arch from body to sand, then curls UP at tip!
-        let y =
-          0.07 -
-          Math.sin(Math.min(f * 1.35, 1.0) * Math.PI * 0.5) * 0.24 +
-          Math.pow(Math.max(0, f - 0.58) / 0.42, 1.7) * 0.18 +
-          Math.sin(t * spd * 0.9 - f * 4.4 + arm.phaseOffset) * 0.055 * f;
-
-        const lx = 0.05 + cosA * reach - sinA * sway;
-        const lz = sinA * reach + cosA * sway;
+        // Integrate a changing heading so the last third can curl back on
+        // itself without stretching the arm. Alternate reach and recovery.
+        const cycle = t * spd * 0.76 + arm.phaseOffset;
+        const lift = 0.5 + 0.5 * Math.sin(cycle);
+        const curl = Math.max(0, (f - 0.6) / 0.4);
+        const heading = arm.angle + Math.sin(cycle - f*6) * 0.53 * f
+          + Math.sin(arm.phaseOffset * 5) * curl * curl * (2.5 + 2.1 * lift);
+        const step = arm.armLen / (RINGS - 1);
+        const last = arm.spine[s-1];
+        const lx = s ? last.x + Math.cos(heading)*step : 0.05 + cosA*0.12;
+        const lz = s ? last.z + Math.sin(heading)*step : sinA*0.12;
+        let y = 0.075 - 0.25 * Math.sin(Math.min(1, f*1.7)*Math.PI/2)
+          + 0.23 * curl * curl * lift + 0.044 * f * Math.sin(cycle - f*5);
 
         // Hard floor-contact constraint: NO ring (including ventral suckers & mesh triangle slope) can penetrate the seabed!
         if (floorCtx) {
           const rx = (lx * cosY + lz * sinY) * wScale;
           const rz = (-lx * sinY + lz * cosY) * wScale;
           const groundY = floorCtx.groundAt(wx0 + rx, wz0 + rz);
-          const minLocalY = (groundY - wy0) / wScale + r + 0.095;
+          const minLocalY = (groundY - wy0) / wScale + r + 0.012;
           if (y < minLocalY) y = minLocalY;
         }
 
@@ -1553,6 +1564,7 @@ function buildOctopus(sp) {
     }
   };
 
+  root.userData.armSpines = arms.map(arm => arm.spine);
   // Run one initial pose so bounding box and first frame are immediately valid
   animate(0, 0.016, false, null);
 
@@ -2438,10 +2450,12 @@ function buildMoray(sp) {
       const th = vf * Math.PI * 2;
       // Tall, fleshy, ribbon-like dorsal fin crest running from behind eyes to tail!
       const crestEnv = u > 0.07 ? Math.sin(Math.min(1, (u - 0.07) / 0.12) * Math.PI * 0.5) * (1 - u * 0.35) : 0;
-      const crest = Math.pow(Math.max(0, Math.cos(th)), 12) * 0.165 * crestEnv;
+      const taper = 1 - THREE.MathUtils.smoothstep(u, .76, 1);
+      const crest = Math.pow(Math.max(0, Math.cos(th)), 14) * .105 * crestEnv * taper;
       // Subtle ventral fin near rear half
       const ventral = u > 0.45 ? Math.pow(Math.max(0, -Math.cos(th)), 12) * 0.075 * (1 - u * 0.4) : 0;
-      positions.push(x, Math.cos(th) * ry + crest - ventral, Math.sin(th) * rz);
+      const tip = Math.min(1, (1-u)*26);
+      positions.push(x, (Math.cos(th)*ry + crest - ventral*taper)*tip, Math.sin(th)*rz*tip);
       uvs.push(u * 2.5, vf);
     }
   }
@@ -2472,6 +2486,10 @@ function buildMoray(sp) {
   });
   const body = new THREE.Mesh(geo, skinMat);
   root.add(body);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(.083, 24, 16), skinMat);
+  snout.scale.set(1.35, .90, .72);
+  snout.position.set(L*.464, .008, 0);
+  root.add(snout);
 
   // Expressive hinged lower jaw + upper palate fangs + signature tubular moray nostrils!
   const jawPivot = new THREE.Group();
@@ -2514,7 +2532,7 @@ function buildMoray(sp) {
     for (let i = 0; i < pos.count; i++) {
       const rx = rest[i * 3], ry = rest[i * 3 + 1], rz = rest[i * 3 + 2];
       const along = Math.max(0, (L * 0.48 - rx) / L);
-      const swayZ = Math.sin(t * 2.4 - along * 6.8 + 0.6) * (0.04 + along * 0.36);
+      const swayZ = Math.sin(t * 2.4 - along * 6.8 + 0.6) * (along * 0.42);
       const swayY = Math.cos(t * 1.6 - along * 4.8 + 0.4) * along * 0.095;
       pos.setXYZ(i, rx, ry + swayY, rz + swayZ);
     }
@@ -2554,10 +2572,23 @@ export function buildCreature(sp) {
   }
 }
 
+// Share the same scan maps across dive and specimen stages.
+const bedMaps = new Map();
+function bedMap(name, color = false) {
+  if (!bedMaps.has(name)) {
+    const map = new THREE.TextureLoader().load("textures/" + name + "_1k.jpg");
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.anisotropy = 4;
+    if (color) map.colorSpace = THREE.SRGBColorSpace;
+    bedMaps.set(name, map);
+  }
+  return bedMaps.get(name);
+}
+
 export class OceanStage {
   constructor() {
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x094766, 0.048);
+    this.scene.fog = new THREE.FogExp2(0x075371, 0.048);
 
     this.time = 0;
     this.paused = false;
@@ -2641,7 +2672,7 @@ export class OceanStage {
     this.sunLight.position.set(3.2, 9.5, -4.0);
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.HemisphereLight(0x7ef2f5, 0x224c54, 1.55);
+    this.fillLight = new THREE.HemisphereLight(0xc6f6ff, 0x50888b, 1.65);
     this.scene.add(this.fillLight);
 
     this.rimLight = new THREE.DirectionalLight(0x8ff5ff, 1.35);
@@ -2675,16 +2706,33 @@ export class OceanStage {
     }
 
     // 5. Sculpted Hawaiian Sandy/Volcanic Seabed with RGB Prismatic Caustics (NO plastic spheres!)
-    const floorGeo = new THREE.PlaneGeometry(48, 48, 96, 96);
+    const floorGeo = new THREE.PlaneGeometry(48, 48, 192, 192);
     floorGeo.rotateX(-Math.PI * 0.5);
+    // Avoid CPU/GPU differences in the sine hash used for the dunes.
+    const grid = floorGeo.attributes.position;
+    for (let i = 0; i < grid.count; i++) {
+      grid.setY(i, seabedHeightAt(grid.getX(i), grid.getZ(i)) + 2.85);
+    }
+    floorGeo.computeVertexNormals();
+    // Bake seabed contact shadows once per reef layout.
+    const bed = document.createElement("canvas");
+    bed.width = bed.height = 512;
+    this.bedContext = bed.getContext("2d");
     this.seabedMat = new THREE.ShaderMaterial({
       vertexShader: seabedVertex,
       fragmentShader: seabedFragment,
       transparent: true,
       uniforms: {
         uTime: { value: 0 },
+        uSandMap: { value: bedMap("coast_sand_02_diff", true) },
+        uSandN: { value: bedMap("coast_sand_02_nor_gl") },
+        uRubble: { value: bedMap("coral_gravel_diff", true) },
+        uRubbleN: { value: bedMap("coral_gravel_nor_gl") },
+        uOctopus: { value: new THREE.Vector3(100, 100, 1) },
+        uArms: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
+        uContact: { value: new THREE.CanvasTexture(bed) },
         uSandColor: { value: new THREE.Color(0xc9bfa2) },
-        uFogColor: { value: new THREE.Color(0x094766) },
+        uFogColor: { value: new THREE.Color(0x075371) },
         uSunDir: { value: sunDir },
       },
     });
@@ -2731,15 +2779,26 @@ export class OceanStage {
     // Translucent rising bubbles
     this.bubbles = [];
     const bGeo = new THREE.SphereGeometry(0.032, 12, 10);
-    const bMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe6ffff,
-      roughness: 0.04,
-      transmission: 0.78,
+    // A grazing reflection avoids a second full scene transmission pass.
+    const bMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.46,
-      clearcoat: 1.0,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 eyeNormal;
+        void main() {
+          eyeNormal = normalMatrix * normal;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: `
+        varying vec3 eyeNormal;
+        void main() {
+          vec3 n = normalize(eyeNormal);
+          float rim = pow(1. - abs(n.z), 2.);
+          float glint = pow(max(dot(n, normalize(vec3(.35,.72,.6))), 0.), 40.);
+          gl_FragColor = vec4(.76,.97,1.,.48 * rim + .8 * glint);
+        }`,
     });
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 12; i++) {
       const bm = new THREE.Mesh(bGeo, bMat);
       bm.scale.setScalar(0.4 + Math.random() * 0.95);
       bm.position.set((Math.random() - 0.5) * 10, -2.2 + Math.random() * 6, -4 + Math.random() * 8);
@@ -2805,8 +2864,8 @@ export class OceanStage {
       this.domeMat.uniforms.uDeepColor.value.set(0x05243b);
       this.waterSurfMat.uniforms.uTopColor.value.set(0x2ec7cf);
       this.waterSurfMat.uniforms.uDeepColor.value.set(0x083a54);
-      this.scene.fog.color.set(0x094766);
-      this.seabedMat.uniforms.uFogColor.value.set(0x094766);
+      this.scene.fog.color.set(0x075371);
+      this.seabedMat.uniforms.uFogColor.value.set(0x075371);
       this.seabedMat.uniforms.uSandColor.value.set(0xc9bfa2);
       this.rays.forEach((m) => m.uniforms.uColor.value.set(0xa6f7f5));
     }

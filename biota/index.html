@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="biota.css?v=13" />
+    <link rel="stylesheet" href="biota.css?v=14" />
   </head>
   <body>
     <!-- Layer 1: 3D Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
@@ -143,7 +143,7 @@
         <strong id="dive-bay-name"></strong>
         <span id="dive-bay-meta"></span>
       </div>
-      <div class="dive-counter" id="dive-counter">0 / 0 spotted</div>
+      <button class="dive-counter" id="dive-counter" aria-controls="dive-log" aria-expanded="false">0 / 0 spotted</button>
     </div>
 
     <aside id="dive-log" class="dive-checklist" hidden>
@@ -280,6 +280,6 @@
       </p>
     </dialog>
 
-    <script type="module" src="app.js?v=30"></script>
+    <script type="module" src="app.js?v=33"></script>
   </body>
 </html>
