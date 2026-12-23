@@ -10,7 +10,7 @@ import * as THREE from "./three.js";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
-import { OceanStage, buildCreature, seabedHeightAt } from "./creatures3d.js?v=18";
+import { OceanStage, buildCreature, seabedHeightAt } from "./creatures3d.js?v=20";
 import { SPECIES } from "./data.js?v=12";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
@@ -25,30 +25,10 @@ const BOTTOM_DWELLERS = new Set([
 const OPEN_WATER = new Set(["mantaRay", "eagleRay", "whaleShark", "hammerhead"]);
 const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4, shark: 2.2, moray: 2.4 };
 
-// Real CC0 rigged & animated 3D GLB models (Quaternius) mapped to our species
-// Species omitted here (greenTurtle, dayOctopus, humuhumu, morayEel, etc.) use our true 3D sculpted meshes.
-const SPECIES_GLB = {
-  yellowTang:        { url: "models/fish/yellowTang.glb",     rotY: Math.PI * 0.5 },
-  moorishIdol:       { url: "models/fish/moorishIdol.glb",    rotY: Math.PI * 0.5 },
-  parrotfish:        { url: "models/fish/parrotfish.glb",     rotY: Math.PI * 0.5 },
-  longnoseButterfly: { url: "models/fish/butterfly.glb",      rotY: Math.PI * 0.5 },
-  convictTang:       { url: "models/fish/zebra.glb",          rotY: Math.PI * 0.5 },
-  achillesTang:      { url: "models/fish/tang.glb",           rotY: Math.PI * 0.5, tint: 0x2a2630 },
-  regalTang:         { url: "models/fish/blueTang.glb",       rotY: Math.PI * 0.5 },
-  clownfish:         { url: "models/fish/clownfish.glb",      rotY: Math.PI * 0.5 },
-  lionfish:          { url: "models/fish/lionfish.glb",       rotY: Math.PI * 0.5 },
-  napoleonWrasse:    { url: "models/fish/napoleonWrasse.glb", rotY: Math.PI * 0.5 },
-  mandarinFish:      { url: "models/fish/mandarinFish.glb",   rotY: Math.PI * 0.5 },
-  mantaRay:          { url: "models/fish/mantaRay.glb",       rotY: Math.PI * 0.5 },
-  eagleRay:          { url: "models/fish/mantaRay.glb",       rotY: Math.PI * 0.5, tint: 0x3b5882 },
-  whitetipShark:     { url: "models/fish/shark.glb",          rotY: Math.PI * 0.5 },
-  hammerhead:        { url: "models/fish/shark.glb",          rotY: Math.PI * 0.5, tint: 0x7c8f9e },
-  whaleShark:        { url: "models/fish/whale.glb",          rotY: Math.PI * 0.5, tint: 0x3c5d7a },
-  giantTrevally:     { url: "models/fish/trevally.glb",       rotY: Math.PI * 0.5 },
-  garibaldi:         { url: "models/fish/garibaldi.glb",      rotY: Math.PI * 0.5, tint: 0xff620a },
-  frenchAngelfish:   { url: "models/fish/butterfly.glb",      rotY: Math.PI * 0.5, tint: 0x3b404d },
-  splendidToadfish:  { url: "models/fish/grouper.glb",        rotY: Math.PI * 0.5 },
-};
+// Use our high-resolution sculpted 3D anatomical fish & marine life from creatures3d.js
+// (with 1024px biological skin textures + per-species metallic/iridescent/velvet/squishy PBR materials!)
+// while pairing them with the 6 photorealistic Smithsonian CC0 3D-scanned coral colonies below.
+const SPECIES_GLB = {};
 
 // Real Smithsonian Institution CC0 3D-Scanned Coral Specimens!
 const CORAL_SCANS = [
@@ -269,7 +249,7 @@ export class DiveScene {
       // Keep the diver's immediate starting spot (0, -0.35, 4.4) clear
       if (Math.hypot(x, z - 4.4) < 2.2) continue;
 
-      const groundY = seabedHeightAt(x, z) - 0.08;
+      const groundY = seabedHeightAt(x, z) - 0.16;
 
       if (validCorals.length && theme !== "kelp") {
         const pickIdx =

@@ -8,7 +8,7 @@ import {
   rayFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=10";
+} from "./shaders.js?v=20";
 
 // Exact JS mirror of seabedVertex's heightAt(wp.xz) + floor.position.y (-2.85)
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -838,14 +838,29 @@ function buildReefFish(sp) {
   if (!SKIN_CACHE.has(sp.id)) SKIN_CACHE.set(sp.id, makeFishSkinTexture(sp));
   const skinTex = SKIN_CACHE.get(sp.id);
   const bodyGeo = createLoftedFishBody(sp);
+
+  // Per-species physically distinct surface response (metallic/iridescent scales vs velvety matte vs glossy)
+  const pat = v.pattern;
+  const isChrome = pat === "trevally";
+  const isIridescent =
+    pat === "parrotfish" || pat === "napoleon" || pat === "yellowTang" || pat === "regalTang" || pat === "longnose";
+  const isVelvet =
+    pat === "achilles" || pat === "humuhumu" || pat === "lionfish" || pat === "mandarin" || pat === "toadfish";
+
   const bodyMat = new THREE.MeshPhysicalMaterial({
     map: skinTex,
     bumpMap: SHARED_SCALE_BUMP,
-    bumpScale: 0.008,
-    roughness: 0.28,
-    metalness: v.pattern === "trevally" ? 0.42 : 0.08,
-    clearcoat: 0.78,
-    clearcoatRoughness: 0.14,
+    bumpScale: isVelvet ? 0.012 : 0.018,
+    roughness: isChrome ? 0.14 : isIridescent ? 0.20 : isVelvet ? 0.52 : 0.25,
+    metalness: isChrome ? 0.64 : isIridescent ? 0.26 : isVelvet ? 0.05 : 0.15,
+    iridescence: isChrome ? 0.85 : isIridescent ? 0.95 : isVelvet ? 0.30 : 0.58,
+    iridescenceIOR: 1.38,
+    clearcoat: isVelvet ? 0.18 : 0.72,
+    clearcoatRoughness: isChrome ? 0.10 : 0.18,
+    envMapIntensity: isChrome ? 2.1 : isVelvet ? 1.15 : 1.65,
+    // Subtle sunlit underwater bounce so vivid tropical markings POP with high contrast!
+    emissive: new THREE.Color(isVelvet ? 0x101820 : 0x0e242c),
+    emissiveIntensity: 0.18,
   });
   const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
   root.add(bodyMesh);
@@ -2026,11 +2041,16 @@ function buildShark(sp) {
   bodyGeo.computeVertexNormals();
   bodyGeo.userData.restPos = new Float32Array(positions);
 
+  // Authentic rough satin dermal-denticle sharkskin (NO fake plastic clearcoat!)
   const skinMat = new THREE.MeshPhysicalMaterial({
     map: makeSharkSkinTexture(v),
-    roughness: 0.36,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.22,
+    bumpMap: SHARED_SCALE_BUMP,
+    bumpScale: 0.009,
+    roughness: 0.64,
+    metalness: 0.06,
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.55,
+    envMapIntensity: 1.15,
   });
   const bodyMesh = new THREE.Mesh(bodyGeo, skinMat);
   root.add(bodyMesh);
@@ -2371,15 +2391,43 @@ export class OceanStage {
     waterSurface.position.y = 3.85;
     this.scene.add(waterSurface);
 
-    // 3. Physically-inspired Underwater Lighting
-    this.sunLight = new THREE.DirectionalLight(0xe6fbff, 2.6);
+    // 0. Procedural Underwater HDR Environment Map so reflective/iridescent fish catch real ocean light!
+    const envC = document.createElement("canvas");
+    envC.width = 512;
+    envC.height = 256;
+    const ectx = envC.getContext("2d");
+    const envGrad = ectx.createLinearGradient(0, 0, 0, 256);
+    envGrad.addColorStop(0.0, "#eaffff");   // radiant Snell's Window zenith
+    envGrad.addColorStop(0.20, "#66e8ec");  // turquoise sunlit shallows
+    envGrad.addColorStop(0.48, "#167a96");  // luminous cerulean horizon
+    envGrad.addColorStop(0.68, "#184d5e");  // warm sand-bounce lower horizon
+    envGrad.addColorStop(1.0, "#051c2e");   // deep pelagic abyss
+    ectx.fillStyle = envGrad;
+    ectx.fillRect(0, 0, 512, 256);
+    // Bright sunlit caustic streaks near top of environment sphere for sparkling scale glints
+    for (let i = 0; i < 18; i++) {
+      const gx = (i / 18) * 512 + Math.sin(i * 2.1) * 18;
+      const gy = 18 + (i % 4) * 14;
+      const rg = ectx.createRadialGradient(gx, gy, 2, gx, gy, 36);
+      rg.addColorStop(0, "rgba(255, 255, 240, 0.85)");
+      rg.addColorStop(1, "rgba(120, 245, 250, 0)");
+      ectx.fillStyle = rg;
+      ectx.fillRect(gx - 38, gy - 38, 76, 76);
+    }
+    const envTex = new THREE.CanvasTexture(envC);
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    envTex.colorSpace = THREE.SRGBColorSpace;
+    this.scene.environment = envTex;
+
+    // 3. Physically-inspired Underwater Lighting (warm sunlit key + turquoise sand bounce + crisp rim!)
+    this.sunLight = new THREE.DirectionalLight(0xfff9ea, 2.95);
     this.sunLight.position.set(3.2, 9.5, -4.0);
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.HemisphereLight(0x72e6ec, 0x0e4157, 1.45);
+    this.fillLight = new THREE.HemisphereLight(0x7ef2f5, 0x224c54, 1.55);
     this.scene.add(this.fillLight);
 
-    this.rimLight = new THREE.DirectionalLight(0x9beff2, 1.1);
+    this.rimLight = new THREE.DirectionalLight(0x8ff5ff, 1.35);
     this.rimLight.position.set(-4.5, 2.5, 4.5);
     this.scene.add(this.rimLight);
 

@@ -144,25 +144,54 @@ uniform vec3 uMidColor;
 uniform vec3 uDeepColor;
 uniform vec3 uSunDir;
 
+float hash1(float n) { return fract(sin(n) * 43758.5453123); }
+float noise1(float x) {
+  float i = floor(x), f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(hash1(i), hash1(i + 1.0), f);
+}
+float ridgeFbm(float x) {
+  return noise1(x) * 0.55 + noise1(x * 2.13 + 3.7) * 0.28 + noise1(x * 4.6 + 9.2) * 0.17;
+}
+
 void main() {
   vec3 d = normalize(vDir);
   vec3 s = normalize(uSunDir);
   float y = d.y;
+  float az = atan(d.z, d.x);
 
-  // Physically-inspired underwater depth gradient: luminous shallow cyan-turquoise above,
-  // rich sapphire-teal mid-water, deep pelagic indigo below
-  vec3 col = mix(uDeepColor, uMidColor, smoothstep(-0.55, 0.12, y));
-  col = mix(col, uTopColor, smoothstep(0.05, 0.78, y));
+  // Rich multi-layered spectral depth strata:
+  // abyssal indigo below -> pelagic cobalt -> sunlit cerulean midwater -> luminous aquamarine shallows
+  vec3 abyss = uDeepColor * 0.62;
+  vec3 col = mix(abyss, uDeepColor, smoothstep(-0.82, -0.22, y));
+  col = mix(col, uMidColor, smoothstep(-0.28, 0.16, y));
+  col = mix(col, uTopColor, smoothstep(0.08, 0.68, y));
+  col = mix(col, mix(uTopColor, vec3(0.76, 0.99, 0.98), 0.52), smoothstep(0.58, 0.96, y));
 
-  // Mie forward-scattering solar aureole through suspended water particles!
+  // Soft volumetric Mie forward-scattering solar aureole
   float cosSun = max(dot(d, s), 0.0);
-  float wideGlow = pow(cosSun, 3.0) * 0.42;
-  float tightGlow = pow(cosSun, 18.0) * 0.55;
-  col += mix(uTopColor, vec3(0.85, 1.0, 0.98), 0.55) * (wideGlow + tightGlow);
+  float wideGlow = pow(cosSun, 2.6) * 0.36;
+  float tightGlow = pow(cosSun, 14.0) * 0.48;
+  col += mix(uTopColor, vec3(0.88, 1.0, 0.97), 0.6) * (wideGlow + tightGlow);
 
-  // Subtle horizontal turbidity haze near the horizon (classic snorkeling depth feel)
-  float horizon = exp(-abs(y + 0.04) * 5.2);
-  col = mix(col, mix(uMidColor, uTopColor, 0.35), horizon * 0.25);
+  // Subtle upward-drifting caustic light scatter in the upper water column
+  float upperShimmer = sin(az * 6.0 + uTime * 0.25) * cos(y * 10.0 - uTime * 0.18) * 0.5 + 0.5;
+  col += uTopColor * upperShimmer * smoothstep(0.05, 0.65, y) * 0.07;
+
+  // Two misty parallax underwater reef-ridge & drop-off silhouettes fading into deep blue haze!
+  float farRidge = -0.02 + (ridgeFbm(az * 2.8 + 1.4) - 0.5) * 0.18;
+  float nearRidge = -0.10 + (ridgeFbm(az * 4.6 + 8.1) - 0.5) * 0.15;
+  float farMask = smoothstep(farRidge + 0.025, farRidge - 0.02, y);
+  float nearMask = smoothstep(nearRidge + 0.018, nearRidge - 0.015, y);
+
+  vec3 farSilCol = mix(uMidColor, uDeepColor, 0.58);
+  vec3 nearSilCol = mix(uDeepColor, abyss, 0.48);
+  col = mix(col, farSilCol, farMask * 0.46);
+  col = mix(col, nearSilCol, nearMask * 0.62);
+
+  // Luminous turquoise turbidity mist band right above the distant reef horizon
+  float mistBand = exp(-abs(y - 0.01) * 6.5);
+  col = mix(col, mix(uMidColor, uTopColor, 0.42), mistBand * 0.24);
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -224,51 +253,67 @@ float noise(vec2 p) {
     f.y
   );
 }
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p = rot * p * 2.04 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
 
 void main() {
-  // High-frequency capillary wave normal perturbation for crisp liquid-silver shimmer
-  vec2 uv1 = vWorldPos.xz * 1.35 + vec2(uTime * 0.55, -uTime * 0.35);
-  vec2 uv2 = vWorldPos.xz * 2.60 - vec2(uTime * 0.42, uTime * 0.62);
-  float r1 = noise(uv1) - noise(uv1 + vec2(0.06, 0.0));
-  float r2 = noise(uv2) - noise(uv2 + vec2(0.0, 0.06));
-  vec3 n = normalize(vNormal + vec3(r1 * 0.55, 0.0, r2 * 0.55));
+  // Smooth domain-warped capillary ripples (organic liquid silk, zero polka-dots!)
+  vec2 p = vWorldPos.xz * 0.42;
+  vec2 q = vec2(
+    fbm(p + vec2(uTime * 0.14, -uTime * 0.09)),
+    fbm(p + vec2(-uTime * 0.11, uTime * 0.15) + 4.2)
+  );
+  float w0 = fbm(p * 1.45 + q * 1.35 + vec2(uTime * 0.18, uTime * 0.12));
+  float wx = fbm((p + vec2(0.05, 0.0)) * 1.45 + q * 1.35 + vec2(uTime * 0.18, uTime * 0.12));
+  float wz = fbm((p + vec2(0.0, 0.05)) * 1.45 + q * 1.35 + vec2(uTime * 0.18, uTime * 0.12));
+  vec3 n = normalize(vNormal + vec3((w0 - wx) * 1.65, 0.0, (w0 - wz) * 1.65));
 
   vec3 viewToSurf = normalize(vWorldPos - cameraPosition);
-  // Angle from straight up: inside ~48.6° is Snell's Window (bright sky & sun!), outside is Total Internal Reflection (liquid silver-teal)
   float cosTheta = clamp(dot(-viewToSurf, n), 0.0, 1.0);
-  float snellMask = smoothstep(0.56, 0.78, cosTheta);
+  // Organic soft-edged Snell's Window (~48.6 deg critical angle)
+  float snellMask = smoothstep(0.50, 0.78, cosTheta + (w0 - 0.5) * 0.16);
 
-  // Bright tropical sky & shimmering sun disc refracted through Snell's window
-  vec3 skyCol = mix(uTopColor * 1.35, vec3(0.86, 0.99, 1.0), pow(cosTheta, 2.2));
-  float sunSpec = pow(max(dot(reflect(viewToSurf, n), -normalize(uSunDir)), 0.0), 42.0);
-  float sunCore = pow(max(dot(viewToSurf, normalize(uSunDir)), 0.0), 28.0);
-  skyCol += vec3(1.0, 0.98, 0.88) * (sunCore * 1.35 + sunSpec * 0.85);
+  // Luminous sunlit sky & fluid sun-glint veins inside Snell's window
+  vec3 skyCol = mix(uTopColor * 1.25, vec3(0.84, 0.99, 1.0), pow(cosTheta, 1.8));
+  float sunSpec = pow(max(dot(reflect(viewToSurf, n), -normalize(uSunDir)), 0.0), 34.0);
+  float sunCore = pow(max(dot(viewToSurf, normalize(uSunDir)), 0.0), 18.0);
+  skyCol += vec3(1.0, 0.98, 0.90) * (sunCore * 1.15 + sunSpec * 0.75);
 
-  // Outside Snell's window: liquid mercury/turquoise reflection of the underwater reef
-  float rippleGlint = pow(smoothstep(0.35, 0.9, noise(uv1 * 1.6 + uv2 * 0.8)), 2.4);
-  vec3 tirCol = mix(uDeepColor * 1.4, uTopColor * 1.15, 0.45 + 0.55 * rippleGlint);
-  tirCol += vec3(0.42, 0.92, 0.96) * rippleGlint * 0.35;
+  // Outside Snell's window: silky liquid-mercury & deep turquoise total internal reflection
+  float silk = smoothstep(0.32, 0.78, w0);
+  float crest = pow(smoothstep(0.58, 0.88, w0), 2.4);
+  vec3 tirCol = mix(uDeepColor * 1.25, uTopColor * 0.92, silk * 0.75);
+  tirCol += mix(uTopColor, vec3(0.75, 0.98, 1.0), 0.5) * crest * 0.42;
 
   vec3 col = mix(tirCol, skyCol, snellMask);
 
-  // Seamless distance fade into ocean fog
   float dist = length(vWorldPos.xz - cameraPosition.xz);
   float fade = 1.0 - smoothstep(10.0, 26.0, dist);
 
-  gl_FragColor = vec4(col, fade * 0.94);
+  gl_FragColor = vec4(col, fade * 0.92);
 }
 `;
 
 // ============================================================================
-// 3. Seamless Volumetric Crepuscular God-Ray Curtains (NO hard cone edges!)
+// 3. Seamless Volumetric Crepuscular God-Ray Curtains (Organic, view-faded!)
 // ============================================================================
 export const rayVertex = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
 void main() {
   vUv = uv;
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorldPos = wp.xyz;
+  vWorldNormal = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
@@ -276,6 +321,7 @@ void main() {
 export const rayFragment = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
 uniform float uTime;
 uniform float uPhase;
 uniform vec3 uColor;
@@ -292,17 +338,19 @@ float noise(vec2 p) {
 }
 
 void main() {
-  // Smooth bell-curve horizontal feathering so sheet edges NEVER show!
-  float horiz = pow(sin(vUv.x * 3.14159265), 2.4);
-  // Bright near surface, softly attenuating toward the seabed
-  float vert = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.08, vUv.y);
+  // Smooth bell-curve horizontal feather + grazing-angle fade so plane edges NEVER appear!
+  float horiz = pow(sin(vUv.x * 3.14159265), 2.8);
+  float vert = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.05, vUv.y);
+  vec3 viewDir = normalize(cameraPosition - vWorldPos);
+  float facing = pow(abs(dot(normalize(vWorldNormal), viewDir)), 0.9);
 
-  // Flowing multi-ribbon optical caustic shafts dancing inside the curtain
-  float s1 = noise(vec2(vUv.x * 9.0 + uPhase + uTime * 0.16, vUv.y * 1.2 - uTime * 0.08));
-  float s2 = noise(vec2(vUv.x * 18.0 - uPhase * 0.7 - uTime * 0.22, vUv.y * 1.8 + uTime * 0.06));
-  float ribbons = pow(smoothstep(0.28, 0.88, s1 * 0.65 + s2 * 0.35), 1.8);
+  // Domain-warped undulating sunbeams dancing organically with the surface waves
+  float warp = noise(vec2(vUv.x * 3.5 + uPhase, vUv.y * 1.4 - uTime * 0.10)) * 0.35;
+  float s1 = noise(vec2((vUv.x + warp * 0.18) * 6.5 + uPhase + uTime * 0.11, vUv.y * 0.7 - uTime * 0.06));
+  float s2 = noise(vec2((vUv.x - warp * 0.14) * 13.0 - uPhase * 0.7 - uTime * 0.15, vUv.y * 1.1 + uTime * 0.05));
+  float ribbons = pow(smoothstep(0.24, 0.86, s1 * 0.62 + s2 * 0.38), 2.0);
 
-  float alpha = horiz * vert * ribbons * 0.16;
+  float alpha = horiz * vert * facing * ribbons * 0.23;
   gl_FragColor = vec4(uColor, alpha);
 }
 `;
@@ -373,36 +421,36 @@ float noise(vec2 p) {
   );
 }
 
-// Sharp, interlaced optical caustic web (dual-advected Voronoi ridge interference)
-float causticWeb(vec2 p, float t) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  float d1 = 8.0;
-  float d2 = 8.0;
-  for (int x = -1; x <= 1; x++) {
-    for (int y = -1; y <= 1; y++) {
-      vec2 n = vec2(float(x), float(y));
-      vec2 seed = i + n;
-      vec2 o = fract(sin(vec2(dot(seed, vec2(127.1, 311.7)), dot(seed, vec2(269.5, 183.3)))) * 43758.5453);
-      o = 0.5 + 0.44 * sin(t + 6.2831 * o);
-      float d = length(n + o - f);
-      if (d < d1) { d2 = d1; d1 = d; }
-      else if (d < d2) { d2 = d; }
-    }
+// Organic Fluid Wave-Interference Caustics (5-octave trigonometric refraction — ZERO geometric Voronoi polygons!)
+float fluidCaustic(vec2 uv, float t) {
+  vec2 p = mod(uv * 6.2831853, 6.2831853) - 250.0;
+  vec2 i = p;
+  float c = 1.0;
+  float inten = 0.0052;
+  for (int n = 0; n < 5; n++) {
+    float tn = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(
+      cos(tn - i.x) + sin(tn + i.y),
+      sin(tn - i.y) + cos(tn + i.x)
+    );
+    c += 1.0 / length(vec2(
+      p.x / (sin(i.x + tn) / inten),
+      p.y / (cos(i.y + tn) / inten)
+    ));
   }
-  // Sharp luminous filament right along the Voronoi cell ridges!
-  float edge = 1.0 - smoothstep(0.0, 0.22, d2 - d1);
-  return pow(edge, 1.8);
+  c /= 5.0;
+  c = 1.17 - pow(c, 1.4);
+  return clamp(pow(abs(c), 8.0), 0.0, 1.6);
 }
 
-// RGB Chromatic-Dispersion Caustics (Avatar: Way of Water prismatic light split!)
+// Organic RGB Chromatic-Dispersion Fluid Caustics
 vec3 rgbCaustic(vec2 p, float t) {
-  vec2 p1 = p * 0.72 + vec2(t * 0.07, -t * 0.04);
-  vec2 p2 = p * 1.18 - vec2(t * 0.05, t * 0.06);
-  vec2 disp = vec2(0.022, 0.012);
-  float r = causticWeb(p1 + disp, t * 1.25) * 0.65 + causticWeb(p2 + disp, t * 1.05 + 1.4) * 0.55;
-  float g = causticWeb(p1,        t * 1.25) * 0.65 + causticWeb(p2,        t * 1.05 + 1.4) * 0.55;
-  float b = causticWeb(p1 - disp, t * 1.25) * 0.65 + causticWeb(p2 - disp, t * 1.05 + 1.4) * 0.55;
+  vec2 uv1 = p * 0.145 + vec2(t * 0.012, -t * 0.008);
+  vec2 uv2 = p * 0.235 - vec2(t * 0.009, t * 0.011);
+  vec2 disp = vec2(0.0045, 0.0028);
+  float r = fluidCaustic(uv1 + disp, t * 0.42) * 0.68 + fluidCaustic(uv2 + disp, t * 0.34 + 1.9) * 0.42;
+  float g = fluidCaustic(uv1,        t * 0.42) * 0.68 + fluidCaustic(uv2,        t * 0.34 + 1.9) * 0.42;
+  float b = fluidCaustic(uv1 - disp, t * 0.42) * 0.68 + fluidCaustic(uv2 - disp, t * 0.34 + 1.9) * 0.42;
   return vec3(r, g, b);
 }
 
@@ -422,9 +470,9 @@ void main() {
   float diff = max(dot(n, l), 0.0) * 0.75 + 0.35;
   vec3 col = albedo * diff;
 
-  // Project crisp prismatic RGB caustics across the sand & reef!
+  // Project organic prismatic RGB fluid caustics across the sand & reef!
   vec3 caust = rgbCaustic(vWorldPos.xz, uTime);
-  col += caust * vec3(0.55, 0.96, 0.98) * (0.65 - 0.25 * rockPatch) * max(dot(n, vec3(0.0, 1.0, 0.0)), 0.0);
+  col += caust * vec3(0.68, 0.98, 1.0) * (0.95 - 0.30 * rockPatch) * max(dot(n, vec3(0.0, 1.0, 0.0)), 0.0);
 
   // Beer-Lambert spectral underwater attenuation (red disappears first, leaving luminous turquoise-sapphire depth!)
   float dist = length(vWorldPos - cameraPosition);
