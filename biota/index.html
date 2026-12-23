@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="biota.css?v=11" />
+    <link rel="stylesheet" href="biota.css?v=12" />
   </head>
   <body>
     <!-- Layer 1: 3D Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
@@ -27,12 +27,35 @@
     <!-- Layer 2: High-Resolution Real Satellite / Map View -->
     <div id="reef-map" hidden></div>
 
-    <!-- Transition Veil & Clean Dive Loading Overlay -->
+    <!-- Transition Veil & Underwater Bubble Dive Loader -->
     <div id="transition-veil">
+      <div class="veil-bubbles" aria-hidden="true">
+        <span style="--x:8%;  --s:14px; --d:3.4s; --delay:0.0s; --drift:14px"></span>
+        <span style="--x:16%; --s:24px; --d:4.2s; --delay:-1.1s; --drift:-18px"></span>
+        <span style="--x:25%; --s:10px; --d:2.9s; --delay:-0.4s; --drift:10px"></span>
+        <span style="--x:34%; --s:18px; --d:3.8s; --delay:-2.1s; --drift:-12px"></span>
+        <span style="--x:43%; --s:28px; --d:4.6s; --delay:-0.8s; --drift:16px"></span>
+        <span style="--x:51%; --s:12px; --d:3.1s; --delay:-1.7s; --drift:-14px"></span>
+        <span style="--x:59%; --s:22px; --d:4.0s; --delay:-0.3s; --drift:18px"></span>
+        <span style="--x:67%; --s:16px; --d:3.5s; --delay:-2.5s; --drift:-10px"></span>
+        <span style="--x:74%; --s:30px; --d:4.9s; --delay:-1.4s; --drift:14px"></span>
+        <span style="--x:82%; --s:11px; --d:2.8s; --delay:-0.6s; --drift:-16px"></span>
+        <span style="--x:89%; --s:20px; --d:3.9s; --delay:-1.9s; --drift:12px"></span>
+        <span style="--x:94%; --s:13px; --d:3.3s; --delay:-0.9s; --drift:-12px"></span>
+      </div>
       <div id="dive-loader" hidden>
-        <div class="dive-loader-ring"></div>
+        <div class="dive-bubble-stage" aria-hidden="true">
+          <div class="dive-bubble-stream">
+            <i class="b1"></i>
+            <i class="b2"></i>
+            <i class="b3"></i>
+            <i class="b4"></i>
+            <i class="b5"></i>
+          </div>
+          <img class="dive-loader-fish" src="favicon.svg?v=2" alt="" />
+        </div>
         <strong id="dive-loader-title">Descending into bay…</strong>
-        <span id="dive-loader-sub">Preparing underwater reef &amp; wildlife</span>
+        <span id="dive-loader-sub">Equalizing ears &amp; spotting reef life</span>
       </div>
     </div>
 
