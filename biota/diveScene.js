@@ -9,6 +9,7 @@
 import * as THREE from "./three.js";
 import { GLTFLoader } from "./GLTFLoader.js";
 import * as SkeletonUtils from "./SkeletonUtils.js";
+import { MeshoptDecoder } from "./meshopt_decoder.module.js";
 import { OceanStage, buildCreature } from "./creatures3d.js?v=12";
 import { SPECIES } from "./data.js?v=12";
 
@@ -51,12 +52,12 @@ const SPECIES_GLB = {
 
 // Real Smithsonian Institution CC0 3D-Scanned Coral Specimens!
 const CORAL_SCANS = [
-  { url: "models/corals/porites_hawaii.glb", tint: 0xc9a36b, size: 1.55 },
-  { url: "models/corals/pocillopora.glb",    tint: 0xd99b7c, size: 1.15 },
-  { url: "models/corals/acropora_stag.glb",  tint: 0xc88d72, size: 1.45 },
-  { url: "models/corals/acropora_elk.glb",   tint: 0xc9a86e, size: 1.65 },
-  { url: "models/corals/diploria_brain.glb", tint: 0x9aa878, size: 1.35 },
-  { url: "models/corals/corallium_fan.glb",  tint: 0xb86670, size: 1.35 },
+  { url: "models/corals/porites_hawaii.glb", tint: 0xd8a86a, size: 2.05, rotX: -Math.PI * 0.5 },
+  { url: "models/corals/pocillopora.glb",    tint: 0xe2977c, size: 1.55, rotX: 0 },
+  { url: "models/corals/acropora_stag.glb",  tint: 0xd98a6f, size: 1.85, rotX: 0 },
+  { url: "models/corals/acropora_elk.glb",   tint: 0xd8b46c, size: 2.15, rotX: 0 },
+  { url: "models/corals/diploria_brain.glb", tint: 0x99b37c, size: 1.65, rotX: 0 },
+  { url: "models/corals/corallium_fan.glb",  tint: 0xd46a7a, size: 1.75, rotX: 0 },
 ];
 
 const SEABED_Y = -2.65;
@@ -72,30 +73,35 @@ function angleDiff(a, b) {
   return d;
 }
 
-// Cached GLTF loader
+// Cached GLTF loader with MeshoptDecoder for real Smithsonian 3D coral scans
 const gltfLoader = new GLTFLoader();
+gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 const glbCache = new Map();
 
 function loadGLB(url) {
   if (glbCache.has(url)) return glbCache.get(url);
-  const promise = new Promise((resolve) => {
-    gltfLoader.load(
-      url,
-      (gltf) => resolve(gltf),
-      undefined,
-      (err) => {
-        console.warn("GLB load failed:", url, err);
-        resolve(null);
-      }
-    );
-  });
+  const promise = Promise.resolve(MeshoptDecoder.ready).then(
+    () =>
+      new Promise((resolve) => {
+        gltfLoader.load(
+          url,
+          (gltf) => resolve(gltf),
+          undefined,
+          (err) => {
+            console.warn("GLB load failed:", url, err);
+            resolve(null);
+          }
+        );
+      })
+  );
   glbCache.set(url, promise);
   return promise;
 }
 
 // Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
-function makeCoralInstance(gltf, targetSize, tintHex) {
+function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0) {
   const clone = gltf.scene.clone(true);
+  if (rotX) clone.rotation.x = rotX;
   clone.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(clone);
   const size = new THREE.Vector3();
@@ -116,10 +122,15 @@ function makeCoralInstance(gltf, targetSize, tintHex) {
   clone.position.z -= c2.z;
 
   const tint = new THREE.Color(tintHex);
+  const bounce = new THREE.Color(0x163840);
   clone.traverse((child) => {
     if (child.isMesh && child.material) {
       const m = child.material.clone();
-      if (m.color) m.color.lerp(tint, 0.45);
+      if (m.color) m.color.lerp(tint, 0.42);
+      if (m.emissive) {
+        m.emissive.copy(bounce);
+        m.emissiveIntensity = 0.28;
+      }
       if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.72);
       m.side = THREE.DoubleSide;
       child.material = m;
@@ -247,23 +258,19 @@ export class DiveScene {
       return g;
     };
 
-    // Place 34 real Smithsonian 3D coral colonies around the open swim channel (radius 3.8 .. 11.5)
-    // Seabed shader elevates dunes ~0.5..1.1 units above floor.y (-2.85), so rest corals cleanly at -2.15..-1.85!
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 34) * Math.PI * 2 + rand(-0.08, 0.08);
-      const r = i < 16 ? rand(3.8, 7.2) : rand(7.4, 11.6);
+    // Place 42 real Smithsonian 3D coral colonies forming a rich living reef garden
+    // around the diver (radius 3.2 .. 11.8), resting naturally on the caustic sandy seabed
+    const totalColonies = 42;
+    for (let i = 0; i < totalColonies; i++) {
+      const a = (i / totalColonies) * Math.PI * 2 + rand(-0.07, 0.07);
+      const r = i < 18 ? rand(3.3, 6.8) : rand(6.9, 11.6);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const bowlLift = clamp((r - 5.5) / 10.5, 0, 1) * 0.95;
-      const groundY = -2.28 + bowlLift;
+      // Keep the diver's immediate starting spot (0, -0.35, 4.4) clear
+      if (Math.hypot(x, z - 4.4) < 2.2) continue;
 
-      if (i % 2 === 0) {
-        const ledgeRad = rand(0.9, 1.7);
-        const ledge = new THREE.Mesh(makeBasaltBase(ledgeRad, i * 1.9), rockMat);
-        ledge.position.set(x, groundY + 0.05, z);
-        ledge.rotation.y = rand(0, Math.PI * 2);
-        this.decor.add(ledge);
-      }
+      const bowlLift = clamp((r - 5.5) / 10.5, 0, 1) * 0.9;
+      const groundY = -2.35 + bowlLift;
 
       if (validCorals.length && theme !== "kelp") {
         const pickIdx =
@@ -271,11 +278,18 @@ export class DiveScene {
             ? i % 2
             : i % validCorals.length;
         const { gltf, cfg } = validCorals[pickIdx % validCorals.length];
-        const scaleMult = i < 16 ? rand(0.95, 1.45) : rand(1.3, 2.0);
-        const coral = makeCoralInstance(gltf, cfg.size * scaleMult, cfg.tint);
-        coral.position.set(x, groundY + (i % 2 === 0 ? 0.35 : 0.05), z);
+        const scaleMult = i < 18 ? rand(0.9, 1.38) : rand(1.25, 1.95);
+        const coral = makeCoralInstance(gltf, cfg.size * scaleMult, cfg.tint, cfg.rotX || 0);
+        coral.position.set(x, groundY, z);
         coral.rotation.y = rand(0, Math.PI * 2);
+        coral.rotation.x = rand(-0.08, 0.08);
+        coral.rotation.z = rand(-0.08, 0.08);
         this.decor.add(coral);
+      } else if (theme === "kelp") {
+        const ledge = new THREE.Mesh(makeBasaltBase(rand(0.9, 1.6), i * 1.9), rockMat);
+        ledge.position.set(x, groundY - 0.1, z);
+        ledge.rotation.y = rand(0, Math.PI * 2);
+        this.decor.add(ledge);
       }
     }
 
