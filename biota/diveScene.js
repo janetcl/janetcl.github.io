@@ -1,11 +1,16 @@
-// Biota — Dive scene: an underwater bay you can swim around in.
-// Each species listed for a site swims as a painted cut-out (keyed from a magenta
-// background in the browser) or, if no painting exists yet, as a procedural 3D model.
-// Abundant species school; rare ones show up alone. Bottom dwellers stay near the sand.
+// Biota — True 3D Underwater Dive Scene
+// 100% real 3D geometry:
+// - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
+//   Acropora staghorn & elkhorn, Diploria brain coral, Corallium sea fan) via GLTFLoader
+// - Real Quaternius CC0 rigged & animated 3D marine GLBs via GLTFLoader + SkeletonUtils + AnimationMixer
+// - True 3D sculpted sea turtle, octopuses, humuhumu & moray eel from creatures3d.js
+// - Physically-inspired Gerstner Snell's Window water surface, RGB seabed caustics & feathered god-rays
 
 import * as THREE from "./three.js";
-import { OceanStage, buildCreature } from "./creatures3d.js?v=10";
-import { SPECIES, SPECIES_SPRITES } from "./data.js?v=10";
+import { GLTFLoader } from "./GLTFLoader.js";
+import * as SkeletonUtils from "./SkeletonUtils.js";
+import { OceanStage, buildCreature } from "./creatures3d.js?v=12";
+import { SPECIES } from "./data.js?v=12";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
 const BOTTOM_DWELLERS = new Set([
@@ -17,10 +22,44 @@ const BOTTOM_DWELLERS = new Set([
   "mandarinFish",
 ]);
 const OPEN_WATER = new Set(["mantaRay", "eagleRay", "whaleShark", "hammerhead"]);
-// Approximate length (scene units) of each procedural archetype before scaling.
 const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4, shark: 2.2, moray: 2.4 };
 
-const SEABED_Y = -2.35;
+// Real CC0 rigged & animated 3D GLB models (Quaternius) mapped to our species
+// Species omitted here (greenTurtle, dayOctopus, humuhumu, morayEel, etc.) use our true 3D sculpted meshes.
+const SPECIES_GLB = {
+  yellowTang:        { url: "models/fish/yellowTang.glb",     rotY: Math.PI * 0.5 },
+  moorishIdol:       { url: "models/fish/moorishIdol.glb",    rotY: Math.PI * 0.5 },
+  parrotfish:        { url: "models/fish/parrotfish.glb",     rotY: Math.PI * 0.5 },
+  longnoseButterfly: { url: "models/fish/butterfly.glb",      rotY: Math.PI * 0.5 },
+  convictTang:       { url: "models/fish/zebra.glb",          rotY: Math.PI * 0.5 },
+  achillesTang:      { url: "models/fish/tang.glb",           rotY: Math.PI * 0.5, tint: 0x2a2630 },
+  regalTang:         { url: "models/fish/blueTang.glb",       rotY: Math.PI * 0.5 },
+  clownfish:         { url: "models/fish/clownfish.glb",      rotY: Math.PI * 0.5 },
+  lionfish:          { url: "models/fish/lionfish.glb",       rotY: Math.PI * 0.5 },
+  napoleonWrasse:    { url: "models/fish/napoleonWrasse.glb", rotY: Math.PI * 0.5 },
+  mandarinFish:      { url: "models/fish/mandarinFish.glb",   rotY: Math.PI * 0.5 },
+  mantaRay:          { url: "models/fish/mantaRay.glb",       rotY: Math.PI * 0.5 },
+  eagleRay:          { url: "models/fish/mantaRay.glb",       rotY: Math.PI * 0.5, tint: 0x3b5882 },
+  whitetipShark:     { url: "models/fish/shark.glb",          rotY: Math.PI * 0.5 },
+  hammerhead:        { url: "models/fish/shark.glb",          rotY: Math.PI * 0.5, tint: 0x7c8f9e },
+  whaleShark:        { url: "models/fish/whale.glb",          rotY: Math.PI * 0.5, tint: 0x3c5d7a },
+  giantTrevally:     { url: "models/fish/trevally.glb",       rotY: Math.PI * 0.5 },
+  garibaldi:         { url: "models/fish/garibaldi.glb",      rotY: Math.PI * 0.5, tint: 0xff620a },
+  frenchAngelfish:   { url: "models/fish/butterfly.glb",      rotY: Math.PI * 0.5, tint: 0x3b404d },
+  splendidToadfish:  { url: "models/fish/grouper.glb",        rotY: Math.PI * 0.5 },
+};
+
+// Real Smithsonian Institution CC0 3D-Scanned Coral Specimens!
+const CORAL_SCANS = [
+  { url: "models/corals/porites_hawaii.glb", tint: 0xc9a36b, size: 1.55 },
+  { url: "models/corals/pocillopora.glb",    tint: 0xd99b7c, size: 1.15 },
+  { url: "models/corals/acropora_stag.glb",  tint: 0xc88d72, size: 1.45 },
+  { url: "models/corals/acropora_elk.glb",   tint: 0xc9a86e, size: 1.65 },
+  { url: "models/corals/diploria_brain.glb", tint: 0x9aa878, size: 1.35 },
+  { url: "models/corals/corallium_fan.glb",  tint: 0xb86670, size: 1.35 },
+];
+
+const SEABED_Y = -2.65;
 const ARENA_R = 9.5;
 const DIVER_R = 5.4;
 
@@ -33,462 +72,58 @@ function angleDiff(a, b) {
   return d;
 }
 
-// ---------------------------------------------------------------------------
-// Magenta keying -> transparent cut-out texture (cached per URL)
-// ---------------------------------------------------------------------------
-const cutoutCache = new Map();
+// Cached GLTF loader
+const gltfLoader = new GLTFLoader();
+const glbCache = new Map();
 
-function keyOutMagenta(img) {
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(img, 0, 0);
-  const id = ctx.getImageData(0, 0, w, h);
-  const d = id.data;
-  const n = w * h;
-  const bg = new Uint8Array(n);
-
-  const looksBg = (p) => {
-    const i = p * 4;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    return r > 140 && b > 140 && g < 125 && Math.abs(r - b) < 90;
-  };
-
-  // Flood fill from the border so magenta-ish colors inside the animal survive.
-  const stack = new Int32Array(n);
-  let sp = 0;
-  const push = (p) => {
-    if (!bg[p] && looksBg(p)) {
-      bg[p] = 1;
-      stack[sp++] = p;
-    }
-  };
-  for (let x = 0; x < w; x++) {
-    push(x);
-    push((h - 1) * w + x);
-  }
-  for (let y = 0; y < h; y++) {
-    push(y * w);
-    push(y * w + w - 1);
-  }
-  while (sp > 0) {
-    const p = stack[--sp];
-    const x = p % w;
-    if (x > 0) push(p - 1);
-    if (x < w - 1) push(p + 1);
-    if (p >= w) push(p - w);
-    if (p < n - w) push(p + w);
-  }
-
-  // Enclosed pockets of pure background (e.g. between fin rays).
-  for (let p = 0; p < n; p++) {
-    if (bg[p]) continue;
-    const i = p * 4;
-    if (d[i] > 200 && d[i + 2] > 200 && d[i + 1] < 80) bg[p] = 1;
-  }
-
-  // Erode one pixel of pink fringe along the edge.
-  const fringe = [];
-  for (let p = 0; p < n; p++) {
-    if (bg[p]) continue;
-    const x = p % w;
-    const nearBg =
-      (x > 0 && bg[p - 1]) || (x < w - 1 && bg[p + 1]) || (p >= w && bg[p - w]) || (p < n - w && bg[p + w]);
-    if (!nearBg) continue;
-    const i = p * 4;
-    if (Math.min(d[i], d[i + 2]) - d[i + 1] > 12) fringe.push(p);
-  }
-  for (const p of fringe) bg[p] = 1;
-
-  let minX = w, minY = h, maxX = 0, maxY = 0;
-  for (let p = 0; p < n; p++) {
-    const i = p * 4;
-    if (bg[p]) {
-      // Neutral watery color so filtering doesn't bleed magenta into edges.
-      d[i] = 70;
-      d[i + 1] = 100;
-      d[i + 2] = 110;
-      d[i + 3] = 0;
-      continue;
-    }
-    // Despill translucent fins that let the magenta show through.
-    const m = Math.min(d[i], d[i + 2]) - d[i + 1];
-    if (m > 28) {
-      const k = (m - 28) * 0.95;
-      d[i] = Math.max(0, d[i] - k);
-      d[i + 2] = Math.max(0, d[i + 2] - k);
-    }
-    const x = p % w;
-    const y = (p - x) / w;
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-  // Edge color dilation: bleed opaque creature colors 3px outward into transparent border
-  // so bilinear filtering near dorsal/ventral 3D seams never samples empty transparent pixels!
-  for (let pass = 0; pass < 3; pass++) {
-    const copy = new Uint8ClampedArray(d);
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1; x < w - 1; x++) {
-        const p = y * w + x;
-        const i = p * 4;
-        if (copy[i + 3] > 0) continue;
-        let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
-        const nbs = [p - 1, p + 1, p - w, p + w];
-        for (const np of nbs) {
-          const ni = np * 4;
-          if (copy[ni + 3] > 120) {
-            rSum += copy[ni];
-            gSum += copy[ni + 1];
-            bSum += copy[ni + 2];
-            cnt++;
-          }
-        }
-        if (cnt > 0) {
-          d[i] = Math.round(rSum / cnt);
-          d[i + 1] = Math.round(gSum / cnt);
-          d[i + 2] = Math.round(bSum / cnt);
-        }
-      }
-    }
-  }
-  ctx.putImageData(id, 0, 0);
-
-  if (maxX <= minX || maxY <= minY) return null;
-  const pad = 4;
-  minX = Math.max(0, minX - pad);
-  minY = Math.max(0, minY - pad);
-  maxX = Math.min(w - 1, maxX + pad);
-  maxY = Math.min(h - 1, maxY + pad);
-  const cw = maxX - minX + 1;
-  const ch = maxY - minY + 1;
-  const out = document.createElement("canvas");
-  out.width = cw;
-  out.height = ch;
-  const octx = out.getContext("2d", { willReadFrequently: true });
-  octx.drawImage(c, minX, minY, cw, ch, 0, 0, cw, ch);
-
-  // Build a smooth 56x38 thickness heightfield that reaches z=0 INSIDE the opaque rim
-  // so the right and left shells stitch into a watertight 3D dorsal/ventral ridge with zero gap!
-  const gw = 56, gh = 38;
-  const small = document.createElement("canvas");
-  small.width = gw;
-  small.height = gh;
-  const sctx = small.getContext("2d", { willReadFrequently: true });
-  sctx.drawImage(out, 0, 0, gw, gh);
-  const sd = sctx.getImageData(0, 0, gw, gh).data;
-
-  const mask = new Float32Array(gw * gh);
-  for (let i = 0; i < gw * gh; i++) {
-    mask[i] = sd[i * 4 + 3] > 180 ? 1.0 : 0.0;
-  }
-
-  // Approximate Euclidean distance-to-edge via fast multi-pass Chamfer distance transform
-  const dist = new Float32Array(gw * gh);
-  const INF = 1e5;
-  for (let i = 0; i < gw * gh; i++) dist[i] = mask[i] > 0.5 ? INF : 0;
-  for (let y = 0; y < gh; y++) {
-    for (let x = 0; x < gw; x++) {
-      const idx = y * gw + x;
-      if (dist[idx] === 0) continue;
-      let m = dist[idx];
-      if (x > 0) m = Math.min(m, dist[idx - 1] + 1);
-      if (y > 0) m = Math.min(m, dist[idx - gw] + 1);
-      if (x > 0 && y > 0) m = Math.min(m, dist[idx - gw - 1] + 1.414);
-      if (x < gw - 1 && y > 0) m = Math.min(m, dist[idx - gw + 1] + 1.414);
-      dist[idx] = m;
-    }
-  }
-  for (let y = gh - 1; y >= 0; y--) {
-    for (let x = gw - 1; x >= 0; x--) {
-      const idx = y * gw + x;
-      if (dist[idx] === 0) continue;
-      let m = dist[idx];
-      if (x < gw - 1) m = Math.min(m, dist[idx + 1] + 1);
-      if (y < gh - 1) m = Math.min(m, dist[idx + gw] + 1);
-      if (x < gw - 1 && y < gh - 1) m = Math.min(m, dist[idx + gw + 1] + 1.414);
-      if (x > 0 && y < gh - 1) m = Math.min(m, dist[idx + gw - 1] + 1.414);
-      dist[idx] = m;
-    }
-  }
-
-  let maxD = 1;
-  for (let i = 0; i < gw * gh; i++) if (dist[i] < INF && dist[i] > maxD) maxD = dist[i];
-
-  // Pull thickness to 0 right at the 1px inner opaque rim so top & bottom meet cleanly inside opaque texture!
-  const thick = new Float32Array(gw * gh);
-  for (let i = 0; i < gw * gh; i++) {
-    const raw = dist[i] < INF ? Math.max(0, dist[i] - 1.0) / Math.max(1, maxD - 1.0) : 0;
-    thick[i] = Math.pow(Math.min(1, raw), 0.58);
-  }
-  const tmp = new Float32Array(gw * gh);
-  for (let pass = 0; pass < 2; pass++) {
-    for (let y = 0; y < gh; y++) {
-      for (let x = 0; x < gw; x++) {
-        let sum = 0, cnt = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          const yy = y + dy;
-          if (yy < 0 || yy >= gh) continue;
-          for (let dx = -1; dx <= 1; dx++) {
-            const xx = x + dx;
-            if (xx < 0 || xx >= gw) continue;
-            sum += thick[yy * gw + xx];
-            cnt++;
-          }
-        }
-        tmp[y * gw + x] = dist[y * gw + x] > 1.05 ? sum / cnt : 0;
-      }
-    }
-    thick.set(tmp);
-  }
-
-  return { canvas: out, aspect: cw / ch, thick, mask, gw, gh };
-}
-
-function loadCutout(url) {
-  if (cutoutCache.has(url)) return cutoutCache.get(url);
+function loadGLB(url) {
+  if (glbCache.has(url)) return glbCache.get(url);
   const promise = new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const res = keyOutMagenta(img);
-        if (!res) return resolve(null);
-        const tex = new THREE.CanvasTexture(res.canvas);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
-        resolve({ texture: tex, aspect: res.aspect, thick: res.thick, mask: res.mask, gw: res.gw, gh: res.gh });
-      } catch (err) {
-        console.warn("Cut-out failed for", url, err);
+    gltfLoader.load(
+      url,
+      (gltf) => resolve(gltf),
+      undefined,
+      (err) => {
+        console.warn("GLB load failed:", url, err);
         resolve(null);
       }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
+    );
   });
-  cutoutCache.set(url, promise);
+  glbCache.set(url, promise);
   return promise;
 }
 
-// Build a watertight double-sided 3D sculpted volume from a creature's painted silhouette!
-function createVolumetricSpriteGeo(L, h, thick, mask, gw, gh, thicknessRatio = 0.28) {
-  const segX = gw - 1;
-  const segY = gh - 1;
-  const maxHalfZ = Math.min(L, h) * thicknessRatio;
+// Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
+function makeCoralInstance(gltf, targetSize, tintHex) {
+  const clone = gltf.scene.clone(true);
+  const box = new THREE.Box3().setFromObject(clone);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const s = targetSize / maxDim;
 
-  const positions = [];
-  const uvs = [];
-  const indices = [];
+  const root = new THREE.Group();
+  clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+  clone.scale.setScalar(s);
 
-  for (let s = 0; s < 2; s++) {
-    const sign = s === 0 ? 1 : -1;
-    const baseVertex = s * gw * gh;
-
-    for (let iy = 0; iy < gh; iy++) {
-      const v = 1 - iy / segY;
-      const py = (v - 0.5) * h;
-      for (let ix = 0; ix < gw; ix++) {
-        const u = ix / segX;
-        const px = (u - 0.5) * L;
-        const pz = sign * thick[iy * gw + ix] * maxHalfZ;
-        positions.push(px, py, pz);
-        uvs.push(u, v);
-      }
+  const tint = new THREE.Color(tintHex);
+  clone.traverse((child) => {
+    if (child.isMesh && child.material) {
+      const m = child.material.clone();
+      // Gently tint Smithsonian specimen with living reef pigment while keeping full 3D scan texture!
+      if (m.color) m.color.lerp(tint, 0.52);
+      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.72);
+      child.material = m;
     }
-
-    for (let iy = 0; iy < segY; iy++) {
-      for (let ix = 0; ix < segX; ix++) {
-        const a = baseVertex + iy * gw + ix;
-        const b = a + 1;
-        const c = a + gw;
-        const d = c + 1;
-        // Include any quad that touches the opaque silhouette so rim triangles close seamlessly at z=0!
-        const mSum =
-          mask[iy * gw + ix] +
-          mask[iy * gw + ix + 1] +
-          mask[(iy + 1) * gw + ix] +
-          mask[(iy + 1) * gw + ix + 1];
-        if (mSum <= 0) continue;
-        if (sign > 0) {
-          indices.push(a, c, b, b, c, d);
-        } else {
-          indices.push(a, b, c, b, d, c);
-        }
-      }
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// ---------------------------------------------------------------------------
-// Paper-puppet sprite material: a painted card that bends as the fish swims
-// ---------------------------------------------------------------------------
-const spriteVertex = /* glsl */ `
-#include <fog_pars_vertex>
-uniform float uTime;
-uniform float uSpeed;
-uniform float uAmp;
-uniform float uPhase;
-uniform float uTopDown;
-varying vec2 vUv;
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-void main() {
-  vUv = uv;
-  vec3 p = position;
-  if (uTopDown < 0.5) {
-    float tail = 1.0 - uv.x;
-    float w = sin(uTime * uSpeed + uPhase - uv.x * 5.0);
-    p.z += w * uAmp * pow(tail, 1.7);
-    p.x -= abs(w) * uAmp * 0.16 * pow(tail, 2.0);
-  } else {
-    float wing = abs(uv.y - 0.5) * 2.0;
-    p.z += sin(uTime * uSpeed + uPhase - uv.x * 2.2) * uAmp * pow(wing, 1.6);
-  }
-  vec4 wp = modelMatrix * vec4(p, 1.0);
-  vWorldPos = wp.xyz;
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  vec4 mvPosition = viewMatrix * wp;
-  gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}
-`;
-
-const spriteFragment = /* glsl */ `
-#include <fog_pars_fragment>
-uniform sampler2D uMap;
-uniform float uHover;
-uniform float uTime;
-varying vec2 vUv;
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-
-float causticRipple(vec2 p, float t) {
-  float a = sin(p.x * 3.1 + t * 1.4 + sin(p.y * 2.3 - t * 0.9));
-  float b = sin(p.y * 3.7 - t * 1.1 + cos(p.x * 2.9 + t * 1.2));
-  return pow(max(0.0, 0.5 + 0.5 * a * b), 3.2);
-}
-
-void main() {
-  vec4 c = texture2D(uMap, vUv);
-  if (c.a < 0.45) discard;
-  vec3 col = c.rgb;
-
-  // 3D directional underwater sun shading + wet marine specular sheen across the inflated 3D body!
-  vec3 n = normalize(vWorldNormal);
-  if (!gl_FrontFacing) n = -n;
-  vec3 sun = normalize(vec3(0.28, 0.88, -0.38));
-  vec3 viewDir = normalize(cameraPosition - vWorldPos);
-  float ndl = max(dot(n, sun), 0.0);
-  float shade = 0.72 + 0.34 * ndl;
-  float wetSpec = pow(max(dot(n, normalize(sun + viewDir)), 0.0), 32.0) * 0.18;
-  float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0) * 0.16;
-  col = col * shade + vec3(0.55, 0.96, 1.0) * (wetSpec + fresnel);
-
-  // Live sunlit water caustics dancing across the upward-facing curved back!
-  float upMask = smoothstep(-0.15, 0.75, n.y);
-  float caust = causticRipple(vWorldPos.xz * 0.95 + vWorldPos.y * 0.35, uTime);
-  col += vec3(0.45, 0.95, 0.98) * caust * upMask * 0.32;
-
-  // Subtle Beer-Lambert underwater spectral tinting with distance
-  float dist = length(vWorldPos - cameraPosition);
-  vec3 waterAbsorb = exp(-dist * vec3(0.095, 0.032, 0.018));
-  col *= mix(vec3(1.0), waterAbsorb, 0.55);
-
-  col = mix(col, col * 1.16 + vec3(0.05, 0.08, 0.09), uHover);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-  #include <fog_fragment>
-}
-`;
-
-function makeSpriteMaterial(texture, topDown) {
-  return new THREE.ShaderMaterial({
-    vertexShader: spriteVertex,
-    fragmentShader: spriteFragment,
-    side: THREE.DoubleSide,
-    fog: true,
-    uniforms: THREE.UniformsUtils.merge([
-      THREE.UniformsLib.fog,
-      {
-        uMap: { value: null },
-        uTime: { value: 0 },
-        uSpeed: { value: 6 },
-        uAmp: { value: 0.05 },
-        uPhase: { value: 0 },
-        uTopDown: { value: topDown ? 1 : 0 },
-        uHover: { value: 0 },
-      },
-    ]),
   });
+  root.add(clone);
+  return root;
 }
-
-const reefPanoVertex = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}
-`;
-
-const reefPanoFragment = /* glsl */ `
-uniform sampler2D uMap;
-uniform float uTime;
-uniform vec3 uTopFade;
-uniform vec3 uBotFade;
-varying vec2 vUv;
-
-float causticLayer(vec2 p, float t) {
-  float a = sin(p.x * 9.0 + t * 1.1 + sin(p.y * 7.5 - t * 0.8));
-  float b = sin(p.y * 11.0 - t * 0.9 + cos(p.x * 8.5 + t * 1.0));
-  return pow(max(0.0, 0.5 + 0.5 * a * b), 3.6);
-}
-
-void main() {
-  // Repeat 2x around 360 degrees with MirroredRepeatWrapping for a 100% invisible seam!
-  vec2 uv = vec2(vUv.x * 2.0, vUv.y);
-  // Gentle cinematic underwater refraction shimmer
-  uv.x += sin(vUv.y * 22.0 + uTime * 1.1) * 0.0018;
-  uv.y += cos(vUv.x * 28.0 - uTime * 0.9) * 0.0014;
-  uv.y = clamp(uv.y, 0.005, 0.995);
-
-  vec3 col = texture2D(uMap, uv).rgb;
-
-  // Lift reef clarity so sunlit cauliflower corals & sea fans shine vibrantly
-  col = pow(col, vec3(0.92)) * 1.15;
-
-  // Live animated RGB prismatic sunlight caustics dancing gently over the coral reef & sand!
-  float reefZone = smoothstep(0.66, 0.10, vUv.y);
-  float cR = causticLayer(uv + vec2(0.006, 0.003), uTime);
-  float cG = causticLayer(uv, uTime);
-  float cB = causticLayer(uv - vec2(0.006, 0.003), uTime);
-  col += vec3(cR * 0.55, cG * 0.92, cB * 0.98) * reefZone * 0.20;
-
-  // Gentle breathing volumetric sunbeam shimmer in upper water column
-  float upper = smoothstep(0.38, 0.94, vUv.y);
-  float beam = pow(0.5 + 0.5 * sin(vUv.x * 38.0 + vUv.y * 8.0 + uTime * 0.45), 4.0);
-  col += vec3(0.45, 0.95, 0.98) * beam * upper * 0.11;
-
-  // Seamless feather into the real Gerstner Snell's window overhead and caustic seabed below
-  float topAlpha = smoothstep(1.0, 0.86, vUv.y);
-  float botAlpha = smoothstep(0.0, 0.08, vUv.y);
-  col = mix(uTopFade, col, topAlpha);
-
-  gl_FragColor = vec4(col, topAlpha * botAlpha);
-}
-`;
 
 // ---------------------------------------------------------------------------
-// Dive scene
+// True 3D Dive Scene
 // ---------------------------------------------------------------------------
 export class DiveScene {
   constructor() {
@@ -497,6 +132,7 @@ export class DiveScene {
     this.camera = new THREE.PerspectiveCamera(56, 1, 0.05, 80);
 
     this.actors = [];
+    this.mixers = [];
     this.decor = new THREE.Group();
     this.scene.add(this.decor);
     this.actorRoot = new THREE.Group();
@@ -510,9 +146,9 @@ export class DiveScene {
     // Diver camera
     this.pos = new THREE.Vector3(0, -0.35, 4.4);
     this.yaw = 0;
-    this.pitch = 0.08;
+    this.pitch = 0.06;
     this.tYaw = 0;
-    this.tPitch = 0.08;
+    this.tPitch = 0.06;
     this.swimVel = 0;
 
     this.raycaster = new THREE.Raycaster();
@@ -524,7 +160,6 @@ export class DiveScene {
     this.camera.updateProjectionMatrix();
   }
 
-  // ---- loading ----
   load(site) {
     const token = ++this.loadToken;
     this.clear();
@@ -533,13 +168,13 @@ export class DiveScene {
     const theme =
       site.id === "kona-manta" ? "night" : site.id === "monterey-bay" ? "kelp" : "tropical";
     this.env.setAtmosphere(theme);
-    this.buildDecor(site, theme);
-    const reefReady = this.loadReefPanorama(site, theme);
 
     this.pos.set(0, -0.35, 4.4);
     this.yaw = this.tYaw = 0;
-    this.pitch = this.tPitch = 0.08;
+    this.pitch = this.tPitch = 0.06;
     this.swimVel = 0;
+
+    const reefReady = this.buildReal3DReef(site, theme, token);
 
     const plans = [];
     let total = 0;
@@ -547,7 +182,7 @@ export class DiveScene {
       const sp = SPECIES[entry.id];
       if (!sp) continue;
       let count = COUNT_BY_RARITY[entry.rarity] || 1;
-      if (sp.sizeMeters > 0.9 || sp.archetype === "turtle") count = Math.min(count, 1);
+      if (sp.sizeMeters > 0.9 || sp.archetype === "turtle") count = 1;
       if (BOTTOM_DWELLERS.has(sp.id)) count = 1;
       plans.push({ sp, count, rarity: entry.rarity });
       total += count;
@@ -569,87 +204,96 @@ export class DiveScene {
   clear() {
     for (const a of this.actors) this.actorRoot.remove(a.wrapper);
     this.actors = [];
+    this.mixers = [];
     this.hitTargets = [];
     this.hovered = null;
     while (this.decor.children.length) this.decor.remove(this.decor.children[0]);
   }
 
-  loadReefPanorama(site, theme) {
-    const file =
-      theme === "night"
-        ? "reefs/night.jpg"
-        : theme === "kelp"
-        ? "reefs/kelp.jpg"
-        : site.region === "Hawaiʻi"
-        ? "reefs/hawaii.jpg"
-        : "reefs/tropical.jpg";
+  // Real 3D Smithsonian Coral Reef + Sculpted Volcanic Outcrops!
+  async buildReal3DReef(site, theme, token) {
+    const loaded = await Promise.all(CORAL_SCANS.map((c) => loadGLB(c.url)));
+    if (token !== this.loadToken) return;
 
-    if (!this.panoLoader) this.panoLoader = new THREE.TextureLoader();
-    if (!this.panoCache) this.panoCache = new Map();
+    const validCorals = [];
+    loaded.forEach((gltf, idx) => {
+      if (gltf) validCorals.push({ gltf, cfg: CORAL_SCANS[idx] });
+    });
 
-    const applyTex = (tex) => {
-      tex.wrapS = THREE.MirroredRepeatWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-
-      const topCol =
-        theme === "night" ? 0x1b3e6e : theme === "kelp" ? 0x3ca38b : 0x28b8c4;
-      const botCol =
-        theme === "night" ? 0x081936 : theme === "kelp" ? 0x0e4742 : 0x094766;
-
-      this.panoMat = new THREE.ShaderMaterial({
-        vertexShader: reefPanoVertex,
-        fragmentShader: reefPanoFragment,
-        side: THREE.BackSide,
-        transparent: true,
-        depthWrite: false,
-        uniforms: {
-          uMap: { value: tex },
-          uTime: { value: this.time },
-          uTopFade: { value: new THREE.Color(topCol) },
-          uBotFade: { value: new THREE.Color(botCol) },
-        },
-      });
-      const cyl = new THREE.Mesh(
-        new THREE.CylinderGeometry(14.5, 14.5, 9.4, 64, 1, true),
-        this.panoMat
-      );
-      cyl.position.y = 1.95;
-      this.decor.add(cyl);
+    // Organic volcanic basalt rock bases nestled under coral gardens
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: theme === "kelp" ? 0x2e3b34 : 0x2c373d,
+      roughness: 0.92,
+      metalness: 0.02,
+      flatShading: false,
+    });
+    const makeBasaltBase = (rad, seed) => {
+      const g = new THREE.IcosahedronGeometry(rad, 3);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const n = Math.sin(x * 2.1 + seed) * Math.cos(y * 2.4 - seed) * Math.sin(z * 1.9 + seed);
+        const sc = 1 + n * 0.28;
+        pos.setXYZ(i, x * sc * 1.35, y * sc * 0.45, z * sc * 1.15);
+      }
+      g.computeVertexNormals();
+      return g;
     };
 
-    if (this.panoCache.has(file)) {
-      applyTex(this.panoCache.get(file));
-      return Promise.resolve();
+    // Place 34 real Smithsonian 3D coral colonies around the open swim channel (radius 3.8 .. 12.5)
+    for (let i = 0; i < 34; i++) {
+      const a = (i / 34) * Math.PI * 2 + rand(-0.08, 0.08);
+      const r = i < 16 ? rand(4.2, 7.8) : rand(7.8, 12.8);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+
+      // Subtle low volcanic ledge anchoring every second colony
+      if (i % 2 === 0) {
+        const ledgeRad = rand(0.9, 1.8);
+        const ledge = new THREE.Mesh(makeBasaltBase(ledgeRad, i * 1.9), rockMat);
+        ledge.position.set(x, SEABED_Y + 0.08, z);
+        ledge.rotation.y = rand(0, Math.PI * 2);
+        this.decor.add(ledge);
+      }
+
+      if (validCorals.length && theme !== "kelp") {
+        // Favor Porites hawaiiensis & Pocillopora in Hawaiʻi bays
+        const pickIdx =
+          site.region === "Hawaiʻi" && i % 3 === 0
+            ? i % 2
+            : i % validCorals.length;
+        const { gltf, cfg } = validCorals[pickIdx % validCorals.length];
+        const scaleMult = i < 16 ? rand(0.75, 1.25) : rand(1.1, 1.75);
+        const coral = makeCoralInstance(gltf, cfg.size * scaleMult, cfg.tint);
+        coral.position.set(x, SEABED_Y + (i % 2 === 0 ? 0.34 : 0.06), z);
+        coral.rotation.y = rand(0, Math.PI * 2);
+        this.decor.add(coral);
+      }
     }
 
-    return new Promise((resolve) => {
-      this.panoLoader.load(
-        file,
-        (tex) => {
-          this.panoCache.set(file, tex);
-          applyTex(tex);
-          resolve();
-        },
-        undefined,
-        () => resolve()
-      );
-    });
-  }
-
-  buildDecor() {
-    // Cinematic 360° photorealistic reef panorama is mounted in loadReefPanorama —
-    // zero low-poly geometric rocks or plastic coral spheres!
-    this.swayProps = [];
-    this.panoMat = null;
+    // Swaying giant kelp fronds for cold-water Monterey Bay
+    if (theme === "kelp") {
+      const kelpMat = new THREE.MeshStandardMaterial({
+        color: 0x4b7038,
+        roughness: 0.78,
+        side: THREE.DoubleSide,
+      });
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 + rand(-0.1, 0.1);
+        const r = rand(4.5, 10.5);
+        const h = rand(4.8, 7.2);
+        const g = new THREE.PlaneGeometry(0.28, h, 1, 12);
+        g.translate(0, h / 2, 0);
+        const blade = new THREE.Mesh(g, kelpMat);
+        blade.position.set(Math.cos(a) * r, SEABED_Y, Math.sin(a) * r);
+        blade.rotation.y = rand(0, Math.PI);
+        this.decor.add(blade);
+      }
+    }
   }
 
   spawnSpecies(sp, count, token) {
-    const sprite = SPECIES_SPRITES[sp.id];
-    const spriteUrl = typeof sprite === "string" ? sprite : sprite?.url;
-    const topDown = typeof sprite === "object" && sprite?.topDown;
-
+    const glbCfg = SPECIES_GLB[sp.id] || null;
     const isBottom = BOTTOM_DWELLERS.has(sp.id);
     const isOpen = OPEN_WATER.has(sp.id);
     const length = clamp(sp.sizeMeters * 1.55, 0.45, isOpen ? 3.8 : 2.0);
@@ -659,8 +303,9 @@ export class DiveScene {
     if (sp.id === "whaleShark") speed = 0.38;
     if (isBottom) speed = 0.12;
 
-    const spritePromise = spriteUrl ? loadCutout(spriteUrl) : Promise.resolve(null);
+    const glbPromise = glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null);
     const school = [];
+
     for (let i = 0; i < count; i++) {
       const wrapper = new THREE.Group();
       const actor = {
@@ -678,7 +323,6 @@ export class DiveScene {
         leader: null,
         offset: null,
         home: null,
-        mat: null,
         animate: null,
         ready: false,
       };
@@ -700,7 +344,7 @@ export class DiveScene {
         new THREE.SphereGeometry(1, 8, 6),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      hit.scale.setScalar(Math.max(0.32, length * 0.45));
+      hit.scale.setScalar(Math.max(0.35, length * 0.5));
       hit.userData.actor = actor;
       wrapper.add(hit);
       this.hitTargets.push(hit);
@@ -709,48 +353,59 @@ export class DiveScene {
       this.actors.push(actor);
       this.pickTarget(actor);
 
-      spritePromise.then((res) => {
+      glbPromise.then((gltf) => {
         if (token !== this.loadToken) return;
-        if (res) this.attachSprite(actor, res, topDown);
+        if (gltf) this.attachGLB(actor, gltf, glbCfg);
         else this.attachProcedural(actor);
       });
     }
-    return spritePromise;
+    return glbPromise;
   }
 
-  attachSprite(actor, { texture, aspect, thick, mask, gw, gh }, topDown) {
-    const L = actor.length;
-    const h = L / aspect;
-    const sp = actor.sp;
-    const thicknessRatio =
-      topDown ? 0.10 :
-      sp.archetype === "turtle" ? 0.34 :
-      sp.archetype === "octopus" ? 0.36 :
-      sp.archetype === "shark" ? 0.30 :
-      sp.id === "parrotfish" || sp.id === "napoleonWrasse" || sp.id === "humuhumu" ? 0.28 :
-      0.22;
+  attachGLB(actor, gltf, cfg) {
+    const model = SkeletonUtils.clone(gltf.scene);
 
-    const geo = createVolumetricSpriteGeo(L, h, thick, mask, gw, gh, thicknessRatio);
-    const mat = makeSpriteMaterial(texture, topDown);
-    mat.uniforms.uMap.value = texture;
-    mat.uniforms.uPhase.value = actor.phase;
-    if (sp.archetype === "turtle") {
-      mat.uniforms.uSpeed.value = 2.2;
-      mat.uniforms.uAmp.value = 0.025 * L;
-    } else if (sp.archetype === "octopus") {
-      mat.uniforms.uSpeed.value = 2.6;
-      mat.uniforms.uAmp.value = 0.09 * L;
-    } else if (topDown) {
-      mat.uniforms.uSpeed.value = 2.0;
-      mat.uniforms.uAmp.value = 0.12 * L;
-    } else {
-      mat.uniforms.uSpeed.value = 7.5 / Math.sqrt(Math.max(L, 0.4));
-      mat.uniforms.uAmp.value = 0.07 * L;
+    // Measure and scale cleanly to actor.length
+    const box = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const s = actor.length / maxDim;
+
+    const holder = new THREE.Group();
+    model.position.set(-center.x * s, -center.y * s, -center.z * s);
+    model.scale.setScalar(s);
+    holder.add(model);
+    holder.rotation.y = cfg.rotY || Math.PI * 0.5;
+
+    if (cfg.tint) {
+      const tint = new THREE.Color(cfg.tint);
+      model.traverse((child) => {
+        if (child.isMesh && child.material) {
+          const m = child.material.clone();
+          if (m.color) m.color.lerp(tint, 0.65);
+          child.material = m;
+        }
+      });
     }
-    const mesh = new THREE.Mesh(geo, mat);
-    if (topDown) mesh.rotation.x = -Math.PI / 2;
-    actor.wrapper.add(mesh);
-    actor.mat = mat;
+
+    // Play the rigged skeletal swim animation!
+    if (gltf.animations && gltf.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(model);
+      const swimClip =
+        gltf.animations.find((c) => /swimming_normal/i.test(c.name)) ||
+        gltf.animations.find((c) => /swim/i.test(c.name)) ||
+        gltf.animations[0];
+      const action = mixer.clipAction(swimClip);
+      action.time = rand(0, swimClip.duration || 1);
+      action.timeScale = rand(0.85, 1.15);
+      action.play();
+      this.mixers.push(mixer);
+    }
+
+    actor.wrapper.add(holder);
     actor.ready = true;
   }
 
@@ -766,23 +421,22 @@ export class DiveScene {
   randomSpot(actor) {
     const a = rand(0, Math.PI * 2);
     if (actor.isBottom) {
-      const r = rand(1.6, 6.5);
-      return new THREE.Vector3(Math.cos(a) * r, SEABED_Y + 0.35 + rand(0, 0.15), Math.sin(a) * r);
+      const r = rand(1.8, 6.2);
+      return new THREE.Vector3(Math.cos(a) * r, SEABED_Y + 0.55 + rand(0, 0.2), Math.sin(a) * r);
     }
     if (actor.isOpen) {
-      const r = rand(4.5, ARENA_R + 1.5);
-      return new THREE.Vector3(Math.cos(a) * r, rand(0.3, 2.6), Math.sin(a) * r);
+      const r = rand(4.5, ARENA_R + 1.0);
+      return new THREE.Vector3(Math.cos(a) * r, rand(0.4, 2.5), Math.sin(a) * r);
     }
-    const r = rand(1.4, ARENA_R - 0.8);
-    return new THREE.Vector3(Math.cos(a) * r, rand(-1.75, 1.7), Math.sin(a) * r);
+    const r = rand(1.6, ARENA_R - 1.0);
+    return new THREE.Vector3(Math.cos(a) * r, rand(-1.45, 1.75), Math.sin(a) * r);
   }
 
   pickTarget(actor) {
     if (actor.isBottom && actor.home) {
-      // Potter around near home turf.
       actor.target.set(
         actor.home.x + rand(-1.4, 1.4),
-        SEABED_Y + 0.35 + rand(0, 0.15),
+        SEABED_Y + 0.55 + rand(0, 0.2),
         actor.home.z + rand(-1.4, 1.4)
       );
     } else {
@@ -791,7 +445,6 @@ export class DiveScene {
     actor.retargetAt = this.time + rand(6, 14);
   }
 
-  // ---- camera controls ----
   look(dx, dy) {
     this.tYaw -= dx * 0.0042;
     this.tPitch = clamp(this.tPitch - dy * 0.0036, -1.1, 1.0);
@@ -802,9 +455,9 @@ export class DiveScene {
   }
 
   resetView() {
-    this.pos.set(0, -0.2, 4.2);
+    this.pos.set(0, -0.35, 4.4);
     this.tYaw = 0;
-    this.tPitch = -0.05;
+    this.tPitch = 0.06;
     this.swimVel = 0;
   }
 
@@ -813,7 +466,6 @@ export class DiveScene {
     else this.keys.delete(code);
   }
 
-  // Turn toward the nearest individual of a species and drift a little closer.
   focusSpecies(speciesId) {
     let best = null;
     let bestD = Infinity;
@@ -833,7 +485,6 @@ export class DiveScene {
     return best;
   }
 
-  // ---- picking ----
   pick(ndc) {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.hitTargets, false);
@@ -846,52 +497,34 @@ export class DiveScene {
 
   setHovered(actor) {
     if (this.hovered === actor) return;
-    if (this.hovered) {
-      if (this.hovered.mat) this.hovered.mat.uniforms.uHover.value = 0;
-      this.hovered.wrapper.scale.setScalar(1);
-    }
+    if (this.hovered) this.hovered.wrapper.scale.setScalar(1);
     this.hovered = actor;
-    if (actor) {
-      if (actor.mat) actor.mat.uniforms.uHover.value = 1;
-      actor.wrapper.scale.setScalar(1.08);
-    }
+    if (actor) actor.wrapper.scale.setScalar(1.08);
   }
 
   screenPosition(actor, w, h, out = new THREE.Vector3()) {
     out.copy(actor.wrapper.position);
-    out.y += Math.max(0.25, actor.length * 0.32);
+    out.y += Math.max(0.25, actor.length * 0.35);
     out.project(this.camera);
     if (out.z > 1) return null;
     return { x: (out.x * 0.5 + 0.5) * w, y: (-out.y * 0.5 + 0.5) * h };
   }
 
-  // Species currently on screen and reasonably close (used for passive spotting).
-  visibleSpecies(maxDist = 6) {
-    const seen = new Set();
-    const v = new THREE.Vector3();
-    for (const a of this.actors) {
-      if (!a.ready) continue;
-      const d = a.wrapper.position.distanceTo(this.pos);
-      if (d > maxDist + a.length) continue;
-      v.copy(a.wrapper.position).project(this.camera);
-      if (v.z < 1 && Math.abs(v.x) < 0.7 && Math.abs(v.y) < 0.7) seen.add(a.sp.id);
-    }
-    return seen;
-  }
-
-  // ---- per-frame ----
   update(dt) {
     this.time += dt;
     this.env.update(dt);
-    if (this.panoMat) this.panoMat.uniforms.uTime.value = this.time;
+    for (const m of this.mixers) m.update(dt);
 
-    // Camera: smooth look + swimming with momentum
     const k = 1 - Math.exp(-dt * 7);
     this.yaw += angleDiff(this.yaw, this.tYaw) * k;
     this.tYaw = this.yaw + angleDiff(this.yaw, this.tYaw);
     this.pitch += (this.tPitch - this.pitch) * k;
 
-    const fwd = new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
+    const fwd = new THREE.Vector3(
+      -Math.sin(this.yaw) * Math.cos(this.pitch),
+      Math.sin(this.pitch),
+      -Math.cos(this.yaw) * Math.cos(this.pitch)
+    );
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
     let push = 0;
@@ -911,13 +544,12 @@ export class DiveScene {
       this.pos.x *= DIVER_R / flatR;
       this.pos.z *= DIVER_R / flatR;
     }
-    this.pos.y = clamp(this.pos.y, SEABED_Y + 0.6, 2.4);
+    this.pos.y = clamp(this.pos.y, SEABED_Y + 0.8, 2.4);
 
     const bob = Math.sin(this.time * 0.9) * 0.04;
     this.camera.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.camera.lookAt(this.pos.x + fwd.x, this.pos.y + bob + fwd.y, this.pos.z + fwd.z);
 
-    // Creatures
     const tmp = new THREE.Vector3();
     for (const a of this.actors) {
       const p = a.wrapper.position;
@@ -928,9 +560,8 @@ export class DiveScene {
         target = tmp.copy(a.leader.wrapper.position).add(a.offset);
         const gap = p.distanceTo(target);
         speed = a.leader.speed * (1 + clamp(gap - 0.4, 0, 2.5) * 0.6);
-        // Followers occasionally shuffle position in the school.
         if (Math.random() < dt * 0.05) {
-          const s = clamp(a.length * 1.6, 0.6, 1.6);
+          const s = clamp(a.length * 1.8, 0.7, 1.8);
           a.offset.set(rand(-s, s), rand(-0.45, 0.45), rand(-s, s));
         }
       } else {
@@ -943,51 +574,47 @@ export class DiveScene {
       if (dist > 0.001) desired.multiplyScalar(speed / dist);
       if (a.leader && dist < 0.3) desired.multiplyScalar(dist / 0.3);
 
-      // Gentle separation so fish and turtles don't clip through each other
+      // Separation so fish & turtles never clip through each other
       for (const other of this.actors) {
         if (other === a) continue;
-        const minGap = (a.length + other.length) * 0.55;
+        const minGap = (a.length + other.length) * 0.6;
         const dx = p.x - other.wrapper.position.x;
         const dy = p.y - other.wrapper.position.y;
         const dz = p.z - other.wrapper.position.z;
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > 0.0001 && d2 < minGap * minGap) {
           const d = Math.sqrt(d2);
-          const push = ((minGap - d) / minGap) * 1.25;
-          desired.x += (dx / d) * push;
-          desired.y += (dy / d) * push * 0.5;
-          desired.z += (dz / d) * push;
+          const pushRep = ((minGap - d) / minGap) * 1.25;
+          desired.x += (dx / d) * pushRep;
+          desired.y += (dy / d) * pushRep * 0.5;
+          desired.z += (dz / d) * pushRep;
         }
       }
 
-      // Shy away from the diver a little.
       const toDiver = p.clone().sub(this.pos);
       const dd = toDiver.length();
-      if (dd < 2.2 && dd > 0.001) desired.addScaledVector(toDiver, (2.2 - dd) * 1.5 / dd);
+      if (dd < 2.2 && dd > 0.001) desired.addScaledVector(toDiver, ((2.2 - dd) * 1.5) / dd);
 
       const turn = a.length > 2 ? 0.7 : a.isBottom ? 1.0 : 1.6;
       a.vel.lerp(desired, 1 - Math.exp(-dt * turn));
       p.addScaledVector(a.vel, dt);
 
-      // Stay in the bay
       const r = Math.hypot(p.x, p.z);
-      const maxR = a.isOpen ? ARENA_R + 2 : ARENA_R;
+      const maxR = a.isOpen ? ARENA_R + 1.5 : ARENA_R;
       if (r > maxR) {
         p.x *= maxR / r;
         p.z *= maxR / r;
       }
-      p.y = clamp(p.y, SEABED_Y + 0.3 + (a.isBottom ? 0 : a.length * 0.15), 3.0);
+      p.y = clamp(p.y, SEABED_Y + 0.55 + (a.isBottom ? 0 : a.length * 0.15), 2.9);
 
-      // Face the direction of travel
       const v = a.vel.length();
       if (v > 0.02) {
         const desiredYaw = Math.atan2(-a.vel.z, a.vel.x);
         a.yaw += angleDiff(a.yaw, desiredYaw) * (1 - Math.exp(-dt * 4));
-        const pitch = clamp((a.vel.y / v) * 0.6, -0.4, 0.4);
+        const pitch = clamp((a.vel.y / v) * 0.5, -0.35, 0.35);
         a.wrapper.rotation.set(0, a.yaw, pitch);
       }
 
-      if (a.mat) a.mat.uniforms.uTime.value = this.time;
       if (a.animate) a.animate(this.time + a.phase, dt, false);
     }
   }
