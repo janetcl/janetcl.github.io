@@ -524,22 +524,16 @@ export class DiveScene {
       return g;
     };
 
-    // Build a LUSH, DENSE living Hawaiian reef: 14 multi-colony coral bommies (~78 Smithsonian 3D corals!)
-    // + scattered reef rubble & seafloor macroalgae so the ocean floor feels rich, natural, and never sparse!
-    const bommieCenters = [];
-    const numBommies = 14;
-    for (let b = 0; b < numBommies; b++) {
-      const a = (b / numBommies) * Math.PI * 2 + rand(-0.12, 0.12);
-      const r = b < 6 ? rand(2.8, 5.6) : rand(5.8, 10.6);
-      const bx = Math.cos(a) * r;
-      const bz = Math.sin(a) * r;
-      if (Math.hypot(bx, bz - 4.4) < 2.2) continue;
-      bommieCenters.push({ x: bx, z: bz, inner: b < 6 });
-    }
-
-    const placeCoralAt = (x, z, targetSize, pickIdx, tiltMax = 0.06) => {
-      const { gltf, cfg } = validCorals[pickIdx % validCorals.length];
-      const footR = targetSize * 0.36;
+    // Authentic Underwater Reef Architecture (inspired by real snorkeling videos & marine reef zonation):
+    // 1. Two continuous, winding coral reef ridges framing a sunlit sandy swim channel (left & right),
+    //    plus a sweeping terraced back-reef slope closing the far horizon (no lonely isolated blobs in a ring!).
+    // 2. True vertical biological zonation:
+    //    - Base foundation: tightly interlocking massive Porites & Diploria boulder corals forming terraced mounds
+    //    - Upper sunlit canopy: branching Pocillopora cauliflower & Acropora staghorn/elkhorn growing ON TOP of mounds
+    //    - Steep flanks/overhangs: Corallium sea fans jutting sideways into the current along ridge walls
+    const placeCoral = (x, yOffset, z, targetSize, scanIdx, tilt = 0.08, addObstacle = true) => {
+      const { gltf, cfg } = validCorals[scanIdx % validCorals.length];
+      const footR = targetSize * 0.34;
       const minSandY = Math.min(
         seabedHeightAt(x, z),
         seabedHeightAt(x + footR, z),
@@ -548,53 +542,119 @@ export class DiveScene {
         seabedHeightAt(x, z - footR)
       );
       const centerSandY = seabedHeightAt(x, z);
-      const embedY = minSandY - targetSize * 0.18;
+      const y = minSandY - targetSize * 0.16 + yOffset;
 
       const coral = makeCoralInstance(gltf, targetSize, cfg.tint, cfg.rotX || 0, centerSandY);
-      coral.position.set(x, embedY, z);
+      coral.position.set(x, y, z);
       coral.rotation.y = rand(0, Math.PI * 2);
-      coral.rotation.x = rand(-tiltMax, tiltMax);
-      coral.rotation.z = rand(-tiltMax, tiltMax);
+      coral.rotation.x = rand(-tilt, tilt);
+      coral.rotation.z = rand(-tilt, tilt);
       this.decor.add(coral);
 
-      // Compute EXACT world-space AABB for bulletproof fish-coral collision avoidance!
-      coral.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(coral);
-      const center = new THREE.Vector3();
-      const size = new THREE.Vector3();
-      box.getCenter(center);
-      box.getSize(size);
-      this.obstacles.push({
-        box,
-        center,
-        x: center.x,
-        y: center.y,
-        z: center.z,
-        r: Math.max(size.x, size.y, size.z) * 0.55,
-      });
+      if (addObstacle) {
+        coral.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(coral);
+        const center = new THREE.Vector3();
+        const size = new THREE.Vector3();
+        box.getCenter(center);
+        box.getSize(size);
+        this.obstacles.push({
+          box,
+          center,
+          x: center.x,
+          y: center.y,
+          z: center.z,
+          r: Math.max(size.x, size.y, size.z) * 0.54,
+        });
+      }
+      return y + (coral.userData.height || targetSize * 0.65);
     };
 
     if (validCorals.length && theme !== "kelp") {
-      let idx = 0;
-      for (const bom of bommieCenters) {
-        // 1. Large hero core colony (Porites / Diploria brain / Elkhorn)
-        const coreSize = (bom.inner ? rand(1.75, 2.35) : rand(2.15, 2.95));
-        placeCoralAt(bom.x, bom.z, coreSize, idx++, 0.05);
+      const isHawaii = site.region === "Hawaiʻi";
+      // Indices in CORAL_SCANS:
+      // 0: porites_hawaii (massive lobe), 1: pocillopora (cauliflower), 2: acropora_stag,
+      // 3: acropora_elk (table/branching), 4: diploria_brain (boulder), 5: corallium_fan (sea fan)
+      const pickBase = (k) => (isHawaii ? (k % 3 === 0 ? 4 : 0) : k % 2 === 0 ? 4 : 0);
+      const pickCanopy = (k) => (isHawaii ? (k % 3 === 0 ? 3 : 1) : k % 3 === 0 ? 2 : k % 3 === 1 ? 3 : 1);
 
-        // 2. 4–5 satellite branching corals, cauliflower corals & sea fans clustered tightly around the core!
-        const satellites = bom.inner ? 4 : 5;
-        for (let s = 0; s < satellites; s++) {
-          const sa = (s / satellites) * Math.PI * 2 + rand(-0.35, 0.35);
-          const sr = rand(0.85, 1.75);
-          const sx = bom.x + Math.cos(sa) * sr;
-          const sz = bom.z + Math.sin(sa) * sr;
-          if (Math.hypot(sx, sz - 4.4) < 2.0) continue;
-          const satSize = rand(0.95, 1.65);
-          placeCoralAt(sx, sz, satSize, idx++, 0.09);
+      // Build a multi-layered terraced reef mound (massive fused base + branching canopy on top + side sea fan)
+      const buildReefMound = (cx, cz, scale, k, faceDirX) => {
+        if (Math.hypot(cx, cz - 4.4) < 2.2) return;
+        // Layer 1: Primary massive boulder/lobe coral foundation locked deep into sand
+        const baseSize = scale * rand(1.95, 2.55);
+        const topY = placeCoral(cx, 0, cz, baseSize, pickBase(k), 0.05, true);
+        const sandY = seabedHeightAt(cx, cz);
+        const moundH = Math.max(0.45, topY - sandY);
+
+        // Layer 1b: 2 interlocking shoulder boulders fused tightly against the primary base (continuous reef shelf!)
+        for (let s = 0; s < 2; s++) {
+          const ang = (s === 0 ? 0.8 : -1.1) + rand(-0.4, 0.4);
+          const ox = cx + Math.cos(ang) * baseSize * 0.44;
+          const oz = cz + Math.sin(ang) * baseSize * 0.44;
+          if (Math.hypot(ox, oz - 4.4) < 2.0) continue;
+          placeCoral(ox, 0, oz, baseSize * rand(0.68, 0.88), pickBase(k + s + 1), 0.07, true);
+        }
+
+        // Layer 2: Sunlit upper canopy — branching cauliflower / elkhorn / staghorn growing ON TOP of the boulder crest!
+        const canopyCount = scale > 1.05 ? 3 : 2;
+        for (let c = 0; c < canopyCount; c++) {
+          const ca = (c / canopyCount) * Math.PI * 2 + rand(-0.4, 0.4);
+          const cr = baseSize * rand(0.10, 0.28);
+          const tx = cx + Math.cos(ca) * cr;
+          const tz = cz + Math.sin(ca) * cr;
+          const canopySize = scale * rand(0.85, 1.38);
+          // Elevated onto the upper shelf of the boulder mound so corals form true 3D terraced tiers!
+          placeCoral(tx, moundH * rand(0.42, 0.68), tz, canopySize, pickCanopy(k + c), 0.14, false);
+        }
+
+        // Layer 3: Delicate sea fan tucked along the steep channel-facing flank (never lonely in flat sand!)
+        if (k % 2 === 0) {
+          const fx = cx + faceDirX * baseSize * 0.36;
+          const fz = cz + rand(-0.3, 0.3);
+          placeCoral(fx, moundH * 0.28, fz, scale * rand(0.85, 1.25), 5, 0.28, false);
+        }
+      };
+
+      // A. Left & Right Winding Reef Ridges (framing a natural sunlit sandy swim channel from foreground to deep reef!)
+      let mIdx = 0;
+      const ridgeZSteps = [2.6, 0.4, -1.8, -4.0, -6.2, -8.4];
+      for (let i = 0; i < ridgeZSteps.length; i++) {
+        const z = ridgeZSteps[i] + rand(-0.35, 0.35);
+        // Gentle S-curve sandy channel down the center
+        const channelCenterX = Math.sin(z * 0.24) * 1.15;
+        const channelHalfW = 2.65 + (i > 3 ? 0.6 : 0) + rand(-0.25, 0.35);
+
+        // Left ridge wall (inner tier + higher outer terrace behind it)
+        const lx1 = channelCenterX - channelHalfW;
+        buildReefMound(lx1, z, i < 2 ? 0.92 : 1.12, mIdx++, 1);
+        if (i % 2 === 0) {
+          buildReefMound(lx1 - rand(2.1, 3.1), z - 0.6, 1.32, mIdx++, 1);
+        }
+
+        // Right ridge wall (inner tier + higher outer terrace behind it)
+        const rx1 = channelCenterX + channelHalfW;
+        buildReefMound(rx1, z + rand(-0.4, 0.4), i < 2 ? 0.92 : 1.12, mIdx++, -1);
+        if (i % 2 === 1) {
+          buildReefMound(rx1 + rand(2.1, 3.1), z - 0.6, 1.32, mIdx++, -1);
         }
       }
 
-      // 3. Natural seagrass / reef macroalgae tufts carpeting the sand between coral bommies (NO smooth grey rock blobs!)
+      // B. Sweeping Back-Reef Slope & Terraced Amphitheater behind the channel (z = -9.5 .. -11.5)
+      for (let i = -3; i <= 3; i++) {
+        const bx = i * 2.4 + rand(-0.4, 0.4);
+        const bz = -9.8 - Math.abs(i) * 0.45 + rand(-0.4, 0.4);
+        buildReefMound(bx, bz, 1.28, mIdx++, i > 0 ? -1 : 1);
+      }
+
+      // C. Behind-the-diver reef rim so turning 360° reveals continuous living reef all around
+      for (let i = -2; i <= 2; i++) {
+        const bx = i * 2.8 + rand(-0.4, 0.4);
+        const bz = 8.4 + Math.abs(i) * 0.45 + rand(-0.4, 0.4);
+        buildReefMound(bx, bz, 1.15, mIdx++, i > 0 ? -1 : 1);
+      }
+
+      // D. Low seagrass / reef macroalgae tufts tucked along the sandy channel edges (near the reef bases!)
       const turfMat = new THREE.MeshStandardMaterial({
         color: 0x355c3c,
         roughness: 0.9,
@@ -607,15 +667,15 @@ export class DiveScene {
         sssColor: new THREE.Color(0x66b874),
         grimeStrength: 0.35,
       });
-      for (let t = 0; t < 44; t++) {
-        const a = rand(0, Math.PI * 2);
-        const r = rand(1.6, 9.5);
-        const tx = Math.cos(a) * r;
-        const tz = Math.sin(a) * r;
+      for (let t = 0; t < 42; t++) {
+        const tz = rand(-9.5, 6.5);
+        const side = t % 2 === 0 ? -1 : 1;
+        const channelCenterX = Math.sin(tz * 0.24) * 1.15;
+        const tx = channelCenterX + side * rand(1.6, 3.2);
         const ty = seabedHeightAt(tx, tz) - 0.04;
         const tuft = new THREE.Group();
         for (let b = 0; b < 4; b++) {
-          const h = rand(0.22, 0.48);
+          const h = rand(0.20, 0.44);
           const g = new THREE.PlaneGeometry(0.075, h, 1, 3);
           g.translate(0, h * 0.5, 0);
           const blade = new THREE.Mesh(g, turfMat);
