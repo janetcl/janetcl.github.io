@@ -38,6 +38,14 @@ export function seabedHeightAt(x, z) {
   return -2.85 + dune + ripple + bowl;
 }
 
+export function seabedNormalAt(x, z, out = new THREE.Vector3()) {
+  const e = 0.18;
+  const h = seabedHeightAt(x, z);
+  const hx = seabedHeightAt(x + e, z) - h;
+  const hz = seabedHeightAt(x, z + e) - h;
+  return out.set(-hx, e, -hz).normalize();
+}
+
 // ============================================================================
 // Procedural High-Resolution Skin & Fin CanvasTexture Generators
 // ============================================================================
@@ -1081,7 +1089,7 @@ function buildReefFish(sp) {
 // ============================================================================
 // High-detail matte papillated octopus skin (1024x1024 color + organic bump map)
 // ============================================================================
-function makeOctopusSkinTextures(v) {
+export function makeOctopusSkinTextures(v) {
   const S = 1024;
   const { c: colC, ctx: col } = makeCanvas(S, S);
   const { c: bmpC, ctx: bmp } = makeCanvas(S, S);
@@ -2697,12 +2705,12 @@ export class OceanStage {
     dctx.fillRect(0, 0, 64, 64);
     const softDotTex = new THREE.CanvasTexture(dotCanvas);
 
-    const pCount = 160;
+    const pCount = 420;
     const pPos = new Float32Array(pCount * 3);
     for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 16;
-      pPos[i * 3 + 1] = (Math.random() - 0.5) * 7.5;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+      pPos[i * 3] = (Math.random() - 0.5) * 18;
+      pPos[i * 3 + 1] = -2.4 + Math.random() * 6.4;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
@@ -2710,10 +2718,10 @@ export class OceanStage {
       pGeo,
       new THREE.PointsMaterial({
         map: softDotTex,
-        color: 0xd9f8ff,
-        size: 0.09,
+        color: 0xd0f0ee,
+        size: 0.085,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.44,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })

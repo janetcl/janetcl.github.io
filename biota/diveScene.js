@@ -10,7 +10,13 @@ import * as THREE from "./three.js";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
-import { OceanStage, buildCreature, seabedHeightAt } from "./creatures3d.js?v=22";
+import {
+  OceanStage,
+  buildCreature,
+  seabedHeightAt,
+  seabedNormalAt,
+  makeOctopusSkinTextures,
+} from "./creatures3d.js?v=25";
 import { SPECIES } from "./data.js?v=12";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
@@ -52,20 +58,24 @@ const SPECIES_GLB = {
   splendidToadfish:    { url: "models/species/epinephelus_lanceolatus.glb",  rotY: 0, pbr: "velvet" },
   morayEel:            { url: "models/species/protopterus_annectens.glb",    rotY: 0, pbr: "velvet" },
   greenTurtle:         { url: "models/species/digital_life_turtle.glb",      rotY: Math.PI * 0.5, pbr: "turtle", noGpuSwim: true },
-  dayOctopus:          { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0x8f4c35 },
-  giantPacificOctopus: { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0x9e3624 },
-  blueRingOctopus:     { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0xc29838 },
+  dayOctopus:          { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: -Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0x8f4c35 },
+  giantPacificOctopus: { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: -Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0x9e3624 },
+  blueRingOctopus:     { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: -Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0xc29838 },
 };
 
-// Shared GPU underwater time uniform updated every frame (drives swimming + projected caustics!)
+// Shared GPU underwater uniforms updated every frame (drives swimming, projected caustics & unified fog!)
 const SWIM_TIME = { value: 0 };
 const UNDERWATER_SUN = { value: new THREE.Vector3(0.32, 0.90, -0.30).normalize() };
+const UNDERWATER_FOG = { value: new THREE.Color(0x094766) };
+const UNDERWATER_SAND = { value: new THREE.Color(0xc9bfa2) };
 
 // Studio Underwater Shader Injector:
 // 1. Procedural 3D overlapping ctenoid fish scales (or shark dermal denticles) perturbing normal + roughness
 // 2. Projected moving organic fluid caustics washing across every coral colony & creature back
-// 3. Backlit Subsurface Scattering (SSS) glow on translucent fins, thin body edges & coral tips
-// 4. Optional GPU sinusoidal swimming deformation (S-wave for fish/sharks, wing-flap for rays)
+// 3. Backlit Subsurface Scattering (SSS) glow on translucent fins, body edges & coral tips
+// 4. Organic reef biofilm/sediment grime + coral-base sand blending + soft grazing edge-veil
+// 5. Unified Beer-Lambert spectral underwater fog so every creature & coral lives in the SAME water medium!
+// 6. Optional GPU sinusoidal swimming / octopus breathing deformation
 function enhanceUnderwaterMaterial(mat, opts = {}) {
   const {
     key = "base",
@@ -76,12 +86,16 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     causticStrength = 0.42,
     sssStrength = 0.24,
     sssColor = new THREE.Color(0x52e8dc),
+    grimeStrength = 0.16,
+    baseSiltY = -999.0,
     swim = null,
   } = opts;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBioTime = SWIM_TIME;
     shader.uniforms.uBioSun = UNDERWATER_SUN;
+    shader.uniforms.uBioFog = UNDERWATER_FOG;
+    shader.uniforms.uBioSand = UNDERWATER_SAND;
     shader.uniforms.uScaleStrength = { value: scaleStrength };
     shader.uniforms.uScaleFreq = { value: scaleFreq };
     shader.uniforms.uIsDenticle = { value: isDenticle ? 1.0 : 0.0 };
@@ -89,6 +103,8 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     shader.uniforms.uCausticStrength = { value: causticStrength };
     shader.uniforms.uSssStrength = { value: sssStrength };
     shader.uniforms.uSssColor = { value: sssColor };
+    shader.uniforms.uGrimeStrength = { value: grimeStrength };
+    shader.uniforms.uBaseSiltY = { value: baseSiltY };
 
     let vertHeader = `
       uniform float uBioTime;
@@ -103,9 +119,9 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       shader.uniforms.uMaxX = { value: swim.maxX };
       shader.uniforms.uSpanX = { value: swim.spanX };
       shader.uniforms.uHalfY = { value: swim.halfY };
-      shader.uniforms.uIsRay = { value: swim.isRay ? 1.0 : 0.0 };
+      shader.uniforms.uSwimMode = { value: swim.isOcto ? 2.0 : swim.isRay ? 1.0 : 0.0 };
       vertHeader += `
-        uniform float uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uIsRay;
+        uniform float uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
       `;
     }
 
@@ -115,7 +131,14 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        if (uIsRay > 0.5) {
+        if (uSwimMode > 1.5) {
+          // Organic octopus mantle respiration + gentle horizontal tentacle-tip creep (NEVER dips below floor!)
+          float rad = length(transformed.xy) / max(uSpanX * 0.5, 0.001);
+          float breath = sin(uBioTime * 1.45 + uSwimPhase) * 0.032 * smoothstep(0.65, 0.05, rad);
+          transformed.z -= breath * uSpanX * 0.25;
+          float tipWave = sin(uBioTime * 1.85 - rad * 4.2 + atan(transformed.y, transformed.x) * 2.0 + uSwimPhase);
+          transformed.xy += normalize(transformed.xy + vec2(0.0001)) * tipWave * pow(clamp(rad, 0.0, 1.0), 1.6) * uSwimAmp;
+        } else if (uSwimMode > 0.5) {
           float wing = clamp(abs(transformed.y) / uHalfY, 0.0, 1.0);
           float alongR = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
           transformed.z += sin(uBioTime * uSwimFreq - wing * 2.4 - alongR * 1.6 + uSwimPhase) * pow(wing, 1.35) * uSwimAmp;
@@ -136,11 +159,26 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     );
 
     const fragHeader = `
-      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uIridStrength, uCausticStrength, uSssStrength;
-      uniform vec3 uBioSun, uSssColor;
+      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uIridStrength, uCausticStrength, uSssStrength, uGrimeStrength, uBaseSiltY;
+      uniform vec3 uBioSun, uSssColor, uBioFog, uBioSand;
       varying vec3 vBioWorldPos;
       varying vec3 vBioWorldNormal;
       varying vec3 vBioLocalPos;
+
+      float bioHash3(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float bioNoise3(vec3 x) {
+        vec3 i = floor(x), f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(bioHash3(i + vec3(0,0,0)), bioHash3(i + vec3(1,0,0)), f.x),
+              mix(bioHash3(i + vec3(0,1,0)), bioHash3(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(bioHash3(i + vec3(0,0,1)), bioHash3(i + vec3(1,0,1)), f.x),
+              mix(bioHash3(i + vec3(0,1,1)), bioHash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+      }
 
       // Fast 3-octave organic fluid wave-interference caustics projected from the sunlit surface
       float bioFluidCaustic(vec2 uv, float t) {
@@ -165,7 +203,6 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
           float g2 = cos(lp.x * freq * 3.2 + lp.z * freq * 2.4);
           return vec3(g1, g2, 0.0) * 0.25;
         }
-        // Staggered overlapping ctenoid scale rows along X (body length) & Y (flank height)
         vec2 uv = vec2(lp.x * freq * 0.85, lp.y * freq);
         float row = floor(uv.y);
         uv.x += mod(row, 2.0) * 0.5;
@@ -196,33 +233,59 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       vec3 bioN = normalize(vBioWorldNormal);
       vec3 bioV = normalize(cameraPosition - vBioWorldPos);
       vec3 bioL = normalize(uBioSun);
+      float bioDist = length(vBioWorldPos - cameraPosition);
+      float bioNdv = clamp(abs(dot(bioN, bioV)), 0.0, 1.0);
 
-      // 1. Projected sunlit fluid caustics washing over upward-facing coral ridges & fish backs!
+      // 1. Organic reef grime, algae mottling & sandy seafloor silt (breaks sterile CG cleanliness!)
+      if (uGrimeStrength > 0.001) {
+        float grit = bioNoise3(vBioWorldPos * 3.4) * 0.65 + bioNoise3(vBioWorldPos * 11.5) * 0.35;
+        vec3 algaeTint = mix(vec3(0.16, 0.24, 0.20), uBioSand * 0.68, smoothstep(0.35, 0.85, bioN.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * (0.72 + grit * 0.48), uGrimeStrength * 0.65);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, algaeTint, smoothstep(0.55, 0.92, grit) * uGrimeStrength * 0.32);
+      }
+
+      // 2. Coral-base sandy sediment transition (locks corals seamlessly into the seafloor!)
+      if (uBaseSiltY > -500.0) {
+        float siltMask = smoothstep(uBaseSiltY + 0.52, uBaseSiltY - 0.04, vBioWorldPos.y);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uBioSand * 0.52, siltMask * 0.78);
+      }
+
+      // 3. Projected sunlit fluid caustics washing over upward-facing coral ridges & fish backs!
       if (uCausticStrength > 0.001) {
         float upMask = smoothstep(-0.08, 0.72, bioN.y);
-        float distFade = exp(-length(vBioWorldPos - cameraPosition) * 0.065);
+        float distFade = exp(-bioDist * 0.068);
         vec2 cUv = vBioWorldPos.xz * 0.16 + vec2(uBioTime * 0.012, -uBioTime * 0.009);
         float cVal = bioFluidCaustic(cUv, uBioTime * 0.45);
         gl_FragColor.rgb += vec3(0.58, 0.96, 1.0) * cVal * upMask * distFade * uCausticStrength;
       }
 
-      // 2. Backlit Subsurface Scattering (SSS) glow on translucent fins, body edges & coral tips!
+      // 4. Backlit Subsurface Scattering (SSS) glow on translucent fins, body edges & coral tips!
       if (uSssStrength > 0.001) {
-        float fresnel = pow(1.0 - clamp(abs(dot(bioN, bioV)), 0.0, 1.0), 2.1);
-        float backSun = pow(clamp(dot(bioV, -bioL), 0.0, 1.0), 2.4) * 0.75 + 0.35;
+        float fresnel = pow(1.0 - bioNdv, 2.2);
+        float backSun = pow(clamp(dot(bioV, -bioL), 0.0, 1.0), 2.4) * 0.70 + 0.30;
         gl_FragColor.rgb += uSssColor * fresnel * backSun * uSssStrength;
       }
 
-      // 3. Individual 3D fish-scale iridescent rim glints catching underwater sunlight!
+      // 5. Individual 3D fish-scale iridescent rim glints catching underwater sunlight!
       if (uIridStrength > 0.001) {
-        float ndv = clamp(abs(dot(bioN, bioV)), 0.0, 1.0);
-        vec3 iridTint = mix(vec3(0.35, 0.95, 0.92), vec3(0.95, 0.72, 1.0), smoothstep(0.15, 0.75, ndv));
-        gl_FragColor.rgb += iridTint * (0.28 + 0.72 * bioScaleRim) * pow(1.0 - ndv, 2.2) * uIridStrength;
+        vec3 iridTint = mix(vec3(0.35, 0.95, 0.92), vec3(0.95, 0.72, 1.0), smoothstep(0.15, 0.75, bioNdv));
+        gl_FragColor.rgb += iridTint * (0.28 + 0.72 * bioScaleRim) * pow(1.0 - bioNdv, 2.2) * uIridStrength;
       }
+
+      // 6. Soft grazing-edge underwater scatter veil (softens harsh cutout edges into the water!)
+      float edgeVeil = pow(1.0 - bioNdv, 3.0) * 0.24;
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, uBioFog * 1.25, edgeVeil);
+
+      // 7. Unified Beer-Lambert spectral underwater absorption + distance fog (matches seabedFragment 1:1!)
+      vec3 bioAbsorb = exp(-bioDist * vec3(0.135, 0.056, 0.034));
+      float bioFogFactor = clamp(exp(-bioDist * 0.082), 0.0, 1.0);
+      gl_FragColor.rgb = mix(uBioFog, gl_FragColor.rgb * mix(vec3(1.0), bioAbsorb, 0.78), bioFogFactor);
+
       #include <dithering_fragment>`
     );
   };
-  mat.customProgramCacheKey = () => `biota-uw-${key}-${swim ? (swim.isRay ? "ray" : "fish") : "static"}`;
+  mat.customProgramCacheKey = () =>
+    `biota-uw2-${key}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
 }
 
 // Real Smithsonian Institution CC0 3D-Scanned Coral Specimens!
@@ -274,7 +337,7 @@ function loadGLB(url) {
 }
 
 // Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
-function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0) {
+function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2) {
   const clone = gltf.scene.clone(true);
   if (rotX) clone.rotation.x = rotX;
   clone.updateMatrixWorld(true);
@@ -291,7 +354,9 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0) {
   clone.updateMatrixWorld(true);
   const box2 = new THREE.Box3().setFromObject(clone);
   const c2 = new THREE.Vector3();
+  const sz2 = new THREE.Vector3();
   box2.getCenter(c2);
+  box2.getSize(sz2);
   clone.position.x -= c2.x;
   clone.position.y -= box2.min.y;
   clone.position.z -= c2.z;
@@ -304,21 +369,25 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0) {
       if (m.color) m.color.lerp(tint, 0.42);
       if (m.emissive) {
         m.emissive.copy(bounce);
-        m.emissiveIntensity = 0.24;
+        m.emissiveIntensity = 0.20;
       }
-      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.74);
+      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.78);
       m.side = THREE.DoubleSide;
-      // Projected moving fluid caustics + subtle backlit SSS on every Smithsonian 3D coral colony!
+      // Projected moving fluid caustics + reef biofilm grime + coral-base sand silt + unified underwater fog!
       enhanceUnderwaterMaterial(m, {
         key: "coral",
-        causticStrength: 0.48,
-        sssStrength: 0.16,
-        sssColor: new THREE.Color(tintHex).lerp(new THREE.Color(0x7ff5ea), 0.45),
+        causticStrength: 0.46,
+        sssStrength: 0.14,
+        sssColor: new THREE.Color(tintHex).lerp(new THREE.Color(0x7ff5ea), 0.42),
+        grimeStrength: 0.52,
+        baseSiltY,
       });
       child.material = m;
     }
   });
   root.add(clone);
+  root.userData.radius = Math.max(sz2.x, sz2.z) * 0.46;
+  root.userData.height = sz2.y;
   return root;
 }
 
@@ -333,6 +402,7 @@ export class DiveScene {
 
     this.actors = [];
     this.mixers = [];
+    this.obstacles = [];
     this.decor = new THREE.Group();
     this.scene.add(this.decor);
     this.actorRoot = new THREE.Group();
@@ -368,6 +438,12 @@ export class DiveScene {
     const theme =
       site.id === "kona-manta" ? "night" : site.id === "monterey-bay" ? "kelp" : "tropical";
     this.env.setAtmosphere(theme);
+    if (this.env.seabedMat?.uniforms?.uFogColor) {
+      UNDERWATER_FOG.value.copy(this.env.seabedMat.uniforms.uFogColor.value);
+    }
+    if (this.env.seabedMat?.uniforms?.uSandColor) {
+      UNDERWATER_SAND.value.copy(this.env.seabedMat.uniforms.uSandColor.value);
+    }
 
     this.pos.set(0, -0.35, 4.4);
     this.yaw = this.tYaw = 0;
@@ -405,6 +481,7 @@ export class DiveScene {
     for (const a of this.actors) this.actorRoot.remove(a.wrapper);
     this.actors = [];
     this.mixers = [];
+    this.obstacles = [];
     this.hitTargets = [];
     this.hovered = null;
     while (this.decor.children.length) this.decor.remove(this.decor.children[0]);
@@ -440,18 +517,16 @@ export class DiveScene {
       return g;
     };
 
-    // Place 42 real Smithsonian 3D coral colonies forming a rich living reef garden
-    // around the diver (radius 3.2 .. 11.8), resting naturally on the caustic sandy seabed
+    // Place 42 real Smithsonian 3D coral colonies LOCKED firmly into the undulating seabed
+    // (5-point footprint min-height sampling + deep base embedding + obstacle spheres so fish NEVER clip through!)
     const totalColonies = 42;
     for (let i = 0; i < totalColonies; i++) {
       const a = (i / totalColonies) * Math.PI * 2 + rand(-0.07, 0.07);
-      const r = i < 18 ? rand(3.3, 6.8) : rand(6.9, 11.6);
+      const r = i < 18 ? rand(3.5, 6.8) : rand(6.9, 11.6);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       // Keep the diver's immediate starting spot (0, -0.35, 4.4) clear
-      if (Math.hypot(x, z - 4.4) < 2.2) continue;
-
-      const groundY = seabedHeightAt(x, z) - 0.16;
+      if (Math.hypot(x, z - 4.4) < 2.4) continue;
 
       if (validCorals.length && theme !== "kelp") {
         const pickIdx =
@@ -460,17 +535,42 @@ export class DiveScene {
             : i % validCorals.length;
         const { gltf, cfg } = validCorals[pickIdx % validCorals.length];
         const scaleMult = i < 18 ? rand(0.9, 1.38) : rand(1.25, 1.95);
-        const coral = makeCoralInstance(gltf, cfg.size * scaleMult, cfg.tint, cfg.rotX || 0);
-        coral.position.set(x, groundY, z);
+        const targetSize = cfg.size * scaleMult;
+        const footR = targetSize * 0.36;
+        // 5-point seabed height check so even on steep sand dunes NO side of the coral ever floats!
+        const minSandY = Math.min(
+          seabedHeightAt(x, z),
+          seabedHeightAt(x + footR, z),
+          seabedHeightAt(x - footR, z),
+          seabedHeightAt(x, z + footR),
+          seabedHeightAt(x, z - footR)
+        );
+        const centerSandY = seabedHeightAt(x, z);
+        const embedY = minSandY - targetSize * 0.16;
+
+        const coral = makeCoralInstance(gltf, targetSize, cfg.tint, cfg.rotX || 0, centerSandY);
+        coral.position.set(x, embedY, z);
         coral.rotation.y = rand(0, Math.PI * 2);
-        coral.rotation.x = rand(-0.08, 0.08);
-        coral.rotation.z = rand(-0.08, 0.08);
+        coral.rotation.x = rand(-0.05, 0.05);
+        coral.rotation.z = rand(-0.05, 0.05);
         this.decor.add(coral);
+
+        const obsR = Math.max(coral.userData.radius || targetSize * 0.42, 0.55);
+        const obsH = coral.userData.height || targetSize * 0.7;
+        this.obstacles.push({
+          x,
+          y: embedY + obsH * 0.45,
+          z,
+          r: Math.max(obsR, obsH * 0.46),
+        });
       } else if (theme === "kelp") {
-        const ledge = new THREE.Mesh(makeBasaltBase(rand(0.9, 1.6), i * 1.9), rockMat);
-        ledge.position.set(x, groundY - 0.1, z);
+        const sandY = seabedHeightAt(x, z);
+        const rad = rand(0.9, 1.6);
+        const ledge = new THREE.Mesh(makeBasaltBase(rad, i * 1.9), rockMat);
+        ledge.position.set(x, sandY - 0.18, z);
         ledge.rotation.y = rand(0, Math.PI * 2);
         this.decor.add(ledge);
+        this.obstacles.push({ x, y: sandY + 0.15, z, r: rad * 0.95 });
       }
     }
 
@@ -606,22 +706,33 @@ export class DiveScene {
     holder.add(model);
     holder.rotation.y = cfg.rotY !== undefined ? cfg.rotY : 0;
 
-    // Per-species physically distinct PBR surface materials + 3D overlapping scale normal relief + GPU swim + caustics + SSS!
+    // Per-species physically distinct PBR surface materials + 3D overlapping scale normal relief + GPU swim + caustics + SSS + unified underwater fog!
     const pbr = cfg.pbr || "iridescent";
     const hasAnim = gltf.animations && gltf.animations.length > 0;
     const swimParams =
-      cfg.noGpuSwim || hasAnim || pbr === "octopus"
+      cfg.noGpuSwim || hasAnim
         ? null
-        : {
-            phase: rand(0, Math.PI * 2),
-            freq: cfg.isRay ? 2.2 : clamp(4.8 - actor.length * 0.65, 2.4, 5.2),
-            amp: cfg.isRay ? rawSize.y * 0.16 : rawSize.x * 0.11,
-            maxX: rawBox.max.x,
-            spanX: Math.max(rawSize.x, 0.001),
-            halfY: Math.max(rawSize.y * 0.5, 0.001),
-            isRay: !!cfg.isRay,
-          };
+        : pbr === "octopus"
+          ? {
+              phase: rand(0, Math.PI * 2),
+              freq: 1.5,
+              amp: rawSize.x * 0.025,
+              maxX: rawBox.max.x,
+              spanX: Math.max(rawSize.x, 0.001),
+              halfY: Math.max(rawSize.y * 0.5, 0.001),
+              isOcto: true,
+            }
+          : {
+              phase: rand(0, Math.PI * 2),
+              freq: cfg.isRay ? 2.1 : clamp(4.2 - actor.length * 0.55, 2.2, 4.6),
+              amp: cfg.isRay ? rawSize.y * 0.15 : rawSize.x * 0.095,
+              maxX: rawBox.max.x,
+              spanX: Math.max(rawSize.x, 0.001),
+              halfY: Math.max(rawSize.y * 0.5, 0.001),
+              isRay: !!cfg.isRay,
+            };
     const scaleFreq = clamp(28.0 / Math.max(rawSize.x, 0.25), 14.0, 52.0);
+    const octoTex = pbr === "octopus" ? makeOctopusSkinTextures(actor.sp.visual) : null;
 
     model.traverse((child) => {
       if (child.isMesh && child.material) {
@@ -629,34 +740,40 @@ export class DiveScene {
         if (pbr === "octopus") {
           const isBody = (m.name || "") === "04___Default";
           m.metalness = 0.0;
-          m.roughness = isBody ? 0.86 : 0.72;
-          m.envMapIntensity = 0.85;
-          if (isBody && cfg.octoTint && m.color) m.color.setHex(cfg.octoTint);
-          if (!isBody && m.color) m.color.setHex(0xead9c5);
+          m.roughness = isBody ? 0.88 : 0.76;
+          m.envMapIntensity = 0.78;
+          if (isBody && octoTex) {
+            m.map = octoTex.map;
+            m.bumpMap = octoTex.bumpMap;
+            m.bumpScale = 0.042;
+            if (m.color) m.color.setHex(0xffffff);
+          } else if (!isBody && m.color) {
+            m.color.setHex(0xe4d2be);
+          }
         } else if (pbr === "turtle") {
           m.metalness = 0.04;
-          m.roughness = 0.42;
-          m.envMapIntensity = 1.25;
+          m.roughness = 0.44;
+          m.envMapIntensity = 1.15;
         } else if (pbr === "chrome") {
-          m.metalness = 0.52;
-          m.roughness = 0.18;
-          m.envMapIntensity = 2.05;
+          m.metalness = 0.48;
+          m.roughness = 0.20;
+          m.envMapIntensity = 1.85;
         } else if (pbr === "iridescent") {
-          m.metalness = 0.22;
-          m.roughness = 0.24;
-          m.envMapIntensity = 1.65;
+          m.metalness = 0.20;
+          m.roughness = 0.26;
+          m.envMapIntensity = 1.5;
         } else if (pbr === "velvet") {
           m.metalness = 0.05;
-          m.roughness = 0.56;
-          m.envMapIntensity = 1.15;
+          m.roughness = 0.58;
+          m.envMapIntensity = 1.1;
         } else {
           m.metalness = 0.06;
-          m.roughness = 0.64;
-          m.envMapIntensity = 1.1;
+          m.roughness = 0.66;
+          m.envMapIntensity = 1.05;
         }
         if (m.emissive && pbr !== "octopus") {
-          m.emissive.setHex(pbr === "velvet" ? 0x101820 : 0x102a34);
-          m.emissiveIntensity = 0.18;
+          m.emissive.setHex(pbr === "velvet" ? 0x0c161e : 0x0c242c);
+          m.emissiveIntensity = 0.14;
         }
         m.side = THREE.DoubleSide;
 
@@ -666,10 +783,11 @@ export class DiveScene {
           scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
           scaleFreq,
           isDenticle: pbr === "satin",
-          iridStrength: pbr === "chrome" ? 0.38 : pbr === "iridescent" ? 0.30 : 0.0,
-          causticStrength: pbr === "octopus" ? 0.34 : 0.44,
-          sssStrength: pbr === "octopus" ? 0.14 : pbr === "satin" || pbr === "turtle" ? 0.18 : 0.32,
+          iridStrength: pbr === "chrome" ? 0.34 : pbr === "iridescent" ? 0.26 : 0.0,
+          causticStrength: pbr === "octopus" ? 0.36 : 0.42,
+          sssStrength: pbr === "octopus" ? 0.12 : pbr === "satin" || pbr === "turtle" ? 0.16 : 0.28,
           sssColor: new THREE.Color(pbr === "octopus" ? 0xc26e5a : pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
+          grimeStrength: pbr === "octopus" || pbr === "turtle" ? 0.28 : 0.14,
           swim: swimParams,
         });
         child.material = m;
@@ -876,6 +994,8 @@ export class DiveScene {
       }
 
       const desired = tmp.copy(target).sub(p);
+      // Reef fish cruise predominantly horizontally rather than zooming vertically like aircraft!
+      if (!a.isBottom) desired.y *= 0.45;
       const dist = desired.length();
       if (dist > 0.001) desired.multiplyScalar(speed / dist);
       if (a.leader && dist < 0.3) desired.multiplyScalar(dist / 0.3);
@@ -883,27 +1003,60 @@ export class DiveScene {
       // Separation so fish & turtles never clip through each other
       for (const other of this.actors) {
         if (other === a) continue;
-        const minGap = (a.length + other.length) * 0.6;
+        const minGap = (a.length + other.length) * 0.58;
         const dx = p.x - other.wrapper.position.x;
         const dy = p.y - other.wrapper.position.y;
         const dz = p.z - other.wrapper.position.z;
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > 0.0001 && d2 < minGap * minGap) {
           const d = Math.sqrt(d2);
-          const pushRep = ((minGap - d) / minGap) * 1.25;
+          const pushRep = ((minGap - d) / minGap) * 0.85;
           desired.x += (dx / d) * pushRep;
-          desired.y += (dy / d) * pushRep * 0.5;
+          desired.y += (dy / d) * pushRep * 0.4;
           desired.z += (dz / d) * pushRep;
         }
       }
 
+      // Smooth coral obstacle avoidance so fish gracefully glide OVER & AROUND coral heads!
+      for (const obs of this.obstacles) {
+        const avoidR = obs.r + a.length * 0.92;
+        const dx = p.x - obs.x;
+        const dy = p.y - obs.y;
+        const dz = p.z - obs.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > 0.0001 && d2 < avoidR * avoidR) {
+          const d = Math.sqrt(d2);
+          const strength = ((avoidR - d) / avoidR) * 2.2;
+          desired.x += (dx / d) * strength;
+          desired.y += Math.max(0.35, dy / d) * strength * 0.9;
+          desired.z += (dz / d) * strength;
+        }
+      }
+
+      // Gentle personal-space glide around the diver (fish stay calm and curious instead of rocketing away!)
       const toDiver = p.clone().sub(this.pos);
       const dd = toDiver.length();
-      if (dd < 2.2 && dd > 0.001) desired.addScaledVector(toDiver, ((2.2 - dd) * 1.5) / dd);
+      if (dd < 1.25 && dd > 0.001) desired.addScaledVector(toDiver, ((1.25 - dd) * 0.32) / dd);
 
-      const turn = a.length > 2 ? 0.7 : a.isBottom ? 1.0 : 1.6;
+      const turn = a.length > 2 ? 0.65 : a.isBottom ? 0.9 : 1.35;
       a.vel.lerp(desired, 1 - Math.exp(-dt * turn));
       p.addScaledVector(a.vel, dt);
+
+      // Hard coral collision push-out: guarantees ZERO fish can EVER slice into a coral colony!
+      for (const obs of this.obstacles) {
+        const hardR = obs.r + a.length * 0.44;
+        const dx = p.x - obs.x;
+        const dy = p.y - obs.y;
+        const dz = p.z - obs.z;
+        const d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > 0.0001 && d2 < hardR * hardR) {
+          const d = Math.sqrt(d2);
+          const pushOut = hardR - d;
+          p.x += (dx / d) * pushOut;
+          p.y += Math.max(0.15, dy / d) * pushOut;
+          p.z += (dz / d) * pushOut;
+        }
+      }
 
       const r = Math.hypot(p.x, p.z);
       const maxR = a.isOpen ? ARENA_R + 1.5 : ARENA_R;
@@ -913,19 +1066,31 @@ export class DiveScene {
       }
       const localFloorY = seabedHeightAt(p.x, p.z);
       if (a.sp.archetype === "octopus") {
-        // Rest the ZBrush 3D octopus cleanly ON TOP of the undulating sand contour (zero clipping!)
-        const targetY = localFloorY + 0.06;
-        p.y += (targetY - p.y) * (1 - Math.exp(-dt * 6));
+        // Creep smoothly over the exact undulating sand contour and tilt to match the slope normal!
+        const targetY = localFloorY + 0.02;
+        p.y += (targetY - p.y) * (1 - Math.exp(-dt * 8));
       } else {
-        p.y = clamp(p.y, localFloorY + (a.isBottom ? 0.28 : 0.55 + a.length * 0.15), 2.9);
+        p.y = clamp(p.y, localFloorY + (a.isBottom ? 0.32 : 0.65 + a.length * 0.18), 2.85);
       }
 
       const v = a.vel.length();
-      if (v > 0.02) {
+      if (v > 0.015) {
         const desiredYaw = Math.atan2(-a.vel.z, a.vel.x);
-        a.yaw += angleDiff(a.yaw, desiredYaw) * (1 - Math.exp(-dt * 4));
-        const pitch = a.sp.archetype === "octopus" ? 0 : clamp((a.vel.y / v) * 0.5, -0.35, 0.35);
-        a.wrapper.rotation.set(0, a.yaw, pitch);
+        const yawStep = angleDiff(a.yaw, desiredYaw);
+        a.yaw += yawStep * (1 - Math.exp(-dt * (a.sp.archetype === "octopus" ? 1.8 : 3.2)));
+
+        if (a.sp.archetype === "octopus") {
+          // Align octopus body naturally to the exact seabed slope normal!
+          const slopeN = seabedNormalAt(p.x, p.z);
+          const upQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), slopeN);
+          const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.yaw);
+          a.wrapper.quaternion.slerp(upQ.multiply(yawQ), 1 - Math.exp(-dt * 5));
+        } else {
+          const pitch = clamp((a.vel.y / v) * 0.28, -0.20, 0.20);
+          // Natural aerodynamic/hydrodynamic body roll banking gently into turns!
+          const bankRoll = clamp(-yawStep * 0.45, -0.26, 0.26);
+          a.wrapper.rotation.set(bankRoll, a.yaw, pitch);
+        }
       }
 
       if (a.animate) {
