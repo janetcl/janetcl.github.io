@@ -96,6 +96,7 @@ function loadGLB(url) {
 // Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
 function makeCoralInstance(gltf, targetSize, tintHex) {
   const clone = gltf.scene.clone(true);
+  clone.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(clone);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
@@ -105,16 +106,22 @@ function makeCoralInstance(gltf, targetSize, tintHex) {
   const s = targetSize / maxDim;
 
   const root = new THREE.Group();
-  clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
-  clone.scale.setScalar(s);
+  clone.scale.multiplyScalar(s);
+  clone.updateMatrixWorld(true);
+  const box2 = new THREE.Box3().setFromObject(clone);
+  const c2 = new THREE.Vector3();
+  box2.getCenter(c2);
+  clone.position.x -= c2.x;
+  clone.position.y -= box2.min.y;
+  clone.position.z -= c2.z;
 
   const tint = new THREE.Color(tintHex);
   clone.traverse((child) => {
     if (child.isMesh && child.material) {
       const m = child.material.clone();
-      // Gently tint Smithsonian specimen with living reef pigment while keeping full 3D scan texture!
-      if (m.color) m.color.lerp(tint, 0.52);
+      if (m.color) m.color.lerp(tint, 0.45);
       if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.72);
+      m.side = THREE.DoubleSide;
       child.material = m;
     }
   });
@@ -240,32 +247,33 @@ export class DiveScene {
       return g;
     };
 
-    // Place 34 real Smithsonian 3D coral colonies around the open swim channel (radius 3.8 .. 12.5)
+    // Place 34 real Smithsonian 3D coral colonies around the open swim channel (radius 3.8 .. 11.5)
+    // Seabed shader elevates dunes ~0.5..1.1 units above floor.y (-2.85), so rest corals cleanly at -2.15..-1.85!
     for (let i = 0; i < 34; i++) {
       const a = (i / 34) * Math.PI * 2 + rand(-0.08, 0.08);
-      const r = i < 16 ? rand(4.2, 7.8) : rand(7.8, 12.8);
+      const r = i < 16 ? rand(3.8, 7.2) : rand(7.4, 11.6);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
+      const bowlLift = clamp((r - 5.5) / 10.5, 0, 1) * 0.95;
+      const groundY = -2.28 + bowlLift;
 
-      // Subtle low volcanic ledge anchoring every second colony
       if (i % 2 === 0) {
-        const ledgeRad = rand(0.9, 1.8);
+        const ledgeRad = rand(0.9, 1.7);
         const ledge = new THREE.Mesh(makeBasaltBase(ledgeRad, i * 1.9), rockMat);
-        ledge.position.set(x, SEABED_Y + 0.08, z);
+        ledge.position.set(x, groundY + 0.05, z);
         ledge.rotation.y = rand(0, Math.PI * 2);
         this.decor.add(ledge);
       }
 
       if (validCorals.length && theme !== "kelp") {
-        // Favor Porites hawaiiensis & Pocillopora in Hawaiʻi bays
         const pickIdx =
           site.region === "Hawaiʻi" && i % 3 === 0
             ? i % 2
             : i % validCorals.length;
         const { gltf, cfg } = validCorals[pickIdx % validCorals.length];
-        const scaleMult = i < 16 ? rand(0.75, 1.25) : rand(1.1, 1.75);
+        const scaleMult = i < 16 ? rand(0.95, 1.45) : rand(1.3, 2.0);
         const coral = makeCoralInstance(gltf, cfg.size * scaleMult, cfg.tint);
-        coral.position.set(x, SEABED_Y + (i % 2 === 0 ? 0.34 : 0.06), z);
+        coral.position.set(x, groundY + (i % 2 === 0 ? 0.35 : 0.05), z);
         coral.rotation.y = rand(0, Math.PI * 2);
         this.decor.add(coral);
       }
@@ -364,19 +372,22 @@ export class DiveScene {
 
   attachGLB(actor, gltf, cfg) {
     const model = SkeletonUtils.clone(gltf.scene);
+    model.updateMatrixWorld(true);
 
     // Measure and scale cleanly to actor.length
     const box = new THREE.Box3().setFromObject(model);
     const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
     box.getSize(size);
-    box.getCenter(center);
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
     const s = actor.length / maxDim;
 
     const holder = new THREE.Group();
-    model.position.set(-center.x * s, -center.y * s, -center.z * s);
-    model.scale.setScalar(s);
+    model.scale.multiplyScalar(s);
+    model.updateMatrixWorld(true);
+    const box2 = new THREE.Box3().setFromObject(model);
+    const c2 = new THREE.Vector3();
+    box2.getCenter(c2);
+    model.position.sub(c2);
     holder.add(model);
     holder.rotation.y = cfg.rotY || Math.PI * 0.5;
 
