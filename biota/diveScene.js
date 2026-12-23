@@ -10,7 +10,7 @@ import * as THREE from "./three.js";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
-import { OceanStage, buildCreature } from "./creatures3d.js?v=12";
+import { OceanStage, buildCreature, seabedHeightAt } from "./creatures3d.js?v=18";
 import { SPECIES } from "./data.js?v=12";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
@@ -269,8 +269,7 @@ export class DiveScene {
       // Keep the diver's immediate starting spot (0, -0.35, 4.4) clear
       if (Math.hypot(x, z - 4.4) < 2.2) continue;
 
-      const bowlLift = clamp((r - 5.5) / 10.5, 0, 1) * 0.9;
-      const groundY = -2.35 + bowlLift;
+      const groundY = seabedHeightAt(x, z) - 0.08;
 
       if (validCorals.length && theme !== "kelp") {
         const pickIdx =
@@ -437,7 +436,9 @@ export class DiveScene {
   attachProcedural(actor) {
     const built = buildCreature(actor.sp);
     const base = PROCEDURAL_LENGTH[actor.sp.archetype] || 1.4;
-    built.group.scale.multiplyScalar(actor.length / base);
+    const scaleFactor = actor.length / base;
+    built.group.scale.multiplyScalar(scaleFactor);
+    actor.procScale = built.group.scale.x;
     actor.wrapper.add(built.group);
     actor.animate = built.animate;
     actor.ready = true;
@@ -446,24 +447,26 @@ export class DiveScene {
   randomSpot(actor) {
     const a = rand(0, Math.PI * 2);
     if (actor.isBottom) {
-      const r = rand(1.8, 6.2);
-      return new THREE.Vector3(Math.cos(a) * r, SEABED_Y + 0.55 + rand(0, 0.2), Math.sin(a) * r);
+      const r = rand(1.8, 5.8);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const lift = actor.sp.archetype === "octopus" ? 0.24 : 0.32;
+      return new THREE.Vector3(x, seabedHeightAt(x, z) + lift, z);
     }
     if (actor.isOpen) {
       const r = rand(4.5, ARENA_R + 1.0);
       return new THREE.Vector3(Math.cos(a) * r, rand(0.4, 2.5), Math.sin(a) * r);
     }
     const r = rand(1.6, ARENA_R - 1.0);
-    return new THREE.Vector3(Math.cos(a) * r, rand(-1.45, 1.75), Math.sin(a) * r);
+    return new THREE.Vector3(Math.cos(a) * r, rand(-1.25, 1.75), Math.sin(a) * r);
   }
 
   pickTarget(actor) {
     if (actor.isBottom && actor.home) {
-      actor.target.set(
-        actor.home.x + rand(-1.4, 1.4),
-        SEABED_Y + 0.55 + rand(0, 0.2),
-        actor.home.z + rand(-1.4, 1.4)
-      );
+      const tx = actor.home.x + rand(-1.4, 1.4);
+      const tz = actor.home.z + rand(-1.4, 1.4);
+      const lift = actor.sp.archetype === "octopus" ? 0.24 : 0.32;
+      actor.target.set(tx, seabedHeightAt(tx, tz) + lift, tz);
     } else {
       actor.target.copy(this.randomSpot(actor));
     }
@@ -630,17 +633,30 @@ export class DiveScene {
         p.x *= maxR / r;
         p.z *= maxR / r;
       }
-      p.y = clamp(p.y, SEABED_Y + 0.55 + (a.isBottom ? 0 : a.length * 0.15), 2.9);
+      const localFloorY = seabedHeightAt(p.x, p.z);
+      if (a.sp.archetype === "octopus") {
+        // Keep octopus gliding/crawling cleanly above the true undulating sand contour
+        const targetY = localFloorY + 0.30 * (a.procScale || 1);
+        p.y += (targetY - p.y) * (1 - Math.exp(-dt * 6));
+      } else {
+        p.y = clamp(p.y, localFloorY + (a.isBottom ? 0.28 : 0.55 + a.length * 0.15), 2.9);
+      }
 
       const v = a.vel.length();
       if (v > 0.02) {
         const desiredYaw = Math.atan2(-a.vel.z, a.vel.x);
         a.yaw += angleDiff(a.yaw, desiredYaw) * (1 - Math.exp(-dt * 4));
-        const pitch = clamp((a.vel.y / v) * 0.5, -0.35, 0.35);
+        const pitch = a.sp.archetype === "octopus" ? 0 : clamp((a.vel.y / v) * 0.5, -0.35, 0.35);
         a.wrapper.rotation.set(0, a.yaw, pitch);
       }
 
-      if (a.animate) a.animate(this.time + a.phase, dt, false);
+      if (a.animate) {
+        const floorCtx =
+          a.sp.archetype === "octopus"
+            ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: seabedHeightAt }
+            : null;
+        a.animate(this.time + a.phase, dt, false, floorCtx);
+      }
     }
   }
 }

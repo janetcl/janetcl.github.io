@@ -16,8 +16,8 @@ import {
 } from "./shaders.js?v=10";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=12";
-import { DiveScene } from "./diveScene.js?v=16";
+import { OceanStage } from "./creatures3d.js?v=18";
+import { DiveScene } from "./diveScene.js?v=18";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);

@@ -10,6 +10,34 @@ import {
   seabedFragment,
 } from "./shaders.js?v=10";
 
+// Exact JS mirror of seabedVertex's heightAt(wp.xz) + floor.position.y (-2.85)
+// so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
+function _fract(v) { return v - Math.floor(v); }
+function _hash2(px, pz) {
+  return _fract(Math.sin(px * 127.1 + pz * 311.7) * 43758.5453);
+}
+function _noise2(px, pz) {
+  const ix = Math.floor(px), iz = Math.floor(pz);
+  let fx = px - ix, fz = pz - iz;
+  fx = fx * fx * (3.0 - 2.0 * fx);
+  fz = fz * fz * (3.0 - 2.0 * fz);
+  const a = _hash2(ix, iz);
+  const b = _hash2(ix + 1, iz);
+  const c = _hash2(ix, iz + 1);
+  const d = _hash2(ix + 1, iz + 1);
+  return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
+}
+function _smoothstep(e0, e1, x) {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+export function seabedHeightAt(x, z) {
+  const dune = _noise2(x * 0.14, z * 0.14) * 0.85 + _noise2(x * 0.34, z * 0.34) * 0.32;
+  const ripple = Math.sin(x * 2.4 + _noise2(x * 0.45, z * 0.45) * 3.0) * 0.055;
+  const bowl = _smoothstep(5.5, 16.0, Math.hypot(x, z)) * 1.45;
+  return -2.85 + dune + ripple + bowl;
+}
+
 // ============================================================================
 // Procedural High-Resolution Skin & Fin CanvasTexture Generators
 // ============================================================================
@@ -1036,186 +1064,474 @@ function buildReefFish(sp) {
 // ============================================================================
 // 2. Sculpted 3D Octopus Builder (Day Octopus, Giant Pacific, Blue-Ringed!)
 // ============================================================================
-function makeOctopusSkinTexture(v) {
-  const { c, ctx } = makeCanvas(512, 512);
-  const grad = ctx.createRadialGradient(256, 200, 40, 256, 256, 300);
-  grad.addColorStop(0, v.baseColor);
-  grad.addColorStop(0.7, v.accentColor);
-  grad.addColorStop(1, v.baseColor);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 512);
+// High-detail matte papillated octopus skin (1024x1024 color + organic bump map)
+// ============================================================================
+function makeOctopusSkinTextures(v) {
+  const S = 1024;
+  const { c: colC, ctx: col } = makeCanvas(S, S);
+  const { c: bmpC, ctx: bmp } = makeCanvas(S, S);
 
-  // Organic mottled papillae spots
-  for (let i = 0; i < 95; i++) {
-    const x = (i * 137.5) % 512;
-    const y = (i * 89.3) % 512;
-    const r = 6 + (i % 16);
-    ctx.fillStyle = i % 3 === 0 ? v.spotColor : v.accentColor;
-    ctx.globalAlpha = 0.42;
-    ctx.beginPath();
-    ctx.ellipse(x, y, r * 1.2, r * 0.85, i, 0, Math.PI * 2);
-    ctx.fill();
+  // Matte organic base tone with subtle depth mottling
+  const baseGrad = col.createLinearGradient(0, 0, 0, S);
+  baseGrad.addColorStop(0, v.baseColor);
+  baseGrad.addColorStop(0.55, v.accentColor);
+  baseGrad.addColorStop(1, v.baseColor);
+  col.fillStyle = baseGrad;
+  col.fillRect(0, 0, S, S);
+
+  bmp.fillStyle = "#7c7c7c";
+  bmp.fillRect(0, 0, S, S);
+
+  // Deterministic pseudo-random helper so every load looks consistently rich
+  let seed = 1337;
+  const rng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // 1. Large organic camouflage mottling clouds
+  for (let i = 0; i < 110; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const rx = 28 + rng() * 82;
+    const ry = 20 + rng() * 62;
+    const ang = rng() * Math.PI;
+    const g = col.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry));
+    const isLight = i % 3 === 0;
+    g.addColorStop(0, isLight ? v.spotColor : v.accentColor);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    col.save();
+    col.globalAlpha = isLight ? 0.24 : 0.34;
+    col.translate(x, y);
+    col.rotate(ang);
+    col.scale(1, ry / rx);
+    col.beginPath();
+    col.arc(0, 0, rx, 0, Math.PI * 2);
+    col.fillStyle = g;
+    col.fill();
+    col.restore();
   }
-  ctx.globalAlpha = 1;
 
-  // Electric iridescent blue warning rings for Greater Blue-Ringed Octopus!
+  // 2. Reticulated skin creases / dark dermal network
+  col.strokeStyle = "rgba(18, 8, 5, 0.22)";
+  bmp.strokeStyle = "rgba(38, 38, 38, 0.55)";
+  for (let i = 0; i < 160; i++) {
+    const x0 = rng() * S;
+    const y0 = rng() * S;
+    const len = 30 + rng() * 90;
+    const ang = rng() * Math.PI * 2;
+    col.lineWidth = 1.5 + rng() * 2.5;
+    bmp.lineWidth = 2.0 + rng() * 3.0;
+    const cx = x0 + Math.cos(ang + 0.5) * len * 0.5;
+    const cy = y0 + Math.sin(ang + 0.5) * len * 0.5;
+    const x1 = x0 + Math.cos(ang) * len;
+    const y1 = y0 + Math.sin(ang) * len;
+    col.beginPath();
+    col.moveTo(x0, y0);
+    col.quadraticCurveTo(cx, cy, x1, y1);
+    col.stroke();
+    bmp.beginPath();
+    bmp.moveTo(x0, y0);
+    bmp.quadraticCurveTo(cx, cy, x1, y1);
+    bmp.stroke();
+  }
+
+  // 3. Raised dermal papillae (bumpy skin tubercles) in BOTH color and bump map
+  for (let i = 0; i < 340; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const r = 4 + rng() * 14;
+    // Dark crease rim
+    col.fillStyle = "rgba(22, 10, 6, 0.28)";
+    col.beginPath();
+    col.ellipse(x, y, r * 1.15, r * 0.9, rng() * Math.PI, 0, Math.PI * 2);
+    col.fill();
+    // Lighter fleshy papilla crest
+    col.fillStyle = i % 2 === 0 ? v.spotColor : v.baseColor;
+    col.globalAlpha = 0.42;
+    col.beginPath();
+    col.arc(x - r * 0.12, y - r * 0.12, r * 0.62, 0, Math.PI * 2);
+    col.fill();
+    col.globalAlpha = 1;
+
+    // Matching raised bump tubercle
+    const bg = bmp.createRadialGradient(x, y, 0, x, y, r * 1.1);
+    bg.addColorStop(0, "rgba(245,245,245,0.85)");
+    bg.addColorStop(0.55, "rgba(180,180,180,0.45)");
+    bg.addColorStop(1, "rgba(70,70,70,0)");
+    bmp.fillStyle = bg;
+    bmp.beginPath();
+    bmp.arc(x, y, r * 1.1, 0, Math.PI * 2);
+    bmp.fill();
+  }
+
+  // 4. Thousands of fine chromatophore pigment speckles for velvety real skin grain
+  for (let i = 0; i < 2400; i++) {
+    const x = rng() * S;
+    const y = rng() * S;
+    const r = 0.8 + rng() * 2.4;
+    const pick = i % 5;
+    col.fillStyle =
+      pick === 0 ? "rgba(245, 224, 198, 0.24)"
+      : pick === 1 ? "rgba(26, 10, 6, 0.30)"
+      : pick === 2 ? v.spotColor
+      : v.accentColor;
+    col.globalAlpha = 0.35;
+    col.beginPath();
+    col.arc(x, y, r, 0, Math.PI * 2);
+    col.fill();
+
+    bmp.fillStyle = i % 2 === 0 ? "rgba(210,210,210,0.3)" : "rgba(65,65,65,0.3)";
+    bmp.beginPath();
+    bmp.arc(x, y, r * 1.15, 0, Math.PI * 2);
+    bmp.fill();
+  }
+  col.globalAlpha = 1;
+
+  // 5. Electric iridescent blue warning rings for Greater Blue-Ringed Octopus!
   if (v.ringColor) {
-    for (let i = 0; i < 38; i++) {
-      const x = 32 + ((i * 151.7) % 448);
-      const y = 32 + ((i * 97.3) % 448);
-      const r = 12 + (i % 8);
-      // Dark chocolate halo around each ring
-      ctx.fillStyle = "rgba(38, 22, 8, 0.85)";
-      ctx.beginPath();
-      ctx.arc(x, y, r + 6, 0, Math.PI * 2);
-      ctx.fill();
-      // Electric neon cyan-blue ring!
-      ctx.strokeStyle = v.ringColor;
-      ctx.lineWidth = 5;
-      ctx.shadowColor = v.ringColor;
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+    for (let i = 0; i < 42; i++) {
+      const x = 48 + rng() * (S - 96);
+      const y = 48 + rng() * (S - 96);
+      const r = 18 + rng() * 14;
+      col.fillStyle = "rgba(34, 18, 6, 0.88)";
+      col.beginPath();
+      col.arc(x, y, r + 9, 0, Math.PI * 2);
+      col.fill();
+      col.strokeStyle = v.ringColor;
+      col.lineWidth = 7;
+      col.shadowColor = v.ringColor;
+      col.shadowBlur = 14;
+      col.beginPath();
+      col.arc(x, y, r, 0, Math.PI * 2);
+      col.stroke();
+      col.shadowBlur = 0;
     }
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+  const map = new THREE.CanvasTexture(colC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(bmpC);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+
+  return { map, bumpMap };
 }
 
 function buildOctopus(sp) {
   const root = new THREE.Group();
   const v = sp.visual;
-  const skinTex = makeOctopusSkinTexture(v);
-  const skinMat = new THREE.MeshPhysicalMaterial({
+  const { map: skinTex, bumpMap: skinBump } = makeOctopusSkinTextures(v);
+
+  // Authentic matte, velvety, papillated cephalopod skin — NO fake plastic clearcoat shine!
+  const skinMat = new THREE.MeshStandardMaterial({
     map: skinTex,
-    bumpMap: SHARED_SCALE_BUMP,
-    bumpScale: 0.015,
-    roughness: 0.34,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.18,
-    emissive: v.ringColor ? new THREE.Color(0x003344) : new THREE.Color(0x000000),
-    emissiveIntensity: v.ringColor ? 0.55 : 0,
+    bumpMap: skinBump,
+    bumpScale: 0.036,
+    roughness: 0.88,
+    metalness: 0.0,
+    emissive: v.ringColor ? new THREE.Color(0x003344) : new THREE.Color(0x0a0403),
+    emissiveIntensity: v.ringColor ? 0.55 : 0.08,
   });
 
-  // Bulbous organic mantle via smooth LatheGeometry
-  const lathePts = [];
-  for (let i = 0; i <= 20; i++) {
-    const t = i / 20;
-    const r = Math.sin(t * Math.PI) * (0.28 + 0.14 * Math.sin(t * Math.PI * 0.85));
-    const y = t * 0.86;
-    lathePts.push(new THREE.Vector2(Math.max(0.002, r), y));
+  // 1. Organically sculpted rounded muscular mantle (NO pointy chestnut/onion tip!)
+  const mantleGeo = new THREE.SphereGeometry(0.36, 40, 30);
+  const mPos = mantleGeo.attributes.position;
+  for (let i = 0; i < mPos.count; i++) {
+    let x = mPos.getX(i), y = mPos.getY(i), z = mPos.getZ(i);
+    // Elongate gently backward into a natural rounded bulbous sac
+    const tBack = THREE.MathUtils.clamp((-x + 0.36) / 0.72, 0, 1);
+    const bulge = 0.82 + 0.36 * Math.sin(tBack * Math.PI * 0.88);
+    x *= 1.38;
+    y *= 0.94 * bulge;
+    z *= 1.02 * bulge;
+    // Slight organic flatten underneath + natural dermal folds & papillae bumps
+    if (y < 0) y *= 0.82;
+    const fold =
+      Math.sin(x * 14.0 + z * 9.0) * 0.011 +
+      Math.cos(y * 16.0 - z * 13.0) * 0.010 +
+      Math.sin((x + y + z) * 26.0) * 0.006;
+    const len = Math.hypot(x, y, z) || 1;
+    mPos.setXYZ(i, x + (x / len) * fold, y + (y / len) * fold, z + (z / len) * fold);
   }
-  const mantle = new THREE.Mesh(new THREE.LatheGeometry(lathePts, 32), skinMat);
-  mantle.position.set(-0.08, 0.14, 0);
-  mantle.rotation.z = 0.42; // Tilted backward like a swimming octopus
+  mantleGeo.computeVertexNormals();
+  const mantle = new THREE.Mesh(mantleGeo, skinMat);
+  mantle.position.set(-0.22, 0.30, 0);
+  mantle.rotation.z = -0.32;
   root.add(mantle);
 
-  // Head / eye bridge + siphon funnel
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 20), skinMat);
-  head.position.set(0.08, 0.12, 0);
-  head.scale.set(1.15, 0.85, 1.08);
+  // 2. Broad muscular head seamlessly bridging mantle to arms (no narrow snowman pinch)
+  const headGeo = new THREE.SphereGeometry(0.28, 32, 24);
+  const hPos = headGeo.attributes.position;
+  for (let i = 0; i < hPos.count; i++) {
+    let x = hPos.getX(i), y = hPos.getY(i), z = hPos.getZ(i);
+    x *= 1.18;
+    y *= 0.82;
+    z *= 1.15;
+    const bump = Math.sin(x * 20 + z * 18) * 0.008;
+    hPos.setXYZ(i, x + bump, y + bump, z + bump);
+  }
+  headGeo.computeVertexNormals();
+  const head = new THREE.Mesh(headGeo, skinMat);
+  head.position.set(0.10, 0.17, 0);
   root.add(head);
 
-  const siphon = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.24, 14), skinMat);
-  siphon.position.set(-0.04, 0.06, 0.23);
-  siphon.rotation.set(0.7, 0.2, 0.8);
+  // Muscular siphon (exhalant funnel) tucked along the right flank
+  const siphonGeo = new THREE.CylinderGeometry(0.042, 0.072, 0.22, 16, 4, false);
+  const siphon = new THREE.Mesh(siphonGeo, skinMat);
+  siphon.position.set(-0.04, 0.14, 0.25);
+  siphon.rotation.set(0.85, 0.25, 0.65);
   root.add(siphon);
 
-  // Expressive hooded eyes with authentic horizontal slit pupils!
+  // 3. Expressive hooded eye turrets + fleshy horned supraocular papillae!
   for (const side of [-1, 1]) {
-    const brow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skinMat);
-    brow.position.set(0.19, 0.24, side * 0.18);
-    brow.scale.set(1.1, 0.85, 0.9);
-    root.add(brow);
+    const turret = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), skinMat);
+    turret.position.set(0.20, 0.30, side * 0.175);
+    turret.scale.set(1.15, 0.92, 0.92);
+    root.add(turret);
 
-    const eye = createEye(0.075, v.ringColor ? "#f0cf65" : "#e8c474", true);
-    eye.position.set(0.25, 0.22, side * 0.20);
-    eye.rotation.y = side > 0 ? 0.5 : Math.PI - 0.5;
+    // Little textured skin horn/papilla above each eye (signature octopus feature)
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.095, 10), skinMat);
+    horn.position.set(0.17, 0.40, side * 0.185);
+    horn.rotation.set(side * 0.28, 0, 0.22);
+    root.add(horn);
+
+    const eye = createEye(0.068, v.ringColor ? "#f0cf65" : "#d9b466", true);
+    eye.position.set(0.265, 0.295, side * 0.195);
+    eye.rotation.y = side > 0 ? 0.55 : Math.PI - 0.55;
     root.add(eye);
   }
 
-  // 8 Articulated Sinuous Tentacles with rows of pale ivory suckers!
-  const suckerMat = new THREE.MeshStandardMaterial({ color: v.suckerColor, roughness: 0.4 });
-  const suckerGeo = new THREE.CylinderGeometry(0.022, 0.026, 0.016, 8);
-  const arms = [];
+  // 4. Muscular interbrachial web (skirt) uniting the bases of all 8 arms
+  const webSegs = 64;
+  const webGeo = new THREE.RingGeometry(0.08, 0.44, webSegs, 4);
+  webGeo.rotateX(-Math.PI * 0.5);
+  const wPos = webGeo.attributes.position;
+  for (let i = 0; i < wPos.count; i++) {
+    const x = wPos.getX(i), z = wPos.getZ(i);
+    const rad = Math.hypot(x, z);
+    const ang = Math.atan2(z, x);
+    const lobe = 0.88 + 0.16 * Math.cos(ang * 8);
+    const nr = rad * lobe;
+    const t = THREE.MathUtils.clamp((rad - 0.08) / 0.36, 0, 1);
+    const y = 0.12 - t * 0.10 + Math.sin(ang * 8) * 0.015 * t;
+    wPos.setXYZ(i, Math.cos(ang) * nr + 0.05, y, Math.sin(ang) * nr);
+  }
+  webGeo.computeVertexNormals();
+  const webMat = skinMat.clone();
+  webMat.side = THREE.DoubleSide;
+  const web = new THREE.Mesh(webGeo, webMat);
+  root.add(web);
 
+  // 5. Eight continuous, smooth, high-res tapered tubular arms (ZERO segmented sausage capsules!)
+  //    Each arm updates its continuous vertex ring mesh in real time and clamps against the true seabed floor!
+  const RINGS = 24;
+  const RADIAL = 12;
+  const suckerMat = new THREE.MeshStandardMaterial({
+    color: v.suckerColor || "#ead8c6",
+    roughness: 0.78,
+    metalness: 0.0,
+  });
+  // Recessed cup-shaped sucker geometry
+  const suckerGeo = new THREE.CylinderGeometry(0.022, 0.028, 0.016, 10);
+
+  const arms = [];
   for (let a = 0; a < 8; a++) {
-    const angle = (a / 8) * Math.PI * 2 + 0.35;
-    const armGroup = new THREE.Group();
-    const segs = 14;
-    const joints = [];
-    for (let s = 0; s < segs; s++) {
-      const frac = s / (segs - 1);
-      const r = 0.088 * Math.pow(1 - frac * 0.84, 1.05);
-      const segLen = 0.11;
-      const piece = new THREE.Mesh(
-        new THREE.CapsuleGeometry(r, segLen * 0.65, 6, 10),
-        skinMat
-      );
-      // Pair of underside suckers on first 11 segments
-      if (s > 0 && s < segs - 2) {
-        const sScale = 1 - frac * 0.72;
-        for (const row of [-1, 1]) {
-          const sk = new THREE.Mesh(suckerGeo, suckerMat);
-          sk.scale.setScalar(sScale);
-          sk.position.set(row * r * 0.48, 0, -r * 0.82);
-          sk.rotation.x = Math.PI * 0.5;
-          piece.add(sk);
+    // Spread 8 arms naturally around the body (slightly forward-biased like a real foraging octopus)
+    const angle = (a / 8) * Math.PI * 2 + 0.39;
+    const vertCount = RINGS * (RADIAL + 1);
+    const positions = new Float32Array(vertCount * 3);
+    const uvs = new Float32Array(vertCount * 2);
+    const indices = [];
+
+    for (let s = 0; s < RINGS; s++) {
+      const f = s / (RINGS - 1);
+      for (let k = 0; k <= RADIAL; k++) {
+        const idx = s * (RADIAL + 1) + k;
+        uvs[idx * 2] = (k / RADIAL) * 1.5;
+        uvs[idx * 2 + 1] = f * 3.0;
+      }
+      if (s < RINGS - 1) {
+        for (let k = 0; k < RADIAL; k++) {
+          const i0 = s * (RADIAL + 1) + k;
+          const i1 = i0 + 1;
+          const i2 = i0 + (RADIAL + 1);
+          const i3 = i2 + 1;
+          indices.push(i0, i2, i1, i1, i2, i3);
         }
       }
-      armGroup.add(piece);
-      joints.push({ mesh: piece, frac });
     }
-    root.add(armGroup);
-    arms.push({ angle, joints, phaseOffset: a * 0.82 });
+
+    const armGeo = new THREE.BufferGeometry();
+    armGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    armGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    armGeo.setIndex(indices);
+    const armMesh = new THREE.Mesh(armGeo, skinMat);
+    armMesh.frustumCulled = false;
+    root.add(armMesh);
+
+    // Double alternating rows of ventral suckers placed strictly on the UNDERSIDE of each arm
+    const suckers = [];
+    for (let s = 2; s < RINGS - 4; s += 2) {
+      const f = s / (RINGS - 1);
+      const sScale = Math.pow(1 - f * 0.78, 0.95);
+      for (const side of [-1, 1]) {
+        const sk = new THREE.Mesh(suckerGeo, suckerMat);
+        sk.scale.setScalar(sScale);
+        root.add(sk);
+        suckers.push({ mesh: sk, ringIdx: s, side, f });
+      }
+    }
+
+    arms.push({
+      angle,
+      phaseOffset: a * 0.85,
+      armLen: 1.05 + (a % 2) * 0.14,
+      mesh: armMesh,
+      geo: armGeo,
+      posArr: positions,
+      spine: Array.from({ length: RINGS }, () => new THREE.Vector3()),
+      radii: Array.from({ length: RINGS }, (_, s) => {
+        const f = s / (RINGS - 1);
+        return 0.098 * Math.pow(1 - f * 0.91, 1.15);
+      }),
+      suckers,
+    });
   }
 
   root.scale.setScalar(0.88 * (v.scale || 1));
 
-  const animate = (t, dt, paused) => {
+  // Scratch vectors to avoid per-frame GC allocations
+  const _tan = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
+  const _right = new THREE.Vector3();
+  const _norm = new THREE.Vector3();
+  const _worldPt = new THREE.Vector3();
+  const _downQ = new THREE.Quaternion();
+
+  const animate = (t, dt, paused, floorCtx = null) => {
     if (paused) return;
-    const spd = (v.swimSpeed || 0.9) * 1.9;
-    // Gentle mantle breathing pulse
-    const breath = 1 + Math.sin(t * spd * 1.1) * 0.045;
+    const spd = (v.swimSpeed || 0.9) * 1.45;
+
+    // Subtle organic mantle respiration pulse
+    const breath = 1 + Math.sin(t * spd * 1.05) * 0.04;
     mantle.scale.set(breath, 1 / Math.sqrt(breath), breath);
-    // Blue-ringed octopus warning pulse!
     if (v.ringColor) {
       skinMat.emissiveIntensity = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 3.6));
     }
 
-    // Update each tentacle's organic flowing 3D wave
+    // Gentle body hover/crawl pulse (kept cleanly above the seabed!)
+    root.position.y = floorCtx ? Math.sin(t * 1.0) * 0.025 : -0.02 + Math.sin(t * 1.0) * 0.05;
+
+    // World transform helpers for exact per-ring seabed floor collision
+    let cosY = 1, sinY = 0, wx0 = 0, wy0 = 0, wz0 = 0, wScale = 1;
+    if (floorCtx) {
+      cosY = Math.cos(floorCtx.yaw);
+      sinY = Math.sin(floorCtx.yaw);
+      wx0 = floorCtx.pos.x;
+      wy0 = floorCtx.pos.y + root.position.y;
+      wz0 = floorCtx.pos.z;
+      wScale = floorCtx.scale;
+    }
+
     for (const arm of arms) {
       const cosA = Math.cos(arm.angle);
       const sinA = Math.sin(arm.angle);
-      let prev = new THREE.Vector3(cosA * 0.12, -0.02, sinA * 0.12);
-      for (let s = 0; s < arm.joints.length; s++) {
-        const j = arm.joints[s];
-        const f = j.frac;
-        const radial = 0.15 + f * 0.96 + Math.sin(t * spd - f * 4.2 + arm.phaseOffset) * 0.14 * f;
-        const swirl = Math.cos(t * spd * 0.8 - f * 3.4 + arm.phaseOffset) * 0.24 * f;
-        const drop = -0.05 - Math.pow(f, 1.25) * 0.55 + Math.sin(t * spd - f * 3.8 + arm.phaseOffset) * 0.22 * f;
 
-        const cur = new THREE.Vector3(
-          cosA * radial - sinA * swirl,
-          drop,
-          sinA * radial + cosA * swirl
-        );
-        j.mesh.position.copy(cur);
-        const dir = cur.clone().sub(prev);
-        if (dir.lengthSq() > 1e-6) {
-          j.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      // 1. Compute smooth flowing spine along the seabed with gracefully curling tips
+      for (let s = 0; s < RINGS; s++) {
+        const f = s / (RINGS - 1);
+        const r = arm.radii[s];
+        const reach = 0.14 + f * arm.armLen + Math.sin(t * spd - f * 3.6 + arm.phaseOffset) * 0.06 * f;
+        const sway =
+          Math.sin(t * spd * 0.85 - f * 4.2 + arm.phaseOffset) * 0.19 * Math.pow(f, 1.15) +
+          Math.cos(arm.angle * 2 + f * 2.5) * 0.08 * f;
+
+        // Horizontal-first foraging posture: gentle downward arch from body to sand, then curls UP at tip!
+        let y =
+          0.07 -
+          Math.sin(Math.min(f * 1.35, 1.0) * Math.PI * 0.5) * 0.24 +
+          Math.pow(Math.max(0, f - 0.58) / 0.42, 1.7) * 0.18 +
+          Math.sin(t * spd * 0.9 - f * 4.4 + arm.phaseOffset) * 0.055 * f;
+
+        const lx = 0.05 + cosA * reach - sinA * sway;
+        const lz = sinA * reach + cosA * sway;
+
+        // Hard floor-contact constraint: NO ring (including ventral suckers & mesh triangle slope) can penetrate the seabed!
+        if (floorCtx) {
+          const rx = (lx * cosY + lz * sinY) * wScale;
+          const rz = (-lx * sinY + lz * cosY) * wScale;
+          const groundY = floorCtx.groundAt(wx0 + rx, wz0 + rz);
+          const minLocalY = (groundY - wy0) / wScale + r + 0.095;
+          if (y < minLocalY) y = minLocalY;
         }
-        prev = cur;
+
+        arm.spine[s].set(lx, y, lz);
+      }
+
+      // 2. Skin the continuous tubular arm mesh around the spine
+      const posArr = arm.posArr;
+      for (let s = 0; s < RINGS; s++) {
+        const cur = arm.spine[s];
+        const prev = arm.spine[Math.max(0, s - 1)];
+        const next = arm.spine[Math.min(RINGS - 1, s + 1)];
+        _tan.subVectors(next, prev);
+        if (_tan.lengthSq() < 1e-8) _tan.set(cosA, 0, sinA);
+        else _tan.normalize();
+
+        _right.crossVectors(_tan, _up);
+        if (_right.lengthSq() < 1e-6) _right.set(0, 0, 1);
+        else _right.normalize();
+        _norm.crossVectors(_right, _tan).normalize(); // points smoothly UPward
+
+        const r = arm.radii[s];
+        const f = s / (RINGS - 1);
+        for (let k = 0; k <= RADIAL; k++) {
+          const theta = (k / RADIAL) * Math.PI * 2;
+          const ct = Math.cos(theta);
+          const st = Math.sin(theta);
+          // Slightly flatter ventral underside & subtly organic dermal ripple along arm
+          const ventralFlat = st < 0 ? 0.78 : 1.04;
+          const bump = 1 + Math.sin(f * 34 + theta * 3 + arm.phaseOffset) * 0.045;
+          const rx = ct * r * bump;
+          const ry = st * r * ventralFlat * bump;
+
+          const idx = (s * (RADIAL + 1) + k) * 3;
+          posArr[idx]     = cur.x + _right.x * rx + _norm.x * ry;
+          posArr[idx + 1] = cur.y + _right.y * rx + _norm.y * ry;
+          posArr[idx + 2] = cur.z + _right.z * rx + _norm.z * ry;
+        }
+      }
+      arm.geo.attributes.position.needsUpdate = true;
+      arm.geo.computeVertexNormals();
+
+      // 3. Position ventral suckers strictly along the underside (-_norm) of each arm
+      for (const sk of arm.suckers) {
+        const s = sk.ringIdx;
+        const cur = arm.spine[s];
+        const prev = arm.spine[Math.max(0, s - 1)];
+        const next = arm.spine[Math.min(RINGS - 1, s + 1)];
+        _tan.subVectors(next, prev).normalize();
+        _right.crossVectors(_tan, _up);
+        if (_right.lengthSq() < 1e-6) _right.set(0, 0, 1);
+        else _right.normalize();
+        _norm.crossVectors(_right, _tan).normalize();
+
+        const r = arm.radii[s];
+        _worldPt
+          .copy(cur)
+          .addScaledVector(_right, sk.side * r * 0.42)
+          .addScaledVector(_norm, -r * 0.76);
+        sk.mesh.position.copy(_worldPt);
+        _downQ.setFromUnitVectors(_up, _norm.clone().negate());
+        sk.mesh.quaternion.copy(_downQ);
       }
     }
-    root.position.y = -0.06 + Math.sin(t * 1.1) * 0.07;
-    root.rotation.y = Math.sin(t * 0.45) * 0.12;
   };
+
+  // Run one initial pose so bounding box and first frame are immediately valid
+  animate(0, 0.016, false, null);
 
   return { group: root, animate };
 }
