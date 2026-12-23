@@ -25,32 +25,36 @@ const BOTTOM_DWELLERS = new Set([
 const OPEN_WATER = new Set(["mantaRay", "eagleRay", "whaleShark", "hammerhead"]);
 const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4, shark: 2.2, moray: 2.4 };
 
-// High-Detail CC0 3D Marine Species Models (~20,000 triangles each, WebP photorealistic textures)
-// from codepawl/world-fish-glb, animated with real-time GPU sinusoidal swimming deformation + per-species PBR!
-// Species omitted here (greenTurtle, dayOctopus, giantPacificOctopus, blueRingOctopus, morayEel) use our
-// dedicated sculpted 3D anatomical builders from creatures3d.js.
+// High-Detail CC0/CC-BY 3D Marine Species Models (~20,000–32,000 triangles each, WebP photorealistic textures)
+// from codepawl/world-fish-glb & DigitalLife3D/Objaverse-clean, animated with real-time GPU swim deformation
+// (or built-in skeletal 'Swim Cycle' clips) + 3D overlapping scales + projected caustics + backlit SSS!
 const SPECIES_GLB = {
-  yellowTang:        { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent" },
-  moorishIdol:       { url: "models/species/zanclus_cornutus.glb",         rotY: 0, pbr: "iridescent" },
-  humuhumu:          { url: "models/species/balistoides_conspicillum.glb", rotY: 0, pbr: "velvet" },
-  longnoseButterfly: { url: "models/species/chaetodon_auriga.glb",         rotY: 0, pbr: "iridescent" },
-  convictTang:       { url: "models/species/lutjanus_kasmira.glb",         rotY: 0, pbr: "iridescent" },
-  achillesTang:      { url: "models/species/odonus_niger.glb",             rotY: 0, pbr: "velvet" },
-  parrotfish:        { url: "models/species/coryphaena_hippurus.glb",      rotY: 0, pbr: "chrome" },
-  regalTang:         { url: "models/species/paracanthurus_hepatus.glb",    rotY: 0, pbr: "iridescent" },
-  clownfish:         { url: "models/species/pygoplites_diacanthus.glb",    rotY: 0, pbr: "iridescent" },
-  lionfish:          { url: "models/species/pterois_volitans.glb",         rotY: 0, pbr: "velvet" },
-  napoleonWrasse:    { url: "models/species/cheilinus_undulatus.glb",      rotY: 0, pbr: "iridescent" },
-  mandarinFish:      { url: "models/species/synchiropus_splendidus.glb",   rotY: 0, pbr: "velvet" },
-  mantaRay:          { url: "models/species/mobula_birostris.glb",         rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
-  eagleRay:          { url: "models/species/raja_clavata.glb",             rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
-  whitetipShark:     { url: "models/species/prionace_glauca.glb",          rotY: 0, pbr: "satin" },
-  hammerhead:        { url: "models/species/sphyrna_mokarran.glb",         rotY: 0, pbr: "satin" },
-  whaleShark:        { url: "models/species/rhincodon_typus.glb",          rotY: 0, pbr: "satin" },
-  giantTrevally:     { url: "models/species/caranx_ignobilis.glb",         rotY: 0, pbr: "chrome" },
-  garibaldi:         { url: "models/species/sebastes_norvegicus.glb",      rotY: 0, pbr: "iridescent" },
-  frenchAngelfish:   { url: "models/species/pomacanthus_imperator.glb",    rotY: 0, pbr: "iridescent" },
-  splendidToadfish:  { url: "models/species/epinephelus_lanceolatus.glb",  rotY: 0, pbr: "velvet" },
+  yellowTang:          { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent" },
+  moorishIdol:         { url: "models/species/zanclus_cornutus.glb",         rotY: 0, pbr: "iridescent" },
+  humuhumu:            { url: "models/species/balistoides_conspicillum.glb", rotY: 0, pbr: "velvet" },
+  longnoseButterfly:   { url: "models/species/chaetodon_auriga.glb",         rotY: 0, pbr: "iridescent" },
+  convictTang:         { url: "models/species/lutjanus_kasmira.glb",         rotY: 0, pbr: "iridescent" },
+  achillesTang:        { url: "models/species/odonus_niger.glb",             rotY: 0, pbr: "velvet" },
+  parrotfish:          { url: "models/species/coryphaena_hippurus.glb",      rotY: 0, pbr: "chrome" },
+  regalTang:           { url: "models/species/paracanthurus_hepatus.glb",    rotY: 0, pbr: "iridescent" },
+  clownfish:           { url: "models/species/pygoplites_diacanthus.glb",    rotY: 0, pbr: "iridescent" },
+  lionfish:            { url: "models/species/pterois_volitans.glb",         rotY: 0, pbr: "velvet" },
+  napoleonWrasse:      { url: "models/species/cheilinus_undulatus.glb",      rotY: 0, pbr: "iridescent" },
+  mandarinFish:        { url: "models/species/synchiropus_splendidus.glb",   rotY: 0, pbr: "velvet" },
+  mantaRay:            { url: "models/species/mobula_birostris.glb",         rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
+  eagleRay:            { url: "models/species/raja_clavata.glb",             rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
+  whitetipShark:       { url: "models/species/prionace_glauca.glb",          rotY: 0, pbr: "satin" },
+  hammerhead:          { url: "models/species/sphyrna_mokarran.glb",         rotY: 0, pbr: "satin" },
+  whaleShark:          { url: "models/species/rhincodon_typus.glb",          rotY: 0, pbr: "satin" },
+  giantTrevally:       { url: "models/species/caranx_ignobilis.glb",         rotY: 0, pbr: "chrome" },
+  garibaldi:           { url: "models/species/sebastes_norvegicus.glb",      rotY: 0, pbr: "iridescent" },
+  frenchAngelfish:     { url: "models/species/pomacanthus_imperator.glb",    rotY: 0, pbr: "iridescent" },
+  splendidToadfish:    { url: "models/species/epinephelus_lanceolatus.glb",  rotY: 0, pbr: "velvet" },
+  morayEel:            { url: "models/species/protopterus_annectens.glb",    rotY: 0, pbr: "velvet" },
+  greenTurtle:         { url: "models/species/digital_life_turtle.glb",      rotY: Math.PI * 0.5, pbr: "turtle", noGpuSwim: true },
+  dayOctopus:          { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0x8f4c35 },
+  giantPacificOctopus: { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0x9e3624 },
+  blueRingOctopus:     { url: "models/species/octopus_sculpt.glb",           rotY: 0, rotX: Math.PI * 0.5, pbr: "octopus", octoKeep: ["04___Default", "05___Default"], octoTint: 0xc29838 },
 };
 
 // Shared GPU underwater time uniform updated every frame (drives swimming + projected caustics!)
@@ -563,6 +567,20 @@ export class DiveScene {
 
   attachGLB(actor, gltf, cfg) {
     const model = SkeletonUtils.clone(gltf.scene);
+
+    // For multi-prop sculpts (like octopus_sculpt.glb), keep ONLY the octopus body + suckers meshes!
+    if (cfg.octoKeep) {
+      const keep = new Set(cfg.octoKeep);
+      const toRemove = [];
+      model.traverse((child) => {
+        if (child.isMesh) {
+          const mName = child.material?.name || "";
+          if (!keep.has(mName)) toRemove.push(child);
+        }
+      });
+      for (const node of toRemove) node.parent?.remove(node);
+    }
+
     model.updateMatrixWorld(true);
 
     // Measure local bounding box before scaling for accurate GPU swim wave bounds
@@ -573,33 +591,53 @@ export class DiveScene {
     const s = actor.length / maxDim;
 
     const holder = new THREE.Group();
+    if (cfg.rotX) model.rotation.x = cfg.rotX;
     model.scale.multiplyScalar(s);
     model.updateMatrixWorld(true);
     const box2 = new THREE.Box3().setFromObject(model);
     const c2 = new THREE.Vector3();
     box2.getCenter(c2);
-    model.position.sub(c2);
+    // Ground octopuses cleanly at y = 0 (bottom of tentacles resting right on seabed!)
+    if (cfg.pbr === "octopus") {
+      model.position.set(-c2.x, -box2.min.y, -c2.z);
+    } else {
+      model.position.sub(c2);
+    }
     holder.add(model);
-    if (cfg.rotX) holder.rotation.x = cfg.rotX;
     holder.rotation.y = cfg.rotY !== undefined ? cfg.rotY : 0;
 
     // Per-species physically distinct PBR surface materials + 3D overlapping scale normal relief + GPU swim + caustics + SSS!
     const pbr = cfg.pbr || "iridescent";
-    const swimParams = {
-      phase: rand(0, Math.PI * 2),
-      freq: cfg.isRay ? 2.2 : clamp(4.8 - actor.length * 0.65, 2.4, 5.2),
-      amp: cfg.isRay ? rawSize.y * 0.16 : rawSize.x * 0.11,
-      maxX: rawBox.max.x,
-      spanX: Math.max(rawSize.x, 0.001),
-      halfY: Math.max(rawSize.y * 0.5, 0.001),
-      isRay: !!cfg.isRay,
-    };
+    const hasAnim = gltf.animations && gltf.animations.length > 0;
+    const swimParams =
+      cfg.noGpuSwim || hasAnim || pbr === "octopus"
+        ? null
+        : {
+            phase: rand(0, Math.PI * 2),
+            freq: cfg.isRay ? 2.2 : clamp(4.8 - actor.length * 0.65, 2.4, 5.2),
+            amp: cfg.isRay ? rawSize.y * 0.16 : rawSize.x * 0.11,
+            maxX: rawBox.max.x,
+            spanX: Math.max(rawSize.x, 0.001),
+            halfY: Math.max(rawSize.y * 0.5, 0.001),
+            isRay: !!cfg.isRay,
+          };
     const scaleFreq = clamp(28.0 / Math.max(rawSize.x, 0.25), 14.0, 52.0);
 
     model.traverse((child) => {
       if (child.isMesh && child.material) {
         const m = child.material.clone();
-        if (pbr === "chrome") {
+        if (pbr === "octopus") {
+          const isBody = (m.name || "") === "04___Default";
+          m.metalness = 0.0;
+          m.roughness = isBody ? 0.86 : 0.72;
+          m.envMapIntensity = 0.85;
+          if (isBody && cfg.octoTint && m.color) m.color.setHex(cfg.octoTint);
+          if (!isBody && m.color) m.color.setHex(0xead9c5);
+        } else if (pbr === "turtle") {
+          m.metalness = 0.04;
+          m.roughness = 0.42;
+          m.envMapIntensity = 1.25;
+        } else if (pbr === "chrome") {
           m.metalness = 0.52;
           m.roughness = 0.18;
           m.envMapIntensity = 2.05;
@@ -616,21 +654,22 @@ export class DiveScene {
           m.roughness = 0.64;
           m.envMapIntensity = 1.1;
         }
-        if (m.emissive) {
+        if (m.emissive && pbr !== "octopus") {
           m.emissive.setHex(pbr === "velvet" ? 0x101820 : 0x102a34);
-          m.emissiveIntensity = 0.20;
+          m.emissiveIntensity = 0.18;
         }
         m.side = THREE.DoubleSide;
 
+        const isFishScale = pbr === "chrome" || pbr === "iridescent" || pbr === "velvet" || pbr === "satin";
         enhanceUnderwaterMaterial(m, {
           key: `fish-${pbr}`,
-          scaleStrength: pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
+          scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
           scaleFreq,
           isDenticle: pbr === "satin",
-          iridStrength: pbr === "chrome" ? 0.38 : pbr === "iridescent" ? 0.30 : 0.08,
-          causticStrength: 0.44,
-          sssStrength: pbr === "satin" ? 0.18 : 0.32,
-          sssColor: new THREE.Color(pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
+          iridStrength: pbr === "chrome" ? 0.38 : pbr === "iridescent" ? 0.30 : 0.0,
+          causticStrength: pbr === "octopus" ? 0.34 : 0.44,
+          sssStrength: pbr === "octopus" ? 0.14 : pbr === "satin" || pbr === "turtle" ? 0.18 : 0.32,
+          sssColor: new THREE.Color(pbr === "octopus" ? 0xc26e5a : pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
           swim: swimParams,
         });
         child.material = m;
@@ -874,8 +913,8 @@ export class DiveScene {
       }
       const localFloorY = seabedHeightAt(p.x, p.z);
       if (a.sp.archetype === "octopus") {
-        // Keep octopus gliding/crawling cleanly above the true undulating sand contour
-        const targetY = localFloorY + 0.30 * (a.procScale || 1);
+        // Rest the ZBrush 3D octopus cleanly ON TOP of the undulating sand contour (zero clipping!)
+        const targetY = localFloorY + 0.06;
         p.y += (targetY - p.y) * (1 - Math.exp(-dt * 6));
       } else {
         p.y = clamp(p.y, localFloorY + (a.isBottom ? 0.28 : 0.55 + a.length * 0.15), 2.9);

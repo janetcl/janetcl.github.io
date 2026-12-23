@@ -99,9 +99,9 @@
         { id: "hammerhead",        name: "Great Hammerhead",      url: "models/species/sphyrna_mokarran.glb" },
         { id: "giantTrevally",     name: "Giant Trevally",        url: "models/species/caranx_ignobilis.glb" },
         { id: "whitetipShark",     name: "Reef Shark",            url: "models/species/prionace_glauca.glb" },
-        { id: "greenTurtle",       name: "Green Sea Turtle (3D)", proc: true },
-        { id: "giantPacificOctopus", name: "Giant Pacific Octopus (3D)", proc: true },
-        { id: "morayEel",          name: "Yellowmargin Moray (3D)", proc: true },
+        { id: "greenTurtle",         name: "Sea Turtle (DigitalLife3D)", url: "models/species/digital_life_turtle.glb", yaw: 0.95 },
+        { id: "giantPacificOctopus", name: "Octopus (21k Sculpt GLB)",   url: "models/species/octopus_sculpt.glb", octoKeep: ["04___Default", "05___Default"], octoTint: 0x9e3624, rotX: Math.PI * 0.5, pitch: 0.25 },
+        { id: "morayEel",            name: "Moray / Eel (20k GLB)",      url: "models/species/protopterus_annectens.glb" },
       ];
 
       const canvas = document.getElementById("c");
@@ -164,7 +164,7 @@
           camera.lookAt(0, 0, 0);
 
           const pivot = new THREE.Group();
-          pivot.rotation.y = 0.28;
+          pivot.rotation.y = item.yaw !== undefined ? item.yaw : 0.28;
           if (item.pitch) pivot.rotation.x = item.pitch;
           scene.add(pivot);
 
@@ -207,6 +207,25 @@
           } else {
             loader.load(item.url, (gltf) => {
               const m = gltf.scene;
+              if (item.octoKeep) {
+                const keep = new Set(item.octoKeep);
+                const drop = [];
+                m.traverse((c) => {
+                  if (c.isMesh) {
+                    if (!keep.has(c.material?.name || "")) drop.push(c);
+                    else {
+                      const mat = c.material.clone();
+                      const isBody = mat.name === "04___Default";
+                      mat.roughness = isBody ? 0.86 : 0.72;
+                      mat.metalness = 0;
+                      if (isBody && item.octoTint && mat.color) mat.color.setHex(item.octoTint);
+                      if (!isBody && mat.color) mat.color.setHex(0xead9c5);
+                      c.material = mat;
+                    }
+                  }
+                });
+                for (const d of drop) d.parent?.remove(d);
+              }
               if (item.rotX) m.rotation.x = item.rotX;
               m.updateMatrixWorld(true);
               const box = new THREE.Box3().setFromObject(m);
