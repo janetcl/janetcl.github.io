@@ -85,7 +85,7 @@
       import { buildCreature } from "./creatures3d.js?v=22";
 
       const ITEMS = [
-        { id: "yellowTang",        name: "Yellow Tang",           url: "models/species/zebrasoma_flavescens.glb" },
+        { id: "yellowTang",        name: "Yellow Tang",           url: "models/species/zebrasoma_flavescens.glb", tint: 0xfff055 },
         { id: "moorishIdol",       name: "Moorish Idol",          url: "models/species/zanclus_cornutus.glb" },
         { id: "humuhumu",          name: "Triggerfish (Humuhumu)",url: "models/species/balistoides_conspicillum.glb" },
         { id: "longnoseButterfly", name: "Butterflyfish",         url: "models/species/chaetodon_auriga.glb" },
@@ -99,7 +99,8 @@
         { id: "whaleShark",        name: "Whale Shark",           url: "models/species/rhincodon_typus.glb" },
         { id: "hammerhead",        name: "Great Hammerhead",      url: "models/species/sphyrna_mokarran.glb" },
         { id: "giantTrevally",     name: "Giant Trevally",        url: "models/species/caranx_ignobilis.glb" },
-        { id: "whitetipShark",     name: "Reef Shark",            url: "models/species/prionace_glauca.glb" },
+        { id: "whitetipShark",     name: "Reef Shark (DigitalLife3D)", url: "models/species/digital_life_shark.glb", yaw: 1.15 },
+        { id: "clownfish",         name: "Clownfish (BlueMesh 3D)",    url: "models/species/bluemesh_clownfish.glb", yaw: 1.15 },
         { id: "greenTurtle",         name: "Sea Turtle (DigitalLife3D)", url: "models/species/digital_life_turtle.glb", yaw: 0.95 },
         { id: "giantPacificOctopus", name: "Giant Pacific Octopus (3D)", proc: true },
         { id: "morayEel",            name: "Moray / Eel (20k GLB)",      url: "models/species/protopterus_annectens.glb" },
@@ -208,6 +209,19 @@
           } else {
             loader.load(item.url, (gltf) => {
               const m = gltf.scene;
+              // Fix alphaMode:'BLEND' so far-side eyes & backfaces NEVER bleed through when spinning!
+              m.traverse((c) => {
+                if (c.isMesh && c.material) {
+                  const mat = c.material.clone();
+                  if (mat.transparent) {
+                    mat.transparent = false;
+                    mat.depthWrite = true;
+                    mat.alphaTest = 0.35;
+                  }
+                  if (item.tint && mat.color) mat.color.setHex(item.tint);
+                  c.material = mat;
+                }
+              });
               if (item.octoKeep) {
                 const keep = new Set(item.octoKeep);
                 const drop = [];

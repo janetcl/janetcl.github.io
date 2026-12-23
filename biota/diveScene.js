@@ -35,7 +35,7 @@ const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4,
 // from codepawl/world-fish-glb & DigitalLife3D/Objaverse-clean, animated with real-time GPU swim deformation
 // (or built-in skeletal 'Swim Cycle' clips) + 3D overlapping scales + projected caustics + backlit SSS!
 const SPECIES_GLB = {
-  yellowTang:          { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent" },
+  yellowTang:          { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent", tint: 0xfff055 },
   moorishIdol:         { url: "models/species/zanclus_cornutus.glb",         rotY: 0, pbr: "iridescent" },
   humuhumu:            { url: "models/species/balistoides_conspicillum.glb", rotY: 0, pbr: "velvet" },
   longnoseButterfly:   { url: "models/species/chaetodon_auriga.glb",         rotY: 0, pbr: "iridescent" },
@@ -43,13 +43,13 @@ const SPECIES_GLB = {
   achillesTang:        { url: "models/species/odonus_niger.glb",             rotY: 0, pbr: "velvet" },
   parrotfish:          { url: "models/species/coryphaena_hippurus.glb",      rotY: 0, pbr: "chrome" },
   regalTang:           { url: "models/species/paracanthurus_hepatus.glb",    rotY: 0, pbr: "iridescent" },
-  clownfish:           { url: "models/species/pygoplites_diacanthus.glb",    rotY: 0, pbr: "iridescent" },
+  clownfish:           { url: "models/species/bluemesh_clownfish.glb",       rotY: Math.PI * 0.5, pbr: "iridescent", noGpuSwim: true },
   lionfish:            { url: "models/species/pterois_volitans.glb",         rotY: 0, pbr: "velvet" },
   napoleonWrasse:      { url: "models/species/cheilinus_undulatus.glb",      rotY: 0, pbr: "iridescent" },
   mandarinFish:        { url: "models/species/synchiropus_splendidus.glb",   rotY: 0, pbr: "velvet" },
   mantaRay:            { url: "models/species/mobula_birostris.glb",         rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
   eagleRay:            { url: "models/species/raja_clavata.glb",             rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
-  whitetipShark:       { url: "models/species/prionace_glauca.glb",          rotY: 0, pbr: "satin" },
+  whitetipShark:       { url: "models/species/digital_life_shark.glb",       rotY: Math.PI * 0.5, pbr: "satin", noGpuSwim: true },
   hammerhead:          { url: "models/species/sphyrna_mokarran.glb",         rotY: 0, pbr: "satin" },
   whaleShark:          { url: "models/species/rhincodon_typus.glb",          rotY: 0, pbr: "satin" },
   giantTrevally:       { url: "models/species/caranx_ignobilis.glb",         rotY: 0, pbr: "chrome" },
@@ -108,6 +108,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       varying vec3 vBioWorldPos;
       varying vec3 vBioWorldNormal;
       varying vec3 vBioLocalPos;
+      varying float vBioBodyMask;
     `;
     if (swim) {
       shader.uniforms.uSwimPhase = { value: swim.phase };
@@ -152,7 +153,8 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       vec4 bioWp = modelMatrix * vec4(transformed, 1.0);
       vBioWorldPos = bioWp.xyz;
       vBioWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
-      vBioLocalPos = position;`
+      vBioLocalPos = position;
+      ${swim && !swim.isRay && !swim.isOcto ? "vBioBodyMask = smoothstep(0.18, 0.34, clamp((uMaxX - position.x) / uSpanX, 0.0, 1.0));" : "vBioBodyMask = 1.0;"}`
     );
 
     const fragHeader = `
@@ -161,6 +163,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       varying vec3 vBioWorldPos;
       varying vec3 vBioWorldNormal;
       varying vec3 vBioLocalPos;
+      varying float vBioBodyMask;
 
       float bioHash3(vec3 p) {
         p = fract(p * 0.3183099 + 0.1);
@@ -219,8 +222,8 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       float bioScaleRim = 0.0;
       if (uScaleStrength > 0.001) {
         vec3 sc = bioScaleNormal(vBioLocalPos, uScaleFreq, uIsDenticle);
-        normal = normalize(normal + vec3(sc.x, sc.y, 0.0) * uScaleStrength);
-        bioScaleRim = clamp(sc.z, 0.0, 1.0);
+        normal = normalize(normal + vec3(sc.x, sc.y, 0.0) * (uScaleStrength * vBioBodyMask));
+        bioScaleRim = clamp(sc.z, 0.0, 1.0) * vBioBodyMask;
       }`
     );
 
@@ -923,6 +926,14 @@ export class DiveScene {
         if (m.emissive && pbr !== "octopus") {
           m.emissive.setHex(pbr === "velvet" ? 0x0c161e : 0x0c242c);
           m.emissiveIntensity = 0.14;
+        }
+        if (cfg.tint && m.color) m.color.setHex(cfg.tint);
+        // CRITICAL FIX: Override glTF alphaMode:'BLEND' (transparent:true, depthWrite:false) with crisp alphaTest!
+        // Prevents opposite-side eyes & backfaces from bleeding through the head when fish spin!
+        if (m.transparent && pbr !== "octopus") {
+          m.transparent = false;
+          m.depthWrite = true;
+          m.alphaTest = 0.35;
         }
         m.side = THREE.DoubleSide;
 
