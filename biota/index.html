@@ -9,14 +9,14 @@
     />
     <meta name="theme-color" content="#F7F9F8" />
     <title>Biota — Ocean Atlas</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="biota.css?v=10" />
+    <link rel="stylesheet" href="biota.css?v=11" />
   </head>
   <body>
     <!-- Layer 1: 3D Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
@@ -38,6 +38,32 @@
 
     <header>
       <a id="brand" href="./" title="Return to 3D Earth">
+        <svg class="brand-mark" viewBox="0 0 64 48" aria-hidden="true">
+          <defs>
+            <clipPath id="brand-humu-clip">
+              <path d="M58 24 C51 13 40 7 27 8 C19 9 14 14 11 19 L3 14 L6 24 L3 34 L11 29 C15 36 23 41 34 40 C45 39 52 32 58 24 Z" />
+            </clipPath>
+          </defs>
+          <path d="M35 8 L30 1 L33 8 Z" fill="#E5A93B" />
+          <path d="M25 8 Q19 3 14 13 Z" fill="#8FB8C8" fill-opacity="0.65" />
+          <path d="M26 39 Q20 45 15 34 Z" fill="#8FB8C8" fill-opacity="0.65" />
+          <g clip-path="url(#brand-humu-clip)">
+            <rect x="2" y="6" width="58" height="19" fill="#D5BE90" />
+            <rect x="2" y="25" width="58" height="18" fill="#F4F7F6" />
+            <path d="M50 24 L38 41 L33 41 L45 23 Z" fill="#EBA628" />
+            <path d="M18 18 L10 24 L18 30 Z" fill="#131B22" />
+            <path d="M21 17 L13 24 L21 31 L18 31 L10 24 L18 17 Z" fill="#EBA628" />
+            <path d="M40 16 L24 24 L28 41 L37 41 L44 23 Z" fill="#131B22" />
+            <path d="M45 10 L39 16" stroke="#0E8FD8" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M47 13 L41 18" stroke="#131B22" stroke-width="2" stroke-linecap="round" />
+            <path d="M57 24 L46 24" stroke="#EBA628" stroke-width="2.2" stroke-linecap="round" />
+            <rect x="2" y="13" width="8" height="22" fill="#DCE8EC" />
+          </g>
+          <path d="M58 24 C51 13 40 7 27 8 C19 9 14 14 11 19 L3 14 L6 24 L3 34 L11 29 C15 36 23 41 34 40 C45 39 52 32 58 24 Z" fill="none" stroke="#0F212B" stroke-width="1.4" stroke-linejoin="round" />
+          <circle cx="43" cy="16.5" r="2.6" fill="#F2C14E" />
+          <circle cx="43.2" cy="16.5" r="1.35" fill="#0F212B" />
+          <circle cx="43.8" cy="15.9" r="0.55" fill="#FFFFFF" />
+        </svg>
         <span class="wordmark">Biota</span>
         <span class="brand-note">ocean atlas</span>
       </a>

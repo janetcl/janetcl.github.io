@@ -324,10 +324,16 @@ header {
 
 #brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 9px;
   color: var(--ink);
   text-decoration: none;
+}
+.brand-mark {
+  width: 34px;
+  height: 26px;
+  flex-shrink: 0;
+  display: block;
 }
 .wordmark {
   font-family: var(--serif);

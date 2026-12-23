@@ -1,21 +1,41 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#0E6BA8" />
-      <stop offset="100%" stop-color="#093856" />
+      <stop offset="100%" stop-color="#08324D" />
     </linearGradient>
-    <linearGradient id="fish" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#E6FAF6" />
-      <stop offset="100%" stop-color="#7EE2D4" />
-    </linearGradient>
+    <clipPath id="humu-clip">
+      <!-- Classic diamond/rhomboid Humuhumunukunukuāpuaʻa silhouette -->
+      <path d="M56 32 C50 22 40 16 28 17 C20 18 15 23 12 28 L5 23 L8 32 L5 41 L12 36 C16 43 24 47 34 46 C44 45 51 39 56 32 Z" />
+    </clipPath>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#ocean)" />
-  <!-- Subtle sunlit ripple arc -->
-  <path d="M12 18 Q24 12 36 16 T54 14" fill="none" stroke="#9EECE3" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round" />
-  <!-- Clean reef-fish silhouette (Moorish Idol / Tang inspired) -->
-  <path d="M47 32 C41 21 29 19 21 27 L12 22 L15 32 L12 42 L21 37 C29 45 41 43 47 32 Z" fill="url(#fish)" />
-  <!-- Subtle accent stripe & eye -->
-  <path d="M32 21.5 C30 28 30 36 32 42.5" fill="none" stroke="#0E6BA8" stroke-width="3.2" stroke-linecap="round" />
-  <circle cx="40.5" cy="30" r="2.6" fill="#0F212B" />
-  <circle cx="41.2" cy="29.2" r="0.9" fill="#FFFFFF" />
+  <rect width="64" height="64" rx="14" fill="url(#bg)" />
+  <!-- Erect dorsal trigger spine -->
+  <path d="M35 17 L30 10 L33 17 Z" fill="#F2C14E" />
+  <!-- Translucent dorsal & anal fins -->
+  <path d="M26 17 Q20 12 15 22 Z" fill="#E8F4F2" fill-opacity="0.72" />
+  <path d="M27 45 Q21 51 16 40 Z" fill="#E8F4F2" fill-opacity="0.72" />
+  <!-- Clipped Humuhumu body with iconic Picasso geometric markings -->
+  <g clip-path="url(#humu-clip)">
+    <!-- Warm cream-tan upper body -->
+    <rect x="4" y="14" width="54" height="19" fill="#D9C398" />
+    <!-- Crisp snowy white belly -->
+    <rect x="4" y="33" width="54" height="16" fill="#F7F9F8" />
+    <!-- Bold golden-amber diagonal cheek & tail-peduncle stripes -->
+    <path d="M49 32 L38 47 L33 47 L44 31 Z" fill="#F2AE30" />
+    <path d="M19 26 L11 32 L19 38 Z" fill="#131920" />
+    <path d="M22 25 L14 32 L22 39 L19 39 L11 32 L19 25 Z" fill="#F2AE30" />
+    <!-- Iconic jet-black Picasso diagonal belly wedge -->
+    <path d="M40 24 L25 32 L28 47 L37 47 L44 31 Z" fill="#131920" />
+    <!-- Electric cobalt-blue eye crown & cheek accent lines -->
+    <path d="M44 18 L39 24" stroke="#22A7F0" stroke-width="2.6" stroke-linecap="round" />
+    <path d="M46 21 L41 26" stroke="#131920" stroke-width="2" stroke-linecap="round" />
+    <path d="M55 32 L45 32" stroke="#F2AE30" stroke-width="2.2" stroke-linecap="round" />
+    <!-- Tail fin tint -->
+    <rect x="4" y="21" width="7" height="22" fill="#E6EEF0" />
+  </g>
+  <!-- Crisp high-set triggerfish eye -->
+  <circle cx="42.5" cy="24.5" r="2.6" fill="#F2C14E" />
+  <circle cx="42.7" cy="24.5" r="1.4" fill="#0F212B" />
+  <circle cx="43.2" cy="23.9" r="0.55" fill="#FFFFFF" />
 </svg>
