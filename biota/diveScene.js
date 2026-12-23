@@ -7,7 +7,7 @@
 // - Physically-inspired Gerstner Snell's Window water surface, RGB seabed caustics & feathered god-rays
 
 import * as THREE from "./three.js";
-import { GLTFLoader } from "./GLTFLoader.js";
+import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
 import { OceanStage, buildCreature } from "./creatures3d.js?v=12";
