@@ -3,7 +3,7 @@
 <main><article id=stage><div id=brief><button id=toggle><i data-lucide=clipboard-list></i> Client brief <small id=count></small><i data-lucide=chevron-down></i></button><div id=details hidden>“I host book club for four. Set up my living room, bedroom, kitchen and bath.” — Maya<div id=goals></div><a id=source target=_blank rel=noopener>StreetEasy</a> · <a id=plan target=_blank rel=noopener>Original floor plan</a><p>Simplified apartment plan. Approximate architecture and illustrative NYC views. <a href="views.txt" target=_blank>Photo credits</a></p></div></div>
 <div id=mapPanel><div><select id=roomChoice aria-label="Choose room"></select><button id=overview title="Whole apartment">All</button></div><svg id=mini aria-label="Floor plan"></svg></div>
 <div id=walk hidden><button data-key=a>←</button><button data-key=w>↑</button><button data-key=s>↓</button><button data-key=d>→</button></div>
-<div id=historyBar><button id=snapshot title="Download room image" aria-label="Download room image"><i data-lucide=camera></i></button><button id=undo title=Undo><i data-lucide=undo-2></i></button><button id=redo title=Redo><i data-lucide=redo-2></i></button></div>
+<div id=historyBar><button id=dusk title="After dark · Optional horror game" aria-label="After dark">☾ <span>After dark</span></button><button id=snapshot title="Download room image" aria-label="Download room image"><i data-lucide=camera></i></button><button id=undo title=Undo><i data-lucide=undo-2></i></button><button id=redo title=Redo><i data-lucide=redo-2></i></button></div>
 <div id=hint>Choose an item to start the clock</div>
 <div id=modes><button id=look><i data-lucide=eye></i>First person</button><button id=third><i data-lucide=person-standing></i>Third person</button><button id=layoutMode><i data-lucide=map></i>Floor plan</button></div>
 <div id=styleStrip></div>
@@ -23,4 +23,9 @@
 <label><i data-lucide=search></i><input placeholder="Search furniture…" type=search id=query></label><div id=tabs></div><div id=grid></div><div id=options hidden></div>
 <button id=saveVersion><i data-lucide=bookmark></i> Save version</button></aside>
 </main>
-<dialog id=modal><h2 id=titleText></h2><div id=report></div><button id=confirm></button> <button id=back>Keep editing</button></dialog><script src=app.js></script>
+<dialog id=modal><h2 id=titleText></h2><div id=report></div><button id=confirm></button> <button id=back>Keep editing</button></dialog><dialog id="nightBox">
+<div id="story"><small>ROOMPLAY &nbsp; / &nbsp; AFTER DARK</small><h2 id="nightTitle">The glasswing</h2><p id="rules">Something has landed on the building. Hold the shutter switch while its eyes are closed. Release when the warning turns amber. Move while it watches and it will find you.</p>
+<p>Optional horror round · Sudden sounds · Your design and timer are safe.</p>
+<button id="nowPlay">Play now</button> <button id="surprise">Surprise me as I decorate</button></div>
+<div id="survive" hidden><div id="statusNight"></div><div id="motor"><progress id="seal" max="5" value="0"></progress><button id="press">Hold to close · Space</button></div></div>
+<button id="leave">Exit</button><button id="soundToggle">Sound on</button></dialog><script src=app.js></script>
