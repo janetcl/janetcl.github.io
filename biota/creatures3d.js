@@ -1243,7 +1243,7 @@ function buildOctopus(sp) {
   const skinMat = new THREE.MeshStandardMaterial({
     map: skinTex,
     bumpMap: skinBump,
-    bumpScale: 0.036,
+    bumpScale: 0.048,
     roughness: 0.88,
     metalness: 0.0,
     emissive: v.ringColor ? new THREE.Color(0x003344) : new THREE.Color(0x0a0403),
@@ -1552,147 +1552,288 @@ function buildOctopus(sp) {
 }
 
 // ============================================================================
-// 3. Sculpted 3D Hawaiian Green Sea Turtle (Honu)
+// 3. High-Detail Sculpted 3D Hawaiian Green Sea Turtle (Honu)
+//    1024px interlocking hexagonal scutes + matching bump map + 3D scute relief + polygonal reptilian scales
 // ============================================================================
-function makeTurtleShellTexture(v) {
-  const { c, ctx } = makeCanvas(512, 512);
-  ctx.fillStyle = v.shellDark;
-  ctx.fillRect(0, 0, 512, 512);
+function makeTurtleShellTextures(v) {
+  const S = 1024;
+  const { c: colC, ctx: col } = makeCanvas(S, S);
+  const { c: bmpC, ctx: bmp } = makeCanvas(S, S);
 
-  // Sculpted polygonal vertebral & costal scutes with amber-olive sunburst rays!
+  col.fillStyle = v.shellDark;
+  col.fillRect(0, 0, S, S);
+  bmp.fillStyle = "#262626";
+  bmp.fillRect(0, 0, S, S);
+
+  // Interlocking vertebral (center 5), costal (4 pairs), and marginal rim scutes
   const scutes = [
-    // Central 5 vertebral hexagons
-    [256, 86, 62, 42], [256, 172, 74, 48], [256, 260, 78, 50], [256, 348, 70, 46], [256, 426, 54, 36],
-    // Left & right costal scutes
-    [138, 134, 72, 56], [374, 134, 72, 56],
-    [122, 232, 80, 62], [390, 232, 80, 62],
-    [138, 334, 74, 58], [374, 334, 74, 58],
-    [172, 418, 52, 40], [340, 418, 52, 40],
+    [512, 175, 118, 86], [512, 345, 142, 98], [512, 520, 148, 102], [512, 695, 134, 92], [512, 850, 106, 74],
+    [275, 270, 142, 114], [749, 270, 142, 114],
+    [244, 464, 158, 124], [780, 464, 158, 124],
+    [275, 668, 146, 116], [749, 668, 146, 116],
+    [344, 836, 104, 80],  [680, 836, 104, 80],
   ];
 
-  for (const [cx, cy, rx, ry] of scutes) {
-    const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(rx, ry));
-    grad.addColorStop(0, v.shellLight);
-    grad.addColorStop(0.55, v.shellBase);
-    grad.addColorStop(1, v.shellDark);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sunburst tortoiseshell striations
-    ctx.strokeStyle = "rgba(235, 200, 120, 0.34)";
-    ctx.lineWidth = 2.2;
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6);
-      ctx.lineTo(cx + Math.cos(a) * rx * 0.9, cy + Math.sin(a) * ry * 0.9);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = "#1c150a";
-    ctx.lineWidth = 5;
-    ctx.stroke();
+  // Outer marginal rim scutes (22 plates around the perimeter)
+  for (let m = 0; m < 22; m++) {
+    const a = (m / 22) * Math.PI * 2;
+    const cx = 512 + Math.cos(a) * 448;
+    const cy = 512 + Math.sin(a) * 448;
+    scutes.push([cx, cy, 48, 42]);
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  for (const [cx, cy, rx, ry] of scutes) {
+    // 6-sided organic hexagonal scute plate
+    const drawHex = (ctx, shrink = 1.0) => {
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2 + 0.25;
+        const px = cx + Math.cos(a) * rx * shrink;
+        const py = cy + Math.sin(a) * ry * shrink;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    const grad = col.createRadialGradient(cx - rx * 0.12, cy - ry * 0.12, 8, cx, cy, Math.max(rx, ry));
+    grad.addColorStop(0, v.shellLight);
+    grad.addColorStop(0.52, v.shellBase);
+    grad.addColorStop(0.88, v.shellDark);
+    grad.addColorStop(1, "#161008");
+    col.fillStyle = grad;
+    drawHex(col, 0.98);
+    col.fill();
+
+    // Concentric keratin growth rings + amber sunburst striations
+    col.save();
+    drawHex(col, 0.94);
+    col.clip();
+    for (let ring = 0.28; ring < 0.95; ring += 0.16) {
+      col.strokeStyle = "rgba(28, 18, 8, 0.28)";
+      col.lineWidth = 2.5;
+      drawHex(col, ring);
+      col.stroke();
+    }
+    col.strokeStyle = "rgba(242, 206, 128, 0.38)";
+    col.lineWidth = 2.4;
+    for (let k = 0; k < 20; k++) {
+      const a = (k / 20) * Math.PI * 2 + (cx % 7) * 0.1;
+      col.beginPath();
+      col.moveTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8);
+      col.lineTo(cx + Math.cos(a) * rx * 0.95, cy + Math.sin(a) * ry * 0.95);
+      col.stroke();
+    }
+    col.restore();
+
+    // Deep recessed dark scute seam
+    col.strokeStyle = "#140e06";
+    col.lineWidth = 8;
+    drawHex(col, 0.98);
+    col.stroke();
+
+    // Matching 3D raised scute dome + recessed groove in bump map!
+    const bg = bmp.createRadialGradient(cx, cy, 8, cx, cy, Math.max(rx, ry));
+    bg.addColorStop(0, "#ffffff");
+    bg.addColorStop(0.75, "#c8c8c8");
+    bg.addColorStop(0.95, "#555555");
+    bg.addColorStop(1, "#141414");
+    bmp.fillStyle = bg;
+    drawHex(bmp, 0.96);
+    bmp.fill();
+    bmp.strokeStyle = "#0e0e0e";
+    bmp.lineWidth = 10;
+    drawHex(bmp, 0.98);
+    bmp.stroke();
+  }
+
+  const map = new THREE.CanvasTexture(colC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bumpMap = new THREE.CanvasTexture(bmpC);
+  return { map, bumpMap };
 }
 
-function makeTurtleSkinTexture(v) {
-  const { c, ctx } = makeCanvas(256, 256);
-  ctx.fillStyle = v.skinColor;
-  ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = v.spotColor;
-  for (let i = 0; i < 65; i++) {
-    const x = (i * 59) % 256;
-    const y = (i * 97) % 256;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 10 + (i % 7), 7 + (i % 5), i * 0.5, 0, Math.PI * 2);
-    ctx.fill();
+function makeTurtleSkinTextures(v) {
+  const S = 512;
+  const { c: colC, ctx: col } = makeCanvas(S, S);
+  const { c: bmpC, ctx: bmp } = makeCanvas(S, S);
+
+  // Pale cream-olive skin mortar between reptilian armored scales
+  col.fillStyle = "#c9bfa0";
+  col.fillRect(0, 0, S, S);
+  bmp.fillStyle = "#222222";
+  bmp.fillRect(0, 0, S, S);
+
+  // Polygonal reptilian scale mosaic (Voronoi-like staggered plates!)
+  const rows = 14, cols = 14;
+  const cw = S / cols, ch = S / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const jitterX = Math.sin(r * 12.7 + c * 31.1) * cw * 0.16;
+      const jitterY = Math.cos(r * 19.3 + c * 17.7) * ch * 0.16;
+      const cx = (c + 0.5 + (r % 2) * 0.35) * cw + jitterX;
+      const cy = (r + 0.5) * ch + jitterY;
+      const rx = cw * 0.42;
+      const ry = ch * 0.42;
+
+      const isDark = ((r * 7 + c * 13) % 5) !== 0;
+      const g = col.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, Math.max(rx, ry));
+      g.addColorStop(0, isDark ? v.skinColor : v.spotColor);
+      g.addColorStop(0.75, isDark ? v.spotColor : "#3a452c");
+      g.addColorStop(1, "#1e2416");
+      col.fillStyle = g;
+      col.beginPath();
+      col.ellipse(cx, cy, rx, ry, (r + c) * 0.25, 0, Math.PI * 2);
+      col.fill();
+
+      const bg = bmp.createRadialGradient(cx, cy, 1, cx, cy, Math.max(rx, ry));
+      bg.addColorStop(0, "#f2f2f2");
+      bg.addColorStop(0.72, "#a8a8a8");
+      bg.addColorStop(1, "#181818");
+      bmp.fillStyle = bg;
+      bmp.beginPath();
+      bmp.ellipse(cx, cy, rx * 0.94, ry * 0.94, (r + c) * 0.25, 0, Math.PI * 2);
+      bmp.fill();
+    }
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+
+  const map = new THREE.CanvasTexture(colC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+
+  const bumpMap = new THREE.CanvasTexture(bmpC);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 2);
+
+  return { map, bumpMap };
 }
 
 function buildTurtle(sp) {
   const root = new THREE.Group();
   const v = sp.visual;
+  const { map: shellMap, bumpMap: shellBump } = makeTurtleShellTextures(v);
+  const { map: skinMap, bumpMap: skinBump } = makeTurtleSkinTextures(v);
+
+  // Satin keratin carapace vs matte reptilian scaly skin!
   const shellMat = new THREE.MeshPhysicalMaterial({
-    map: makeTurtleShellTexture(v),
-    bumpMap: SHARED_SCALE_BUMP,
-    bumpScale: 0.012,
-    roughness: 0.32,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.16,
+    map: shellMap,
+    bumpMap: shellBump,
+    bumpScale: 0.032,
+    roughness: 0.34,
+    metalness: 0.04,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 1.35,
   });
-  const skinMat = new THREE.MeshPhysicalMaterial({
-    map: makeTurtleSkinTexture(v),
-    bumpMap: SHARED_SCALE_BUMP,
-    bumpScale: 0.014,
-    roughness: 0.42,
-    clearcoat: 0.4,
+  const skinMat = new THREE.MeshStandardMaterial({
+    map: skinMap,
+    bumpMap: skinBump,
+    bumpScale: 0.036,
+    roughness: 0.78,
+    metalness: 0.0,
+    envMapIntensity: 0.9,
   });
 
-  // Domed heart-shaped carapace
-  const shellGeo = new THREE.SphereGeometry(0.68, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  // High-resolution 64x44 domed heart-shaped carapace with 3D sculpted scute ridges & scalloped margin!
+  const shellGeo = new THREE.SphereGeometry(0.68, 64, 44, 0, Math.PI * 2, 0, Math.PI * 0.53);
   const pos = shellGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    // Heart-like taper toward rear (-X)
-    const rearTaper = x < 0 ? 1 + x * 0.36 : 1;
-    pos.setXYZ(i, x * 1.18, y * 0.44, z * 0.92 * rearTaper);
+    const rearTaper = x < 0 ? 1 + x * 0.38 : 1;
+    const ang = Math.atan2(z, x);
+    const radFrac = Math.hypot(x, z) / 0.68;
+    // Physical 3D central vertebral keel + subtle scute pillows + scalloped marginal rim
+    const keel = Math.exp(-Math.pow(z * 5.2, 2)) * 0.028 * (1 - radFrac * 0.5);
+    const scuteRelief = Math.abs(Math.sin(x * 7.2) * Math.cos(z * 6.4)) * 0.014 * (1 - radFrac * 0.4);
+    const scallop = radFrac > 0.85 ? Math.sin(ang * 22) * 0.012 * ((radFrac - 0.85) / 0.15) : 0;
+    const rimFlare = radFrac > 0.88 ? 1 + ((radFrac - 0.88) / 0.12) * 0.06 : 1;
+    pos.setXYZ(
+      i,
+      x * 1.20 * rimFlare,
+      y * 0.46 + keel + scuteRelief,
+      z * 0.94 * rearTaper * rimFlare + scallop
+    );
   }
   shellGeo.computeVertexNormals();
   const carapace = new THREE.Mesh(shellGeo, shellMat);
   root.add(carapace);
 
-  // Cream-gold plastron underside
+  // Sculpted cream-gold plastron underside
   const plastron = new THREE.Mesh(
-    new THREE.SphereGeometry(0.64, 24, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
-    new THREE.MeshStandardMaterial({ color: 0xe8d7a8, roughness: 0.48 })
+    new THREE.SphereGeometry(0.64, 32, 20, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+    new THREE.MeshStandardMaterial({ color: 0xe2cfa0, roughness: 0.68, bumpMap: shellBump, bumpScale: 0.012 })
   );
-  plastron.scale.set(1.12, 0.22, 0.86);
+  plastron.scale.set(1.14, 0.22, 0.88);
   root.add(plastron);
 
-  // Neck & Sculpted Head
+  // Muscular wrinkled neck & sculpted reptilian head with hooked beak + brow ridges
   const headGroup = new THREE.Group();
-  headGroup.position.set(0.76, 0.02, 0);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.30, 14), skinMat);
+  headGroup.position.set(0.75, 0.02, 0);
+  const neckGeo = new THREE.CylinderGeometry(0.105, 0.145, 0.30, 20, 8);
+  const nPos = neckGeo.attributes.position;
+  for (let i = 0; i < nPos.count; i++) {
+    const ny = nPos.getY(i);
+    const wrinkle = 1 + Math.sin(ny * 42) * 0.05;
+    nPos.setX(i, nPos.getX(i) * wrinkle);
+    nPos.setZ(i, nPos.getZ(i) * wrinkle);
+  }
+  neckGeo.computeVertexNormals();
+  const neck = new THREE.Mesh(neckGeo, skinMat);
   neck.rotation.z = Math.PI * 0.5;
   headGroup.add(neck);
 
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.165, 20, 16), skinMat);
-  skull.position.set(0.20, 0.03, 0);
-  skull.scale.set(1.32, 0.88, 0.84);
+  const skullGeo = new THREE.SphereGeometry(0.165, 28, 22);
+  const sPos = skullGeo.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    let sx = sPos.getX(i), sy = sPos.getY(i), sz = sPos.getZ(i);
+    // Taper forward into an authentic turtle snout & slight downward hooked beak
+    if (sx > 0) {
+      const f = sx / 0.165;
+      sy -= f * f * 0.032;
+      sz *= 1 - f * 0.34;
+    }
+    sPos.setXYZ(i, sx * 1.38, sy * 0.90, sz * 0.86);
+  }
+  skullGeo.computeVertexNormals();
+  const skull = new THREE.Mesh(skullGeo, skinMat);
+  skull.position.set(0.21, 0.03, 0);
   headGroup.add(skull);
 
+  // Lower jaw & sculpted brow ridges
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), skinMat);
+  jaw.position.set(0.24, -0.055, 0);
+  jaw.scale.set(1.25, 0.45, 0.72);
+  headGroup.add(jaw);
+
   for (const side of [-1, 1]) {
+    const brow = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), skinMat);
+    brow.position.set(0.26, 0.088, side * 0.105);
+    brow.scale.set(1.2, 0.65, 0.7);
+    headGroup.add(brow);
+
     const eye = createEye(0.038, "#3e3322");
-    eye.position.set(0.27, 0.06, side * 0.115);
-    eye.rotation.y = side > 0 ? 0.3 : Math.PI - 0.3;
+    eye.position.set(0.28, 0.06, side * 0.112);
+    eye.rotation.y = side > 0 ? 0.32 : Math.PI - 0.32;
     headGroup.add(eye);
   }
   root.add(headGroup);
 
-  // Sweeping Wing-Like Fore-Flippers!
+  // Sweeping Wing-Like Fore-Flippers with tapered leading/trailing profile!
   const flipperShape = new THREE.Shape();
-  flipperShape.moveTo(0, 0.08);
-  flipperShape.bezierCurveTo(0.22, 0.14, 0.48, -0.05, 0.92, -0.34);
-  flipperShape.quadraticCurveTo(0.84, -0.44, 0.46, -0.28);
-  flipperShape.quadraticCurveTo(0.16, -0.18, 0, -0.08);
+  flipperShape.moveTo(0, 0.09);
+  flipperShape.bezierCurveTo(0.24, 0.16, 0.52, -0.04, 0.96, -0.35);
+  flipperShape.quadraticCurveTo(0.86, -0.46, 0.46, -0.30);
+  flipperShape.quadraticCurveTo(0.16, -0.18, 0, -0.09);
   flipperShape.closePath();
   const foreGeo = new THREE.ExtrudeGeometry(flipperShape, {
-    depth: 0.035,
+    depth: 0.034,
     bevelEnabled: true,
-    bevelThickness: 0.015,
-    bevelSize: 0.014,
-    bevelSegments: 4,
+    bevelThickness: 0.016,
+    bevelSize: 0.015,
+    bevelSegments: 5,
   });
   foreGeo.rotateX(Math.PI * 0.5);
 
@@ -1709,9 +1850,9 @@ function buildTurtle(sp) {
     foreFlippers.push(pivot);
   }
 
-  // Trailing Hind Flippers
-  const hindGeo = new THREE.SphereGeometry(0.18, 16, 12);
-  hindGeo.scale(1.6, 0.22, 0.72);
+  // Trailing Hind Flippers + short tail
+  const hindGeo = new THREE.SphereGeometry(0.18, 20, 14);
+  hindGeo.scale(1.65, 0.22, 0.74);
   for (const side of [-1, 1]) {
     const hind = new THREE.Mesh(hindGeo, skinMat);
     hind.position.set(-0.68, -0.04, side * 0.26);
@@ -1721,7 +1862,6 @@ function buildTurtle(sp) {
 
   const animate = (t, dt, paused) => {
     if (paused) return;
-    // Graceful underwater figure-8 wing flight stroke!
     const beat = Math.sin(t * 1.85);
     const pitch = Math.cos(t * 1.85);
     for (const f of foreFlippers) {
@@ -2196,52 +2336,105 @@ function buildShark(sp) {
 }
 
 // ============================================================================
-// 6. Sculpted 3D Yellowmargin Moray Eel
+// 6. High-Detail Sculpted 3D Yellowmargin Moray Eel
+//    1024px leopard-mottled skin + wrinkled dermal bump + tall undulating dorsal crest + fanged jaws
 // ============================================================================
-function makeMorayTexture(v) {
-  const { c, ctx } = makeCanvas(1024, 256);
-  ctx.fillStyle = v.baseColor;
-  ctx.fillRect(0, 0, 1024, 256);
-  for (let i = 0; i < 420; i++) {
-    const x = (i * 173.3) % 1024;
-    const y = (i * 67.1) % 256;
-    ctx.fillStyle = i % 3 === 0 ? v.spotColor : "#a89258";
-    ctx.globalAlpha = 0.65;
-    ctx.beginPath();
-    ctx.ellipse(x, y, 5 + (i % 9), 4 + (i % 7), i, 0, Math.PI * 2);
-    ctx.fill();
+function makeMorayTextures(v) {
+  const W = 1024, H = 512;
+  const { c: colC, ctx: col } = makeCanvas(W, H);
+  const { c: bmpC, ctx: bmp } = makeCanvas(W, H);
+
+  // Rich olive-ochre base gradient
+  const grad = col.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, v.marginColor);
+  grad.addColorStop(0.09, v.baseColor);
+  grad.addColorStop(0.5, "#6b6136");
+  grad.addColorStop(0.91, v.baseColor);
+  grad.addColorStop(1, v.marginColor);
+  col.fillStyle = grad;
+  col.fillRect(0, 0, W, H);
+
+  bmp.fillStyle = "#7c7c7c";
+  bmp.fillRect(0, 0, W, H);
+
+  let seed = 4242;
+  const rng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Dense organic dark-brown & golden-olive leopard mottling (1,600+ speckles!)
+  for (let i = 0; i < 1650; i++) {
+    const x = rng() * W;
+    const y = 32 + rng() * (H - 64);
+    const rx = 3 + rng() * 11;
+    const ry = 2.5 + rng() * 8;
+    col.fillStyle = i % 3 === 0 ? v.spotColor : i % 3 === 1 ? "#3a3118" : "#b8a05a";
+    col.globalAlpha = 0.55;
+    col.beginPath();
+    col.ellipse(x, y, rx, ry, rng() * Math.PI, 0, Math.PI * 2);
+    col.fill();
+
+    bmp.fillStyle = i % 2 === 0 ? "rgba(215,215,215,0.32)" : "rgba(55,55,55,0.32)";
+    bmp.beginPath();
+    bmp.ellipse(x, y, rx * 1.1, ry * 1.1, rng() * Math.PI, 0, Math.PI * 2);
+    bmp.fill();
   }
-  // Signature bright lime-yellow dorsal margin!
-  ctx.globalAlpha = 0.95;
-  ctx.fillStyle = v.marginColor;
-  ctx.fillRect(0, 0, 1024, 18);
-  ctx.fillRect(0, 238, 1024, 18);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+  col.globalAlpha = 1;
+
+  // Longitudinal muscular skin folds along the dorsal fin & flanks
+  bmp.strokeStyle = "rgba(42,42,42,0.45)";
+  bmp.lineWidth = 3;
+  for (let y = 18; y < H; y += 22) {
+    bmp.beginPath();
+    bmp.moveTo(0, y);
+    for (let x = 0; x <= W; x += 64) bmp.lineTo(x, y + Math.sin(x * 0.04 + y) * 5);
+    bmp.stroke();
+  }
+
+  // Signature bright chartreuse-yellow dorsal fin margin rim!
+  col.fillStyle = v.marginColor;
+  col.fillRect(0, 0, W, 24);
+  col.fillRect(0, H - 24, W, 24);
+
+  const map = new THREE.CanvasTexture(colC);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(bmpC);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+
+  return { map, bumpMap };
 }
 
 function buildMoray(sp) {
   const root = new THREE.Group();
   const v = sp.visual;
   const L = v.length;
-  const segU = 60, segV = 20;
+  const segU = 88, segV = 28;
   const positions = [], uvs = [], indices = [];
 
   for (let i = 0; i <= segU; i++) {
     const u = i / segU;
     const x = (0.48 - u) * L;
-    const env = u < 0.12 ? 0.55 + (u / 0.12) * 0.45 : Math.pow(1 - (u - 0.12) / 0.92, 0.55);
-    const ry = Math.max(0.01, 0.145 * env);
-    const rz = Math.max(0.008, 0.105 * env);
+    // Muscular bulldog-like heavy neck behind head (u ~ 0.14..0.28), tapering into a ribbon tail!
+    const headBulge = Math.exp(-Math.pow((u - 0.16) * 7.5, 2)) * 0.34;
+    const env =
+      u < 0.09
+        ? 0.46 + (u / 0.09) * 0.54
+        : Math.pow(Math.max(0.02, 1 - (u - 0.09) / 0.93), 0.58) + headBulge;
+    const ry = Math.max(0.012, 0.155 * env);
+    const rz = Math.max(0.008, 0.098 * env);
     for (let j = 0; j <= segV; j++) {
       const vf = j / segV;
       const th = vf * Math.PI * 2;
-      // Continuous raised dorsal fin crest along top (theta ~ 0 or 2pi)
-      const crest = Math.pow(Math.max(0, Math.cos(th)), 10) * 0.085 * (u > 0.1 ? 1 : u / 0.1);
-      positions.push(x, Math.cos(th) * ry + crest, Math.sin(th) * rz);
-      uvs.push(u * 2, vf);
+      // Tall, fleshy, ribbon-like dorsal fin crest running from behind eyes to tail!
+      const crestEnv = u > 0.07 ? Math.sin(Math.min(1, (u - 0.07) / 0.12) * Math.PI * 0.5) * (1 - u * 0.35) : 0;
+      const crest = Math.pow(Math.max(0, Math.cos(th)), 12) * 0.165 * crestEnv;
+      // Subtle ventral fin near rear half
+      const ventral = u > 0.45 ? Math.pow(Math.max(0, -Math.cos(th)), 12) * 0.075 * (1 - u * 0.4) : 0;
+      positions.push(x, Math.cos(th) * ry + crest - ventral, Math.sin(th) * rz);
+      uvs.push(u * 2.5, vf);
     }
   }
   for (let i = 0; i < segU; i++) {
@@ -2257,41 +2450,54 @@ function buildMoray(sp) {
   geo.computeVertexNormals();
   geo.userData.restPos = new Float32Array(positions);
 
+  const { map: skinMap, bumpMap: skinBump } = makeMorayTextures(v);
+  // Supple wet-mucus moray skin (natural sheen, NOT mirror plastic!)
   const skinMat = new THREE.MeshPhysicalMaterial({
-    map: makeMorayTexture(v),
-    roughness: 0.26,
-    clearcoat: 0.82,
-    clearcoatRoughness: 0.12,
+    map: skinMap,
+    bumpMap: skinBump,
+    bumpScale: 0.026,
+    roughness: 0.38,
+    metalness: 0.02,
+    clearcoat: 0.36,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 1.2,
   });
   const body = new THREE.Mesh(geo, skinMat);
   root.add(body);
 
-  // Expressive hinged lower jaw & sharp translucent teeth!
+  // Expressive hinged lower jaw + upper palate fangs + signature tubular moray nostrils!
   const jawPivot = new THREE.Group();
-  jawPivot.position.set(L * 0.40, -0.04, 0);
-  const lowerJaw = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.24, 6, 10), skinMat);
+  jawPivot.position.set(L * 0.39, -0.045, 0);
+  const lowerJaw = new THREE.Mesh(new THREE.CapsuleGeometry(0.050, 0.25, 8, 14), skinMat);
   lowerJaw.rotation.z = Math.PI * 0.5;
-  lowerJaw.position.set(0.11, -0.02, 0);
+  lowerJaw.position.set(0.11, -0.015, 0);
   jawPivot.add(lowerJaw);
 
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf5f5ee, roughness: 0.2 });
-  for (let k = 0; k < 5; k++) {
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xf7f5eb, roughness: 0.22 });
+  for (let k = 0; k < 6; k++) {
     for (const side of [-1, 1]) {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.032, 6), toothMat);
-      tooth.position.set(0.05 + k * 0.04, 0.025, side * 0.032);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.036, 6), toothMat);
+      tooth.position.set(0.04 + k * 0.038, 0.028, side * 0.034);
+      tooth.rotation.z = -0.22; // backward-curved needle fangs
       jawPivot.add(tooth);
     }
   }
   root.add(jawPivot);
 
   for (const side of [-1, 1]) {
-    const eye = createEye(0.032, v.eyeColor);
-    eye.position.set(L * 0.43, 0.045, side * 0.075);
+    // Tubular front nostrils on snout tip
+    const nostril = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.032, 8), skinMat);
+    nostril.position.set(L * 0.47, 0.035, side * 0.028);
+    nostril.rotation.set(side * 0.4, 0, -0.5);
+    root.add(nostril);
+
+    const eye = createEye(0.034, v.eyeColor);
+    eye.position.set(L * 0.43, 0.052, side * 0.072);
     eye.rotation.y = side > 0 ? 0.3 : Math.PI - 0.3;
     root.add(eye);
   }
 
-  root.scale.setScalar(0.9);
+  root.scale.setScalar(0.92);
 
   const animate = (t, dt, paused) => {
     if (paused) return;
@@ -2300,15 +2506,18 @@ function buildMoray(sp) {
     for (let i = 0; i < pos.count; i++) {
       const rx = rest[i * 3], ry = rest[i * 3 + 1], rz = rest[i * 3 + 2];
       const along = Math.max(0, (L * 0.48 - rx) / L);
-      const swayZ = Math.sin(t * 2.4 - along * 6.5) * (0.04 + along * 0.32);
-      const swayY = Math.cos(t * 1.6 - along * 4.5) * along * 0.08;
+      const swayZ = Math.sin(t * 2.4 - along * 6.8 + 0.6) * (0.04 + along * 0.36);
+      const swayY = Math.cos(t * 1.6 - along * 4.8 + 0.4) * along * 0.095;
       pos.setXYZ(i, rx, ry + swayY, rz + swayZ);
     }
     pos.needsUpdate = true;
-    // Rhythmic gill-pumping open-mouth breathing!
-    jawPivot.rotation.z = -0.22 - Math.sin(t * 2.2) * 0.14;
+    geo.computeVertexNormals();
+    jawPivot.rotation.z = -0.26 - Math.sin(t * 2.2) * 0.14;
     root.position.y = Math.sin(t * 1.1) * 0.07;
   };
+
+  // Run one initial pose so the moray starts in a natural muscular S-curve (never a straight stick!)
+  animate(0.8, 0.016, false);
 
   return { group: root, animate };
 }

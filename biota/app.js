@@ -16,8 +16,8 @@ import {
 } from "./shaders.js?v=20";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=20";
-import { DiveScene } from "./diveScene.js?v=21";
+import { OceanStage } from "./creatures3d.js?v=22";
+import { DiveScene } from "./diveScene.js?v=22";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -90,7 +90,7 @@ const canvas = $("#stage");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.16;
 
 const globeScene = new THREE.Scene();
 globeScene.background = new THREE.Color(0x0d2b40);

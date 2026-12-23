@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Biota — 3D Creature Asset Studio</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #f4f6f8;
+        color: #0f212b;
+        padding: 20px 24px 48px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 18px;
+        border-bottom: 1px solid #d9e2e8;
+        padding-bottom: 12px;
+      }
+      header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+      header p { font-size: 13px; color: #526875; }
+      #c {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .grid {
+        position: relative;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+      }
+      .card {
+        background: transparent;
+        border: 1px solid #d5e0e7;
+        border-radius: 6px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .viewport {
+        width: 100%;
+        height: 175px;
+        cursor: grab;
+        background: transparent;
+      }
+      .viewport:active { cursor: grabbing; }
+      .meta {
+        background: #ffffff;
+        padding: 9px 12px;
+        border-top: 1px solid #e3ebf0;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .meta strong { font-size: 13px; font-weight: 600; color: #0f212b; }
+      .meta span { font-size: 11px; color: #5b7280; font-family: ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <header>
+      <div>
+        <h1>Biota — 3D Creature Asset Studio (Dry Close-Up Mocks)</h1>
+        <p>Bright 3-point studio lighting, zero underwater fog/post-processing. Drag any card to orbit.</p>
+      </div>
+      <p id="status">Loading assets…</p>
+    </header>
+    <main class="grid" id="grid"></main>
+
+    <script type="module">
+      import * as THREE from "./three.js";
+      import { GLTFLoader } from "./GLTFLoader.js?v=16";
+      import { MeshoptDecoder } from "./meshopt_decoder.module.js";
+      import { SPECIES } from "./data.js?v=12";
+      import { buildCreature } from "./creatures3d.js?v=22";
+
+      const ITEMS = [
+        { id: "yellowTang",        name: "Yellow Tang",           url: "models/species/zebrasoma_flavescens.glb" },
+        { id: "moorishIdol",       name: "Moorish Idol",          url: "models/species/zanclus_cornutus.glb" },
+        { id: "humuhumu",          name: "Triggerfish (Humuhumu)",url: "models/species/balistoides_conspicillum.glb" },
+        { id: "longnoseButterfly", name: "Butterflyfish",         url: "models/species/chaetodon_auriga.glb" },
+        { id: "convictTang",       name: "Reef Snapper / Tang",   url: "models/species/lutjanus_kasmira.glb" },
+        { id: "parrotfish",        name: "Parrotfish / Mahi",     url: "models/species/coryphaena_hippurus.glb" },
+        { id: "regalTang",         name: "Regal Blue Tang",       url: "models/species/paracanthurus_hepatus.glb" },
+        { id: "lionfish",          name: "Red Lionfish",          url: "models/species/pterois_volitans.glb" },
+        { id: "napoleonWrasse",    name: "Napoleon Wrasse",       url: "models/species/cheilinus_undulatus.glb" },
+        { id: "mandarinFish",      name: "Mandarin Fish",         url: "models/species/synchiropus_splendidus.glb" },
+        { id: "mantaRay",          name: "Giant Manta Ray",       url: "models/species/mobula_birostris.glb", rotX: -Math.PI * 0.5, pitch: 0.55 },
+        { id: "whaleShark",        name: "Whale Shark",           url: "models/species/rhincodon_typus.glb" },
+        { id: "hammerhead",        name: "Great Hammerhead",      url: "models/species/sphyrna_mokarran.glb" },
+        { id: "giantTrevally",     name: "Giant Trevally",        url: "models/species/caranx_ignobilis.glb" },
+        { id: "whitetipShark",     name: "Reef Shark",            url: "models/species/prionace_glauca.glb" },
+        { id: "greenTurtle",       name: "Green Sea Turtle (3D)", proc: true },
+        { id: "giantPacificOctopus", name: "Giant Pacific Octopus (3D)", proc: true },
+        { id: "morayEel",          name: "Yellowmargin Moray (3D)", proc: true },
+      ];
+
+      const canvas = document.getElementById("c");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+
+      const grid = document.getElementById("grid");
+      const statusEl = document.getElementById("status");
+      const views = [];
+
+      function makeStudioScene() {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xeaf0f4);
+        const key = new THREE.DirectionalLight(0xfffaf2, 2.4);
+        key.position.set(3, 5, 4);
+        scene.add(key);
+        const fill = new THREE.HemisphereLight(0xdff4ff, 0x8aa0ad, 1.35);
+        scene.add(fill);
+        const rim = new THREE.DirectionalLight(0xbbeeff, 1.1);
+        rim.position.set(-4, 2, -3);
+        scene.add(rim);
+        return scene;
+      }
+
+      function countTris(obj) {
+        let tris = 0;
+        obj.traverse((c) => {
+          if (c.isMesh && c.geometry) {
+            const g = c.geometry;
+            tris += g.index ? g.index.count / 3 : g.attributes.position.count / 3;
+          }
+        });
+        return Math.round(tris);
+      }
+
+      async function init() {
+        await MeshoptDecoder.ready;
+        let loaded = 0;
+
+        for (const item of ITEMS) {
+          const card = document.createElement("div");
+          card.className = "card";
+          const vp = document.createElement("div");
+          vp.className = "viewport";
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          meta.innerHTML = `<strong>${item.name}</strong><span>loading…</span>`;
+          card.appendChild(vp);
+          card.appendChild(meta);
+          grid.appendChild(card);
+
+          const scene = makeStudioScene();
+          const camera = new THREE.PerspectiveCamera(34, 290 / 210, 0.05, 50);
+          camera.position.set(0.35, 0.25, 2.35);
+          camera.lookAt(0, 0, 0);
+
+          const pivot = new THREE.Group();
+          pivot.rotation.y = 0.28;
+          if (item.pitch) pivot.rotation.x = item.pitch;
+          scene.add(pivot);
+
+          const view = { vp, scene, camera, pivot, dragging: false, lx: 0, ly: 0 };
+          vp.addEventListener("pointerdown", (e) => {
+            view.dragging = true;
+            view.lx = e.clientX;
+            view.ly = e.clientY;
+            vp.setPointerCapture(e.pointerId);
+          });
+          vp.addEventListener("pointermove", (e) => {
+            if (!view.dragging) return;
+            pivot.rotation.y += (e.clientX - view.lx) * 0.012;
+            pivot.rotation.x = THREE.MathUtils.clamp(pivot.rotation.x + (e.clientY - view.ly) * 0.01, -1.1, 1.1);
+            view.lx = e.clientX;
+            view.ly = e.clientY;
+          });
+          vp.addEventListener("pointerup", () => (view.dragging = false));
+          views.push(view);
+
+          const infoSpan = meta.querySelector("span");
+          if (item.proc) {
+            const sp = SPECIES[item.id];
+            const built = buildCreature(sp);
+            const g = built.group;
+            g.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(g);
+            const sz = new THREE.Vector3(), ctr = new THREE.Vector3();
+            box.getSize(sz); box.getCenter(ctr);
+            const s = 1.45 / Math.max(sz.x, sz.y, sz.z, 0.001);
+            g.scale.multiplyScalar(s);
+            g.updateMatrixWorld(true);
+            const b2 = new THREE.Box3().setFromObject(g);
+            b2.getCenter(ctr);
+            g.position.sub(ctr);
+            pivot.add(g);
+            infoSpan.textContent = `${countTris(g).toLocaleString()} tris · proc`;
+            loaded++;
+            statusEl.textContent = `Loaded ${loaded} / ${ITEMS.length}`;
+          } else {
+            loader.load(item.url, (gltf) => {
+              const m = gltf.scene;
+              if (item.rotX) m.rotation.x = item.rotX;
+              m.updateMatrixWorld(true);
+              const box = new THREE.Box3().setFromObject(m);
+              const sz = new THREE.Vector3(), ctr = new THREE.Vector3();
+              box.getSize(sz); box.getCenter(ctr);
+              const s = 1.55 / Math.max(sz.x, sz.y, sz.z, 0.001);
+              m.scale.multiplyScalar(s);
+              m.updateMatrixWorld(true);
+              const b2 = new THREE.Box3().setFromObject(m);
+              b2.getCenter(ctr);
+              m.position.sub(ctr);
+              pivot.add(m);
+              infoSpan.textContent = `${countTris(m).toLocaleString()} tris · GLB`;
+              loaded++;
+              statusEl.textContent = `Loaded ${loaded} / ${ITEMS.length}`;
+            });
+          }
+        }
+      }
+
+      function render() {
+        requestAnimationFrame(render);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+          renderer.setSize(w, h, false);
+        }
+        renderer.setScissorTest(false);
+        renderer.setClearColor(0xf4f6f8, 1);
+        renderer.clear(true, true);
+        renderer.setScissorTest(true);
+
+        for (const v of views) {
+          const rect = v.vp.getBoundingClientRect();
+          if (rect.bottom < 0 || rect.top > h || rect.right < 0 || rect.left > w) continue;
+          const width = rect.right - rect.left;
+          const height = rect.bottom - rect.top;
+          const left = rect.left;
+          const bottom = h - rect.bottom;
+          v.camera.aspect = width / height;
+          v.camera.updateProjectionMatrix();
+          renderer.setViewport(left, bottom, width, height);
+          renderer.setScissor(left, bottom, width, height);
+          renderer.render(v.scene, v.camera);
+        }
+      }
+
+      init();
+      render();
+    </script>
+  </body>
+</html>

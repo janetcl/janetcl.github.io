@@ -10,7 +10,7 @@ import * as THREE from "./three.js";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
-import { OceanStage, buildCreature, seabedHeightAt } from "./creatures3d.js?v=20";
+import { OceanStage, buildCreature, seabedHeightAt } from "./creatures3d.js?v=22";
 import { SPECIES } from "./data.js?v=12";
 
 const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
@@ -53,8 +53,173 @@ const SPECIES_GLB = {
   splendidToadfish:  { url: "models/species/epinephelus_lanceolatus.glb",  rotY: 0, pbr: "velvet" },
 };
 
-// Shared GPU swim time uniform updated every frame
+// Shared GPU underwater time uniform updated every frame (drives swimming + projected caustics!)
 const SWIM_TIME = { value: 0 };
+const UNDERWATER_SUN = { value: new THREE.Vector3(0.32, 0.90, -0.30).normalize() };
+
+// Studio Underwater Shader Injector:
+// 1. Procedural 3D overlapping ctenoid fish scales (or shark dermal denticles) perturbing normal + roughness
+// 2. Projected moving organic fluid caustics washing across every coral colony & creature back
+// 3. Backlit Subsurface Scattering (SSS) glow on translucent fins, thin body edges & coral tips
+// 4. Optional GPU sinusoidal swimming deformation (S-wave for fish/sharks, wing-flap for rays)
+function enhanceUnderwaterMaterial(mat, opts = {}) {
+  const {
+    key = "base",
+    scaleStrength = 0.0,
+    scaleFreq = 26.0,
+    isDenticle = false,
+    iridStrength = 0.0,
+    causticStrength = 0.42,
+    sssStrength = 0.24,
+    sssColor = new THREE.Color(0x52e8dc),
+    swim = null,
+  } = opts;
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uBioTime = SWIM_TIME;
+    shader.uniforms.uBioSun = UNDERWATER_SUN;
+    shader.uniforms.uScaleStrength = { value: scaleStrength };
+    shader.uniforms.uScaleFreq = { value: scaleFreq };
+    shader.uniforms.uIsDenticle = { value: isDenticle ? 1.0 : 0.0 };
+    shader.uniforms.uIridStrength = { value: iridStrength };
+    shader.uniforms.uCausticStrength = { value: causticStrength };
+    shader.uniforms.uSssStrength = { value: sssStrength };
+    shader.uniforms.uSssColor = { value: sssColor };
+
+    let vertHeader = `
+      uniform float uBioTime;
+      varying vec3 vBioWorldPos;
+      varying vec3 vBioWorldNormal;
+      varying vec3 vBioLocalPos;
+    `;
+    if (swim) {
+      shader.uniforms.uSwimPhase = { value: swim.phase };
+      shader.uniforms.uSwimFreq = { value: swim.freq };
+      shader.uniforms.uSwimAmp = { value: swim.amp };
+      shader.uniforms.uMaxX = { value: swim.maxX };
+      shader.uniforms.uSpanX = { value: swim.spanX };
+      shader.uniforms.uHalfY = { value: swim.halfY };
+      shader.uniforms.uIsRay = { value: swim.isRay ? 1.0 : 0.0 };
+      vertHeader += `
+        uniform float uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uIsRay;
+      `;
+    }
+
+    shader.vertexShader = vertHeader + shader.vertexShader;
+
+    if (swim) {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        if (uIsRay > 0.5) {
+          float wing = clamp(abs(transformed.y) / uHalfY, 0.0, 1.0);
+          float alongR = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
+          transformed.z += sin(uBioTime * uSwimFreq - wing * 2.4 - alongR * 1.6 + uSwimPhase) * pow(wing, 1.35) * uSwimAmp;
+        } else {
+          float along = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
+          transformed.z += sin(uBioTime * uSwimFreq - along * 4.6 + uSwimPhase) * pow(along, 1.55) * uSwimAmp;
+        }`
+      );
+    }
+
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <worldpos_vertex>",
+      `#include <worldpos_vertex>
+      vec4 bioWp = modelMatrix * vec4(transformed, 1.0);
+      vBioWorldPos = bioWp.xyz;
+      vBioWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+      vBioLocalPos = position;`
+    );
+
+    const fragHeader = `
+      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uIridStrength, uCausticStrength, uSssStrength;
+      uniform vec3 uBioSun, uSssColor;
+      varying vec3 vBioWorldPos;
+      varying vec3 vBioWorldNormal;
+      varying vec3 vBioLocalPos;
+
+      // Fast 3-octave organic fluid wave-interference caustics projected from the sunlit surface
+      float bioFluidCaustic(vec2 uv, float t) {
+        vec2 p = mod(uv * 6.2831853, 6.2831853) - 250.0;
+        vec2 i = p;
+        float c = 1.0;
+        float inten = 0.0056;
+        for (int n = 0; n < 3; n++) {
+          float tn = t * (1.0 - (2.8 / float(n + 1)));
+          i = p + vec2(cos(tn - i.x) + sin(tn + i.y), sin(tn - i.y) + cos(tn + i.x));
+          c += 1.0 / length(vec2(p.x / (sin(i.x + tn) / inten), p.y / (cos(i.y + tn) / inten)));
+        }
+        c /= 3.0;
+        c = 1.15 - pow(c, 1.35);
+        return clamp(pow(abs(c), 7.0), 0.0, 1.4);
+      }
+
+      // Procedural 3D overlapping ctenoid fish scales (or fine shark dermal denticles) in object space!
+      vec3 bioScaleNormal(vec3 lp, float freq, float isDent) {
+        if (isDent > 0.5) {
+          float g1 = sin(lp.x * freq * 3.2) * cos(lp.y * freq * 3.2);
+          float g2 = cos(lp.x * freq * 3.2 + lp.z * freq * 2.4);
+          return vec3(g1, g2, 0.0) * 0.25;
+        }
+        // Staggered overlapping ctenoid scale rows along X (body length) & Y (flank height)
+        vec2 uv = vec2(lp.x * freq * 0.85, lp.y * freq);
+        float row = floor(uv.y);
+        uv.x += mod(row, 2.0) * 0.5;
+        vec2 f = fract(uv) - vec2(0.5, 0.5);
+        float d = length(f * vec2(1.05, 1.25));
+        float dome = smoothstep(0.62, 0.08, d);
+        float rim = smoothstep(0.56, 0.44, d) - smoothstep(0.44, 0.30, d);
+        return vec3(f.x * dome + f.x * rim * 1.4, f.y * dome + f.y * rim * 1.4, rim);
+      }
+    `;
+
+    shader.fragmentShader = fragHeader + shader.fragmentShader;
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+      float bioScaleRim = 0.0;
+      if (uScaleStrength > 0.001) {
+        vec3 sc = bioScaleNormal(vBioLocalPos, uScaleFreq, uIsDenticle);
+        normal = normalize(normal + vec3(sc.x, sc.y, 0.0) * uScaleStrength);
+        bioScaleRim = clamp(sc.z, 0.0, 1.0);
+      }`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <dithering_fragment>",
+      `
+      vec3 bioN = normalize(vBioWorldNormal);
+      vec3 bioV = normalize(cameraPosition - vBioWorldPos);
+      vec3 bioL = normalize(uBioSun);
+
+      // 1. Projected sunlit fluid caustics washing over upward-facing coral ridges & fish backs!
+      if (uCausticStrength > 0.001) {
+        float upMask = smoothstep(-0.08, 0.72, bioN.y);
+        float distFade = exp(-length(vBioWorldPos - cameraPosition) * 0.065);
+        vec2 cUv = vBioWorldPos.xz * 0.16 + vec2(uBioTime * 0.012, -uBioTime * 0.009);
+        float cVal = bioFluidCaustic(cUv, uBioTime * 0.45);
+        gl_FragColor.rgb += vec3(0.58, 0.96, 1.0) * cVal * upMask * distFade * uCausticStrength;
+      }
+
+      // 2. Backlit Subsurface Scattering (SSS) glow on translucent fins, body edges & coral tips!
+      if (uSssStrength > 0.001) {
+        float fresnel = pow(1.0 - clamp(abs(dot(bioN, bioV)), 0.0, 1.0), 2.1);
+        float backSun = pow(clamp(dot(bioV, -bioL), 0.0, 1.0), 2.4) * 0.75 + 0.35;
+        gl_FragColor.rgb += uSssColor * fresnel * backSun * uSssStrength;
+      }
+
+      // 3. Individual 3D fish-scale iridescent rim glints catching underwater sunlight!
+      if (uIridStrength > 0.001) {
+        float ndv = clamp(abs(dot(bioN, bioV)), 0.0, 1.0);
+        vec3 iridTint = mix(vec3(0.35, 0.95, 0.92), vec3(0.95, 0.72, 1.0), smoothstep(0.15, 0.75, ndv));
+        gl_FragColor.rgb += iridTint * (0.28 + 0.72 * bioScaleRim) * pow(1.0 - ndv, 2.2) * uIridStrength;
+      }
+      #include <dithering_fragment>`
+    );
+  };
+  mat.customProgramCacheKey = () => `biota-uw-${key}-${swim ? (swim.isRay ? "ray" : "fish") : "static"}`;
+}
 
 // Real Smithsonian Institution CC0 3D-Scanned Coral Specimens!
 const CORAL_SCANS = [
@@ -135,10 +300,17 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0) {
       if (m.color) m.color.lerp(tint, 0.42);
       if (m.emissive) {
         m.emissive.copy(bounce);
-        m.emissiveIntensity = 0.28;
+        m.emissiveIntensity = 0.24;
       }
-      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.72);
+      if (m.roughness !== undefined) m.roughness = Math.max(m.roughness, 0.74);
       m.side = THREE.DoubleSide;
+      // Projected moving fluid caustics + subtle backlit SSS on every Smithsonian 3D coral colony!
+      enhanceUnderwaterMaterial(m, {
+        key: "coral",
+        causticStrength: 0.48,
+        sssStrength: 0.16,
+        sssColor: new THREE.Color(tintHex).lerp(new THREE.Color(0x7ff5ea), 0.45),
+      });
       child.material = m;
     }
   });
@@ -411,25 +583,26 @@ export class DiveScene {
     if (cfg.rotX) holder.rotation.x = cfg.rotX;
     holder.rotation.y = cfg.rotY !== undefined ? cfg.rotY : 0;
 
-    // Per-species physically distinct PBR surface materials + GPU sinusoidal swim deformation!
+    // Per-species physically distinct PBR surface materials + 3D overlapping scale normal relief + GPU swim + caustics + SSS!
     const pbr = cfg.pbr || "iridescent";
-    const swimPhase = rand(0, Math.PI * 2);
-    const swimFreq = cfg.isRay ? 2.2 : clamp(4.8 - actor.length * 0.65, 2.4, 5.2);
-    const swimAmp = cfg.isRay ? rawSize.y * 0.16 : rawSize.x * 0.11;
-    const minX = rawBox.min.x;
-    const maxX = rawBox.max.x;
-    const spanX = Math.max(rawSize.x, 0.001);
-    const halfY = Math.max(rawSize.y * 0.5, 0.001);
-    const isRayFlag = cfg.isRay ? 1.0 : 0.0;
+    const swimParams = {
+      phase: rand(0, Math.PI * 2),
+      freq: cfg.isRay ? 2.2 : clamp(4.8 - actor.length * 0.65, 2.4, 5.2),
+      amp: cfg.isRay ? rawSize.y * 0.16 : rawSize.x * 0.11,
+      maxX: rawBox.max.x,
+      spanX: Math.max(rawSize.x, 0.001),
+      halfY: Math.max(rawSize.y * 0.5, 0.001),
+      isRay: !!cfg.isRay,
+    };
+    const scaleFreq = clamp(28.0 / Math.max(rawSize.x, 0.25), 14.0, 52.0);
 
     model.traverse((child) => {
       if (child.isMesh && child.material) {
         const m = child.material.clone();
-        // Distinct surface finish: chrome pelagics vs iridescent reef fish vs velvet vs rough satin sharkskin
         if (pbr === "chrome") {
           m.metalness = 0.52;
           m.roughness = 0.18;
-          m.envMapIntensity = 2.0;
+          m.envMapIntensity = 2.05;
         } else if (pbr === "iridescent") {
           m.metalness = 0.22;
           m.roughness = 0.24;
@@ -439,47 +612,27 @@ export class DiveScene {
           m.roughness = 0.56;
           m.envMapIntensity = 1.15;
         } else {
-          // satin dermal denticles (sharks & rays)
           m.metalness = 0.06;
           m.roughness = 0.64;
           m.envMapIntensity = 1.1;
         }
-        // Subtle sunlit underwater bounce so high-detail photogrammetry textures POP with high contrast!
         if (m.emissive) {
           m.emissive.setHex(pbr === "velvet" ? 0x101820 : 0x102a34);
-          m.emissiveIntensity = 0.22;
+          m.emissiveIntensity = 0.20;
         }
         m.side = THREE.DoubleSide;
 
-        // GPU sinusoidal swimming deformation (zero CPU cost even at 20,000 tris/fish!)
-        m.onBeforeCompile = (shader) => {
-          shader.uniforms.uSwimTime = SWIM_TIME;
-          shader.uniforms.uSwimPhase = { value: swimPhase };
-          shader.uniforms.uSwimFreq = { value: swimFreq };
-          shader.uniforms.uSwimAmp = { value: swimAmp };
-          shader.uniforms.uMinX = { value: minX };
-          shader.uniforms.uMaxX = { value: maxX };
-          shader.uniforms.uSpanX = { value: spanX };
-          shader.uniforms.uHalfY = { value: halfY };
-          shader.uniforms.uIsRay = { value: isRayFlag };
-
-          shader.vertexShader =
-            `uniform float uSwimTime, uSwimPhase, uSwimFreq, uSwimAmp, uMinX, uMaxX, uSpanX, uHalfY, uIsRay;\n` +
-            shader.vertexShader;
-          shader.vertexShader = shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            `#include <begin_vertex>
-            if (uIsRay > 0.5) {
-              float wing = clamp(abs(transformed.y) / uHalfY, 0.0, 1.0);
-              float alongR = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
-              transformed.z += sin(uSwimTime * uSwimFreq - wing * 2.4 - alongR * 1.6 + uSwimPhase) * pow(wing, 1.35) * uSwimAmp;
-            } else {
-              float along = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
-              transformed.z += sin(uSwimTime * uSwimFreq - along * 4.6 + uSwimPhase) * pow(along, 1.55) * uSwimAmp;
-            }`
-          );
-        };
-        m.customProgramCacheKey = () => `biota-swim-${pbr}-${cfg.isRay ? "ray" : "fish"}`;
+        enhanceUnderwaterMaterial(m, {
+          key: `fish-${pbr}`,
+          scaleStrength: pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
+          scaleFreq,
+          isDenticle: pbr === "satin",
+          iridStrength: pbr === "chrome" ? 0.38 : pbr === "iridescent" ? 0.30 : 0.08,
+          causticStrength: 0.44,
+          sssStrength: pbr === "satin" ? 0.18 : 0.32,
+          sssColor: new THREE.Color(pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
+          swim: swimParams,
+        });
         child.material = m;
       }
     });
@@ -508,6 +661,22 @@ export class DiveScene {
     const scaleFactor = actor.length / base;
     built.group.scale.multiplyScalar(scaleFactor);
     actor.procScale = built.group.scale.x;
+
+    // Project moving underwater caustics + subtle backlit SSS onto Turtle, Octopus & Moray too!
+    const isOcto = actor.sp.archetype === "octopus";
+    const patched = new WeakSet();
+    built.group.traverse((child) => {
+      if (child.isMesh && child.material && !patched.has(child.material) && (child.material.isMeshStandardMaterial || child.material.isMeshPhysicalMaterial)) {
+        patched.add(child.material);
+        enhanceUnderwaterMaterial(child.material, {
+          key: `proc-${actor.sp.archetype}`,
+          causticStrength: isOcto ? 0.34 : 0.46,
+          sssStrength: isOcto ? 0.14 : 0.20,
+          sssColor: new THREE.Color(isOcto ? 0xc26e5a : 0x76e8d2),
+        });
+      }
+    });
+
     actor.wrapper.add(built.group);
     actor.animate = built.animate;
     actor.ready = true;
