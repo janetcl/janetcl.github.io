@@ -1056,6 +1056,12 @@
     <h2 style="margin-top:12px" id="tTitle">Just sing</h2>
     <div class="row tsong" id="tSong" style="margin:-6px 0 14px"><span class="fine" id="tSongBy">YouTube · sing along</span><button class="linkbtn" id="tSongPractice" hidden>Practice note by note</button><button class="linkbtn" id="tSongEdit" data-edit="">Edit</button></div>
     <p class="soft tintro tfree">Sing anything and see your pitch live.</p>
+    <details class="tfree card" id="sessionHistory">
+      <summary id="historyTitle" style="cursor:pointer;font-weight:650">Past sessions</summary>
+      <p class="fine">Just sing saves your recorded takes and pitch reviews in this browser. Clearing site data removes them. Download recordings you want to keep.</p>
+      <div id="sessionList" style="display:grid;gap:10px;max-height:270px;overflow:auto"></div>
+    </details>
+    <div class="fine tfree" id="sessionStatus" role="status" style="margin-bottom:12px"></div>
     <form class="row" id="tYtForm" style="margin-bottom:14px" hidden>
       <input type="text" id="tYt" placeholder="Paste a YouTube link, or type a song to search" style="flex:1;min-width:240px">
       <button class="btn" id="tYtGo">Add video</button>
@@ -1124,6 +1130,7 @@
     <div id="reviewPlot">
       <nav id="spots" aria-label="Practice spots" hidden></nav>
       <div style="min-width:0"><canvas id="takeCanvas" aria-label="Pitch of this take. Click to play from that point."></canvas>
+      <p id="spotBalance" class="fine" aria-live="polite" hidden></p>
       <button class="btn small" id="spotPlay" hidden>▶ Replay phrase</button></div>
     </div>
     <div class="player">
@@ -2278,6 +2285,108 @@ let rec = null, drill = null, run = null, lastRun = null, runSeq = 0;
 let capFrames = null;
 let tmode = 'free';
 const takes = [];
+// Store only Just sing takes. Keep the list separate so browsing doesn't read audio.
+let sessionDB, sessionRevision = 0, nextRun = 0;
+function openSessions() {
+  if (!sessionDB) sessionDB = new Promise((resolve, reject) => {
+    const req = indexedDB.open('pip-just-sing', 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('list', {keyPath:'id'});
+      req.result.createObjectStore('recordings', {keyPath:'id'});
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => { db.close(); sessionDB = null; };
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error);
+  }).catch(error => { sessionDB = null; throw error; });
+  return sessionDB;
+}
+async function sessionAction(action, id, item, recording) {
+  const db = await openSessions();
+  return new Promise((resolve,reject) => {
+    const write = action === 'save' || action === 'remove';
+    const tx = db.transaction(['list','recordings'], write ? 'readwrite' : 'readonly');
+    const list = tx.objectStore('list'), files = tx.objectStore('recordings');
+    let req;
+    tx.oncomplete = () => resolve(req?.result);
+    tx.onabort = () => reject(tx.error);
+    try {
+      if (action === 'list') req = list.getAll();
+      else if (action === 'get') req = files.get(id);
+      else if (action === 'save') { list.put(item); files.put(recording); }
+      else if (action === 'remove') { list.delete(id); files.delete(id); }
+    } catch (err) { tx.abort(); reject(err); }
+  });
+}
+function sessionNotice(msg) { $('#sessionStatus').textContent = msg; }
+async function saveSession(take, blob) {
+  const date = Date.now(), id = date + '-' + take.n + '-' + Math.random().toString(36).slice(2);
+  const {duration, points, tol, ext} = take;
+  const item = {id, date, duration, hasAudio:!!blob};
+  sessionNotice('Saving on this device…');
+  try {
+    await sessionAction('save', id, item, {id,date,duration,points,tol,ext,blob});
+    take.sessionId = id; take.savedDate = date;
+    if (shown === take) $('#takeTitle').textContent = 'Just sing · ' + new Date(date).toLocaleString();
+    sessionNotice(blob ? 'Saved on this device.' : 'Pitch review saved without audio.');
+    refreshSessions();
+  } catch {
+    sessionNotice('Could not save. Check browser storage and download your audio before leaving.');
+    toast('This take was not saved. Check browser storage.');
+  }
+}
+async function refreshSessions() {
+  const revision = ++sessionRevision;
+  try {
+    const entries = await sessionAction('list');
+    if (revision !== sessionRevision) return;
+    $('#historyTitle').textContent = 'Past sessions (' + entries.length + ')';
+    const box = $('#sessionList');
+    box.replaceChildren();
+    entries.sort((a,b) => b.date - a.date).forEach(item => {
+      const row = document.createElement('div'), open = document.createElement('button'), del = document.createElement('button');
+      row.className = 'row'; open.className = 'btn small'; del.className = 'linkbtn';
+      const when = new Date(item.date).toLocaleString();
+      open.textContent = when + ' · ' + fmtT(item.duration) + (item.hasAudio ? '' : ' · Pitch only');
+      del.textContent = 'Delete'; del.setAttribute('aria-label','Delete session from ' + when);
+      open.onclick = async () => {
+        if (rec) return toast('Finish your recording first.');
+        try {
+          let take = takes.find(t => t.sessionId === item.id);
+          if (!take) {
+            const saved = await sessionAction('get', item.id);
+            if (!saved) { refreshSessions(); return toast('Session unavailable.'); }
+            if (rec || view !== 'tuner' || revision !== sessionRevision) return;
+            const {points,duration,tol,ext,blob} = saved;
+            take = {points,duration,tol,ext,meta:{kind:'tuner'},n:++nextRun,t0:0,sessionId:item.id,savedDate:item.date};
+            take.a = analyze(take);
+            if (blob) take.url = URL.createObjectURL(blob);
+            takes.push(take);
+          }
+          audio.pause(); showTake(take,true);
+        } catch { sessionNotice('Could not open this session.'); }
+      };
+      del.onclick = async () => {
+        if (!confirm('Delete the saved review and audio from ' + when + '?')) return;
+        try {
+          await sessionAction('remove',item.id);
+          const index = takes.findIndex(t => t.sessionId === item.id);
+          if (index >= 0) {
+            const [removed] = takes.splice(index,1);
+            if (shown === removed) { audio.pause(); audio.removeAttribute('src'); $('#review').hidden = true; shown = null; }
+            if (removed.url) URL.revokeObjectURL(removed.url);
+            $('#takes [data-n="' + removed.n + '"]')?.remove();
+          }
+          sessionNotice('Session deleted.'); refreshSessions();
+        } catch { sessionNotice('Could not delete this session.'); }
+      };
+      row.append(open,del); box.append(row);
+    });
+  } catch { sessionNotice('Browser storage is unavailable. Sessions cannot be saved.'); }
+}
+
 let shown = null;
 let viewCenter = 62, viewSpan = 13;
 const recMime = (window.MediaRecorder && ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(t => MediaRecorder.isTypeSupported(t))) || '';
@@ -2451,7 +2560,7 @@ function updateTuner(p, ownTone) {
 // Big count-in over the lane, switched exactly as each click is heard.
 function setCount(th, clicks, start, labels, warm) {
   let txt = '', sub = '', word = false;
-  if (warm && clicks && th >= 0 && th < clicks[0]) { txt = '👂 Listen first…'; word = true; }
+  if (warm && th >= 0 && th < start) { txt = '👂 Listen first…'; word = true; }
   else if (clicks && th >= clicks[0] && th < start) { txt = String(labels[clicks.filter(c => th >= c).length - 1]); if (warm) sub = 'Your turn in…'; }
   else if (start != null && th >= start && th < start + (warm ? 1.4 : 0.5)) { txt = warm ? '🎤 Your turn!' : 'Sing!'; word = !!warm; }
   const el = $('#count'), key = sub + '|' + txt;
@@ -3005,6 +3114,7 @@ function drawGame(t) {
 function startRec(meta) {
   if (rec || !stream) return;
   const r = { t0: ctx.currentTime, points: [], chunks: [], chunks2: [], tol: TOL(), meta: meta || { kind: 'tuner' }, lag: meta && meta.timed ? lag() : 0, timer: !meta };
+  r.justSing = !meta && view === 'tuner' && !vt && !tunerSong;
   if (window.MediaRecorder) {
     try {
       r.mr = new MediaRecorder(stream, recMime ? { mimeType: recMime } : undefined);
@@ -3040,11 +3150,12 @@ function stopRec() {
 function finishTake(r) {
   if (r.duration < 0.5) return;
   const m = r.meta;
-  const take = { n: takes.length + 1, duration: r.duration, points: r.points, tol: r.tol, meta: m, t0: r.t0 };
+  const take = { n: ++nextRun, duration: r.duration, points: r.points, tol: r.tol, meta: m, t0: r.t0 };
   if (m.kind === 'drill') take.bars = m.sing.map(n => ({ m: n.m, s: n.s - r.t0, e: n.e - r.t0 }));
   if (m.kind === 'song' && m.run.mode === 'along') take.bars = m.run.notes.filter(n => n.m != null).map(n => ({ m: n.m, s: m.run.startT + n.b0 * m.run.beatSec - r.t0, e: m.run.startT + n.b1 * m.run.beatSec - r.t0 }));
+  let blob;
   if (r.chunks.length) {
-    const blob = new Blob(r.chunks, { type: (r.mr && r.mr.mimeType) || recMime || 'audio/webm' });
+    blob = new Blob(r.chunks, { type: (r.mr && r.mr.mimeType) || recMime || 'audio/webm' });
     take.url = URL.createObjectURL(blob);
     take.ext = /mp4/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
   }
@@ -3060,6 +3171,7 @@ function finishTake(r) {
     recordPractice('drill');
   }
   takes.push(take);
+  if (r.justSing) saveSession(take, blob);
   showTake(take, true);
 }
 
@@ -3318,18 +3430,39 @@ function practiceSpots(take) {
     if (n.issues.length) group.flags++;
     for (const {k} of n.issues) group.counts[k] = (group.counts[k] || 0) + 1;
   }
+  // Count both tails of the observed pitch distribution, independent of note medians.
+  let cursor = 0;
   for (const g of groups) {
+    let low = 0, high = 0, total = 0;
+    while (cursor < take.points.length && take.points[cursor].t < g.start) cursor++;
+    for (let j = cursor; j < take.points.length && take.points[j].t <= g.end; j++) {
+      const c = take.points[j].cents;
+      if (!Number.isFinite(c)) continue;
+      total++;
+      if (c < -take.tol) low++;
+      if (c > take.tol) high++;
+    }
+    g.mixed = Math.min(low,high) >= Math.max(3,total * 0.12);
+    if (total) {
+      const f = Math.round(100*low/total), h = Math.round(100*high/total);
+      g.balance = f + '% flat · ' + (100-f-h) + '% within ±' + take.tol + '¢ · ' + h + '% sharp';
+    }
     g.key = Object.keys(g.counts).sort((a,b) => g.counts[b] - g.counts[a])[0];
     g.rank = (g.counts[g.key] || 0) * 10 + g.flags;
+    if (g.mixed && g.key !== 'missed') {
+      g.key = 'mixed';
+      g.rank = Math.max(11,g.rank);
+    }
   }
-  return groups.filter(g => g.flags).sort((a,b) => b.rank - a.rank).slice(0,3);
+  return groups.filter(g => g.rank).sort((a,b) => b.rank - a.rank).slice(0,3);
 }
 function setupPracticeSpots(take) {
-  const simple = take.meta.kind === 'tuner' && !take.meta.lesson && !take.meta.guided;
+  const simple = ['tuner','drill'].includes(take.meta.kind);
   const groups = simple ? practiceSpots(take) : [];
   const spots = $('#spots'), replay = $('#spotPlay');
   reviewSpan = null;
   spots.replaceChildren();
+  $('#spotBalance').hidden = true;
   spots.hidden = !groups.length;
   replay.hidden = !groups.length || !take.url;
   $('#reviewPlot').classList.toggle('spotLayout', !!groups.length);
@@ -3337,12 +3470,12 @@ function setupPracticeSpots(take) {
     fold.open = !simple;
     fold.querySelector('summary').hidden = !simple;
   }
-  $('#scoreFold summary').textContent = 'Pitch summary · ' + Math.round(take.a.pct * 100) + '% within ±' + take.tol + '¢';
+  $('#scoreFold summary').textContent = take.a.voicedCount ? 'Pitch summary · ' + Math.round(take.a.pct * 100) + '% within ±' + take.tol + '¢' : 'Pitch summary · No scored pitch';
   $('#noteFold summary').textContent = 'Note details · ' + take.a.notes.length + ' segments';
   groups.forEach((g,i) => {
     const button = document.createElement('button');
     button.className = 'btn small';
-    const tip = g.key === 'wrong' ? ['Check the target', 'Check which note you intended. Slides can change the tuner’s target.'] : TIPS[g.key] || ['Check this phrase', 'Listen through once, then try it slowly.'];
+    const tip = g.key === 'mixed' ? ['Flat and sharp', 'Your pitch moved below and above the target. Try holding one easy vowel and listen for the center. Slides and vibrato can cross both sides.'] : g.key === 'wrong' ? ['Check the target', 'Check which note you intended. Slides can change the tuner’s target.'] : TIPS[g.key] || ['Check this phrase', 'Listen through once, then try it slowly.'];
     button.textContent = (i+1) + ' · ' + tip[0];
     const time = document.createElement('small');
     time.textContent = fmtT(g.start) + ' – ' + fmtT(g.end);
@@ -3351,6 +3484,8 @@ function setupPracticeSpots(take) {
       audio.pause(); stopAt = null;
       for (const b of spots.children) b.setAttribute('aria-pressed', String(b === button));
       reviewSpan = g;
+      $('#spotBalance').hidden = !g.balance;
+      $('#spotBalance').textContent = (g.balance || '') + (take.meta.kind === 'tuner' ? ' · Tuner targets can be inferred from your voice.' : ' · Scored samples only.');
       $('#revSays').textContent = tip[1];
       replay.onclick = () => playRange(Math.max(0,g.start-.2),Math.min(take.duration,g.end+.2));
       drawTake();
@@ -3370,6 +3505,7 @@ function showTake(take, scroll) {
   const kindName = m.lesson ? 'lesson' : m.guided ? 'guided warm-up' : { tuner: 'tuner', drill: 'warm-up' }[m.kind];
   $('#takeTitle').textContent = 'Run ' + take.n + ' · ' + (isSong ? m.run.song.title + (m.run.partName ? ' · ' + m.run.partName : '') + (wait ? ' · note by note' : '') : kindName);
 
+  if (take.savedDate) $('#takeTitle').textContent = 'Just sing · ' + new Date(take.savedDate).toLocaleString();
   const pct = Math.round(a.pct * 100);
   const biasTxt = a.bias == null ? '–' : Math.abs(a.bias) < 5 ? 'Centered' : Math.round(Math.abs(a.bias)) + '¢ ' + (a.bias < 0 ? 'flat' : 'sharp');
   let stats, says, mood;
@@ -3519,7 +3655,7 @@ function showTake(take, scroll) {
   if (take.mixUrl) { $('#mixAudio').src = take.mixUrl; $('#mixDl').href = take.mixUrl; $('#mixDl').download = 'pip-run-' + take.n + '-with-video.' + (take.ext || 'webm'); }
   $('#play').textContent = '▶ Play';
   $('#playTime').textContent = fmtT(0) + ' / ' + fmtT(take.duration);
-  const mine = takes.filter(t => t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
+  const mine = takes.filter(t => (!t.sessionId || t === take) && t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
   $('#takes').innerHTML = mine.length > 1 ? mine.map(t => '<button class="btn small" data-n="' + t.n + '" aria-pressed="' + (t === take) + '">Run ' + t.n + (t.meta.kind === 'song' && t.meta.run.mode === 'wait' ? '' : ' · ' + Math.round(t.a.pct * 100) + '%') + '</button>').join('') : '';
   setupPracticeSpots(take);
   drawTake();
@@ -3553,7 +3689,7 @@ function drawTake() {
   drawLine(g, t.points, p => xOf(p.t), yOf, 0.12, t.tol);
   g.font = '600 13px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const n of t.a.notes) {
-    if (!n.num || (reviewSpan && !$('#noteFold').open)) continue;
+    if (!n.num || !$('#noteFold').open) continue;
     const x = Math.max(44, xOf(n.t0)), y = Math.max(10, yOf(n.target + 0.5) - 12);
     g.fillStyle = '#FFC93C'; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#2B2238'; g.fillText(n.num, x, y + 0.5);
@@ -3586,7 +3722,7 @@ $('#takeCanvas').addEventListener('click', e => {
 });
 $('#takes').addEventListener('click', e => {
   const b = e.target.closest('button[data-n]');
-  if (b) { audio.pause(); showTake(takes[+b.dataset.n - 1], false); }
+  if (b) { audio.pause(); const t = takes.find(t => t.n === +b.dataset.n); if (t) showTake(t, false); }
 });
 $('#sheet').addEventListener('click', e => {
   const b = e.target.closest('button[data-j]'); if (!b || !shown) return;
@@ -3804,11 +3940,20 @@ let lesson = null;
 // Pick the main problem in a take and the notes where it happened.
 function planLesson(take) {
   const a = take.a, m = take.meta, isSong = m.kind === 'song';
-  const order = Object.entries(a.counts).filter(([k]) => LESSONS[k]).sort((x, y) => y[1] - x[1]);
+  const mixed = !isSong && practiceSpots(take).filter(g => g.key === 'mixed');
+  const counts = {...a.counts};
+  if (mixed && mixed.length) {
+    for (const n of a.notes) {
+      if (!mixed.some(g => n.t0 >= g.start && n.t1 <= g.end)) continue;
+      for (const i of n.issues) if (i.k === 'flat' || i.k === 'sharp') counts[i.k]--;
+    }
+  }
+  const order = Object.entries(counts).filter(([,n]) => n > 0).filter(([k]) => LESSONS[k]).sort((x, y) => y[1] - x[1]);
   if (!order.length) return null;
   const k = order[0][0], spec = LESSONS[k];
   const seen = new Set(), items = [];
   a.notes.forEach((n, idx) => {
+    if ((k === 'flat' || k === 'sharp') && mixed && mixed.some(g => n.t0 >= g.start && n.t1 <= g.end)) return;
     if (!n.issues.some(i => (i.k === 'skipped' ? 'search' : i.k) === k) || seen.has(n.target) || items.length >= 4) return;
     seen.add(n.target);
     let prev = null, word = '';
@@ -3928,7 +4073,7 @@ async function startDrill() {
         nodes.push(...playModulation(meta.root, !!(meta.key && meta.key[0] === 'm'), t));
         t += 1.25;
       } else {
-        t += Math.max(0.6, beat * 1.5);
+        t += 0.45;
       }
     }
     const rd = Object.assign({ s: t, items: [] }, meta);
@@ -3939,11 +4084,9 @@ async function startDrill() {
       nodes.push(playTone(st.m, t, nd * (st.stac ? 0.42 : 0.9)));
       t += nd;
     }
-    t += beat;
-    const startM = part.length ? part[0].m : null;
-    rd.clicks = [0, 1, 2, 3].map(i => t + i * beat);
-    rd.clicks.forEach((c, i) => nodes.push(click(c, i === 0, 0.5, startM)));
-    rd.singStart = t + 4 * beat; t = rd.singStart;
+    // A short release after the demo, followed directly by the response.
+    rd.listenEnd = t;
+    rd.singStart = t + 0.22; t = rd.singStart;
     part.forEach((st, idx) => {
       const nd = st.b * beat;
       sing.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
@@ -3996,9 +4139,9 @@ async function startDrill() {
     });
   }
   const endT = rounds.length ? rounds[rounds.length - 1].e : t;
-  const clicks = rounds[0].clicks, singStart = rounds[0].singStart;
-  drill = { rounds, key: rounds[0].key || '', listen, sing, all: listen.concat(sing), nodes, clicks, singStart, end: endT, beat: baseBeat, msg: 'Listen…', lesson: L, guided, ring: hasRing, rings: [], lastStage: -1 };
-  quietUntil = clicks[0];
+  const singStart = rounds[0].singStart;
+  drill = { rounds, key: rounds[0].key || '', listen, sing, all: listen.concat(sing), nodes, singStart, end: endT, beat: baseBeat, msg: 'Listen…', lesson: L, guided, ring: hasRing, rings: [], lastStage: -1 };
+  quietUntil = rounds[0].listenEnd;
   $('#drillGo').textContent = 'Stop';
 }
 // "Ring": energy at 2–4 kHz (where forward, twangy resonance shows up) against the
@@ -4026,15 +4169,15 @@ function stepDrill(t) {
   if (d.guided && rd.stageIdx !== d.lastStage) { d.lastStage = rd.stageIdx; renderGuided(rd.stageIdx, label(rd.root)); }
   else if (d.guided && rd.root !== d.lastRoot) { d.lastRoot = rd.root; renderGuided(rd.stageIdx, label(rd.root)); }
   const of = rd.tag ? ' (' + rd.tag + ')' : d.rounds.length > 1 ? ' (part ' + (ri + 1) + ' of ' + d.rounds.length + ')' : '';
-  setCount(th < rd.e ? th : -1, rd.clicks, rd.singStart, [1, 2, 3, 4], true);
-  if (th < rd.clicks[0]) {
+  setCount(th < rd.e ? th : -1, null, rd.singStart, [], true);
+  if (th < rd.listenEnd) {
     const li = rd.items.findIndex(x => th >= x.ls && th < x.le);
     const n = li >= 0 ? rd.items[li] : null;
     d.msg = 'Listen first' + (n ? ': “' + n.syl + '”' : '…') + ' Don\'t sing yet.' + of;
     renderDrillLivePrompt(rd, 'listen', li);
     quietUntil = Math.max(quietUntil, t + 0.15);
   } else if (th < rd.singStart) {
-    d.msg = 'Your turn in… ' + Math.min(4, rd.clicks.filter(c => th >= c).length) + of;
+    d.msg = 'Your turn…' + of;
     renderDrillLivePrompt(rd, 'count', -1);
   } else if (th < rd.e) {
     const si = rd.items.findIndex(x => th >= x.ss && th < x.se);
@@ -5915,7 +6058,7 @@ function go(v) {
   requestAnimationFrame(() => drawStage(ctx ? ctx.currentTime : 0));
   if (v === 'library') renderLibrary();
   if (v === 'practice') { mountStage('song'); requestAnimationFrame(() => drawStage(ctx ? ctx.currentTime : 0)); }
-  if (v === 'tuner') { ensureMic(); $('#tTitle').textContent = 'Just sing'; }
+  if (v === 'tuner') { refreshSessions(); ensureMic(); $('#tTitle').textContent = 'Just sing'; }
   if (v === 'library') setRoute('#/songs'); else if (v === 'warmup') setRoute('#/warm-ups'); else if (v === 'tuner') setRoute('#/just-sing');
   document.title = v === 'library' ? 'Pip · anyone can sing' : v === 'warmup' ? 'Warm-ups · Pip' : v === 'tuner' ? 'Just sing · Pip' : document.title;
   window.scrollTo({ top: 0 });
