@@ -938,13 +938,13 @@ article .lead {
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: #d8e6ec;
-  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  padding: 6px;
 }
 .sp-thumb img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 

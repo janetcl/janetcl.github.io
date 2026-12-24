@@ -188,8 +188,18 @@ function makeFishSkinTexture(sp) {
         g.fillStyle="#f1cf44";g.fillRect(0,0,W,92);
         for(let i=0;i<5;i++) bar(150+i*167,58,"#142433");
       }
-      if (mark==="saddle") {bar(0,275,"#335481");bar(275,135,"#f6882d");}
-      if (mark==="four") {g.fillStyle="#2e2c29";g.fillRect(0,0,W,145);for(const x of [410,712])dot(x,78,38,"#eeeeda");}
+      if(mark==="saddle"){
+        bar(0,275,"#24617a");bar(275,135,"#db7227");g.fillStyle="#367b6a";g.fillRect(275,170,140,86);
+        for(let i=0;i<5;i++){
+          g.strokeStyle="#30bba1";g.lineWidth=5;g.beginPath();
+          g.moveTo(27,52+i*32);g.quadraticCurveTo(120,16+i*34,260,64+i*31);g.stroke();
+        }
+        for(let i=0;i<22;i++)for(let j=0;j<10;j++) dot(420+i*27,12+j*23+(i%2)*10,5,"#91402e80");
+      }
+      if(mark==="four"){
+        g.fillStyle="#2e2c29";g.fillRect(0,0,W,138);bar(185,70,"#221f1b");
+        for(const x of [440,712]){g.fillStyle="#fffce6";g.beginPath();g.ellipse(x,80,60,23,-.13,0,Math.PI*2);g.fill();}
+      }
       if (mark==="king") {bar(280,80,"#fff6de");bar(875,150,"#f2ca23");}
       if (mark==="yellow") {bar(182,62,"#303336");bar(875,150,"#ffd21c");}
       if (mark==="stripe") {g.fillStyle="#f5ae24";g.fillRect(0,112,W,30);}
@@ -209,8 +219,10 @@ function makeFishSkinTexture(sp) {
         g.fillStyle=mark==="gold"?"#f2bc34":"#baf0ff";g.fillRect(95,25+i*38,840,10);
       }
       if (mark==="dots") {
-        bar(139,48,"#27241b");bar(860,68,"#27241b");
-        for(let i=0;i<11;i++)for(let j=0;j<8;j++)dot(237+i*54,14+j*31,7,"#372c23");
+        bar(sp.id==="millet"?190:139,52,"#27241b");bar(860,68,"#27241b");
+        for(let i=0;i<11;i++)for(let j=0;j<8;j++){
+          g.fillStyle="#372c23";g.beginPath();g.ellipse(264+i*54,17+j*30+Math.sin(i*.53)*6,9,4,0,0,Math.PI*2);g.fill();
+        }
       }
       if(mark==="mask"){
         g.strokeStyle="#585341";g.lineWidth=6;
@@ -220,7 +232,16 @@ function makeFishSkinTexture(sp) {
         bar(748,285,"#ffcc18");dot(803,39,35,"#13141c");
         g.lineWidth=69;g.strokeStyle="#15181b";g.beginPath();g.moveTo(365,0);g.lineTo(178,250);g.stroke();
       }
-      if(sp.id==="chromis")dot(874,72,15,"#fffce0");
+      if(sp.id==="chromis"){
+        dot(874,72,15,"#fffce0");
+        for(let i=0;i<8;i++)for(let j=0;j<20;j++)dot(265+j*32,50+i*17+(j%2)*7,4,"#6acbef74");
+      }
+      if(sp.id==="durgon"){
+        for(let i=0;i<6;i++){
+          g.beginPath();g.strokeStyle="#468caa";g.lineWidth=3;
+          g.moveTo(8,125+i*6);g.quadraticCurveTo(125,120-i*13,290,35+i*10);g.stroke();
+        }
+      }
       if(sp.id==="clownTrigger"){
         for(let j=0;j<2;j++)for(let i=0;i<5;i++)dot(250+i*142+j*48,162+j*56,29,"#fffbea");
         bar(0,70,"#ffc937");return;
@@ -746,9 +767,22 @@ function getFishProfile(shape, u) {
     const tailPed = 0.18 + 0.82 * env;
     return { top: tailPed * 0.56, bot: -tailPed * 0.52, halfW: 0.14 + 0.86 * Math.sin(Math.PI * Math.pow(u, 0.75)) };
   }
-  if (shape === "tang" || shape === "butterfly" || shape === "moorish") {
+  if (shape === "butterfly") {
+    // Short projecting jaws with a high forehead, broad caudal peduncle and deep belly.
+    const disc=Math.pow(Math.max(0,Math.sin(Math.PI*Math.pow(u,.9))),.74);
+    const jaw=1-Math.exp(-Math.pow(u/.184,2));
+    const fill=disc*(.42+.58*jaw);
+    return {top:.063+.47*fill-.085*(1-jaw),bot:-.063-.387*fill-.085*(1-jaw),
+      halfW:.09+.86*disc};
+  }
+  if (shape === "wrasse") {
+    const belly=Math.pow(Math.sin(Math.PI*Math.pow(u,.8)),.87);
+    const stalk=.14+.86*belly;
+    return {top:stalk*.53,bot:-stalk*.48,halfW:.15+.83*belly};
+  }
+  if (shape === "tang" || shape === "moorish") {
     // Protruding snout + tall compressed reef disc!
-    const snoutEnd = shape === "butterfly" ? 0.28 : shape === "moorish" ? 0.24 : 0.18;
+    const snoutEnd = shape === "moorish" ? 0.24 : 0.18;
     let bodyEnv;
     if (u < snoutEnd) {
       const k = u / snoutEnd;
@@ -874,8 +908,8 @@ function createTailFinGeo(style, height, length) {
     shape.quadraticCurveTo(-L * 0.55, 0, -L * 1.08, -h * 1.15 * sweep);
     shape.quadraticCurveTo(-L * 0.45, -h * 0.85 * sweep, 0, -h * 0.24);
   } else if (style === "forked") {
-    shape.lineTo(-L * 0.95, h * 0.95);
-    shape.quadraticCurveTo(-L * 0.52, 0, -L * 0.95, -h * 0.95);
+    shape.quadraticCurveTo(-L*.42,h*.48,-L*.95,h*.95);
+    shape.quadraticCurveTo(-L * 0.27, 0, -L * 0.95, -h * 0.95);
     shape.lineTo(0, -h * 0.24);
   } else if (style === "heart") {
     shape.bezierCurveTo(-L * 0.5, h * 1.1, -L * 1.05, h * 0.9, -L * 0.72, 0);
@@ -908,7 +942,7 @@ function createTailFinGeo(style, height, length) {
 function createRibbonFinGeo(sp, isDorsal) {
   const v = sp.visual;
   const shape = new THREE.Shape();
-  const uStart = v.shape === "trigger" ? 0.44 : v.shape === "moorish" ? 0.28 : 0.24;
+  const uStart = v.shape === "trigger" ? 0.44 : v.shape==="wrasse"?.19 : v.shape === "moorish" ? 0.28 : 0.24;
   const uEnd = 0.88;
   const steps = 16;
   const pts = [];
@@ -924,7 +958,7 @@ function createRibbonFinGeo(sp, isDorsal) {
   for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i].x, pts[i].y);
 
   // Outer sweeping fin edge
-  const finScale =
+  const finScale = v.pattern==="regional" ? (v.shape==="trigger"?.22:v.shape==="butterfly"?.13:.16) :
     v.shape === "disc" ? .18 : v.shape === "angel" ? 0.55 : v.shape === "moorish" ? 0.42 : v.shape === "lionfish" ? 0.46 : 0.30;
   for (let i = pts.length - 1; i >= 0; i--) {
     const p = pts[i];
@@ -937,6 +971,15 @@ function createRibbonFinGeo(sp, isDorsal) {
 
   const geo = new THREE.ShapeGeometry(shape, 10);
   const pos = geo.attributes.position;
+  // Map fin rays from the attachment line to the outer margin.
+  const uv=geo.attributes.uv;
+  for(let i=0;i<pos.count;i++){
+    const u=THREE.MathUtils.clamp(.5-pos.getX(i)/v.length,0,1);
+    const profile=getFishProfile(v.shape,u);
+    const base=(isDorsal?profile.top:profile.bot)*v.height*.92;
+    const reach=Math.abs(pos.getY(i)-base)/(v.height*finScale);
+    uv.setXY(i,Math.min(reach,.99),THREE.MathUtils.clamp((u-uStart)/(uEnd-uStart),0,1));
+  }
   geo.userData.restPos = new Float32Array(pos.array);
   return geo;
 }
@@ -961,11 +1004,11 @@ function buildReefFish(sp) {
     map: skinTex,
     bumpMap: SHARED_SCALE_BUMP,
     bumpScale: isVelvet ? 0.012 : 0.018,
-    roughness: isChrome ? 0.14 : isIridescent ? 0.38 : isVelvet ? 0.55 : 0.4,
+    roughness: isChrome ? 0.28 : isIridescent ? 0.42 : isVelvet ? 0.58 : 0.53,
     metalness: isChrome ? 0.64 : isIridescent ? 0.26 : isVelvet ? 0.05 : 0.15,
     iridescence: isChrome ? 0.85 : isIridescent ? 0.42 : isVelvet ? 0.09 : 0.18,
     iridescenceIOR: 1.38,
-    clearcoat: isVelvet ? 0.10 : 0.28,
+    clearcoat: isVelvet ? 0.06 : 0.09,
     clearcoatRoughness: isChrome ? 0.10 : 0.18,
     envMapIntensity: isChrome ? 1.3 : isVelvet ? .68 : .94,
     // Subtle sunlit underwater bounce so vivid tropical markings POP with high contrast!
@@ -1000,7 +1043,7 @@ function buildReefFish(sp) {
   root.add(tailMesh);
 
   // Dorsal & Anal ribbon fins
-  const dorsalTex = makeFinTexture(v.finColor, v.accentColor, v.pattern === "toadfish" ? "edged" : "rays", 0.85);
+  const dorsalTex = makeFinTexture(v.finColor, v.pattern==="regional"?v.baseColor:v.accentColor, v.pattern === "toadfish" ? "edged" : "rays", 0.85);
   const ribbonMat = new THREE.MeshPhysicalMaterial({
     map: dorsalTex,
     transparent: true,
@@ -1104,7 +1147,7 @@ function buildReefFish(sp) {
   const finUV=pecGeo.attributes.uv;
   for(let i=0;i<finUV.count;i++)finUV.setXY(i,-finUV.getX(i)/.34,.5+finUV.getY(i)/.32);
   const pecMat = new THREE.MeshPhysicalMaterial({
-    map: makeFinTexture(v.finColor, "#ffffff", "rays", 0.72),
+    map: makeFinTexture(v.finColor, v.baseColor, "rays", 0.54),
     transparent: true,
     opacity: 0.72,
     side: THREE.DoubleSide,
@@ -1123,8 +1166,16 @@ function buildReefFish(sp) {
     pecs.push(p);
   }
 
+  if(sp.id==="goatfish"){
+    for(const side of [-1,1]){
+      const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(.61,-.048,side*.022),
+        new THREE.Vector3(.55,-.18,side*.06),new THREE.Vector3(.39,-.254,side*.089)]);
+      const barb=new THREE.TubeGeometry(curve,18,.007,6,false);
+      root.add(new THREE.Mesh(barb,new THREE.MeshStandardMaterial({color:0xe1c489})));
+    }
+  }
   // Glossy Multi-Layer Eyes on both flanks
-  const uEye = v.shape === "butterfly" ? 0.30 : v.shape === "moorish" ? 0.26 : 0.19;
+  const uEye = v.shape === "butterfly" ? 0.215 : v.shape === "moorish" ? 0.26 : 0.19;
   const eyeProf = getFishProfile(v.shape, uEye);
   const eyeR = Math.min(0.068, v.height * 0.075);
   for (const side of [-1, 1]) {
@@ -1146,7 +1197,12 @@ function buildReefFish(sp) {
   if (streamerMesh) deformMeshes.push(streamerMesh);
 
   // Real-time carangiform swimming animator
-  const speed = (v.swimSpeed || 1.0) * 3.8;
+  // Cadence, tail travel and fin stroke for hovering, sculling or cruising.
+  const [speed,travel,rowing]=({
+    fourspot:[5,.075,7.2],threadfin:[4.9,.078,7],millet:[5.6,.09,7.6],
+    snapper:[5.9,.18,3.5],goatfish:[5,.15,4.3],saddle:[4,.07,8.1],
+    hawaiianSergeant:[6.4,.12,6.8],chromis:[7.1,.11,7.5],durgon:[3,.045,5]
+  })[sp.id]||[(v.swimSpeed||1)*3.8,.18,3.8];
   const animate = (t, dt, paused) => {
     if (paused) return;
     const phase = t * speed;
@@ -1164,23 +1220,25 @@ function buildReefFish(sp) {
         // Normalized distance from nose (+0.5*len) to tail (-0.9*len)
         const worldX = rx + offsetX;
         const along = Math.max(0, (v.length * 0.48 - worldX) / (v.length * 1.25));
-        const amp = Math.pow(along, 1.75) * 0.18;
+        const amp = Math.pow(along, 1.95) * travel * (.8+.2*Math.sin(t*1.42));
         const wave = Math.sin(phase - along * 4.4) * amp;
-        pos.setXYZ(i, rx, ry, rz + wave);
+        const ripple = mesh===dorsalMesh || mesh===analMesh
+          ? (v.shape==="trigger"?.032:.009)*Math.sin(t*9-along*12)*Math.min(1,Math.abs(ry)/v.height) : 0;
+        pos.setXYZ(i, rx, ry, rz + wave + ripple);
       }
       pos.needsUpdate = true;
     }
     // Gentle pectoral rowing
     for (const p of pecs) {
       const s = p.userData.side;
-      p.rotation.y = s * (0.42 + Math.sin(phase * 0.85 + (s > 0 ? 0 : 1.1)) * 0.32);
+      p.rotation.y = s * (0.42 + Math.sin(t*rowing + (s > 0 ? 0 : 1.1)) * 0.32);
     }
     // Gentle Lionfish plume sway
     for (const pl of plumes) {
       pl.rotation.z = pl.userData.baseRotZ + Math.sin(t * 2.1 + pl.userData.phase) * 0.08;
     }
     // Natural underwater hover & subtle banking
-    root.position.y = Math.sin(t * 1.15) * 0.09;
+    root.position.y = Math.sin(t * 1.15) * 0.018;
     root.rotation.z = Math.sin(t * 0.85) * 0.04;
     root.rotation.y = Math.sin(t * 0.55) * 0.08;
   };
@@ -1355,7 +1413,7 @@ function buildOctopus(sp) {
   const skinMat = new THREE.MeshStandardMaterial({
     map: skinTex,
     bumpMap: skinBump,
-    bumpScale: 0.082,
+    bumpScale: sp.id==="dayOctopus" ? .035 : .082,
     roughness: 0.58,
     metalness: 0.0,
     emissive: v.ringColor ? new THREE.Color(0x003344) : new THREE.Color(0x0a0403),

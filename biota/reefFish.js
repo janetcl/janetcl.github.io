@@ -456,14 +456,14 @@ function makeTemplate(profile, tex) {
   if (profile.jaw) loft(profile.jaw, true);
   for (const edge of profile.fins) {
     sheet(
-      36,
-      6,
+      56,
+      12,
       (u, v) => {
         const x = THREE.MathUtils.lerp(edge[0][0], edge.at(-1)[0], u);
         const [, top, base] = sample(body, x);
         const margin = sample(edge, x)[1];
         const root = margin < (top + base) / 2 ? top + 4 : base - 4;
-        return [x, THREE.MathUtils.lerp(root, margin, v), Math.sin(u * 5) * v * 2];
+        return [x, THREE.MathUtils.lerp(root, margin, v), Math.sin(u * 5) * v * 2 + .46*v*v*Math.sin(u*100)];
       },
       membrane,
     );
@@ -516,6 +516,12 @@ function makeTemplate(profile, tex) {
     const [, top, base] = sample(body, Math.min(x, 330));
     lens.position.copy(point(x, profile.eel ? y - (top + base) / 2 + 115 : y, side * thickness(x, y)));
     group.add(lens);
+    // Preserve the iris on the field plate under a small convex corneal highlight.
+    const highlight = new THREE.Mesh(new THREE.SphereGeometry(.12*r/length,8,6),
+      new THREE.MeshBasicMaterial({color:0xe1fbff}));
+    highlight.position.copy(lens.position).addScaledVector(
+      new THREE.Vector3(.15,.25,side*.36),r/length);
+    group.add(highlight);
     if (!pec) continue;
     const [px, py, tx, ty, bx, by] = pec;
     sheet(
@@ -551,14 +557,22 @@ export function mountReefFish(actor, template, enhance) {
     spanX: 1,
     halfY: 0.25,
   };
+  // Tail frequency, amplitude, wavelength and paired-fin cadence.
+  const [rate,stroke,lag,row] = ({
+    yellowTang:[4.8,.054,4.4,7.2],convictTang:[5.2,.065,4.6,6.3],
+    achillesTang:[5.7,.072,4.3,6.8],humuhumu:[3.1,.028,5.1,4.8],
+    parrotfish:[3.8,.049,4,5.9],moorishIdol:[4.1,.061,5,5.6],
+    longnoseButterfly:[5.5,.041,4.8,8.2],morayEel:[2.7,.16,8.4,0]
+  })[actor.sp.id] || [5,.07,4.6,5];
+  Object.assign(swim,{freq:rate*(.94+.1*actor.speed),amp:stroke,wave:lag});
   if (template.eel) Object.assign(swim, { freq: 2.7, amp: 0.16, wave: 8.4 });
   for (const mat of [skin, fin]) {
     const body = mat === skin;
     enhance(mat, {
       key: body ? "reef-skin" : "reef-fin",
-      swim,
+      swim: {...swim, finWave:body ? 0 : actor.sp.id==="humuhumu" ? .024 : .006},
       scaleStrength: body && !template.eel ? 0.15 : 0,
-      scaleFreq: 46,
+      scaleFreq: actor.sp.id==="parrotfish"?29:actor.sp.id==="humuhumu"?39:57,
       iridStrength: body ? 0.065 : 0,
       causticStrength: 0.22,
       sssStrength: body ? 0.06 : 0.18,
@@ -582,7 +596,7 @@ export function mountReefFish(actor, template, enhance) {
     for (const fin of flippers) {
       const side = fin.userData.pectoral;
       const hinge = template.hinge;
-      fin.rotation.y = side * (0.16 + 0.18 * Math.sin(t * 5.6));
+      fin.rotation.y = side * (0.29 + 0.24 * Math.sin(t * row + .32*Math.sin(1.7*t) + side*.16));
       fin.position
         .set(hinge.x, 0, side * hinge.z)
         .applyQuaternion(fin.quaternion)

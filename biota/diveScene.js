@@ -1,5 +1,5 @@
 import { population } from "./populations.js?v=2";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=1";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=2";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -18,7 +18,7 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=30";
+} from "./creatures3d.js?v=31";
 import { SPECIES } from "./data.js?v=14";
 
 const BOTTOM_DWELLERS = new Set([
@@ -103,6 +103,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       varying float vBioBodyMask;
     `;
     if (swim) {
+      shader.uniforms.uFinWave = {value:swim.finWave || 0};
       shader.uniforms.uWave = { value: swim.wave || 4.6 };
       shader.uniforms.uSwimPhase = { value: swim.phase };
       shader.uniforms.uSwimFreq = { value: swim.freq };
@@ -112,7 +113,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       shader.uniforms.uHalfY = { value: swim.halfY };
       shader.uniforms.uSwimMode = { value: swim.isOcto ? 2.0 : swim.isRay ? 1.0 : 0.0 };
       vertHeader += `
-        uniform float uWave, uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
+        uniform float uFinWave, uWave, uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
       `;
     }
 
@@ -135,7 +136,10 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
           transformed.z += sin(uBioTime * uSwimFreq - wing * 2.4 - alongR * 1.6 + uSwimPhase) * pow(wing, 1.35) * uSwimAmp;
         } else {
           float along = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
-          transformed.z += sin(uBioTime * uSwimFreq - along * uWave + uSwimPhase) * pow(max(0., (along - .18) / .82), 1.65) * uSwimAmp;
+          float stroke = uBioTime*uSwimFreq+uSwimPhase;
+          float glide = .76 + .24*sin(stroke*.33);
+          transformed.z += uFinWave*smoothstep(.09,.19,abs(position.y))*sin(2.3*stroke-10.*along);
+          transformed.z += glide*sin(stroke - along * uWave) * pow(max(0., (along - .18) / .82), 1.65) * uSwimAmp;
         }`
       );
     }
@@ -892,6 +896,14 @@ export class DiveScene {
     }
   }
 
+  // Foraging routes stay in the sandy channel or skirt the reef shoulders.
+  reefTarget(sp) {
+    const z=rand(-7,4), channel=1.15*Math.sin(.24*z);
+    const sand=sp.id==="goatfish";
+    const x=channel+(sand?rand(-.85,.85):(Math.random()<.5?-1:1)*rand(.95,1.7));
+    return new THREE.Vector3(x,seabedHeightAt(x,z)+(sand?.21:rand(.8,1.5)),z);
+  }
+
   spawnSpecies(sp, count, token) {
     const glbCfg = sp.id==="indianLion" ? SPECIES_GLB.lionfish : sp.model ? {url: "models/species/" + sp.model + ".glb", pbr:"velvet"} : SPECIES_GLB[sp.id];
     const isBottom = BOTTOM_DWELLERS.has(sp.id);
@@ -904,6 +916,11 @@ export class DiveScene {
     if (isBottom) speed = 0.12;
 
     const reefFish = loadReefFish(sp.id);
+    const inBay=this.site.id==="kahaluu-bay";
+    const sandFeeder=inBay && sp.id==="goatfish";
+    const nearReef=inBay && ["fourspot","longnoseButterfly","threadfin","puffer","saddle"].includes(sp.id);
+    if(inBay) speed=({goatfish:.28,puffer:.245,threadfin:.31,fourspot:.32,longnoseButterfly:.34,
+      chromis:.5,hawaiianSergeant:.54,snapper:.57,saddle:.46,durgon:.4})[sp.id]??speed;
     const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null));
     const school = [];
 
@@ -913,6 +930,7 @@ export class DiveScene {
         sp,
         wrapper,
         length,
+        sandFeeder, nearReef,
         speed: speed * rand(0.85, 1.15),
         isBottom,
         isOpen,
@@ -930,7 +948,7 @@ export class DiveScene {
       };
 
       wrapper.rotation.y = actor.yaw;
-      const start = this.randomSpot(actor);
+      const start = sandFeeder || nearReef ? this.reefTarget(sp) : this.randomSpot(actor);
       wrapper.position.copy(start);
       actor.home = start.clone();
       actor.vel.set(Math.cos(actor.yaw), 0, -Math.sin(actor.yaw)).multiplyScalar(actor.speed * 0.5);
@@ -1073,8 +1091,9 @@ export class DiveScene {
             m.color.setHex(0xe4d2be);
           }
         } else if (pbr === "turtle") {
-          m.metalness = 0.04;
-          m.roughness = 0.44;
+          m.metalness = 0.0;
+          m.roughness = 0.55;
+          if(m.map && !m.normalMap){m.bumpMap=m.map;m.bumpScale=.0012;}
           m.envMapIntensity = 1.15;
         } else if (pbr === "chrome") {
           m.metalness = 0.48;
@@ -1121,14 +1140,14 @@ export class DiveScene {
         enhanceUnderwaterMaterial(m, {
           clock: actor.clock,
           key: `fish-${pbr}`,
-          scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
+          scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : actor.sp.id==="puffer" ? .047 : pbr === "velvet" ? 0.26 : 0.36,
           scaleFreq: child.geometry.attributes._fin ? 20 : scaleFreq,
           isDenticle: pbr === "octopus" ? "octopus" : pbr === "satin",
           iridStrength: pbr === "chrome" ? 0.34 : pbr === "iridescent" ? 0.26 : 0.0,
           causticStrength: pbr === "octopus" ? 0.36 : 0.42,
           sssStrength: pbr === "octopus" ? 0.12 : pbr === "satin" || pbr === "turtle" ? 0.16 : 0.28,
           sssColor: new THREE.Color(pbr === "octopus" ? 0xc26e5a : pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
-          grimeStrength: pbr === "octopus" || pbr === "turtle" ? 0.28 : 0.14,
+          grimeStrength: pbr === "octopus" || pbr === "turtle" ? 0.12 : 0.04,
           swim: localSwim,
         });
         child.material = m;
@@ -1172,8 +1191,8 @@ export class DiveScene {
           scaleStrength: actor.sp.archetype === "reefFish" && child.material.bumpMap ? 0.20 : 0,
           scaleFreq: 32,
           grimeStrength: 0,
-          causticStrength: isOcto ? 0.34 : 0.46,
-          sssStrength: isOcto ? 0.14 : 0.20,
+          causticStrength: isOcto ? 0.28 : 0.34,
+          sssStrength: isOcto ? 0.085 : 0.09,
           sssColor: new THREE.Color(isOcto ? 0xc26e5a : 0x76e8d2),
         });
       }
@@ -1201,7 +1220,9 @@ export class DiveScene {
   }
 
   pickTarget(actor) {
-    if (actor.isBottom && actor.home) {
+    if(actor.sandFeeder || (actor.nearReef && Math.random()<.75)){
+      actor.target.copy(this.reefTarget(actor.sp));
+    } else if (actor.isBottom && actor.home) {
       const tx = actor.home.x + rand(-0.65, 0.65);
       const tz = actor.home.z + rand(-0.65, 0.65);
       const lift = actor.sp.archetype === "octopus" ? 0.14 * (actor.procScale || 0.68) : 0.32;
@@ -1342,6 +1363,14 @@ export class DiveScene {
       if (!a.isBottom) desired.y *= 0.45;
       const dist = desired.length();
       if (dist > 0.001) desired.multiplyScalar(speed / dist);
+      // Slow down and dip the chin periodically as the barbels approach sand.
+      const clearance=p.y-seabedHeightAt(p.x,p.z);
+      const probe=a.sandFeeder ? Math.pow(.5+.5*Math.sin(this.time*1.36+a.phase),3)*
+        clamp((.45-clearance)*5,0,1) : 0;
+      if(a.sandFeeder){
+        desired.multiplyScalar(1-.76*probe);
+        desired.y=clamp((.245-.072*probe-clearance)*2,-.26,.26);
+      }
       if (a.leader) {
         desired.multiplyScalar(Math.min(1, dist / 1.1));
         desired.addScaledVector(a.leader.vel, .78);
@@ -1448,7 +1477,7 @@ export class DiveScene {
       } else {
         p.y = a.isBottom
           ? clamp(p.y, localFloorY + 0.32, localFloorY + 0.58)
-          : clamp(p.y, localFloorY + 0.65 + a.length * 0.18, 2.85);
+          : clamp(p.y, localFloorY + (a.sandFeeder?.155:.65 + a.length * 0.18), 2.85);
       }
 
       // Bound the combined correction from overlapping obstacle boxes.
@@ -1469,7 +1498,7 @@ export class DiveScene {
           const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.yaw);
           a.wrapper.quaternion.slerp(upQ.multiply(yawQ), 1 - Math.exp(-dt * 5));
         } else {
-          const pitch = clamp((a.vel.y / v) * 0.28, -0.20, 0.20);
+          const pitch = clamp((a.vel.y / v) * 0.28, -0.20, 0.20) - probe*.36;
           // Natural aerodynamic/hydrodynamic body roll banking gently into turns!
           const damp = 1 - Math.exp(-dt * 4.5);
           a.bank += (-a.turnRate * .10 - a.bank) * damp;

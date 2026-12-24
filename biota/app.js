@@ -18,8 +18,8 @@ import {
 } from "./shaders.js?v=23";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=30";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=36";
+import { OceanStage } from "./creatures3d.js?v=31";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=37";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -73,7 +73,7 @@ async function getWildPhotoUrl(speciesId) {
   }
 }
 
-async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=36"; }
+async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=37"; }
 
 // ============================================================================
 // Renderer & 4 Visual Views:
@@ -421,7 +421,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="guide/fish/${sp.id}.webp?v=36" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="guide/fish/${sp.id}.webp?v=37" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
