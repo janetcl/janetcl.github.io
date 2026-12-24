@@ -6,7 +6,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Runner {
   /** ui: { step(), count(n, playing), message(text) }, speak(text) resolves when the coach stops talking. */
-  constructor({ session, player, counter, speak, hush, ui, recording }) {
+  constructor({ session, player, counter, speak, hush, ui, recording }) { // no recording(): numbers only
     Object.assign(this, { session, player, counter, speak, hush, ui, recording });
     this.clock = new MediaClock();
     this.token = 0;
@@ -69,7 +69,7 @@ export class Runner {
     const [start, end] = rangeOf(r, st.from, st.to);
     const lead = beatTime(r, st.from * 8 - PREROLL);
     this.cue(st);
-    const calls = st.mode === 'counts' ? await this.calls(st) : new Map();
+    const calls = st.mode === 'counts' && this.recording ? await this.calls(st) : new Map();
     if (!live()) return true;
     // Not enough video before count 1: count in over the paused first frame.
     if (lead < 0) {

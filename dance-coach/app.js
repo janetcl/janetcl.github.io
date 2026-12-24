@@ -191,7 +191,8 @@ function watchNote(ready) {
 }
 
 let checking = null;
-function stopCheck() { checking?.stop(); checking = null; $('check').textContent = 'Check it against the video'; }
+const tapTiles = (n) => document.querySelectorAll('#tapBeats li').forEach((li, i) => { li.className = i >= n ? '' : i === n - 1 ? 'on hit' : 'on'; });
+function stopCheck() { if (checking) tapTiles(0); checking?.stop(); checking = null; $('check').textContent = 'Check it against the video'; }
 $('check').onclick = async () => {
   if (checking) return stopCheck();
   const r = readSetup();
@@ -199,14 +200,17 @@ $('check').onclick = async () => {
   await counter.unlock();
   // Same code path as the lesson, with the music left on under the counts.
   const s = { routine: r, step: {} };
-  checking = new Runner({ session: s, player, counter, speak: async () => {}, hush() {}, ui: { count() {}, step() {}, message() {} } });
+  checking = new Runner({ session: s, player, counter, speak: async () => {}, hush() {}, ui: { count: (n, on) => tapTiles(on ? n : 0), step() {}, message() {} } });
   const me = checking, cue = checking.cue;
   checking.cue = function (st) { cue.call(this, st); player.mute(false); };
   $('check').textContent = 'Stop checking';
   $('tapMsg').textContent = 'The spoken 1 should land on the first beat of the dance. Adjust "First count 1" if it does not.';
   const last = Math.min(3, Math.max(0, r.eights.length - 1));
-  await checking.pass({ from: 0, to: last, mode: 'counts', rate: 1 }, () => checking === me);
-  if (checking === me) stopCheck();
+  let played = false;
+  try { played = await checking.pass({ from: 0, to: last, mode: 'counts', rate: 1 }, () => checking === me); } catch (e) { console.error(e); }
+  if (checking !== me) return;
+  stopCheck();
+  if (!played) $('tapMsg').textContent = 'The video did not start. Tap play on it, then check again.';
 };
 $('begin').onclick = () => {
   stopCheck();
