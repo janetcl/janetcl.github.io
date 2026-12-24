@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=40";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=41";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.

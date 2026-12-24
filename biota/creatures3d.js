@@ -2,6 +2,7 @@ import * as THREE from "./three.js";
 import { pileSand } from "./sandDrifts.js?v=3";
 import { buildDayOctopus } from "./octopus.js?v=3";
 import { buildPhotoRay, hasRaySkin } from "./rays.js?v=1";
+import { buildToadfish } from "./toadfish.js?v=1";
 import {
   oceanDomeVertex,
   oceanDomeFragment,
@@ -2838,7 +2839,7 @@ export function buildCreature(sp) {
     case "moray":
       return buildMoray(sp);
     default:
-      return buildReefFish(sp);
+      return sp.id === "splendidToadfish" ? buildToadfish() : buildReefFish(sp);
   }
 }
 

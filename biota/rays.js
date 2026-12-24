@@ -2,10 +2,10 @@ import * as THREE from "./three.js";
 
 // Rays skinned with licensed field photographs, one of the back and one of the belly, both
 // flattened onto the outline below (see skins/CREDITS.md). Units are shares of the wingspan:
-// x runs forward from mid-body and z out along the right wing. The skins cover x from .22 to -.26.
-const FRONT = 0.22, DEEP = 0.48047;
+// x runs forward from mid-body and z out along the right wing. A skin covers `deep` spans of x from `front` back.
 const KINDS = {
   mantaRay: {
+    front: .22, deep: .48047,
     lead: [[0, .205], [.05, .203], [.09, .195], [.115, .178], [.135, .15], [.155, .11], [.19, .092], [.25, .07], [.32, .035], [.4, -.02], [.46, -.075], [.5, -.125]],
     trail: [[0, -.25], [.03, -.245], [.06, -.225], [.12, -.2], [.2, -.155], [.3, -.112], [.4, -.098], [.46, -.108], [.5, -.127]],
     // Half thickness along the span, above and below, and how far the lips part.
@@ -13,8 +13,19 @@ const KINDS = {
     below: [[0, .04], [.08, .038], [.13, .028], [.2, .014], [.32, .007], [.5, .0012]],
     lips: { half: .112, up: .016, down: .024 },
     tail: { from: -.236, length: .46, thick: .0062 }, beat: 1.6,
+    eye: [.157, -.001, .1295, .0085], fin: [-.186, .012, 1],
+  },
+  eagleRay: {
+    front: .3, deep: .6,
+    lead: [[0, .288], [.02, .282], [.04, .274], [.06, .258], [.075, .235], [.09, .2], [.105, .19], [.13, .182], [.17, .172], [.22, .16], [.28, .145], [.34, .128], [.4, .108], [.45, .084], [.48, .062], [.5, .04]],
+    trail: [[0, -.275], [.02, -.278], [.04, -.285], [.06, -.285], [.075, -.272], [.09, -.245], [.105, -.23], [.13, -.222], [.17, -.2], [.22, -.165], [.28, -.115], [.34, -.066], [.4, -.023], [.45, .003], [.48, .018], [.5, .033]],
+    above: [[0, .056], [.03, .053], [.06, .044], [.085, .034], [.13, .025], [.2, .0155], [.32, .008], [.5, .0015]],
+    below: [[0, .036], [.05, .032], [.085, .026], [.13, .02], [.2, .012], [.32, .0065], [.5, .0012]],
+    tail: { from: -.225, length: 1.25, thick: .0085 }, beat: 2.1,
+    eye: [.212, .004, .083, .0085], fin: [-.235, .014, .7],
   },
 };
+KINDS.atlanticRay = KINDS.eagleRay;
 
 // Smooth curve through [x, y] points that never overshoots them.
 function through(points) {
@@ -54,7 +65,7 @@ export const loadRaySkin = (id) => skinOf(id).ready;
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 
 // Triangles over a grid of points, (rows + 1) by (cols + 1).
-function sheet(rows, cols, at, flip) {
+export function sheet(rows, cols, at, flip) {
   const p = [], uv = [], tone = [], index = [];
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
     const { pos, tex = [0, 0], shade } = at(i / rows, j / cols, i, j);
@@ -77,7 +88,7 @@ function sheet(rows, cols, at, flip) {
 export function buildPhotoRay(sp) {
   const kind = KINDS[sp.id], { back, belly } = skinOf(sp.id), span = sp.visual.wingspan;
   const lead = through(kind.lead), trail = through(kind.trail), above = through(kind.above), below = through(kind.below);
-  const { half, up, down } = kind.lips;
+  const { half, up, down } = kind.lips || { half: 0, up: 0, down: 0 };
   const root = new THREE.Group();
   root.scale.setScalar(span);
 
@@ -87,7 +98,7 @@ export function buildPhotoRay(sp) {
   const tinted = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...skin });
 
   // How far the mouth stands open at this distance from the middle.
-  const gape = (a) => Math.sqrt(Math.max(0, 1 - (a / half) ** 2));
+  const gape = (a) => half ? Math.sqrt(Math.max(0, 1 - (a / half) ** 2)) : 0;
   const ACROSS = 84, ALONG = 26;
   // More points over the head, where the outline turns quickly.
   const spanAt = (i) => { const w = i / ACROSS * 2 - 1, a = Math.abs(w); return Math.sign(w) * (a * .62 + .38 * a ** 2.4) / 2; };
@@ -97,7 +108,7 @@ export function buildPhotoRay(sp) {
     // Fullest over the shoulders, then easing down to the trailing edge.
     const hump = Math.sin(Math.PI * t ** .52) ** .8 * thick;
     const y = hump + lip * (1 - smoothstep(t, 0, .5)) + .0006;
-    return { pos: [x, under ? -y : y, z], tex: [z + .5, 1 - (FRONT - x) / DEEP] };
+    return { pos: [x, under ? -y : y, z], tex: [z + .5, 1 - (kind.front - x) / kind.deep] };
   };
   const top = sheet(ACROSS, ALONG, face(false)), under = sheet(ACROSS, ALONG, face(true), true);
   // Inside the open mouth: pale lips, then dark.
@@ -136,19 +147,20 @@ export function buildPhotoRay(sp) {
 
   const add = (g, m) => { const mesh = new THREE.Mesh(g, m); root.add(mesh); return mesh; };
   const wings = [add(top, backMat), add(under, bellyMat)];
-  add(throat, tinted);
+  if (half) add(throat, tinted);
   for (const side of [-1, 1]) {
-    add(paddle(side), tinted);
-    const eye = add(new THREE.SphereGeometry(.0085, 16, 12), new THREE.MeshStandardMaterial({ color: 0x050608, roughness: .1, envMapIntensity: 1.2 }));
-    eye.position.set(.157, -.001, side * .1295);
+    if (half) add(paddle(side), tinted);
+    const eye = add(new THREE.SphereGeometry(kind.eye[3], 16, 12), new THREE.MeshStandardMaterial({ color: 0x050608, roughness: .1, envMapIntensity: 1.2 }));
+    eye.position.set(kind.eye[0], kind.eye[1], side * kind.eye[2]);
     eye.scale.z = .7;
-    // Pelvic fins at the root of the tail.
-    add(limb([[-.215, -.004, side * .012], [-.245, -.006, side * .024], [-.272, -.007, side * .03]], (u) => .003 * (1 - u) + .0006, (u) => .013 * Math.sqrt(1 - u ** 3) + .0004, 8, () => [.09, .092, .096]), tinted);
+    // Pelvic fins at the root of the tail. An eagle ray's are part of its outline.
+    if (half) add(limb([[-.215, -.004, side * .012], [-.245, -.006, side * .024], [-.272, -.007, side * .03]], (u) => .003 * (1 - u) + .0006, (u) => .013 * Math.sqrt(1 - u ** 3) + .0004, 8, () => [.09, .092, .096]), tinted);
   }
   const { from, length, thick } = kind.tail;
   const tail = add(limb([[from + .03, .004, 0], [from - length * .3, .002, 0], [from - length * .7, 0, 0], [from - length, 0, 0]], (u) => thick * (1 - u) ** .8 + .0009, (u) => thick * (1 - u) ** .8 + .0009, 40), tinted);
   // A small fin rides the root of the tail.
-  add(sheet(8, 6, (u, v) => ({ pos: [-.186 - .034 * u - .03 * v ** .8, .012 + .034 * v * Math.sin(Math.PI * (.12 + .8 * u)) ** .6 - .008 * u, 0], shade: [.013, .014, .017] })), tinted);
+  const [finX, finY, big] = kind.fin;
+  add(sheet(8, 6, (u, v) => ({ pos: [finX - (.034 * u + .03 * v ** .8) * big, finY + (.034 * v * Math.sin(Math.PI * (.12 + .8 * u)) ** .6 - .008 * u) * big, 0], shade: [.013, .014, .017] })), tinted);
 
   const flex = wings.map((mesh) => [mesh.geometry, mesh.geometry.attributes.position.array.slice()]);
   const tailRest = tail.geometry.attributes.position.array.slice();

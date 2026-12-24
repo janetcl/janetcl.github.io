@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=5";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=10";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=11";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -11,7 +11,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=10";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=1";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=2";
 import { School, lighten } from "./schools.js?v=2";
 import { rockTops } from "./sandDrifts.js?v=3";
 import { prepareDayOctopus } from "./octopus.js?v=3";
@@ -25,7 +25,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=40";
+} from "./creatures3d.js?v=41";
 import { oceanWater, sandShading } from "./shaders.js?v=28";
 import { SPECIES } from "./data.js?v=17";
 
