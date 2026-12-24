@@ -12,8 +12,8 @@
 <p>Nearby and regional refer to OBIS records in approximately 8 km and 70 km squares centered on each dive. Regional records may come from a different habitat. Open an animal to check the source.</p>
 <div id="results" aria-live="polite"></div><main></main>
 <script type="module">
-import {DIVE_SITES as sites,SPECIES} from "./data.js?v=13";
-import {population} from "./populations.js?v=1";
+import {DIVE_SITES as sites,SPECIES} from "./data.js?v=14";
+import {population} from "./populations.js?v=2";
 import {evidence} from "./evidence.js";
 const menu=document.querySelector("select"),input=document.querySelector("input");
 const clean=s=>s.normalize("NFD").replace(/[ʻ’'\u0300-\u036f]/g,"").toLowerCase();
@@ -26,11 +26,11 @@ const all=population(site,SPECIES),list=all.filter(({sp})=>clean([site.name,site
 if(!list.length)return "";
 dives++;list.forEach(({sp})=>ids.add(sp.id));
 const fish=all.filter(({sp})=>!["turtle","octopus"].includes(sp.archetype));
-const link="./?dive="+site.id+"&v=35";
+const link="./?dive="+site.id+"&v=36";
 return `<section id="${site.id}"><aside><small>${site.region} · ${site.depth}</small><h2>${site.name}</h2>
 ${fish.reduce((n,f)=>n+f.count,0)} fish · ${fish.length} fish species · ${all.length} total species
-<a href="${link}"><img width="640" height="360" src="guide/sites/${site.id}.webp" alt="View of ${site.name}"><span class="go">Dive in →</span></a></aside>
-<article>${list.map(({sp,count})=>`<a href="${link}&inspect=${sp.id}" title="${sp.scientific}"><img width="300" height="210" src="guide/fish/${sp.id}.webp" alt="">${sp.shortName}<small>× ${count} · ${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small></a>`).join("")}</article></section>`;
+<a href="${link}"><img width="640" height="360" src="guide/sites/${site.id}.webp?v=36" alt="View of ${site.name}"><span class="go">Dive in →</span></a></aside>
+<article>${list.map(({sp,count})=>`<a href="${link}&inspect=${sp.id}" title="${sp.scientific}"><img width="300" height="210" src="guide/fish/${sp.id}.webp?v=36" alt="">${sp.shortName}<small>× ${count} · ${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small></a>`).join("")}</article></section>`;
 }).join("");
 document.querySelector("#results").textContent=dives?dives+" dives · "+ids.size+" distinct species":"No matches. Try a common or scientific name.";
 }

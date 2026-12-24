@@ -1,4 +1,4 @@
-import { population } from "./populations.js?v=1";
+import { population } from "./populations.js?v=2";
 import { loadReefFish, mountReefFish } from "./reefFish.js?v=1";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
@@ -18,8 +18,8 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=29";
-import { SPECIES } from "./data.js?v=13";
+} from "./creatures3d.js?v=30";
+import { SPECIES } from "./data.js?v=14";
 
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
@@ -143,7 +143,11 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     shader.vertexShader = shader.vertexShader.replace(
       "#include <worldpos_vertex>",
       `#include <worldpos_vertex>
-      vec4 bioWp = modelMatrix * vec4(transformed, 1.0);
+      vec4 bioWp = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        bioWp = instanceMatrix * bioWp;
+      #endif
+      bioWp = modelMatrix * bioWp;
       vBioWorldPos = bioWp.xyz;
       vBioWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
       vBioLocalPos = position;
@@ -215,8 +219,9 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       float bioScaleRim = 0.0;
       if (uScaleStrength > 0.001) {
         vec3 sc = bioScaleNormal(vBioLocalPos, uScaleFreq, uIsDenticle);
-        normal = normalize(normal + vec3(sc.x, sc.y, 0.0) * (uScaleStrength * vBioBodyMask));
-        bioScaleRim = clamp(sc.z, 0.0, 1.0) * vBioBodyMask;
+        float resolved = 1.0 - smoothstep(.28, .85, length(fwidth(vBioLocalPos.xy) * uScaleFreq));
+        normal = normalize(normal + resolved * vec3(sc.x, sc.y, 0.0) * (uScaleStrength * vBioBodyMask));
+        bioScaleRim = clamp(sc.z, 0.0, 1.0) * vBioBodyMask * resolved;
       }`
     );
 
@@ -550,13 +555,31 @@ export class DiveScene {
     const bed = this.env.bedContext;
     bed.clearRect(0, 0, 512, 512);
     this.env.seabedMat.uniforms.uContact.value.needsUpdate = true;
-    const loaded = await Promise.all(CORAL_SCANS.map(loadCoral));
-    if (token !== this.loadToken) return;
-
-    const validCorals = [];
-    loaded.forEach((gltf, idx) => {
-      if (gltf) validCorals.push({ gltf, cfg: CORAL_SCANS[idx] });
-    });
+    // Growth forms, mound height, sand channel half-width, exposed side, rock tint, rubble.
+    // A wall is represented by a high shelf on the left opening into blue water.
+    const [forms,relief,width,wall,stone,gravel] = {
+      "kahaluu-bay":       [[0,1],.66,2.7,false,0x64594e,.17],
+      "hanauma-bay":      [[0,1],.58,2.3,false,0xb49d78,.08],
+      "kealakekua-bay":   [[0,1],1.12,2.5,false,0x625b50,.14],
+      "molokini-crater":  [[0,1],.85,2.6,true,0x766155,.19],
+      "kona-manta":       [[0,1],.53,3.6,false,0x554d4a,.22],
+      "raja-ampat":       [[0,1,2],1.18,2.55,false,0xb99f75,.1],
+      "great-barrier-reef":[[0,1,2],.96,2.8,false,0xcfba93,.12],
+      "maldives-ari":     [[0,1,2],.73,3.2,false,0xdac7a8,.04],
+      "palau-blue-corner":[[0,1,2],1.05,2.45,true,0xb5a993,.16],
+      "sipadan":          [[0,1,2],1.2,2.7,true,0xbcab84,.09],
+      "galapagos-darwin": [[],1.48,3,true,0x514e4b,.29],
+      "cozumel-palancar": [[4,2],1.27,2.9,false,0xdebfa1,.06],
+      "monterey-bay":     [[],.89,3,false,0x817765,.18],
+      "ras-mohammed":     [[0,1,2],1.14,2.5,true,0xd6ac86,.14],
+    }[site.id];
+    const floorUniforms=this.env.seabedMat.uniforms;
+    floorUniforms.uGravelBias.value=gravel;
+    floorUniforms.uRockTint.value.setHex(stone);
+    const loaded=await Promise.all(forms.map(i=>loadCoral(CORAL_SCANS[i])));
+    if(token!==this.loadToken)return;
+    const validCorals=new Map();
+    loaded.forEach((g,i)=>{if(g)validCorals.set(forms[i],{gltf:g,cfg:CORAL_SCANS[forms[i]]});});
 
     // Organic volcanic basalt rock bases nestled under coral gardens
     const rockMat = new THREE.MeshStandardMaterial({
@@ -568,7 +591,7 @@ export class DiveScene {
     const floorMaps = this.env.seabedMat.uniforms;
     rockMat.map = floorMaps.uRubble.value;
     rockMat.normalMap = floorMaps.uRubbleN.value;
-    rockMat.color.setHex(0xb5b9a3);
+    rockMat.color.setHex(stone);
     enhanceUnderwaterMaterial(rockMat, { key: "reef-rock", grimeStrength: .48, causticStrength: .42 });
     const makeBasaltBase = (rad, seed) => {
       const g = new THREE.IcosahedronGeometry(rad, 3);
@@ -584,15 +607,43 @@ export class DiveScene {
       return g;
     };
 
-    // Authentic Underwater Reef Architecture (inspired by real snorkeling videos & marine reef zonation):
-    // 1. Two continuous, winding coral reef ridges framing a sunlit sandy swim channel (left & right),
-    //    plus a sweeping terraced back-reef slope closing the far horizon (no lonely isolated blobs in a ring!).
-    // 2. True vertical biological zonation:
-    //    - Base foundation: tightly interlocking massive Porites & Diploria boulder corals forming terraced mounds
-    //    - Upper sunlit canopy: branching Pocillopora cauliflower & Acropora staghorn/elkhorn growing ON TOP of mounds
-    //    - Steep flanks/overhangs: Corallium sea fans jutting sideways into the current along ridge walls
+    function shadeRock(x,z,rad) {
+      const u=256+16*x,v=256+16*z,r=rad*23;
+      const gradient=bed.createRadialGradient(u,v,0,u,v,r);
+      gradient.addColorStop(0,"#000e");
+      gradient.addColorStop(.55,"#0009");
+      gradient.addColorStop(1,"#0000");
+      bed.fillStyle=gradient;
+      bed.fillRect(u-r,v-r,r*2,r*2);
+    }
+    // Break the horizon with uneven outcrops and leave gaps for open water.
+    for(let i=0;i<32;i++){
+      const angle=2*Math.PI*i/32;
+      const x=Math.cos(angle)*rand(12,15),z=Math.sin(angle)*rand(12,15);
+      if(wall && x>-4)continue;
+      const rad=rand(1.8,3.4);
+      const rock=new THREE.Mesh(makeBasaltBase(rad,i+.3),rockMat);
+      rock.position.set(x,seabedHeightAt(x,z)-.25,z);
+      rock.scale.y=relief*(wall?rand(2.7,4.6):rand(.55,2.25));
+      rock.rotation.y=angle;
+      this.decor.add(rock);
+      shadeRock(x,z,rad);
+    }
+    const stones=new THREE.InstancedMesh(makeBasaltBase(1,3),rockMat,180);
+    const pose=new THREE.Object3D();
+    for(let i=0;i<stones.count;i++){
+      const z=rand(-10,8),x=Math.sin(z*.24)*1.15+(i%2?1:-1)*rand(width*.53,width*1.36);
+      const r=.035+Math.pow(Math.random(),3)*gravel*1.6;
+      pose.position.set(x,seabedHeightAt(x,z)-r*.09,z);
+      pose.rotation.set(rand(-.15,.15),rand(0,6),0);
+      pose.scale.set(r,r*rand(.5,1.4),r*rand(.5,1.4));
+      pose.updateMatrix();stones.setMatrixAt(i,pose.matrix);
+      shadeRock(x,z,r);
+    }
+    this.decor.add(stones);
+
     const placeCoral = (x, yOffset, z, targetSize, scanIdx, tilt = 0.08, addObstacle = true) => {
-      const { gltf, cfg } = validCorals[scanIdx % validCorals.length];
+      const { gltf, cfg } = validCorals.get(scanIdx) || validCorals.values().next().value;
       const footR = targetSize * 0.34;
       const minSandY = Math.min(
         seabedHeightAt(x, z),
@@ -604,7 +655,7 @@ export class DiveScene {
       const centerSandY = seabedHeightAt(x, z);
       const y = minSandY - targetSize * 0.22 + yOffset;
 
-      const coral = makeCoralInstance(gltf, targetSize, cfg.tint, cfg.rotX || 0, centerSandY);
+      const coral = makeCoralInstance(gltf, targetSize, new THREE.Color(cfg.tint).lerp(new THREE.Color(0xbab490),rand(.14,.58)).getHex(), cfg.rotX || 0, centerSandY);
       coral.position.set(x, y, z);
       coral.rotation.y = rand(0, Math.PI * 2);
       coral.rotation.x = rand(-tilt, tilt);
@@ -645,19 +696,14 @@ export class DiveScene {
       return y + (coral.userData.height || targetSize * 0.65);
     };
 
-    if (validCorals.length && theme !== "kelp" && site.id !== "galapagos-darwin") {
-      this.env.seabedMat.uniforms.uContact.value.needsUpdate = true;
-      const isHawaii = site.region === "Hawaiʻi";
-      // Indices in CORAL_SCANS:
-      // 0: porites_hawaii (massive lobe), 1: pocillopora (cauliflower), 2: acropora_stag,
-      // 3: acropora_elk (table/branching), 4: diploria_brain (boulder), 5: corallium_fan (sea fan)
-      const pickBase = (k) => (isHawaii ? (k % 3 === 0 ? 4 : 0) : k % 2 === 0 ? 4 : 0);
-      const pickCanopy = (k) => (isHawaii ? (k % 3 === 0 ? 3 : 1) : k % 3 === 0 ? 2 : k % 3 === 1 ? 3 : 1);
-
+    if (validCorals.size) {
+      const pickBase=()=>forms[0];
+      const pickCanopy=k=>forms.length===2?forms[1]:k%3===0?1:2;
       // Build a multi-layered terraced reef mound (massive fused base + branching canopy on top + side sea fan)
       const buildReefMound = (cx, cz, scale, k, faceDirX) => {
         if (Math.hypot(cx, cz - 4.4) < 2.2) return;
         // Layer 1: Primary massive boulder/lobe coral foundation locked deep into sand
+        scale *= relief;
         const baseSize = scale * rand(1.95, 2.55);
         const topY = placeCoral(cx, 0, cz, baseSize, pickBase(k), 0.05, true);
         const sandY = seabedHeightAt(cx, cz);
@@ -673,7 +719,7 @@ export class DiveScene {
         }
 
         // Layer 2: Sunlit upper canopy — branching cauliflower / elkhorn / staghorn growing ON TOP of the boulder crest!
-        const canopyCount = scale > 1.05 ? 3 : 2;
+        const canopyCount = scale > 1.05 ? 3 : 1;
         for (let c = 0; c < canopyCount; c++) {
           const ca = (c / canopyCount) * Math.PI * 2 + rand(-0.4, 0.4);
           const cr = baseSize * rand(0.10, 0.28);
@@ -684,12 +730,6 @@ export class DiveScene {
           placeCoral(tx, moundH * rand(0.59, 0.79), tz, canopySize, pickCanopy(k + c), 0.14, false);
         }
 
-        // Layer 3: Delicate sea fan tucked along the steep channel-facing flank (never lonely in flat sand!)
-        if (k % 2 === 0) {
-          const fx = cx + faceDirX * baseSize * 0.36;
-          const fz = cz + rand(-0.3, 0.3);
-          placeCoral(fx, 0, fz, scale * rand(1.15, 1.65), 5, 0.08, false);
-        }
       };
 
       // A. Left & Right Winding Reef Ridges (framing a natural sunlit sandy swim channel from foreground to deep reef!)
@@ -699,7 +739,7 @@ export class DiveScene {
         const z = ridgeZSteps[i] + rand(-0.35, 0.35);
         // Gentle S-curve sandy channel down the center
         const channelCenterX = Math.sin(z * 0.24) * 1.15;
-        const channelHalfW = 2.65 + (i > 3 ? 0.6 : 0) + rand(-0.25, 0.35);
+        const channelHalfW = width + (i > 3 ? 0.6 : 0) + rand(-0.25, 0.35);
 
         // Left ridge wall (inner tier + higher outer terrace behind it)
         const lx1 = channelCenterX - channelHalfW;
@@ -709,6 +749,7 @@ export class DiveScene {
         }
 
         // Right ridge wall (inner tier + higher outer terrace behind it)
+        if(wall && i>0) continue;
         const rx1 = channelCenterX + channelHalfW;
         buildReefMound(rx1, z + rand(-0.4, 0.4), i < 2 ? 0.92 : 1.12, mIdx++, -1);
         if (i % 2 === 1) {
@@ -717,7 +758,7 @@ export class DiveScene {
       }
 
       // B. Sweeping Back-Reef Slope & Terraced Amphitheater behind the channel (z = -9.5 .. -11.5)
-      for (let i = -3; i <= 3; i++) {
+      for (let i = -3; i <= (wall?-2:3); i++) {
         const bx = i * 2.4 + rand(-0.4, 0.4);
         const bz = -9.8 - Math.abs(i) * 0.45 + rand(-0.4, 0.4);
         buildReefMound(bx, bz, 1.28, mIdx++, i > 0 ? -1 : 1);
@@ -751,7 +792,7 @@ export class DiveScene {
         const ty = seabedHeightAt(tx, tz) - 0.04;
         const tuft = new THREE.Group();
         for (let b = 0; b < 4; b++) {
-          const h = rand(0.20, 0.44);
+          const h = rand(0.045, 0.135);
           const g = new THREE.PlaneGeometry(0.046, h, 1, 5);
           g.translate(0, h * 0.5, 0);
           const vertices = g.attributes.position;
@@ -778,6 +819,7 @@ export class DiveScene {
         if (Math.hypot(x, z - 4.4) < 2.2) continue;
         const sandY = seabedHeightAt(x, z);
         const rad = rand(0.9, 1.7);
+        shadeRock(x,z,rad);
         const ledge = new THREE.Mesh(makeBasaltBase(rad, i * 1.9), rockMat);
         if (site.id === "galapagos-darwin") ledge.scale.y=rand(1.6,3.7);
         ledge.position.set(x, sandY - 0.18, z);
@@ -840,6 +882,10 @@ export class DiveScene {
         g.computeVertexNormals();
         const blade = new THREE.Mesh(g, kelpMat);
         blade.position.set(Math.cos(a) * r, seabedHeightAt(Math.cos(a)*r,Math.sin(a)*r)-.12, Math.sin(a) * r);
+        const anchor=new THREE.Mesh(makeBasaltBase(.54,i),rockMat);
+        anchor.position.copy(blade.position);
+        this.decor.add(anchor);
+        shadeRock(anchor.position.x,anchor.position.z,.54);
         blade.rotation.y = rand(0, Math.PI);
         this.decor.add(blade);
       }

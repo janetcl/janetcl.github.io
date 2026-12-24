@@ -1605,3 +1605,33 @@ body:has(#dive-bar:not([hidden])) .guide-link {display:none}
  #specimen-panel .journal-top-bar {position:static}
 }
 @media(max-width:760px){#specimen-panel{contain:paint;clip-path:inset(0 round 22px 22px 0 0)}}
+
+#labels .pin-label {
+  border:1px solid #cbecff45;
+  background:#061322db;
+  color:#eef9ff;
+  box-shadow:0 3px 12px #0003;
+  border-radius:18px;
+  padding:5px 10px;
+  font-weight:550;
+}
+#labels .pin-label i {background:#81e2ec}
+#labels .pin-label:hover,#labels .pin-label.highlighted {color:#102631;background:#d6f9fa}
+#labels .pin-label:hover i {background:#197589}
+#choices button {overflow-wrap:anywhere}
+#labels .pin-label {touch-action:none}
+#list {contain:paint}
+@media(max-width:760px){
+ body:has(#map-switcher:not([hidden])) #search-wrap,
+ body:has(#map-switcher:not([hidden])) #brand small {display:none}
+ body:has(#map-switcher:not([hidden])) header {gap:5px;padding:0 8px}
+ body:has(#map-switcher:not([hidden])) #extras {gap:5px}
+ #labels .pin-label {font-size:11px}
+}
+body {background:#030a14}
+#labels .pin-label {transition:background-color .14s,color .14s}
+@media(max-width:760px){
+ body:has(#map-switcher:not([hidden])) #brand .brand-note {display:none}
+ body:has(#map-switcher:not([hidden])) #map-switcher button {padding:5px 6px;font-size:12px}
+ .guide-link {white-space:nowrap}
+}

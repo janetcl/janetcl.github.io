@@ -31,72 +31,26 @@ uniform vec3 uSunDir;
 uniform float uTime;
 uniform float uBiomeTint;
 
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
 void main() {
-  vec3 n = normalize(vNormal);
-  vec3 v = normalize(cameraPosition - vWorldPos);
-  vec3 l = normalize(uSunDir);
-
-  vec3 dayTex = texture2D(uDay, vUv).rgb;
-  vec3 nightTex = texture2D(uNight, vUv).rgb;
-
-  float oceanMask = smoothstep(0.015, 0.12, dayTex.b - dayTex.r);
-
-  vec2 eps = vec2(0.0028, 0.0056);
-  float oN = smoothstep(0.015, 0.12, texture2D(uDay, vUv + vec2(0.0, eps.y)).b - texture2D(uDay, vUv + vec2(0.0, eps.y)).r);
-  float oS = smoothstep(0.015, 0.12, texture2D(uDay, vUv - vec2(0.0, eps.y)).b - texture2D(uDay, vUv - vec2(0.0, eps.y)).r);
-  float oE = smoothstep(0.015, 0.12, texture2D(uDay, vUv + vec2(eps.x, 0.0)).b - texture2D(uDay, vUv + vec2(eps.x, 0.0)).r);
-  float oW = smoothstep(0.015, 0.12, texture2D(uDay, vUv - vec2(eps.x, 0.0)).b - texture2D(uDay, vUv - vec2(eps.x, 0.0)).r);
-  float coastRing = clamp(oceanMask * (1.0 - (oN + oS + oE + oW) * 0.25) * 2.1, 0.0, 1.0);
-
-  vec3 deepOcean = mix(vec3(0.07, 0.28, 0.48), vec3(0.10, 0.42, 0.58), smoothstep(0.15, 0.85, 1.0 - abs(vUv.y - 0.5) * 2.0));
-  vec3 paintedOcean = mix(deepOcean, dayTex * vec3(0.78, 1.15, 1.22), 0.42);
-  paintedOcean = mix(paintedOcean, vec3(0.36, 0.84, 0.84), coastRing * 0.68);
-  vec3 paintedLand = dayTex * vec3(1.14, 1.12, 0.98) + vec3(0.03, 0.025, 0.008);
-
-  vec3 base = mix(paintedLand, paintedOcean, oceanMask);
-
-  float ndl = dot(n, l);
-  float diffuse = smoothstep(-0.45, 0.85, ndl) * 0.72 + 0.42;
-  float dayFactor = smoothstep(-0.30, 0.25, ndl);
-
-  vec2 cloudUv = vUv + vec2(uTime * 0.0018, 0.0);
-  float cloud = smoothstep(0.18, 0.82, texture2D(uCloud, cloudUv).r);
-  float cloudShadow = texture2D(uCloud, cloudUv + vec2(0.0018, 0.0012)).r;
-
-  vec3 col = base * diffuse * (1.0 - 0.18 * cloudShadow * dayFactor);
-
-  vec3 h = normalize(l + v);
-  float spec = pow(max(dot(n, h), 0.0), 54.0);
-  col += oceanMask * spec * vec3(1.0, 0.95, 0.82) * 0.40 * dayFactor * (1.0 - cloud);
-
-  vec3 cities = pow(nightTex, vec3(1.3)) * vec3(1.25, 0.95, 0.55);
-  col += cities * (1.0 - smoothstep(-0.32, 0.08, ndl)) * 0.72 * (1.0 - 0.65 * cloud);
-
-  vec3 cloudCol = mix(vec3(0.84, 0.90, 0.94), vec3(1.0, 0.99, 0.96), dayFactor);
-  col = mix(col, cloudCol * (0.48 + 0.60 * diffuse), cloud * 0.46);
-
-  float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.9);
-  vec3 rimCol = vec3(0.42, 0.84, 0.92);
-  if (uBiomeTint > 0.5 && uBiomeTint < 1.5) rimCol = vec3(0.98, 0.76, 0.40);
-  else if (uBiomeTint > 1.5 && uBiomeTint < 2.5) rimCol = vec3(0.46, 0.90, 0.58);
-  else if (uBiomeTint > 2.5) rimCol = vec3(0.76, 0.93, 1.0);
-  col += rimCol * fresnel * 0.45;
-
-  gl_FragColor = vec4(col, 1.0);
+  vec3 n=normalize(vNormal),v=normalize(cameraPosition-vWorldPos),l=normalize(uSunDir);
+  float sun=dot(n,l),mu=clamp(dot(n,v),0.,1.);
+  float day=smoothstep(-.14,.17,sun);
+  vec3 ground=texture2D(uDay,vUv).rgb;
+  float sea=smoothstep(.008,.06,ground.b-ground.r);
+  vec3 base=mix(ground,ground*vec3(.52,.81,.91)+vec3(.001,.009,.028),sea);
+  // Fixed weather plate and a small, sunward offset for cloud shadows.
+  float cloud=smoothstep(.075,.89,texture2D(uCloud,vUv).r);
+  float shade=texture2D(uCloud,vUv+vec2(-.0006,.001)).r;
+  vec3 col=base*(.026+day*(.1+1.25*max(sun,0.)))*(1.-.36*shade);
+  col+=texture2D(uNight,vUv).rgb*(1.-day)*vec3(.83,.57,.32);
+  float glint=pow(max(dot(n,normalize(v+l)),0.),145.);
+  col+=vec3(.09,.084,.072)*glint*sea*day;
+  col=mix(col,vec3(.91,.95,1.)*(.015+day*(.095+.91*max(sun,0.))),cloud*.88);
+  float haze=pow(1.-mu,3.);
+  col+=vec3(.025,.12,.32)*(.06+day)*(.08+haze);
+  col+=vec3(.18,.44,.79)*pow(1.-mu,12.)*day;
+  gl_FragColor=vec4(col,1.);
+  #include <colorspace_fragment>
 }
 `;
 
@@ -119,9 +73,11 @@ uniform vec3 uSunDir;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 v = normalize(cameraPosition - vWorldPos);
-  float rim = pow(clamp(0.74 - dot(n, v), 0.0, 1.0), 2.6);
-  float sunBoost = 0.62 + 0.45 * smoothstep(-0.3, 0.6, dot(n, normalize(uSunDir)));
-  gl_FragColor = vec4(uColor * sunBoost, rim * 0.72);
+  // Tangent distance from the center in units of Earth radius.
+  float altitude=max(0.,length(cross(cameraPosition,v))*.5-1.);
+  float light=smoothstep(-.18,.48,dot(n,normalize(uSunDir)));
+  float glow=exp(-altitude*210.)*(1.-smoothstep(.012,.021,altitude));
+  gl_FragColor=vec4(uColor,glow*(.045+.57*light));
 }
 `;
 
@@ -393,6 +349,8 @@ varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vElev;
 uniform float uTime;
+uniform float uGravelBias;
+uniform vec3 uRockTint;
 uniform sampler2D uContact, uSandMap, uSandN, uRubble, uRubbleN;
 uniform vec3 uOctopus;
 uniform vec2 uArms[8];
@@ -432,7 +390,7 @@ void main() {
   vec3 l = normalize(uSunDir);
   float contact = texture2D(uContact, .5 + p * vec2(1.,-1.) / 32.).a;
   float patches = noise(p * 1.3) * .55 + noise(p * 5.) * .30 + noise(p * 17.) * .15;
-  float debris = smoothstep(.40,.79, contact * .93 + patches * .72);
+  float debris = smoothstep(.40,.79, contact * .83 + patches * .71 + uGravelBias);
   vec2 uv = p * .53 + .035 * vec2(noise(p*.8),noise(p*.77+5.));
   vec2 rubbleUV = p * .79;
   vec3 sand = texture2D(uSandMap,uv).rgb * vec3(3.3,3.9,5.);
@@ -440,7 +398,7 @@ void main() {
   vec3 detail = mix(texture2D(uSandN,uv).rgb, texture2D(uRubbleN,rubbleUV).rgb, debris)*2.-1.;
   float ripple = p.x*24. + p.y*4. + noise(p*.96)*6. + 1.2*sin(p.y*2.2);
   vec3 n = normalize(vNormal + vec3(detail.x*.7 + cos(ripple)*.15*(1.-debris), 0., detail.y*.7));
-  vec3 albedo = uSandColor * mix(sand,rubble,debris);
+  vec3 albedo = mix(uSandColor*sand, mix(uSandColor,uRockTint,.65)*rubble,debris);
   float dist = length(vWorldPos-cameraPosition);
   float caust = bioFluidCaustic(p*.16 + vec2(uTime*.012,-uTime*.009), uTime*.45);
   vec3 col = albedo * (.26 + max(dot(n,l),0.) * .83 + caust * 1.45);

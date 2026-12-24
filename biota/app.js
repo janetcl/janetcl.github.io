@@ -1,5 +1,5 @@
 import {evidence} from "./evidence.js";
-import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=2";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -9,17 +9,17 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js?v=13";
+} from "./data.js?v=14";
 import {
   earthVertex,
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js?v=22";
+} from "./shaders.js?v=23";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=29";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=35";
+import { OceanStage } from "./creatures3d.js?v=30";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=36";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -73,7 +73,7 @@ async function getWildPhotoUrl(speciesId) {
   }
 }
 
-async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp"; }
+async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=36"; }
 
 // ============================================================================
 // Renderer & 4 Visual Views:
@@ -89,7 +89,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
 
 const globeScene = new THREE.Scene();
-globeScene.background = new THREE.Color(0x0d2b40);
+globeScene.background = new THREE.Color(0x030a14);
 const globeCam = new THREE.PerspectiveCamera(42, 1, 0.02, 120);
 
 const diveScene = new DiveScene();
@@ -125,7 +125,7 @@ const earthMat = new THREE.ShaderMaterial({
     uBiomeTint: { value: 0 },
   },
 });
-globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 96, 72), earthMat));
+globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 192, 128), earthMat));
 
 const atmoMat = new THREE.ShaderMaterial({
   vertexShader: atmosphereVertex,
@@ -135,11 +135,11 @@ const atmoMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
   uniforms: {
-    uColor: { value: new THREE.Color(0x6adcd8) },
+    uColor: { value: new THREE.Color(0x89caff) },
     uSunDir: { value: sunDir },
   },
 });
-globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.072, 64, 48), atmoMat));
+globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.022, 192, 128), atmoMat));
 
 {
   const count = 900;
@@ -163,7 +163,7 @@ globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R * 1.072, 64, 48),
   globeScene.add(
     new THREE.Points(
       sGeo,
-      new THREE.PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false })
+      new THREE.PointsMaterial({ size: 0.075, vertexColors: true, transparent: true, opacity: 0.43, depthWrite: false })
     )
   );
 }
@@ -271,10 +271,10 @@ const state = {
 
   gYaw: hawaiiStart.yaw,
   gPitch: hawaiiStart.pitch,
-  gDist: 4.8,
+  gDist: 7.0,
   tYaw: hawaiiStart.yaw,
   tPitch: hawaiiStart.pitch,
-  tDist: 4.8,
+  tDist: 7.0,
 };
 
 function getSpottedSet(siteId) {
@@ -344,7 +344,7 @@ function updateMapSwitcherUI() {
   $("#sw-storybook").classList.toggle("active", state.view === "map" && reefMap.style === "storybook");
 }
 
-function switchToGlobe(lat = 20.2, lon = -156.6, dist = 4.7) {
+function switchToGlobe(lat = 20.2, lon = -156.6, dist = 7.0) {
   const apply = () => {
     state.view = "globe";
     state.activeSiteId = null;
@@ -421,7 +421,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="guide/fish/${sp.id}.webp" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="guide/fish/${sp.id}.webp?v=36" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
@@ -872,7 +872,7 @@ function setBiome(biomeKey, animateGlobe = true) {
 
   if (biomeKey === "ocean") {
     earthMat.uniforms.uBiomeTint.value = 0;
-    atmoMat.uniforms.uColor.value.set(0x6adcd8);
+    atmoMat.uniforms.uColor.value.set(0x89caff);
     pinObjects.forEach((p) => {
       p.group.visible = true;
       p.labelEl.style.display = "";
@@ -1018,13 +1018,39 @@ const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 const diveHoverTag = $("#dive-hover-tag");
 
-canvas.addEventListener("pointerdown", (e) => {
+let startX=0,startY=0;
+function beginDrag(e) {
+  if (!e.isPrimary || e.button!==0) return;
+  startX=e.clientX; startY=e.clientY;
+  if(state.view==="globe"){
+    state.tYaw=state.gYaw;
+    state.tPitch=state.gPitch;
+  }
   dragging = true;
   dragMoved = false;
   lastX = e.clientX;
   lastY = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-});
+  (e.target.closest(".pin-label") || canvas).setPointerCapture(e.pointerId);
+}
+for(const target of [canvas,labelsEl]){
+  target.addEventListener("pointerdown",beginDrag);
+  target.addEventListener("pointercancel",()=>{dragging=false;dragMoved=true;});
+  target.addEventListener("lostpointercapture",()=>{dragging=false;});
+}
+function rotateEarth(e){
+  if(!dragging || !e.isPrimary)return;
+  if(Math.hypot(e.clientX-startX,e.clientY-startY)>4)dragMoved=true;
+  if(!dragMoved)return;
+  const perPixel=2*Math.tan(globeCam.fov*Math.PI/360)*(state.gDist-EARTH_R)/(EARTH_R*innerHeight);
+  state.gYaw=state.tYaw-= (e.clientX-lastX)*perPixel;
+  state.gPitch=state.tPitch=clamp(state.tPitch+(e.clientY-lastY)*perPixel,-1.54,1.54);
+  lastX=e.clientX;lastY=e.clientY;
+}
+labelsEl.addEventListener("pointermove",rotateEarth);
+labelsEl.addEventListener("pointerup",()=>{dragging=false;});
+labelsEl.addEventListener("click",e=>{
+  if(dragMoved && e.detail>0)e.stopPropagation();
+},true);
 
 canvas.addEventListener("pointermove", (e) => {
   const rect = canvas.getBoundingClientRect();
@@ -1056,14 +1082,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
 
   if (dragging && state.view === "globe") {
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    const sens = 0.0022 * clamp((state.gDist - 2.0) / 2.2, 0.25, 1.8);
-    state.tYaw -= dx * sens;
-    state.tPitch = clamp(state.tPitch + dy * sens, -1.35, 1.35);
+    rotateEarth(e);
     return;
   }
 
@@ -1075,7 +1094,9 @@ canvas.addEventListener("pointermove", (e) => {
   }
 });
 
-canvas.addEventListener("pointerup", () => {
+canvas.addEventListener("pointerup", (e) => {
+  if(!dragging || !e.isPrimary)return;
+  pointerNDC.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight);
   dragging = false;
   if (dragMoved) return;
 
@@ -1300,6 +1321,7 @@ function onResize() {
   const h = window.innerHeight;
   renderer.setSize(w, h, true);
   globeCam.aspect = w / h;
+  globeCam.fov=2*Math.atan(Math.tan(21*Math.PI/180)*Math.max(1,h/w))*180/Math.PI;
   globeCam.updateProjectionMatrix();
   fallback3dCam.aspect = w / h;
   fallback3dCam.updateProjectionMatrix();
@@ -1313,7 +1335,7 @@ onResize();
 buildRegionalList();
 updateMapSwitcherUI();
 
-flyGlobeTo(20.2, -156.6, 4.65);
+flyGlobeTo(20.2, -156.6, 7.0);
 
 let prevTime = performance.now();
 const projVec = new THREE.Vector3();
@@ -1331,7 +1353,7 @@ function updatePinLabels(w, h, elapsed) {
     p.halo.material.opacity = 0.65 - 0.32 * ((pulse - 0.7) / 0.6);
 
     const facing = p.normal.dot(camDir);
-    if (facing < 0.24) {
+    if (facing < EARTH_R/state.gDist+.02) {
       p.labelEl.style.visibility = "hidden";
       return;
     }
@@ -1361,21 +1383,27 @@ function updatePinLabels(w, h, elapsed) {
       return;
     }
 
+    if(!state.rangeSpeciesId && state.gDist>5.3 && placed.some(pt=>Math.hypot(sx-pt.x,sy-pt.y)<55)){
+      p.labelEl.style.visibility="hidden";
+      return;
+    }
     let finalY = sy;
     for (const prev of placed) {
-      if (Math.abs(sx - prev.x) < 124 && Math.abs(finalY - prev.y) < 28) {
+      if (Math.abs(sx - prev.x) < 151 && Math.abs(finalY - prev.y) < 28) {
         finalY = prev.y - 30;
       }
     }
 
-    if (finalY < 76 || finalY > h - 50) {
+    const halfWidth=p.labelEl.offsetWidth/2+6;
+    const labelX=clamp(sx,(w>960?248:0)+halfWidth,w-halfWidth);
+    if (finalY < 92 || finalY > h - 50) {
       p.labelEl.style.visibility = "hidden";
       return;
     }
 
     placed.push({ x: sx, y: finalY });
     p.labelEl.style.visibility = "visible";
-    p.labelEl.style.transform = `translate(${sx.toFixed(1)}px, ${finalY.toFixed(1)}px) translate(-50%, -140%)`;
+    p.labelEl.style.transform = `translate(${labelX.toFixed(1)}px, ${finalY.toFixed(1)}px) translate(-50%, -140%)`;
   });
 }
 
@@ -1399,7 +1427,9 @@ function animate(now) {
     );
     globeCam.lookAt(0, 0, 0);
 
-    earthMat.uniforms.uTime.value = elapsed;
+    const inset=innerWidth>960 && !$("#list").hidden ? 248 : 0;
+    globeCam.setViewOffset(innerWidth,innerHeight,-inset/2,-27,innerWidth,innerHeight);
+    sunDir.set(-.75,.53,.49).normalize().applyQuaternion(globeCam.quaternion);
     renderer.render(globeScene, globeCam);
     updatePinLabels(window.innerWidth, window.innerHeight, elapsed);
   } else if (state.view === "map") {

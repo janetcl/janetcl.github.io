@@ -8,7 +8,7 @@ import {
   rayFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=22";
+} from "./shaders.js?v=23";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -118,7 +118,7 @@ function makeFinTexture(colorA, colorB, pattern = "rays", alpha = 0.86) {
     const y = (i / 23) * 256;
     ctx.beginPath();
     ctx.moveTo(0, 128 + (y - 128) * 0.35);
-    ctx.lineTo(256, y);
+    ctx.quadraticCurveTo(164,128+(y-128)*.69,256,y);
     ctx.stroke();
   }
   if (pattern === "banded") {
@@ -177,7 +177,14 @@ function makeFishSkinTexture(sp) {
       const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();};
       const bar=(x,w,c)=>{g.fillStyle=c;g.fillRect(x,0,w,256);};
       if (mark==="two") {bar(198,78,"#eeeedd");bar(614,80,"#eeeedd");}
-      if (mark==="bars") {
+      if(sp.id==="regalAngel"){
+        for(let x=235;x<950;x+=105){
+          for(const [width,color] of [[66,"#122951"],[45,"#cdf6ff"]]){
+            g.strokeStyle=color;g.lineWidth=width;g.beginPath();
+            g.moveTo(x,0);g.quadraticCurveTo(x-65,110,x+22,256);g.stroke();
+          }
+        }
+      } else if (mark==="bars") {
         g.fillStyle="#f1cf44";g.fillRect(0,0,W,92);
         for(let i=0;i<5;i++) bar(150+i*167,58,"#142433");
       }
@@ -192,12 +199,31 @@ function makeFishSkinTexture(sp) {
       if (mark==="blue") dot(884,122,16,"#dee098");
       if (mark==="opal") {dot(403,57,14,"#faf2dd");dot(532,62,12,"#faf2dd");}
       if (mark==="silver") for(let i=0;i<10;i++)dot(290+i*58,90,7,"#34414c");
-      if (["lines","gold"].includes(mark)) for(let i=0;i<6;i++){
+      if(sp.id==="emperor"){
+        for(let j=0;j<12;j++){
+          g.strokeStyle="#ffe550";g.lineWidth=9;g.beginPath();
+          g.moveTo(280,j*22+10);g.quadraticCurveTo(430,j*22+27,1024,j*22-22);g.stroke();
+        }
+        bar(132,116,"#131d35");bar(121,11,"#85dfff");bar(248,15,"#85dfff");
+      }else if (["lines","gold"].includes(mark)) for(let i=0;i<(sp.id==="snapper"?4:6);i++){
         g.fillStyle=mark==="gold"?"#f2bc34":"#baf0ff";g.fillRect(95,25+i*38,840,10);
       }
       if (mark==="dots") {
         bar(139,48,"#27241b");bar(860,68,"#27241b");
         for(let i=0;i<11;i++)for(let j=0;j<8;j++)dot(237+i*54,14+j*31,7,"#372c23");
+      }
+      if(mark==="mask"){
+        g.strokeStyle="#585341";g.lineWidth=6;
+        for(let x=260;x<790;x+=43){
+          g.beginPath();g.moveTo(x,0);g.lineTo(x-90,120);g.lineTo(x+10,250);g.stroke();
+        }
+        bar(748,285,"#ffcc18");dot(803,39,35,"#13141c");
+        g.lineWidth=69;g.strokeStyle="#15181b";g.beginPath();g.moveTo(365,0);g.lineTo(178,250);g.stroke();
+      }
+      if(sp.id==="chromis")dot(874,72,15,"#fffce0");
+      if(sp.id==="clownTrigger"){
+        for(let j=0;j<2;j++)for(let i=0;i<5;i++)dot(250+i*142+j*48,162+j*56,29,"#fffbea");
+        bar(0,70,"#ffc937");return;
       }
       if (["flecks","marble","speckle"].includes(mark))for(let i=0;i<150;i++){
         dot(80+(i*139)%900,16+(i*53)%215,mark==="marble"?11+i%23:6,
@@ -636,13 +662,24 @@ function makeFishSkinTexture(sp) {
       }
     });
   }
-  // Subtle biological gill operculum line & natural scales overlay
-  paintSymmetric((g) => {
-    g.strokeStyle = "rgba(0,0,0,0.24)";
-    g.lineWidth = 4;
-    g.beginPath();
-    g.arc(W * 0.22, H * 0.25, H * 0.14, -0.8, 0.8);
-    g.stroke();
+  // Countershade the finished pigment, including the patterned regions.
+  paintSymmetric(g=>{
+    const shade=g.createLinearGradient(0,0,0,256);
+    shade.addColorStop(0,"#091b2da6");shade.addColorStop(.38,"#10212110");
+    shade.addColorStop(.53,"#c9f5ff0c");shade.addColorStop(1,"#fff3db70");
+    g.fillStyle=shade;g.fillRect(0,0,W,256);
+    for(let i=0;i<2400;i++){
+      const x=(i*317.331)%W,y=(i*i*1.787)%256;
+      g.fillStyle=i%2?"#ebfff821":"#08172618";
+      g.fillRect(x,y,1.7,1.1);
+    }
+    for(const [offset,c] of [[5,"#ffffff65"],[0,"#161517a0"]]){
+      g.strokeStyle=c;g.lineWidth=3;g.beginPath();g.moveTo(231+offset,70);
+      g.bezierCurveTo(310+offset,88,323+offset,153,203+offset,183);g.stroke();
+      g.beginPath();g.moveTo(0,138+offset);g.quadraticCurveTo(52,140+offset,96,129+offset);g.stroke();
+    }
+    g.lineWidth=1.8;g.strokeStyle="#261f253e";g.beginPath();
+    g.moveTo(305,93);g.bezierCurveTo(540,75,704,115,1006,124);g.stroke();
   });
   addScalesOverlay(ctx, W, H, pat === "frenchAngel" ? 0.04 : 0.11, 18);
 
@@ -926,11 +963,11 @@ function buildReefFish(sp) {
     bumpScale: isVelvet ? 0.012 : 0.018,
     roughness: isChrome ? 0.14 : isIridescent ? 0.38 : isVelvet ? 0.55 : 0.4,
     metalness: isChrome ? 0.64 : isIridescent ? 0.26 : isVelvet ? 0.05 : 0.15,
-    iridescence: isChrome ? 0.85 : isIridescent ? 0.95 : isVelvet ? 0.30 : 0.58,
+    iridescence: isChrome ? 0.85 : isIridescent ? 0.42 : isVelvet ? 0.09 : 0.18,
     iridescenceIOR: 1.38,
     clearcoat: isVelvet ? 0.10 : 0.28,
     clearcoatRoughness: isChrome ? 0.10 : 0.18,
-    envMapIntensity: isChrome ? 2.1 : isVelvet ? 1.15 : 1.65,
+    envMapIntensity: isChrome ? 1.3 : isVelvet ? .68 : .94,
     // Subtle sunlit underwater bounce so vivid tropical markings POP with high contrast!
     emissive: new THREE.Color(isVelvet ? 0x101820 : 0x0e242c),
     emissiveIntensity: 0.18,
@@ -940,7 +977,7 @@ function buildReefFish(sp) {
 
   // Tail fin
   const tailColorA = v.pattern === "regalTang" ? "#ffe324" : v.pattern === "moorish" ? "#11141c" : v.finColor;
-  const tailColorB = v.pattern === "clownfish" ? "#101218" : v.pattern === "lionfish" ? "#9e241c" : v.accent2;
+  const tailColorB = v.pattern==="regional"?lighten(v.finColor,.075):v.pattern === "clownfish" ? "#101218" : v.pattern === "lionfish" ? "#9e241c" : v.accent2;
   const tailTex = makeFinTexture(
     tailColorA,
     tailColorB,
@@ -1064,6 +1101,8 @@ function buildReefFish(sp) {
   pecShape.quadraticCurveTo(-0.30, -0.10, -0.06, -0.08);
   pecShape.closePath();
   const pecGeo = new THREE.ShapeGeometry(pecShape, 10);
+  const finUV=pecGeo.attributes.uv;
+  for(let i=0;i<finUV.count;i++)finUV.setXY(i,-finUV.getX(i)/.34,.5+finUV.getY(i)/.32);
   const pecMat = new THREE.MeshPhysicalMaterial({
     map: makeFinTexture(v.finColor, "#ffffff", "rays", 0.72),
     transparent: true,
@@ -2304,6 +2343,8 @@ function buildShark(sp) {
   pecShape.closePath();
   const pecGeo = new THREE.ExtrudeGeometry(pecShape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2 });
   pecGeo.rotateX(Math.PI * 0.5);
+  const finUV=pecGeo.attributes.uv;
+  for(let i=0;i<finUV.count;i++)finUV.setXY(i,-finUV.getX(i)/.34,.5+finUV.getY(i)/.32);
   const pecMat = new THREE.MeshPhysicalMaterial({ color: v.bodyColor, roughness: 0.36, clearcoat: 0.5 });
   for (const side of [-1, 1]) {
     const p = new THREE.Mesh(pecGeo, pecMat);
@@ -2784,6 +2825,7 @@ export class OceanStage {
         uRubbleN: { value: bedMap("coral_gravel_nor_gl") },
         uOctopus: { value: new THREE.Vector3(100, 100, 1) },
         uArms: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
+        uRockTint:{value:new THREE.Color(0xb6aa86)},uGravelBias:{value:0},
         uContact: { value: new THREE.CanvasTexture(bed) },
         uSandColor: { value: new THREE.Color(0xc9bfa2) },
         uFogColor: { value: new THREE.Color(0x075371) },

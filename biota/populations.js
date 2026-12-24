@@ -62,11 +62,23 @@ const additions = {
 export function populate(species,sites) {
   for(const [id,name,scientific,sizeMeters,shape,color,pattern,summary,diet,model] of fish) {
     const long=shape==="long", rock=shape==="rock";
+    const profiles={
+      saddle:["wrasse",.41,"rounded"],senorita:["wrasse",.29,"rounded"],
+      millet:["butterfly",.85,"rounded"],threadfin:["butterfly",.9,"rounded"],fourspot:["butterfly",.88,"rounded"],
+      blueTang:["tang",.82,"forked"],yellowtail:["tang",.76,"forked"],
+      king:["disc",.94,"rounded"],emperor:["disc",.86,"rounded"],regalAngel:["disc",.91,"rounded"],
+      sardine:["slender",.255,"deepFork"],anthias:["trevally",.48,"deepFork"],purple:["trevally",.47,"forked"],
+      blacksmith:["clown",.55,"forked"],chromis:["clown",.58,"forked"],opaleye:["garibaldi",.55,"truncate"],
+      hawaiianSergeant:["clown",.68,"forked"],sergeant:["clown",.69,"forked"],
+      grunt:["trevally",.5,"forked"],squirrel:["trevally",.49,"forked"],redtooth:["trigger",.71,"deepFork"],
+      reefClown:["clown",.65,"rounded"],twoBand:["clown",.69,"rounded"]
+    };
+    const [body,depth,tail]=profiles[id]||[long?"trevally":rock?"garibaldi":shape,long?.4:rock?.53:.8,rock?"rounded":long?"forked":"truncate"];
     species[id]={id,name,shortName:name,scientific,localName:scientific,group:"Marine fish",archetype:"reefFish",
       sizeMeters,summary,diet,model,edible:{status:"unrated",verdict:"",taste:""},
-      visual:{shape:long?"trevally":rock?"garibaldi":shape,pattern:"regional",mark:pattern,
-        baseColor:"#"+color,accentColor:"#304252",accent2:"#acc0bf",finColor:["yellow","stripe","gold"].includes(pattern)?"#efbd35":"#"+color,
-        length:1.35,height:long?.36:rock?.53:.8,width:rock?.35:.24,tailStyle:rock?"rounded":long?"forked":"truncate",
+      visual:{shape:body,pattern:"regional",mark:pattern,
+        baseColor:"#"+color,accentColor:"#304252",accent2:"#acc0bf",finColor:["emperor","regalAngel","threadfin"].includes(id)?"#efc21c":["yellow","stripe","gold"].includes(pattern)?"#efbd35":"#"+color,
+        length:1.35,height:depth,width:rock?.35:.24,tailStyle:tail,
         eyeColor:"#bfac78",swimSpeed:1.15}};
   }
   species.atlanticRay.archetype="ray";

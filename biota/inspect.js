@@ -1,5 +1,5 @@
 import {evidence} from "./evidence.js";
-import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=13";
+import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=14";
 const el = id => document.getElementById(id);
 const noaa = "https://www.fisheries.noaa.gov/species/green-turtle";
 const clues = {
@@ -52,25 +52,51 @@ export function frameModel(stage,cam,collapsed) {
   cam.lookAt(0,.06,0);
   cam.setViewOffset(w,h,-left/2,(bottom-48)/2,w,h);
 }
-function question(sp,site) {
-  const turtle=sp.id==="greenTurtle";
-  const others=site.species.map(e=>SPECIES[e.id]).filter(s=>s!==sp);
-  const answers=turtle?["To breathe air","To drink rain","To warm its shell"]:
-    [sp,...others.sort(()=>Math.random()-.5).slice(0,2)];
-  const right=answers[0];
-  el("challenge").textContent=turtle?"Why must this turtle come to the surface?":"Which silhouette matches the model?";
+// A cue to examine, a prediction and the mechanism behind it.
+const challenges=[
+["greenTurtle","Why must this turtle come to the surface?","To breathe air","To drink rain","To warm its shell","Sea turtles have lungs. Even a resting turtle must surface for air."],
+["dayOctopus blueRingOctopus giantPacificOctopus","An arm reaches into a dark crack. What can a sucker do besides grip?","Taste by touch","Detect light like an eye","Pump water to the gills","Chemical receptors in the suckers let an octopus sample what it touches."],
+["yellowTang blueTang regalTang yellowtail achillesTang convictTang","A rival approaches. Which part carries the surgeonfish’s defensive blade?","Tail base","Gill cover","Lower jaw","One or more sharp spines near the tail can cut a rival during a sideways swipe."],
+["morayEel","The eel opens and shuts its mouth at rest. What’s happening?","Ventilating its gills","Threatening a rival","Grinding prey","The jaws help pump water across the gills. An open mouth alone is a poor warning signal."],
+["whaleShark mantaRay","What could keep this giant feeding in apparently empty water?","A plankton bloom","Algae on the rocks","Buried clams","Small drifting animals can gather in dense patches. A large mouth helps filter a lot of water."],
+["atlanticRay eagleRay","The ray dips its snout into sand. What can its flat tooth plates process?","Clam shells","Drifting plankton","Seaweed blades","Broad plates crush hard prey such as molluscs hidden beneath the sediment."],
+["lionfish indianLion","Watch the broad fins fan out. How can that help a hunt?","Corner prey","Filter plankton","Dig up clams","The spread pectoral fins can block escape routes. The venomous spines mainly serve defense."],
+["goatfish","What would you expect the paired chin barbels to do?","Probe sand","Sting predators","Anchor in currents","Sensory barbels help detect small prey buried in sediment."],
+["parrotfish","Where can some of the reef material scraped up by this beak end up?","As sand","As shell plates","As new coral","Grinding the hard surface to get food breaks calcium carbonate into fine grains."],
+["longnoseButterfly threadfin fourspot millet","Which feeding spot gives a narrow, projecting mouth a mechanical advantage?","A tight crevice","A hard shell","A broad algae mat","A narrow snout can reach into a small opening. Butterflyfish diets vary, and some also feed in open water."],
+["puffer porcupine","What fills this animal’s stomach when it inflates underwater?","Seawater","Air from the gills","Stored oil","Rapidly swallowing water makes the fish harder to swallow. Never provoke inflation."],
+["clownfish twoBand reefClown","Where could this fish shelter from a predator that cannot follow?","Among anemone tentacles","Inside a sponge canal","Beneath loose sand","A protective mucus layer helps anemonefish live among their host’s stinging tentacles."],
+["humuhumu durgon redtooth clownTrigger","How could a triggerfish stay wedged in a crack overnight?","Lock a dorsal spine","Grip with its tail","Suction with its mouth","A smaller spine locks the first dorsal spine upright, bracing the fish in shelter."],
+["hammerhead","Turn it overhead. What does the wide head spread across a larger area?","Electrical sensors","Filtering gill rakers","Propulsive muscles","Pores on the head detect weak electrical fields from nearby prey."],
+["whitetipShark","How can this shark rest on the bottom while still breathing?","Pump water over gills","Store air in its stomach","Breathe through skin","Whitetip reef sharks can actively move water over their gills while stationary."],
+["giantTrevally sardine barracuda anthias purple snapper grunt yellowtailSnapper","Study the forked tail. Which movement is it especially suited to?","Forward swimming","Pivoting in place","Braking abruptly","A forked tail can generate thrust efficiently. The paired fins help with braking and fine steering."],
+["squirrel splendidToadfish","Why are relatively large eyes useful in a shaded shelter?","Collect more light","Measure water pressure","Detect electric fields","A wide pupil admits more light, helping the fish see at dusk or beneath ledges."],
+["kelpBass blueRock opaleye blacksmith senorita garibaldi","A stand of giant kelp sways overhead. Where would you look for its base?","On solid rock","Rooted in sand","Floating freely","Kelp holdfasts grip hard surfaces. The blades absorb nutrients directly from seawater."],
+["emperor king regalAngel frenchAngelfish moorishIdol batfish hawaiianSergeant sergeant chromis","Compare the face and side views. Where does a narrow body help?","Between coral heads","Under deep sand","Against a strong current","A deep but thin body fits narrow vertical gaps. The fins help steer around obstacles."],
+["saddle napoleonWrasse mandarinFish","A fish hovers next to the reef and then backs away. Which paired fins help steer?","Behind the gills","On the midline above","At the tail tip","Pectoral fins on either side can push water in different directions for precise control."],
+["boxfish","If the body is encased in rigid bony plates, what can still move it forward?","Beating fins","Bending the trunk","Pulsing the gill covers","The boxfish uses its fins to maneuver while the armored trunk stays stiff."],
+["creole","A hunting fish approaches from below. Which background makes a pale belly harder to see?","Bright surface","Dark rock","Kelp shadows","Countershading reduces contrast against bright water above and darker water below."]
+];
+function question(sp) {
+  const [,prompt,right,b,c,why]=challenges.find(row=>row[0].split(" ").includes(sp.id));
+  const answers=[right,b,c];
+  for(let i=2;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [answers[i],answers[j]]=[answers[j],answers[i]];
+  }
+  el("challenge").textContent=prompt;
   el("choices").replaceChildren();
   el("feedback").textContent="";
-  for(const item of answers.sort(()=>Math.random()-.5)) {
+  for(const answer of answers){
     const button=document.createElement("button");
-    if(turtle) button.textContent=item;
-    else button.innerHTML=`<img alt="${item.shortName}" src="guide/fish/${item.id}.webp">`;
+    button.textContent=answer;
     button.onclick=()=>{
-      const correct=item===right;
-      button.classList.add(correct?"correct":"miss");
-      el("feedback").textContent=correct?(turtle?"Exactly. Sea turtles are reptiles with lungs. Even a resting turtle must surface for air.":"You found it! "+sp.shortName+" · "+sp.scientific):
-        (turtle?"Think about what a reptile uses to breathe. Try again.":"That’s the "+item.shortName+". Compare the head and tail and try again.");
-      if(correct) for(const b of el("choices").children)b.disabled=true;
+      for(const other of el("choices").children){
+        other.disabled=true;
+        if(other.textContent===right)other.classList.add("correct");
+      }
+      if(answer!==right)button.classList.add("miss");
+      el("feedback").textContent=(answer===right?"Exactly. ":right+". ")+why;
     };
     el("choices").append(button);
   }
