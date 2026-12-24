@@ -1,3 +1,4 @@
+import { population } from "./populations.js?v=1";
 import { loadReefFish, mountReefFish } from "./reefFish.js?v=1";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
@@ -17,10 +18,9 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=28";
-import { SPECIES } from "./data.js?v=12";
+} from "./creatures3d.js?v=29";
+import { SPECIES } from "./data.js?v=13";
 
-const COUNT_BY_RARITY = { abundant: 4, common: 2, uncommon: 1, rare: 1, seasonal: 1 };
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
   "giantPacificOctopus",
@@ -44,15 +44,9 @@ const SPECIES_GLB = {
   lionfish:            { url: "models/species/pterois_volitans.glb",         rotY: 0, pbr: "velvet" },
   napoleonWrasse:      { url: "models/species/cheilinus_undulatus.glb",      rotY: 0, pbr: "iridescent" },
   mandarinFish:        { url: "models/species/synchiropus_splendidus.glb",   rotY: 0, pbr: "velvet" },
-  mantaRay:            { url: "models/species/mobula_birostris.glb",         rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
-  eagleRay:            { url: "models/species/raja_clavata.glb",             rotY: 0, rotX: -Math.PI * 0.5, isRay: true, pbr: "satin" },
-  whitetipShark:       { url: "models/species/digital_life_shark.glb",       rotY: Math.PI * 0.5, pbr: "satin", noGpuSwim: true },
   hammerhead:          { url: "models/species/sphyrna_mokarran.glb",         rotY: 0, pbr: "satin" },
   whaleShark:          { url: "models/species/rhincodon_typus.glb",          rotY: 0, pbr: "satin" },
   giantTrevally:       { url: "models/species/caranx_ignobilis.glb",         rotY: 0, pbr: "chrome" },
-  garibaldi:           { url: "models/species/sebastes_norvegicus.glb",      rotY: 0, pbr: "iridescent" },
-  frenchAngelfish:     { url: "models/species/pomacanthus_imperator.glb",    rotY: 0, pbr: "iridescent" },
-  splendidToadfish:    { url: "models/species/epinephelus_lanceolatus.glb",  rotY: 0, pbr: "velvet" },
   greenTurtle:         { url: "models/species/digital_life_turtle.glb",      rotY: Math.PI * 0.5, pbr: "turtle", noGpuSwim: true },
 };
 
@@ -501,6 +495,24 @@ export class DiveScene {
     const theme =
       site.id === "kona-manta" ? "night" : site.id === "monterey-bay" ? "kelp" : "tropical";
     this.env.setAtmosphere(theme);
+    // Match the water column to the lagoon, wall or exposed channel.
+    const palette = {
+      "hanauma-bay":[0x40d8c1,0x086e82,0xeadbb4], "kealakekua-bay":[0x269bc9,0x084773,0xaba290],
+      "molokini-crater":[0x3eabcf,0x063969,0x968d82], "raja-ampat":[0x5cdda5,0x096b71,0xc9bda1],
+      "great-barrier-reef":[0x3fd2cd,0x065673,0xefdda7], "maldives-ari":[0x5fe4db,0x066580,0xfff5d8],
+      "palau-blue-corner":[0x298fca,0x083667,0x99958d], "sipadan":[0x31c7bf,0x084e68,0xc1b698],
+      "galapagos-darwin":[0x438e99,0x103b4d,0x807969], "cozumel-palancar":[0x57daf3,0x0e4782,0xe5ddbf],
+      "ras-mohammed":[0x45c9e3,0x0d4980,0xe1b688]
+    }[site.id];
+    if (palette) {
+      const [sky,water,sand]=palette;
+      this.env.domeMat.uniforms.uTopColor.value.setHex(sky);
+      this.env.waterSurfMat.uniforms.uTopColor.value.setHex(sky);
+      this.env.domeMat.uniforms.uMidColor.value.setHex(water);
+      this.scene.fog.color.setHex(water);
+      this.env.seabedMat.uniforms.uFogColor.value.setHex(water);
+      this.env.seabedMat.uniforms.uSandColor.value.setHex(sand);
+    }
     if (this.env.seabedMat?.uniforms?.uFogColor) {
       UNDERWATER_FOG.value.copy(this.env.seabedMat.uniforms.uFogColor.value);
     }
@@ -515,24 +527,7 @@ export class DiveScene {
 
     const reefReady = this.buildReal3DReef(site, theme, token);
 
-    const plans = [];
-    let total = 0;
-    for (const entry of site.species) {
-      const sp = SPECIES[entry.id];
-      if (!sp) continue;
-      let count = COUNT_BY_RARITY[entry.rarity] || 1;
-      if (sp.sizeMeters > 0.9 || sp.archetype === "turtle") count = 1;
-      if (BOTTOM_DWELLERS.has(sp.id)) count = 1;
-      plans.push({ sp, count, rarity: entry.rarity });
-      total += count;
-    }
-    const BUDGET = 22;
-    while (total > BUDGET) {
-      const biggest = plans.reduce((a, b) => (b.count > a.count ? b : a));
-      biggest.count--;
-      total--;
-    }
-
+    const plans = population(site, SPECIES);
     const readyPromises = [reefReady];
     for (const plan of plans) {
       readyPromises.push(this.spawnSpecies(plan.sp, plan.count, token));
@@ -650,7 +645,7 @@ export class DiveScene {
       return y + (coral.userData.height || targetSize * 0.65);
     };
 
-    if (validCorals.length && theme !== "kelp") {
+    if (validCorals.length && theme !== "kelp" && site.id !== "galapagos-darwin") {
       this.env.seabedMat.uniforms.uContact.value.needsUpdate = true;
       const isHawaii = site.region === "Hawaiʻi";
       // Indices in CORAL_SCANS:
@@ -774,7 +769,7 @@ export class DiveScene {
         tuft.position.set(tx, ty, tz);
         this.decor.add(tuft);
       }
-    } else if (theme === "kelp") {
+    } else {
       for (let i = 0; i < 28; i++) {
         const a = (i / 28) * Math.PI * 2 + rand(-0.1, 0.1);
         const r = rand(3.2, 10.5);
@@ -784,6 +779,7 @@ export class DiveScene {
         const sandY = seabedHeightAt(x, z);
         const rad = rand(0.9, 1.7);
         const ledge = new THREE.Mesh(makeBasaltBase(rad, i * 1.9), rockMat);
+        if (site.id === "galapagos-darwin") ledge.scale.y=rand(1.6,3.7);
         ledge.position.set(x, sandY - 0.18, z);
         ledge.rotation.y = rand(0, Math.PI * 2);
         this.decor.add(ledge);
@@ -820,10 +816,30 @@ export class DiveScene {
         const a = (i / 20) * Math.PI * 2 + rand(-0.1, 0.1);
         const r = rand(4.5, 10.5);
         const h = rand(4.8, 7.2);
-        const g = new THREE.PlaneGeometry(0.28, h, 1, 12);
-        g.translate(0, h / 2, 0);
+        // A sinuous stipe and alternating tapering blades in one mesh.
+        const verts=[], indices=[];
+        function strip(sample) {
+          const base=verts.length/3;
+          for(let j=0;j<=16;j++){
+            const [x,y,z,w]=sample(j/16);
+            verts.push(x-w,y,z,x+w,y,z+.35*w);
+            const k=base+j*2;
+            if(j)indices.push(k-2,k-1,k,k,k-1,k+1);
+          }
+        }
+        const stem=t=>.3*Math.sin(t*5+a)+.4*t;
+        strip(t=>[stem(t),t*h,0,.023]);
+        for(let j=1;j<22;j++){
+          const t=j/23, dir=j%2?1:-1, len=rand(.38,1.1);
+          strip(u=>[stem(t)+dir*len*(.53*u+.075*Math.sin(6*u)),h*t+u*len,
+            .17*Math.sin(u*5+j)*u,.086*Math.pow(Math.sin(u*Math.PI),.75)]);
+        }
+        const g=new THREE.BufferGeometry();
+        g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
+        g.setIndex(indices);
+        g.computeVertexNormals();
         const blade = new THREE.Mesh(g, kelpMat);
-        blade.position.set(Math.cos(a) * r, SEABED_Y, Math.sin(a) * r);
+        blade.position.set(Math.cos(a) * r, seabedHeightAt(Math.cos(a)*r,Math.sin(a)*r)-.12, Math.sin(a) * r);
         blade.rotation.y = rand(0, Math.PI);
         this.decor.add(blade);
       }
@@ -831,7 +847,7 @@ export class DiveScene {
   }
 
   spawnSpecies(sp, count, token) {
-    const glbCfg = SPECIES_GLB[sp.id] || null;
+    const glbCfg = sp.id==="indianLion" ? SPECIES_GLB.lionfish : sp.model ? {url: "models/species/" + sp.model + ".glb", pbr:"velvet"} : SPECIES_GLB[sp.id];
     const isBottom = BOTTOM_DWELLERS.has(sp.id);
     const isOpen = OPEN_WATER.has(sp.id);
     const length = clamp(sp.sizeMeters * 1.55, 0.45, isOpen ? 3.8 : 2.0);
@@ -876,7 +892,13 @@ export class DiveScene {
       if (i > 0 && count >= 3 && !isBottom && sp.sizeMeters < 0.9) {
         actor.leader = school[0];
         const spread = clamp(length * 2.1, 0.8, 1.9);
-        actor.offset = new THREE.Vector3(rand(-spread, spread), rand(-0.55, 0.55), rand(-spread, spread));
+        actor.offset = new THREE.Vector3();
+        // Stagger followers in depth and start them moving with the school.
+        const angle = i * 2.4;
+        actor.offset.set(Math.cos(angle)*spread, .38*Math.sin(angle*2), Math.sin(angle)*spread);
+        actor.yaw = school[0].yaw;
+        wrapper.rotation.y = actor.yaw;
+        actor.vel.copy(school[0].vel);
         actor.nextOffset = actor.offset.clone();
         wrapper.position.copy(school[0].wrapper.position).add(actor.offset);
       }
@@ -1051,6 +1073,7 @@ export class DiveScene {
           localSwim = { ...swimParams, maxX: max.x, spanX, amp: spanX * 0.082 };
         }
         enhanceUnderwaterMaterial(m, {
+          clock: actor.clock,
           key: `fish-${pbr}`,
           scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : pbr === "velvet" ? 0.34 : 0.46,
           scaleFreq: child.geometry.attributes._fin ? 20 : scaleFreq,
@@ -1433,20 +1456,25 @@ export class DiveScene {
 export function showSpecimen(stage, sp, site) {
   stage.loadSpecies(sp, site);
   const original = stage.activeCreature;
-  loadReefFish(sp.id)?.then(template => {
-    if (!template || stage.activeCreature !== original) return;
-    const actor = { wrapper: new THREE.Group(), length: 1.65, speed: .48, phase: 0 };
-    const clock = { value: 0 };
-    mountReefFish(actor, template, (material, options) =>
-      enhanceUnderwaterMaterial(material, { ...options, clock }));
+  const reef=loadReefFish(sp.id);
+  const cfg=sp.id==="indianLion"?SPECIES_GLB.lionfish:sp.model?{url:"models/species/"+sp.model+".glb",pbr:"velvet"}:SPECIES_GLB[sp.id];
+  if(!reef && !cfg) return;
+  const mixers=[];
+  (reef || loadGLB(cfg.url)).then(template=>{
+    if(!template || stage.activeCreature!==original)return;
+    const clock={value:0};
+    const actor={wrapper:new THREE.Group(),length:1.65,speed:.48,phase:0,clock,sp};
+    if(reef) mountReefFish(actor,template,(material,options)=>enhanceUnderwaterMaterial(material,{...options,clock}));
+    else DiveScene.prototype.attachGLB.call({mixers},actor,template,cfg);
     stage.specimenMount.remove(original.group);
     stage.specimenMount.add(actor.wrapper);
     stage.activeCreature = {
       group: actor.wrapper,
       animate(t, dt, paused) {
         if (!paused) clock.value += dt * (stage.playTimer > 0 ? 1.65 : 1);
-        actor.animate(clock.value);
-        actor.wrapper.rotation.y = .38 * Math.sin(clock.value * .52);
+        actor.animate?.(clock.value);
+        if(!paused) for(const mixer of mixers)mixer.update(dt);
+        actor.wrapper.rotation.y = .04 * Math.sin(clock.value * .52);
         actor.wrapper.position.y = .045 * Math.sin(clock.value * 1.2);
       }
     };

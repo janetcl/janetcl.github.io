@@ -1,3 +1,4 @@
+import { populate } from "./populations.js?v=1";
 // Biota — Marine Biodiversity & Global Dive Atlas Dataset
 // Curated ecological, regional rarity, and culinary data across Hawaiʻi & world dive sites,
 // plus biome previews for upcoming Safari, Rainforest, and Antarctica expedition modes.
@@ -11,6 +12,7 @@ export const RARITY_META = {
 };
 
 export const EDIBLE_META = {
+  unrated: { badge: "Field notes", color: "#65c7be", icon: "" },
   delicacy:  { badge: "Local delicacy",        color: "#6ef0c8", icon: "" },
   edible:    { badge: "Edible",                color: "#8fd9ff", icon: "" },
   rarely:    { badge: "Edible, rarely eaten",  color: "#efc990", icon: "" },
@@ -1375,7 +1377,7 @@ export const DIVE_SITES = [
       { id: "whaleShark", rarity: "seasonal", note: "Colossal 35–40 ft females cruise past Darwin’s Arch from June to November." },
       { id: "greenTurtle", rarity: "abundant", note: "Dark-shelled Galápagos subspecies riding the surge around volcanic boulders." },
       { id: "eagleRay", rarity: "common", note: "Squadrons flying in formation against the volcanic current." },
-      { id: "giantTrevally", rarity: "common", note: "Huge predatory jacks darting through baitfish walls." },
+
       { id: "morayEel", rarity: "common", note: "Free-swimming boldly across sunlit volcanic rocks." },
     ],
   },
@@ -1504,6 +1506,7 @@ export const UPCOMING_BIOMES = {
 };
 
 // Build reverse index: speciesId -> list of { site, rarity, note }
+populate(SPECIES, DIVE_SITES);
 export const SPECIES_LOCATIONS = {};
 for (const spId of Object.keys(SPECIES)) {
   SPECIES_LOCATIONS[spId] = [];

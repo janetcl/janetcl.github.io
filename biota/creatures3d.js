@@ -171,7 +171,40 @@ function makeFishSkinTexture(sp) {
 
   const pat = v.pattern;
 
-  if (pat === "humuhumu") {
+  if (pat === "regional") {
+    paintSymmetric(g => {
+      const mark=v.mark;
+      const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();};
+      const bar=(x,w,c)=>{g.fillStyle=c;g.fillRect(x,0,w,256);};
+      if (mark==="two") {bar(198,78,"#eeeedd");bar(614,80,"#eeeedd");}
+      if (mark==="bars") {
+        g.fillStyle="#f1cf44";g.fillRect(0,0,W,92);
+        for(let i=0;i<5;i++) bar(150+i*167,58,"#142433");
+      }
+      if (mark==="saddle") {bar(0,275,"#335481");bar(275,135,"#f6882d");}
+      if (mark==="four") {g.fillStyle="#2e2c29";g.fillRect(0,0,W,145);for(const x of [410,712])dot(x,78,38,"#eeeeda");}
+      if (mark==="king") {bar(280,80,"#fff6de");bar(875,150,"#f2ca23");}
+      if (mark==="yellow") {bar(182,62,"#303336");bar(875,150,"#ffd21c");}
+      if (mark==="stripe") {g.fillStyle="#f5ae24";g.fillRect(0,112,W,30);}
+      if (mark==="tail") dot(917,124,53,"#171d28");
+      if (mark==="cheek") {g.fillStyle="#bd3572";g.fillRect(110,124,205,15);}
+      if (mark==="edge") {g.fillStyle="#b6eaef";g.fillRect(320,10,580,12);g.fillRect(320,234,580,12);}
+      if (mark==="blue") dot(884,122,16,"#dee098");
+      if (mark==="opal") {dot(403,57,14,"#faf2dd");dot(532,62,12,"#faf2dd");}
+      if (mark==="silver") for(let i=0;i<10;i++)dot(290+i*58,90,7,"#34414c");
+      if (["lines","gold"].includes(mark)) for(let i=0;i<6;i++){
+        g.fillStyle=mark==="gold"?"#f2bc34":"#baf0ff";g.fillRect(95,25+i*38,840,10);
+      }
+      if (mark==="dots") {
+        bar(139,48,"#27241b");bar(860,68,"#27241b");
+        for(let i=0;i<11;i++)for(let j=0;j<8;j++)dot(237+i*54,14+j*31,7,"#372c23");
+      }
+      if (["flecks","marble","speckle"].includes(mark))for(let i=0;i<150;i++){
+        dot(80+(i*139)%900,16+(i*53)%215,mark==="marble"?11+i%23:6,
+          mark==="speckle"?"#eeeada":i%3?"#121d3055":"#c5dcd954");
+      }
+    });
+  } else if (pat === "humuhumu") {
     // Iconic cubist Hawaiian Reef Triggerfish geometry!
     paintSymmetric((g) => {
       // Warm olive-tan back, bright cream belly
@@ -582,6 +615,27 @@ function makeFishSkinTexture(sp) {
     });
   }
 
+  if (pat === "regional") {
+    paintSymmetric(g=>{
+      const shade=g.createLinearGradient(0,0,0,H/2);
+      shade.addColorStop(0,"rgba(4,20,26,.52)");
+      shade.addColorStop(.38,"rgba(4,20,26,.08)");
+      shade.addColorStop(.56,"rgba(252,244,202,.10)");
+      shade.addColorStop(1,"rgba(226,236,216,.48)");
+      g.fillStyle=shade;
+      g.fillRect(0,0,W,H/2);
+      g.lineWidth=3;
+      g.strokeStyle="rgba(243,230,185,.43)";
+      g.beginPath();g.moveTo(265,98);g.quadraticCurveTo(504,72,945,116);g.stroke();
+      g.lineWidth=6;
+      g.strokeStyle="rgba(22,31,31,.68)";
+      g.beginPath();g.moveTo(0,136);g.quadraticCurveTo(45,146,108,142);g.stroke();
+      for(let y=25;y<225;y+=11)for(let x=310;x<920;x+=17){
+        g.fillStyle="rgba(255,255,230,"+(.05+.11*Math.abs(Math.sin(x*2+y*1.31)))+")";
+        g.fillRect(x+(y%2)*8,y,7,3);
+      }
+    });
+  }
   // Subtle biological gill operculum line & natural scales overlay
   paintSymmetric((g) => {
     g.strokeStyle = "rgba(0,0,0,0.24)";
@@ -1023,7 +1077,7 @@ function buildReefFish(sp) {
     const uPec = 0.28;
     const prof = getFishProfile(v.shape, uPec);
     p.position.set((0.5 - uPec) * v.length, -v.height * 0.08, side * prof.halfW * v.width * 0.48);
-    p.rotation.y = side * -0.45;
+    p.rotation.y = side * 0.45;
     p.scale.setScalar(v.length * 0.68);
     p.userData.side = side;
     root.add(p);
@@ -1080,7 +1134,7 @@ function buildReefFish(sp) {
     // Gentle pectoral rowing
     for (const p of pecs) {
       const s = p.userData.side;
-      p.rotation.y = s * (-0.42 + Math.sin(phase * 0.85 + (s > 0 ? 0 : 1.1)) * 0.32);
+      p.rotation.y = s * (0.42 + Math.sin(phase * 0.85 + (s > 0 ? 0 : 1.1)) * 0.32);
     }
     // Gentle Lionfish plume sway
     for (const pl of plumes) {

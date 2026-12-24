@@ -1,3 +1,5 @@
+import {evidence} from "./evidence.js";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -7,7 +9,7 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js?v=10";
+} from "./data.js?v=13";
 import {
   earthVertex,
   earthFragment,
@@ -16,8 +18,8 @@ import {
 } from "./shaders.js?v=22";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=28";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=34";
+import { OceanStage } from "./creatures3d.js?v=29";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=35";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -71,13 +73,7 @@ async function getWildPhotoUrl(speciesId) {
   }
 }
 
-async function getBestThumbnailUrl(speciesId) {
-  const meta = SPECIES_MEDIA[speciesId];
-  if (meta?.art) return meta.art;
-  const wild = await getWildPhotoUrl(speciesId);
-  if (wild) return wild;
-  return null;
-}
+async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp"; }
 
 // ============================================================================
 // Renderer & 4 Visual Views:
@@ -425,8 +421,8 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <span class="name">${sp.shortName}</span>
-      <em>${RARITY_META[entry.rarity].label}</em>
+      <img src="guide/fish/${sp.id}.webp" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
       diveScene.focusSpecies(sp.id);
@@ -652,7 +648,7 @@ function openSite(siteId) {
     h1.textContent = site.name;
     h1.classList.toggle("long", site.name.length > 16);
     $("#site-vibe").textContent = site.vibe;
-    $("#site-compare").textContent = `What makes it special: ${site.comparisonNote}`;
+    $("#site-compare").textContent = "Encounter labels describe this simulation. Open a species to see nearby or regional records.";
 
     $("#site-stats").innerHTML = `
       <div class="stat-box"><span>Depth</span><strong>${site.depth}</strong></div>
@@ -728,7 +724,10 @@ function renderSiteSpecies(site) {
 function setViewModeUI(mode, hasArt) {
   $$("#view-modes button").forEach((b) => {
     b.classList.toggle("active", b.dataset.mode === mode);
-    b.disabled = b.dataset.mode === "art" && !hasArt;
+    b.hidden = (b.dataset.mode === "photo" && !SPECIES_MEDIA[state.activeSpeciesId]?.wiki) || (b.dataset.mode === "art" && !hasArt);
+    b.disabled = b.hidden;
+    $(".view-tools").hidden = mode!=="3d";
+    $("#hud-depth").textContent = mode==="3d" ? "Drag to rotate · + / − to zoom" : "Reference image";
     if (b.disabled) b.title = "No painting yet for this creature";
     else b.removeAttribute("title");
   });
@@ -750,7 +749,7 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
     state.useFallback3D = false;
     setViewModeUI("art", true);
     livingStage.loadArt(media.art, (ok) => {
-      if (!ok) {
+      if (!ok && state.activeSpeciesId === sp.id && state.specimenArtMode !== "3d") {
         state.useFallback3D = true;
         showSpecimen(fallback3dStage, sp, state.activeSiteId);
         setViewModeUI("3d", true);
@@ -763,10 +762,11 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
   setViewModeUI("photo", !!media.art);
 
   const wildUrl = await getWildPhotoUrl(sp.id);
+  if (sp.id!==state.activeSpeciesId || state.specimenArtMode!=="photo") return;
   if (wildUrl) {
     state.useFallback3D = false;
     livingStage.loadArt(wildUrl, (ok) => {
-      if (!ok) {
+      if (!ok && state.activeSpeciesId === sp.id && state.specimenArtMode !== "3d") {
         state.useFallback3D = true;
         showSpecimen(fallback3dStage, sp, state.activeSiteId);
         setViewModeUI("3d", !!media.art);
@@ -792,7 +792,7 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
   crossfade(() => {
     state.view = "specimen";
     state.activeSpeciesId = sp.id;
-    livingStage.paused = false;
+    fallback3dStage.paused = livingStage.paused = false;
     livingStage.resetView();
 
     hideDiveUI();
@@ -813,57 +813,30 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
 
     $("#specimen-back").textContent =
       returnView === "dive" && currentSite
-        ? `← Back to swim in ${currentSite.name}`
+        ? `← Dive · ${currentSite.name}`
         : currentSite
         ? `← Back to ${currentSite.name}`
         : "← 3D Globe";
-    $("#sp-scientific").textContent = `${sp.scientific} · ${sp.localName}`;
+    $("#sp-scientific").textContent = sp.localName === sp.scientific ? sp.scientific : `${sp.scientific} · ${sp.localName}`;
     const title = $("#sp-name");
-    title.textContent = sp.name;
+    title.textContent = sp.id==="greenTurtle" ? "Green sea turtle" : sp.id==="dayOctopus" ? "Day octopus" : sp.name;
     title.classList.toggle("long", sp.name.length > 17);
 
-    const badges = [];
-    if (siteEntry && currentSite) {
-      const r = RARITY_META[siteEntry.rarity];
-      badges.push(`<span class="pill rarity-${siteEntry.rarity}">${r.label} at ${currentSite.name}</span>`);
-    }
-    const locs = SPECIES_LOCATIONS[sp.id] || [];
-    badges.push(`<span class="pill">${sp.group}</span>`);
-    badges.push(`<span class="pill">${locs.length} mapped ${locs.length === 1 ? "region" : "regions"}</span>`);
-    $("#sp-badges").innerHTML = badges.join("");
-
-    $("#sp-summary").textContent = sp.summary;
-
-    const pauseBtn = $("#btn-pause");
+    const locs=SPECIES_LOCATIONS[sp.id] || [];
+    $("#sp-badges").textContent = sp.group+" · "+locs.length+(locs.length===1?" dive":" dives");
+    const pauseBtn=$("#btn-pause");
     pauseBtn.classList.remove("active");
-    pauseBtn.setAttribute("aria-pressed", "false");
-    pauseBtn.textContent = "Pause Water";
-
-    const eMeta = EDIBLE_META[sp.edible.status];
-    $("#sp-culinary").innerHTML = `
-      <div class="culinary-head">
-        <h3>Can You Eat It?</h3>
-        <span class="pill edible-${sp.edible.status}">${eMeta.badge}</span>
-      </div>
-      <p class="culinary-verdict">${sp.edible.verdict}</p>
-      <p class="culinary-detail"><b>How it tastes:</b> ${sp.edible.taste}</p>
-      <p class="culinary-detail"><b>Preparation:</b> ${sp.edible.preparation}</p>
-      <p class="culinary-note">${sp.edible.note}</p>
-    `;
-
-    const rows = [
-      ["Diet", sp.diet],
-      ["Lifespan", sp.lifespan],
-      ["Water Temp", sp.temp],
-      ["Depth Range", sp.depth],
-      ["Max Size", sp.size],
-      ["Behavior", sp.activity],
-      ["Status", sp.iucn],
-      ["Spotting Tip", sp.spottingTip],
+    pauseBtn.setAttribute("aria-pressed","false");
+    pauseBtn.textContent="Pause";
+    inspect(sp,currentSite,id=>openSpecimen(id,currentSite?.id,returnView));
+    const rows=[
+      ["Diet",sp.id==="greenTurtle"?"Adults mostly graze algae and seagrass.":sp.diet],
+      ["Max size",sp.size],
+      ["Behavior",sp.activity],
+      ["In the wild",sp.id==="greenTurtle"?"Give turtles space to surface. Never feed, touch or chase them.":null]
     ];
-    $("#sp-stats").innerHTML = rows
-      .map(([k, val]) => `<div class="row"><span class="k">${k}</span><span class="v">${val}</span></div>`)
-      .join("");
+    $("#sp-stats").innerHTML=rows.filter(([,v])=>v).map(([k,v])=>
+      `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("");
 
     const regEl = $("#sp-regions");
     regEl.innerHTML = "";
@@ -871,15 +844,15 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
       const rm = RARITY_META[rarity];
       const chip = document.createElement("button");
       chip.className = "region-chip" + (currentSite && site.id === currentSite.id ? " current" : "");
-      chip.innerHTML = `<i style="background:${rm.color}"></i><span>${site.name}</span><small>${rm.label}</small>`;
+      chip.innerHTML = `<i style="background:${rm.color}"></i><span>${site.name}</span><small>${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small>`;
       chip.onclick = () => openSite(site.id);
       regEl.appendChild(chip);
     });
 
-    $("#hud-depth").textContent = currentSite ? `${currentSite.name} · ${sp.temp}` : `${sp.depth} · ${sp.temp}`;
+    $("#hud-depth").textContent = !sp.temp ? currentSite?.name || sp.scientific : currentSite ? `${currentSite.name} · ${sp.temp}` : `${sp.depth} · ${sp.temp}`;
     $("#specimen-hud").hidden = false;
 
-    loadSpecimenVisual(sp, "art");
+    loadSpecimenVisual(sp, "3d");
   });
 }
 
@@ -1059,7 +1032,10 @@ canvas.addEventListener("pointermove", (e) => {
   pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
   if (state.view === "specimen") {
-    livingStage.setPointerNDC(pointerNDC.x, pointerNDC.y);
+    if (dragging && state.useFallback3D) {
+      turnModel(e.clientX-lastX,e.clientY-lastY);
+      lastX=e.clientX;lastY=e.clientY;
+    } else livingStage.setPointerNDC(pointerNDC.x, pointerNDC.y);
     return;
   }
 
@@ -1146,7 +1122,7 @@ canvas.addEventListener(
       }
       state.tDist = clamp(nextDist, 3.08, 8.2);
     } else if (state.view === "specimen") {
-      livingStage.zoomBy(e.deltaY < 0 ? 1.1 : 0.91);
+      (state.useFallback3D ? zoomModel : factor=>livingStage.zoomBy(factor))(e.deltaY < 0 ? 1.1 : 0.91);
     }
   },
   { passive: false }
@@ -1264,20 +1240,13 @@ $$("#view-modes button").forEach((b) => {
   };
 });
 
-$("#btn-treat").onclick = () => {
-  livingStage.triggerTreat();
-  fallback3dStage.triggerPlayfulReaction();
-  soundscape.playSplash();
-  showToast("Tossed reef treats into the water");
-};
-
 $("#btn-pause").onclick = () => {
   livingStage.paused = !livingStage.paused;
   fallback3dStage.paused = livingStage.paused;
   const btn = $("#btn-pause");
   btn.classList.toggle("active", livingStage.paused);
   btn.setAttribute("aria-pressed", String(livingStage.paused));
-  btn.textContent = livingStage.paused ? "Resume Water" : "Pause Water";
+  btn.textContent = livingStage.paused ? "Resume" : "Pause";
 };
 
 $("#btn-range").onclick = () => {
@@ -1288,7 +1257,7 @@ $("#range-clear").onclick = clearRangeMap;
 $("#btn-plus").onclick = () => {
   if (state.view === "dive") diveScene.swim(1.6);
   else if (state.view === "map") reefMap.zoomBy(1.2);
-  else if (state.view === "specimen") livingStage.zoomBy(1.18);
+  else if (state.view === "specimen") (state.useFallback3D ? zoomModel : factor=>livingStage.zoomBy(factor))(1.18);
   else {
     const next = state.tDist * 0.8;
     if (next < 3.1 && state.biome === "ocean") switchToRegionMap(20.45, -156.75, 7.4, false);
@@ -1299,13 +1268,13 @@ $("#btn-plus").onclick = () => {
 $("#btn-minus").onclick = () => {
   if (state.view === "dive") diveScene.swim(-1.6);
   else if (state.view === "map") reefMap.zoomBy(-1.2);
-  else if (state.view === "specimen") livingStage.zoomBy(0.84);
+  else if (state.view === "specimen") (state.useFallback3D ? zoomModel : factor=>livingStage.zoomBy(factor))(0.84);
   else state.tDist = clamp(state.tDist * 1.25, 3.1, 8.2);
 };
 
 $("#btn-home").onclick = () => {
   if (state.view === "dive") diveScene.resetView();
-  else if (state.view === "specimen") livingStage.resetView();
+  else if (state.view === "specimen") {resetModel(); livingStage.resetView();}
   else if (state.view === "map" && state.activeSiteId) openSite(state.activeSiteId);
   else {
     clearRangeMap();
@@ -1455,9 +1424,8 @@ function animate(now) {
     }
   } else {
     if (state.useFallback3D) {
-      fallback3dCam.position.set(1.2, 0.4, 3.1);
-      fallback3dCam.lookAt(0, 0.05, 0);
-      fallback3dStage.update(dt);
+      frameModel(fallback3dStage,fallback3dCam,state.journalCollapsed);
+      if(!fallback3dStage.paused) fallback3dStage.update(dt);
       renderer.render(fallback3dStage.scene, fallback3dCam);
     } else {
       livingStage.update(dt, !state.journalCollapsed);
@@ -1470,4 +1438,7 @@ requestAnimationFrame(animate);
 
 // Shareable entry into an existing dive site.
 const requestedDive = new URLSearchParams(location.search).get("dive");
-if (requestedDive) enterDive(requestedDive);
+const requestedAnimal = new URLSearchParams(location.search).get("inspect");
+if (requestedAnimal && DIVE_SITES.some(s=>s.id===requestedDive && s.species.some(e=>e.id===requestedAnimal))) {
+  openSpecimen(requestedAnimal,requestedDive,"dive");
+} else if (requestedDive) enterDive(requestedDive);

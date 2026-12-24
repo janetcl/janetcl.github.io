@@ -1555,3 +1555,53 @@ body:has(#dive-bar:not([hidden])) #controls button {
   height: 42px;
 }
 body:has(#dive-bar:not([hidden])) #controls button:hover { background: #ffffff26; }
+
+.guide-link, .log-guide {color:inherit;font-size:14px;font-weight:700;text-decoration:none}
+.guide-link:hover,.log-guide:hover{text-decoration:underline}
+.log-guide {display:block;color:#9af1db;padding:9px 0}
+.dive-log-item img {border-radius:6px}
+#specimen-panel {
+  background:#f4f7f1; border:0; padding:20px 24px 44px; color:#12343a;
+  box-shadow:0 0 40px #03272c22;
+}
+#specimen-panel .journal-top-bar {gap:8px;flex-wrap:wrap}
+#specimen-panel h1 {font-size:clamp(25px,2.6vw,38px);letter-spacing:-.03em;margin:4px 0 10px}
+#sp-scientific {font:italic 16px Georgia,serif;text-transform:none;letter-spacing:0;color:#286862}
+#sp-badges {font-size:13px;color:#52706c}
+#specimen-panel .lead {font:16px/1.5 var(--sans, sans-serif);margin:14px 0}
+#specimen-panel :is(.view-tools,.specimen-actions) {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+#specimen-panel .view-tools[hidden], #view-modes button[hidden] {display:none}
+#specimen-panel :is(.view-tools,.specimen-actions) button, #next-animal,#choices button {
+ border:1px solid #c5d7d1;border-radius:12px;box-shadow:none;padding:9px 12px;font-size:14px;font-weight:600;line-height:1.25;
+ background:#fff;color:#11383e;
+}
+#specimen-panel :is(.view-tools,.specimen-actions) button:hover,#choices button:hover {background:#d7eee5}
+#specimen-panel .view-tools button {flex:1;color:#166156}
+#specimen-panel .challenge {margin:18px 0 10px;background:#103740;color:white;padding:17px;border-radius:18px}
+.challenge small {color:#98e6ca;letter-spacing:.15em;font-size:10px;font-weight:700}
+#challenge {font:600 19px/1.25 Georgia,serif;margin:7px 0 14px}
+#choices {display:flex;gap:6px;align-items:stretch}
+#choices button {flex:1;min-width:0;font-size:13px;padding:8px 4px}
+#choices button:has(img) {padding:0;overflow:hidden;background:#123841}
+#choices img {display:block;width:100%}
+#choices button.miss {border:2px solid #fb9a88}
+#choices button.correct {background:#abf4cc;border:2px solid #60f2af}
+#feedback:not(:empty){margin:12px 0 0;line-height:1.4;font-size:14px}
+#next-animal {width:100%;background:#166156;color:white;margin-bottom:15px}
+#specimen-panel details {border-top:1px solid #ceded6;padding:13px 0}
+#specimen-panel summary {font-weight:700;cursor:pointer}
+#evidence {font-size:14px;line-height:1.45;padding-top:12px}
+#evidence p {margin:6px 0}
+#evidence a {color:#135d56}
+#specimen-hud {color:white;background:#062f3dce;border:0;border-radius:22px;box-shadow:none;padding:10px 18px}
+body:has(#specimen-panel:not([hidden])) #stage {cursor:grab;touch-action:none}
+body:has(#specimen-panel:not([hidden])) #stage:active {cursor:grabbing}
+body:has(#dive-bar:not([hidden])) .guide-link {display:none}
+@media(max-width:760px) {
+ #specimen-panel {width:100%;height:47dvh;top:auto;bottom:0;border-radius:22px 22px 0 0;padding:16px}
+ body:has(#specimen-panel:not([hidden])) #journal-toggle {display:none}
+ body:has(#specimen-panel:not([hidden])) #controls {bottom:49dvh;right:8px}
+ body:has(#specimen-panel:not([hidden])) #search-wrap {display:none}
+ #specimen-panel .journal-top-bar {position:static}
+}
+@media(max-width:760px){#specimen-panel{contain:paint;clip-path:inset(0 round 22px 22px 0 0)}}

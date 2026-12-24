@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="biota.css?v=14" />
+    <link rel="stylesheet" href="biota.css?v=15" />
   </head>
   <body>
     <!-- Layer 1: 3D Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
@@ -119,6 +119,7 @@
             <path class="mute" d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
           </svg>
         </button>
+        <a class="guide-link" href="guide.html">All dives</a>
         <button id="about-btn" aria-label="About Biota" title="About">?</button>
       </div>
     </header>
@@ -151,6 +152,7 @@
         <span>Field checklist</span>
         <small>click a name to turn toward it</small>
       </div>
+      <a class="log-guide" href="guide.html">Explore all 14 dives ↗</a>
       <div id="dive-log-list"></div>
     </aside>
 
@@ -218,19 +220,22 @@
       <h1 id="sp-name"></h1>
       <div class="sp-badges" id="sp-badges"></div>
 
+      <div class="view-tools"><button id="side">Side</button><button id="above">Overhead</button><button id="front">Face</button></div>
       <p class="lead" id="sp-summary"></p>
 
       <div class="specimen-actions">
-        <button id="btn-treat" class="primary-action">Toss a treat</button>
+
         <button id="btn-range">Show on globe</button>
         <button id="btn-pause" aria-pressed="false">Pause</button>
       </div>
 
-      <section class="culinary-card" id="sp-culinary"></section>
-      <div class="stats-table" id="sp-stats"></div>
+      <section class="challenge"><small>FIELD CHALLENGE</small><h3 id="challenge"></h3><div id="choices"></div><p id="feedback" aria-live="polite"></p></section>
+      <button id="next-animal"></button>
+      <details open><summary>Field notes</summary><div class="stats-table" id="sp-stats"></div></details>
+      <details><summary>Records &amp; sources</summary><div id="evidence"></div></details>
 
       <div class="section-head">
-        <h3>Also found in</h3>
+        <h3>Dives featuring this animal</h3>
       </div>
       <div class="region-chips" id="sp-regions"></div>
     </article>
@@ -280,6 +285,6 @@
       </p>
     </dialog>
 
-    <script type="module" src="app.js?v=34"></script>
+    <script type="module" src="app.js?v=35"></script>
   </body>
 </html>
