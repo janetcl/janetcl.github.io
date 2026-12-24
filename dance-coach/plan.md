@@ -6,13 +6,13 @@
 
 Let the app keep time and let the AI only talk. A voice model speaks over a network, so its words land late by a varying amount and cannot count a dancer in. Here a local clock drives the clip, the counts and the lesson order. The voice model answers questions and calls the same commands as the buttons. (Confidence 9/10.)
 
-The next thing to prove is whether AI can describe the moves well enough to teach from. Everything else in the product depends on it, and it is untested. (Confidence that it works without human edits: 4/10.)
+For a video saved on the device, the coach now works out the moves itself: body tracking (MediaPipe Pose) runs in the browser and `moves.js` turns joint positions into cues on each count. It says where arms and feet go; it does not know step names, hands, hips or feel. YouTube videos still teach by counts, because the player does not expose the picture. The next thing to prove is whether a dancer can learn from these cues.
 
 ## Scope
 
 | Built now | Next | Later |
 | --- | --- | --- |
-| YouTube link, own video file, demo dancer | AI draft of move names and cues | Camera feedback on the dancer |
+| YouTube link, own video file, demo dancer | Cues for YouTube videos, and step names | Camera feedback on the dancer |
 | Tap-to-find beat, with a check mode | Shared library: one setup per video, reused by everyone | Tempo changes inside a song |
 | Full lesson order, count-in, looping, speeds | Recorded human counts | Accounts and progress history |
 | Buttons, on-device voice commands, live voice coach | Hosting for the live coach | |
@@ -84,7 +84,7 @@ Muse is speech-to-speech; no plain text-to-speech version turned up, so it canno
 
 | Risk | Why it matters | Quick test |
 | --- | --- | --- |
-| AI cannot describe moves accurately | Without cues the coach can only say "watch" | Run 3 videos through a model that accepts YouTube links; a dancer grades each cue |
+| Cues are too rough to learn from | They name positions, not style. Checked by eye against 16 clips of dance pose data and one two-dancer video; no dancer has graded them | Run 3 videos through a model that accepts YouTube links; a dancer grades each cue |
 | YouTube rules | Its developer policies bar downloading, and separating audio from video. This app only uses the official player, but muting and looping it for lessons deserves a proper reading of the terms | Read the policy, then get a view from a lawyer before charging money |
 | Music and echo confuse the microphone | False replies, extra cost | Phone speaker at 2 metres, with and without earbuds |
 | Phones block sound that starts without a tap | Music may fail to start on its own on iPhone | One full lesson on a real iPhone |

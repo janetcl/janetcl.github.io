@@ -1,11 +1,11 @@
 """Record the coach's fixed lines, the demo routine and the counts with Kokoro.
 
     pip install kokoro-onnx soundfile        (also needs node and ffmpeg)
-    python scripts/render_voice.py MODEL.onnx VOICES.bin
+    python scripts/render_voice.py MODEL.onnx VOICES.bin [--all]
 
 Model files: https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
 """
-import hashlib, json, os, pathlib, subprocess, sys, tempfile
+import hashlib, json, pathlib, re, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 from kokoro_onnx import Kokoro
 
@@ -13,6 +13,17 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS = ("Promise.all([import('./lines.js'),import('./demo.js')]).then(([l,d])=>console.log(JSON.stringify("
       "{lines:[...new Set([...l.fixedLines(),...l.routineLines(d.DEMO)])],voices:l.VOICES.map(v=>v.id)})))")
 spec = json.loads(subprocess.check_output(["node", "-e", JS], cwd=ROOT))
+NUMBERS = 'one two three four five six seven eight'.split()
+EVERYTHING = '--all' in sys.argv  # otherwise only lines with no recording yet
+
+
+def spoken(text):
+    """Fragments are read as short phrases, not as bare words."""
+    if text.startswith('On ') and text.endswith(','):
+        return f'On {NUMBERS[int(text[3]) - 1]},'
+    return text if text[-1] in '.!?' else text[0].upper() + text[1:] + '.'
+
+
 k = Kokoro(sys.argv[1], sys.argv[2])
 
 
@@ -37,9 +48,12 @@ for v in spec["voices"]:
     out = ROOT / "clips" / v
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.mp3"):
-        old.unlink()
+        if EVERYTHING or (old.stem not in clips.values() and not re.fullmatch(r"n[1-8]", old.stem)):
+            old.unlink()
     for text, name in clips.items():
-        a, sr = k.create(text, voice=v, speed=1.05, lang="en-us")
+        if (out / f"{name}.mp3").exists():
+            continue
+        a, sr = k.create(spoken(text), voice=v, speed=1.05, lang="en-us")
         save(trim(a, sr), sr, out / f"{name}.mp3", .85)
     leads[v] = []
     for i, word in enumerate("One Two Three Four Five Six Seven Eight".split()):
