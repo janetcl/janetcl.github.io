@@ -3,7 +3,7 @@
 // about where the lesson is.
 import { period } from './beats.js';
 import { sectionStarts } from './routine.js';
-import { LINES, pace, nameLine } from './lines.js';
+import { LINES, pace, nameLine, cueLines, number } from './lines.js';
 
 export const RATES = [0.25, 0.5, 0.75, 1];
 const SHORT_ROUTINE = 8; // 8-counts; above this, chains restart at each section
@@ -135,13 +135,13 @@ export class Session {
    * What the coach says before a step, as separate lines so fixed ones can be
    * recorded. Never describes a move nobody described to us.
    */
-  script() {
+  script(shown = false) {
     const s = this.step, e = this.routine.eights[s.from];
     const part = this.focus === 'full' ? [] : [LINES[this.focus]];
     switch (s.phase) {
       case 'warmup': return [LINES.warmup];
       case 'preview': return [s.from === 0 ? LINES.preview : LINES.newSection];
-      case 'teach': return [nameLine(e), e.cue || LINES.noCue, ...part, pace(s.rate, s.mode)].filter(Boolean);
+      case 'teach': return [shown ? null : nameLine(e), ...(e.cue ? (shown ? [e.cue] : cueLines(e)) : [LINES.noCue]), ...part, pace(s.rate, s.mode)].filter(Boolean);
       case 'chain': return [s.mode === 'counts' ? LINES.together : s.rate < 1 ? LINES.sameAgain : LINES.forReal, ...part, pace(s.rate, s.mode)];
       case 'checkpoint': return [s.from === 0 && s.to >= this.routine.sections[0].count ? LINES.soFar : LINES.section];
       case 'fullrun': return [LINES.fullrun];
@@ -152,7 +152,7 @@ export class Session {
   recap() {
     const list = Object.entries(this.shaky).filter(([, w]) => w >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([i]) => ({ n: +i + 1, name: this.routine.eights[i].name }));
-    const names = list.map((x) => nameLine(this.routine.eights[x.n - 1]) || `Number ${x.n}.`);
+    const names = list.map((x) => nameLine(this.routine.eights[x.n - 1]) || number(x.n));
     return { list, lines: list.length ? [LINES.recapFix, ...names, LINES.recapPlan] : [LINES.recapGood] };
   }
 

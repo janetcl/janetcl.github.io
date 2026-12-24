@@ -1,5 +1,7 @@
 // Everything the coach says that is not specific to one routine. These are
 // recorded ahead of time (scripts/render_voice.py); change a line, then re-run it.
+import { PHRASES, ON, pieces, isAutoName } from './moves.js';
+
 export const SPEEDS = { 0.25: 'Quarter speed', 0.5: 'Half speed', 0.75: 'Three quarter speed', 1: 'Full speed' };
 export const pace = (rate, mode) => `${SPEEDS[rate]}, ${mode === 'counts' ? 'counts only' : 'with music'}.`;
 export const LINES = {
@@ -15,10 +17,14 @@ export const LINES = {
   recapFix: 'Good work! Next time, start with these.', recapPlan: 'Five slow passes each, then one full run.',
   hello: "Hi, I'm your coach. Ready to dance?",
 };
-export const fixedLines = () => [...Object.values(LINES), ...Object.keys(SPEEDS).flatMap((r) => ['counts', 'music'].map((m) => pace(+r, m)))];
+export const number = (n) => `Number ${n}.`;
+export const fixedLines = () => [...Object.values(LINES), ...ON, ...PHRASES, ...Array.from({ length: 24 }, (_, i) => number(i + 1)), ...Object.keys(SPEEDS).flatMap((r) => ['counts', 'music'].map((m) => pace(+r, m)))];
 
-const unnamed = (e) => /^8-count \d+$/.test(e.name);
+// A name made from the cue would only repeat it.
+const unnamed = (e) => /^8-count \d+$/.test(e.name) || isAutoName(e.name);
+/** A cue as the lines to speak: recorded pieces if the app wrote it, whole if a person did. */
+export const cueLines = (e) => (e.cue ? pieces(e.cue) || [e.cue] : []);
 export const nameLine = (e) => (unnamed(e) ? null : `${e.name}.`);
 /** Lines that exist only because of this routine, in the order they are needed. */
-export const routineLines = (r) => [...new Set(r.eights.flatMap((e) => [nameLine(e), e.cue || null]).filter(Boolean))];
+export const routineLines = (r) => [...new Set(r.eights.flatMap((e) => [nameLine(e), ...(e.cue && !pieces(e.cue) ? [e.cue] : [])]).filter(Boolean))];
 export const VOICES = [{ id: 'af_heart', name: 'Heart' }, { id: 'af_bella', name: 'Bella' }, { id: 'am_michael', name: 'Michael' }, { id: 'am_puck', name: 'Puck' }];

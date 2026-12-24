@@ -50,15 +50,18 @@
     <ol class="beats" id="tapBeats" aria-hidden="true"></ol>
     <div class="nums">
       <label>Tempo (BPM) <input id="bpm" type="number" min="40" max="240" step="0.01" inputmode="decimal"></label>
-      <label>First count 1 (seconds) <input id="first" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>First count 1 (sec) <input id="first" type="number" min="0" step="0.01" inputmode="decimal"></label>
     </div>
     <p id="tapMsg" class="msg" role="status">No beat yet.</p>
     <div class="row wrap"><button id="retap">Clear taps</button><button id="half">Half tempo</button><button id="dbl">Double tempo</button><button id="check">Check it against the video</button></div>
-    <h2>Name the moves</h2>
-    <p>One line per 8-count: the name, a colon, then what to do. Lines starting with # begin a section. The coach only knows what you write here.</p>
-    <textarea id="outline" rows="12" spellcheck="false" aria-label="Moves, one line per 8-count"></textarea>
-    <button id="voiceMoves" hidden>Let the coach say my moves (92 MB, once)</button>
-    <p id="voiceNote" class="msg" role="status"></p>
+    <div class="watch"><b id="watchTitle"></b><progress id="watchBar" max="1" value="0" aria-label="Watching the dancer"></progress><p id="watchMsg" role="status"></p></div>
+    <details id="movesBox"><summary>See or change the moves</summary>
+      <p>One line per 8-count: a name, a colon, then what to do. Lines starting with # begin a section. Right means the right side of the screen, as in a mirror.</p>
+      <textarea id="outline" rows="12" spellcheck="false" aria-label="Moves, one line per 8-count"></textarea>
+      <button id="relearn" type="button" hidden>Undo my changes and use what the coach saw</button>
+      <button id="voiceMoves" hidden>Let the coach say what I wrote (92 MB, once)</button>
+      <p id="voiceNote" class="msg" role="status"></p>
+    </details>
     <p id="length" class="msg" role="status"></p>
     <div class="row"><button id="begin" class="big">Start the lesson</button></div>
   </div>
