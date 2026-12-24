@@ -20,9 +20,9 @@
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M5.5 5.5 15 12l-9.5 6.5zM18.5 5.5v13"/></symbol>
 <symbol id="i-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4.5V9h4.5"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
-<symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5 18.5 12l-11 7z"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5 18.5 12l-11 7z"/></symbol>
 </defs></svg>
-<header id="bar" hidden><button data-home><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</button><span id="barTitle"></span></header>
+<header id="bar" hidden><button data-home><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</button><span id="barTitle"></span><div class="talk"><button id="listen"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice control</span></button><button id="live" hidden>Live coach</button></div></header>
 <div id="stage" class="stage" hidden></div>
 
 <main id="home">
@@ -68,16 +68,15 @@
 </main>
 
 <main id="lesson" hidden>
-  <div class="count" id="count"><i id="flash" aria-hidden="true"></i><b id="num">–</b><div><h1 id="title"></h1><p id="state"></p></div></div>
+  <div class="count" id="count"><i id="flash" aria-hidden="true"></i><b id="num">5</b><div><h1 id="title"></h1><p id="state"></p>
+    <div id="speed" class="stepper" role="group" aria-label="Speed"><button data-do="slower" aria-label="Slower">−</button><output id="rate"></output><button data-do="faster" aria-label="Faster">+</button></div></div></div>
   <ol id="beats" class="beats" aria-hidden="true"></ol>
-  <p id="caption" role="status"></p>
-  <ol id="sheet" class="sheet" hidden></ol>
+  <section id="moves" class="moves">
+    <div class="bar"><h2>Moves</h2><div class="pick" role="group" aria-label="Which moves to practise"><button data-focus="full">All</button><button data-focus="arms">Arms</button><button data-focus="feet">Feet</button></div></div>
+    <p id="caption" role="status"></p>
+    <ol id="sheet" class="sheet" hidden></ol>
+  </section>
   <div id="timeline" aria-label="8-counts in this routine"></div>
-  <div class="tools">
-    <button data-do="slower">Slower</button><button data-do="faster">Faster</button>
-    <button data-focus="arms">Arms</button><button data-focus="feet">Feet</button>
-    <button id="listen">Listen to me</button><button id="live" hidden>Live coach</button>
-  </div>
   <details><summary>Timing and options</summary>
     <label>Counts sound late or early? <output id="nudgeOut">0 ms</output><input id="nudge" type="range" min="-300" max="300" step="10" value="0"></label>
     <div class="voices" role="group" aria-label="Coach voice"><b>Coach voice</b><div class="row wrap" id="voicesLesson"></div></div>

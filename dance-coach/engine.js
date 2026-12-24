@@ -3,7 +3,7 @@
 // about where the lesson is.
 import { period } from './beats.js';
 import { sectionStarts } from './routine.js';
-import { beatsOf, callFor } from './moves.js';
+import { beatsOf, callFor, isAutoName } from './moves.js';
 import { LINES, pace, nameLine, number } from './lines.js';
 
 export const RATES = [0.25, 0.5, 0.75, 1];
@@ -129,7 +129,7 @@ export class Session {
     if (s.phase === 'recap') return 'Recap';
     if (s.phase === 'preview') return 'Watch it once';
     if (s.phase === 'fullrun') return 'Full run';
-    return s.from === s.to ? e[s.from].name : `8-counts ${s.from + 1} to ${s.to + 1}`;
+    return s.from === s.to ? (isAutoName(e[s.from].name) ? `8-count ${s.from + 1}` : e[s.from].name) : `8-counts ${s.from + 1} to ${s.to + 1}`;
   }
 
   /**
