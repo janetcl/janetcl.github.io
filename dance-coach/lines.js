@@ -9,7 +9,7 @@ export const LINES = {
   preview: "Just watch this first one. This is where we're headed.",
   newSection: 'New section. Watch it once.',
   noCue: 'Watch the clip, and follow the counts.',
-  feetFirst: 'Feet first.', armsNext: 'Now the arms.', both: 'Now feet and arms together.', callAlong: "I'll call it as you go.",
+  callAlong: "I'll call it as you go.",
   arms: 'Just the arms this time.', feet: 'Just the feet this time.',
   together: "Let's put it together.", sameAgain: 'Same again.', forReal: 'Now, for real.',
   section: 'Checkpoint. This whole section, with music.', soFar: 'Checkpoint. Everything so far, with music.',

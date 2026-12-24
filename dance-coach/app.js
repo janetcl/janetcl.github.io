@@ -191,7 +191,8 @@ function watchNote(ready) {
 }
 
 let checking = null;
-function stopCheck() { checking?.stop(); checking = null; $('check').textContent = 'Check it against the video'; }
+const tapTiles = (n) => document.querySelectorAll('#tapBeats li').forEach((li, i) => { li.className = i >= n ? '' : i === n - 1 ? 'on hit' : 'on'; });
+function stopCheck() { if (checking) tapTiles(0); checking?.stop(); checking = null; $('check').textContent = 'Check it against the video'; }
 $('check').onclick = async () => {
   if (checking) return stopCheck();
   const r = readSetup();
@@ -199,14 +200,17 @@ $('check').onclick = async () => {
   await counter.unlock();
   // Same code path as the lesson, with the music left on under the counts.
   const s = { routine: r, step: {} };
-  checking = new Runner({ session: s, player, counter, speak: async () => {}, hush() {}, ui: { count() {}, step() {}, message() {} } });
+  checking = new Runner({ session: s, player, counter, speak: async () => {}, hush() {}, ui: { count: (n, on) => tapTiles(on ? n : 0), step() {}, message() {} } });
   const me = checking, cue = checking.cue;
   checking.cue = function (st) { cue.call(this, st); player.mute(false); };
   $('check').textContent = 'Stop checking';
   $('tapMsg').textContent = 'The spoken 1 should land on the first beat of the dance. Adjust "First count 1" if it does not.';
   const last = Math.min(3, Math.max(0, r.eights.length - 1));
-  await checking.pass({ from: 0, to: last, mode: 'counts', rate: 1 }, () => checking === me);
-  if (checking === me) stopCheck();
+  let played = false;
+  try { played = await checking.pass({ from: 0, to: last, mode: 'counts', rate: 1 }, () => checking === me); } catch (e) { console.error(e); }
+  if (checking !== me) return;
+  stopCheck();
+  if (!played) $('tapMsg').textContent = 'The video did not start. Tap play on it, then check again.';
 };
 $('begin').onclick = () => {
   stopCheck();
@@ -286,12 +290,12 @@ function begin() {
 }
 
 /** Taught already: its teach step is behind us. */
-const learned = (i) => session.plan.findLastIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
+const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
 
 function paint() {
   const s = session.step;
   $('title').textContent = session.title();
-  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.part ? `${s.part === 'feet' ? 'Feet' : 'Arms'} only` : s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
+  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
   $('pause').querySelector('span').textContent = session.paused ? 'Resume' : 'Pause';
   $('pause').querySelector('use').setAttribute('href', session.paused ? '#i-play' : '#i-pause');
   document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
@@ -321,6 +325,8 @@ function sheet(eight) {
 function lightSheet(n) {
   const rows = [...document.querySelectorAll('#sheet li')], at = rows.findLast((li) => +li.dataset.c < n);
   rows.forEach((li) => li.classList.toggle('on', li === at));
+  // Keep the current move in view without moving the page.
+  const box = $('sheet'); if (at) box.scrollTo({ top: at.offsetTop - box.clientHeight / 2 + at.offsetHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 function paintCount(n, on, eight) {
   const st = session.step;

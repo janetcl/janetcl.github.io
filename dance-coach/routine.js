@@ -1,7 +1,5 @@
 // A routine: { source, title, bpm, firstBeat, sections:[{name,count}], eights:[{name,cue}] }
 
-import { beatsOf } from './moves.js';
-
 export function youtubeId(input) {
   const s = String(input).trim();
   if (/^[\w-]{11}$/.test(s)) return s;
@@ -42,12 +40,6 @@ export function blankOutline(count) {
     out.push(`8-count ${i + 1}`);
   }
   return out.join('\n');
-}
-
-/** Feet and arms are taught apart only where the coach knows both. */
-export function hasLayers(e) {
-  const b = beatsOf(e.cue);
-  return Boolean(b && b.some((x) => x.feet.length) && b.some((x) => x.arms.length));
 }
 
 export function sectionStarts(r) {
