@@ -1,6 +1,5 @@
 import { population } from "./populations.js?v=3";
-import { ANIMAL_GRADE } from "./photoFish.js?v=2";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=5";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=6";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -19,7 +18,8 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=34";
+} from "./creatures3d.js?v=35";
+import { oceanWater } from "./shaders.js?v=25";
 import { SPECIES } from "./data.js?v=15";
 
 const BOTTOM_DWELLERS = new Set([
@@ -53,21 +53,19 @@ const SPECIES_GLB = {
 
 // Shared GPU underwater uniforms updated every frame (drives swimming, projected caustics & unified fog!)
 const SWIM_TIME = { value: 0 };
-const UNDERWATER_SUN = { value: new THREE.Vector3(0.32, 0.90, -0.30).normalize() };
-const UNDERWATER_FOG = { value: new THREE.Color(0x094766) };
 const UNDERWATER_SAND = { value: new THREE.Color(0xc9bfa2) };
 
-// Snorkel-depth bays keep the warm light that deeper sites lose.
-const REEF_BALANCE = { value: new THREE.Vector3(1, 1, 1) };
-const REEF_ABSORB = { value: 0.78 };
+// The scene lights are blue-green. This returns pigments to how they read up close,
+// identically for animals, coral and rock. Distance then strips colour in throughWater.
+const LIGHT_BALANCE = { value: new THREE.Vector3(1.36, 0.92, 0.80) };
+let WATER; // uniforms of the dive's OceanStage
 const SHALLOW = new Set(["kahaluu-bay", "hanauma-bay"]);
 
 // Studio Underwater Shader Injector:
 // 1. Procedural 3D overlapping ctenoid fish scales (or shark dermal denticles) perturbing normal + roughness
 // 2. Projected moving organic fluid caustics washing across every coral colony & creature back
-// 3. Backlit Subsurface Scattering (SSS) glow on translucent fins, body edges & coral tips
-// 4. Organic reef biofilm/sediment grime + coral-base sand blending + soft grazing edge-veil
-// 5. Unified Beer-Lambert spectral underwater fog so every creature & coral lives in the SAME water medium!
+// 4. Organic reef biofilm/sediment grime + coral-base sand blending
+// 5. The shared water column (oceanWater in shaders.js)
 // 6. Optional GPU sinusoidal swimming / octopus breathing deformation
 function enhanceUnderwaterMaterial(mat, opts = {}) {
   const {
@@ -75,18 +73,12 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     scaleStrength = 0.0,
     scaleFreq = 26.0,
     isDenticle = false,
-    iridStrength = 0.0,
     causticStrength = 0.42,
-    sssStrength = 0.24,
-    sssColor = new THREE.Color(0x52e8dc),
     grimeStrength = 0.16,
     baseSiltY = -999.0,
     swim = null,
-    // Pigment grading: white balance, saturation and how fast water strips colour.
-    balance = null,
-    vibrance = 1,
-    absorb = null,
-    haze = 1, // strength of distance fog
+    absorb = null, // the specimen viewer overrides the water with its own
+    haze = null,
     patch = null, // extra shader work that runs before the water is applied
   } = opts;
 
@@ -94,22 +86,16 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
   mat.fog = false;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uBioTime = opts.clock || SWIM_TIME;
-    shader.uniforms.uBioSun = UNDERWATER_SUN;
-    shader.uniforms.uBioFog = UNDERWATER_FOG;
     shader.uniforms.uBioSand = UNDERWATER_SAND;
+    Object.assign(shader.uniforms, WATER, { uBalance: LIGHT_BALANCE });
+    if (absorb !== null) shader.uniforms.uWaterAbsorb = { value: absorb };
+    if (haze !== null) shader.uniforms.uWaterHaze = { value: haze };
     shader.uniforms.uScaleStrength = { value: scaleStrength };
     shader.uniforms.uScaleFreq = { value: scaleFreq };
     shader.uniforms.uIsDenticle = { value: isDenticle === "octopus" ? 2.0 : isDenticle ? 1.0 : 0.0 };
-    shader.uniforms.uIridStrength = { value: iridStrength };
     shader.uniforms.uCausticStrength = { value: causticStrength };
-    shader.uniforms.uSssStrength = { value: sssStrength };
-    shader.uniforms.uSssColor = { value: sssColor };
     shader.uniforms.uGrimeStrength = { value: grimeStrength };
     shader.uniforms.uBaseSiltY = { value: baseSiltY };
-    shader.uniforms.uBalance = balance ? { value: new THREE.Vector3(...balance) } : REEF_BALANCE;
-    shader.uniforms.uHaze = { value: haze };
-    shader.uniforms.uVibrance = { value: vibrance };
-    shader.uniforms.uAbsorb = absorb === null ? REEF_ABSORB : { value: absorb };
 
     let vertHeader = `
       uniform float uBioTime;
@@ -175,8 +161,9 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     );
 
     const fragHeader = `
-      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uIridStrength, uCausticStrength, uSssStrength, uGrimeStrength, uBaseSiltY, uVibrance, uAbsorb, uHaze;
-      uniform vec3 uBalance, uBioSun, uSssColor, uBioFog, uBioSand;
+      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uCausticStrength, uGrimeStrength, uBaseSiltY;
+      uniform vec3 uBalance, uBioSand;
+      ${oceanWater}
       varying vec3 vBioWorldPos;
       varying vec3 vBioWorldNormal;
       varying vec3 vBioLocalPos;
@@ -243,12 +230,10 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <normal_fragment_maps>",
       `#include <normal_fragment_maps>
-      float bioScaleRim = 0.0;
       if (uScaleStrength > 0.001) {
         vec3 sc = bioScaleNormal(vBioLocalPos, uScaleFreq, uIsDenticle);
         float resolved = 1.0 - smoothstep(.28, .85, length(fwidth(vBioLocalPos.xy) * uScaleFreq));
         normal = normalize(normal + resolved * vec3(sc.x, sc.y, 0.0) * (uScaleStrength * vBioBodyMask));
-        bioScaleRim = clamp(sc.z, 0.0, 1.0) * vBioBodyMask * resolved;
       }`
     );
 
@@ -256,10 +241,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       "#include <tonemapping_fragment>",
       `
       vec3 bioN = normalize(vBioWorldNormal);
-      vec3 bioV = normalize(cameraPosition - vBioWorldPos);
-      vec3 bioL = normalize(uBioSun);
       float bioDist = length(vBioWorldPos - cameraPosition);
-      float bioNdv = clamp(abs(dot(bioN, bioV)), 0.0, 1.0);
 
       // 1. Organic reef grime, algae mottling & sandy seafloor silt (breaks sterile CG cleanliness!)
       if (uGrimeStrength > 0.001) {
@@ -294,36 +276,13 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
         gl_FragColor.rgb += vec3(0.58, 0.96, 1.0) * cVal * upMask * distFade * uCausticStrength;
       }
 
-      // 4. Backlit Subsurface Scattering (SSS) glow on translucent fins, body edges & coral tips!
-      if (uSssStrength > 0.001) {
-        float fresnel = pow(1.0 - bioNdv, 2.2);
-        float backSun = pow(clamp(dot(bioV, -bioL), 0.0, 1.0), 2.4) * 0.70 + 0.30;
-        gl_FragColor.rgb += uSssColor * fresnel * backSun * uSssStrength;
-      }
-
-      // 5. Individual 3D fish-scale iridescent rim glints catching underwater sunlight!
-      if (uIridStrength > 0.001) {
-        vec3 iridTint = mix(vec3(0.35, 0.95, 0.92), vec3(0.95, 0.72, 1.0), smoothstep(0.15, 0.75, bioNdv));
-        gl_FragColor.rgb += iridTint * (0.28 + 0.72 * bioScaleRim) * pow(1.0 - bioNdv, 2.2) * uIridStrength;
-      }
-
-      // 6. Soft grazing-edge underwater scatter veil (softens harsh cutout edges into the water!)
-      float edgeVeil = pow(1.0 - bioNdv, 3.0) * 0.24;
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, uBioFog * 1.25, edgeVeil * 0.5);
-
-      gl_FragColor.rgb *= uBalance;
-      gl_FragColor.rgb = max(vec3(0.0), mix(vec3(dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722))), gl_FragColor.rgb, uVibrance));
-
-      // 7. Unified Beer-Lambert spectral underwater absorption + distance fog (matches seabedFragment 1:1!)
-      vec3 bioAbsorb = exp(-bioDist * vec3(0.105, 0.042, 0.018));
-      float bioFogFactor = clamp(exp(-0.005 * uHaze * bioDist * bioDist), 0.0, 1.0);
-      gl_FragColor.rgb = mix(uBioFog, gl_FragColor.rgb * mix(vec3(1.0), bioAbsorb, uAbsorb), bioFogFactor);
+      gl_FragColor.rgb = throughWater(gl_FragColor.rgb * uBalance, vBioWorldPos);
 
       #include <tonemapping_fragment>`
     );
   };
   mat.customProgramCacheKey = () =>
-    `biota-uw3-${key}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
+    `biota-uw4-${key}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
 }
 
 // Water shading for sculpted animals. A material can carry its own settings in userData.water.
@@ -335,15 +294,12 @@ function enhanceProcedural(group, sp, extra) {
     if (!child.isMesh || !mat || patched.has(mat) || !(mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial)) return;
     patched.add(mat);
     enhanceUnderwaterMaterial(mat, {
-      ...ANIMAL_GRADE,
       key: `proc-${sp.archetype}`,
       isDenticle: isOcto && mat.bumpMap ? "octopus" : false,
       scaleStrength: sp.archetype === "reefFish" && mat.bumpMap ? 0.20 : 0,
       scaleFreq: 32,
       grimeStrength: 0,
       causticStrength: isOcto ? 0.28 : 0.34,
-      sssStrength: isOcto ? 0.085 : 0.09,
-      sssColor: new THREE.Color(isOcto ? 0xc26e5a : 0x76e8d2),
       ...mat.userData.water,
       ...extra,
     });
@@ -484,8 +440,6 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2
       enhanceUnderwaterMaterial(m, {
         key: "coral",
         causticStrength: 0.46,
-        sssStrength: 0.14,
-        sssColor: new THREE.Color(tintHex).lerp(new THREE.Color(0x7ff5ea), 0.42),
         grimeStrength: 0.52,
         baseSiltY,
       });
@@ -512,6 +466,7 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2
 export class DiveScene {
   constructor() {
     this.env = new OceanStage();
+    WATER = this.env.water;
     this.scene = this.env.scene;
     this.camera = new THREE.PerspectiveCamera(56, 1, 0.05, 80);
 
@@ -559,8 +514,7 @@ export class DiveScene {
       site.id === "kona-manta" ? "night" : site.id === "monterey-bay" ? "kelp" : "tropical";
     this.env.setAtmosphere(theme);
     const shallow = SHALLOW.has(site.id);
-    REEF_BALANCE.value.set(...(shallow ? [1.42, 1.06, 0.88] : [1, 1, 1]));
-    REEF_ABSORB.value = shallow ? 0.42 : 0.78;
+    this.env.water.uWaterAbsorb.value = shallow ? 0.42 : 0.72;
     // Match the water column to the lagoon, wall or exposed channel.
     const palette = {
       "hanauma-bay":[0x40d8c1,0x086e82,0xeadbb4], "kealakekua-bay":[0x269bc9,0x084773,0xaba290],
@@ -576,11 +530,7 @@ export class DiveScene {
       this.env.waterSurfMat.uniforms.uTopColor.value.setHex(sky);
       this.env.domeMat.uniforms.uMidColor.value.setHex(water);
       this.scene.fog.color.setHex(water);
-      this.env.seabedMat.uniforms.uFogColor.value.setHex(water);
       this.env.seabedMat.uniforms.uSandColor.value.setHex(sand);
-    }
-    if (this.env.seabedMat?.uniforms?.uFogColor) {
-      UNDERWATER_FOG.value.copy(this.env.seabedMat.uniforms.uFogColor.value);
     }
     if (this.env.seabedMat?.uniforms?.uSandColor) {
       UNDERWATER_SAND.value.copy(this.env.seabedMat.uniforms.uSandColor.value);
@@ -658,7 +608,7 @@ export class DiveScene {
     rockMat.map=bedMap("dark_rock_diff",true);
     rockMat.normalMap=bedMap("dark_rock_nor_gl");
     rockMat.normalScale.setScalar(.9);
-    rockMat.color.setHex(stone).lerp(new THREE.Color(0xd6cdbd),.48).multiplyScalar(1.7);
+    rockMat.color.setHex(stone).lerp(new THREE.Color(0xc6cdc8),.5).multiplyScalar(3.1);
     rockMat.vertexColors=true;
     enhanceUnderwaterMaterial(rockMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38});
     const makeBasaltBase = (rad,seed) => {
@@ -745,7 +695,7 @@ export class DiveScene {
       const centerSandY = seabedHeightAt(x, z);
       const y = minSandY - targetSize * 0.22 + yOffset;
 
-      const coral = makeCoralInstance(gltf, targetSize, new THREE.Color(cfg.tint).lerp(new THREE.Color(0xbab490),rand(.14,.58)).getHex(), cfg.rotX || 0, centerSandY);
+      const coral = makeCoralInstance(gltf, targetSize, new THREE.Color(cfg.tint).lerp(new THREE.Color(0xb3ad98),rand(.3,.7)).getHex(), cfg.rotX || 0, centerSandY);
       coral.position.set(x, y, z);
       coral.rotation.y = rand(0, Math.PI * 2);
       coral.rotation.x = rand(-tilt, tilt);
@@ -870,8 +820,6 @@ export class DiveScene {
       enhanceUnderwaterMaterial(turfMat, {
         key: "algae-turf",
         causticStrength: 0.32,
-        sssStrength: 0.15,
-        sssColor: new THREE.Color(0x66b874),
         grimeStrength: 0.35,
       });
       for (let t = 0; t < 42; t++) {
@@ -1036,7 +984,7 @@ export class DiveScene {
     // Shells and crab leftovers outside the den
     const shell = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.42);
     const bits = new THREE.InstancedMesh(shell, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }), 18);
-    enhanceUnderwaterMaterial(bits.material, { key: "midden", causticStrength: 0.2, sssStrength: 0, grimeStrength: 0.4 });
+    enhanceUnderwaterMaterial(bits.material, { key: "midden", causticStrength: 0.2, grimeStrength: 0.4 });
     const pose = new THREE.Object3D(), tint = new THREE.Color();
     for (let i = 0; i < bits.count; i++) {
       const a = rand(1.5, 2.7), d = r * rand(1.15, 1.7), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, s = rand(0.016, 0.042);
@@ -1307,16 +1255,12 @@ export class DiveScene {
           localSwim = { ...swimParams, maxX: max.x, spanX, amp: spanX * 0.082 };
         }
         enhanceUnderwaterMaterial(m, {
-          ...ANIMAL_GRADE,
           clock: actor.clock,
           key: `fish-${pbr}`,
           scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : actor.sp.id==="puffer" ? .047 : actor.sp.id==="threadfin" ? .105 : actor.sp.id==="snapper" ? .16 : pbr === "velvet" ? 0.26 : 0.36,
           scaleFreq: child.geometry.attributes._fin ? 20 : scaleFreq,
           isDenticle: pbr === "octopus" ? "octopus" : pbr === "satin",
-          iridStrength: pbr === "chrome" ? 0.34 : pbr === "iridescent" ? 0.26 : 0.0,
           causticStrength: pbr === "octopus" ? 0.36 : 0.42,
-          sssStrength: pbr === "octopus" ? 0.12 : pbr === "satin" || pbr === "turtle" ? 0.16 : 0.28,
-          sssColor: new THREE.Color(pbr === "octopus" ? 0xc26e5a : pbr === "velvet" ? 0x62d9e8 : 0x7ef7e6),
           grimeStrength: pbr === "octopus" || pbr === "turtle" ? 0.12 : 0.04,
           swim: localSwim,
         });

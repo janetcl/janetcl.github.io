@@ -257,6 +257,7 @@ async function loadTurtle() {
     return new THREE.MeshStandardMaterial({ map, alphaMap, alphaTest: 0.5, alphaToCoverage: true, bumpMap: map, bumpScale: 0.0016, roughness: 0.74, metalness: 0, envMapIntensity: 0.5 });
   };
   const topMat = material(0), underMat = material(1);
+  underMat.color.setRGB(1.2, 0.92, 0.84); // the plastron is warm cream
   const parts = [], sheets = [[sheet(0), topMat], [sheet(1, true), underMat]];
   // Limb vertices only: [index, pivot side, reach beyond the joint, chord offset, fore/hind]
   const limbs = [];
@@ -278,9 +279,6 @@ async function loadTurtle() {
   return { photo: true, turtle: true, topMat, underMat, sheets, limbs, parts };
 }
 
-// Undo the blue-green cast of the lights so pigments read as they do up close.
-export const ANIMAL_GRADE = { balance: [1.45, 0.85, 0.7], vibrance: 1.24, absorb: 0.36 };
-
 export function mountPhotoAnimal(actor, template, enhance) {
   const group = new THREE.Group();
   group.scale.setScalar(actor.length);
@@ -298,11 +296,10 @@ function mountFish(actor, { spec, bodyMat, finMat, pecMat, pecs }, enhance, grou
     maxX: 0.5, spanX: 1, halfY: 0.25,
   };
   const body = bodyMat.clone(), fin = finMat.clone(), pec = pecMat.clone();
-  enhance(body, { ...ANIMAL_GRADE, key: "photo-skin", swim, scaleStrength: 0.045, scaleFreq: 54, iridStrength: 0.03,
-    causticStrength: 0.2, sssStrength: 0.035, sssColor: new THREE.Color(0xcfeef0), grimeStrength: 0 });
-  enhance(fin, { ...ANIMAL_GRADE, key: "photo-fin", swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12,
-    sssStrength: 0.08, sssColor: new THREE.Color(0xd8f0ec), grimeStrength: 0 });
-  enhance(pec, { ...ANIMAL_GRADE, key: "photo-pec", causticStrength: 0.08, sssStrength: 0.05, grimeStrength: 0 });
+  enhance(body, { key: "photo-skin", swim, scaleStrength: 0.045, scaleFreq: 54,
+    causticStrength: 0.2, grimeStrength: 0 });
+  enhance(fin, { key: "photo-fin", swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
+  enhance(pec, { key: "photo-pec", causticStrength: 0.08, grimeStrength: 0 });
   for (const child of group.children) {
     if (child.material === bodyMat) child.material = body;
     if (child.material === finMat) child.material = fin;
@@ -326,8 +323,7 @@ function mountFish(actor, { spec, bodyMat, finMat, pecMat, pecs }, enhance, grou
 function mountTurtle(actor, { topMat, underMat, sheets, limbs }, enhance, group) {
   const moving = sheets.map(([geometry, base], i) => {
     const material = base.clone();
-    enhance(material, { ...ANIMAL_GRADE, ...(i && { balance: [1.75, 0.8, 0.62] }), key: "photo-turtle", causticStrength: i ? 0 : 0.34, sssStrength: 0.03,
-      sssColor: new THREE.Color(0xcfeef0), grimeStrength: 0 });
+    enhance(material, { key: "photo-turtle", causticStrength: i ? 0 : 0.34, grimeStrength: 0 });
     const g = geometry.clone();
     group.add(new THREE.Mesh(g, material));
     return [g.attributes.position, geometry.attributes.position];

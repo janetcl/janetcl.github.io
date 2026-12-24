@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { buildDayOctopus } from "./octopus.js?v=1";
+import { buildDayOctopus } from "./octopus.js?v=2";
 import {
   oceanDomeVertex,
   oceanDomeFragment,
@@ -7,8 +7,8 @@ import {
   waterSurfaceFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=24";
-import { renderOcean } from "./oceanPass.js?v=1";
+} from "./shaders.js?v=25";
+import { renderOcean } from "./oceanPass.js?v=2";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -2862,6 +2862,16 @@ export class OceanStage {
     const sunDir = new THREE.Vector3(0.28, 0.88, -0.38).normalize();
     this.sunDir = sunDir;
 
+    // One body of water, shared by the backdrop, the sand and every animal and rock.
+    this.water = {
+      uTopColor: { value: new THREE.Color(0x28b8c4) },
+      uMidColor: { value: new THREE.Color(0x0b5878) },
+      uDeepColor: { value: new THREE.Color(0x05243b) },
+      uSunDir: { value: sunDir },
+      uWaterAbsorb: { value: 0.6 },
+      uWaterHaze: { value: 1 },
+    };
+
     // 1. Pelagic Underwater Volume Dome (Mie forward-scattering sunlight!)
     this.domeMat = new THREE.ShaderMaterial({
       vertexShader: oceanDomeVertex,
@@ -2870,13 +2880,12 @@ export class OceanStage {
       depthWrite: false,
       uniforms: {
         uTime: { value: 0 },
-        uTopColor: { value: new THREE.Color(0x28b8c4) },
-        uMidColor: { value: new THREE.Color(0x0b5878) },
-        uDeepColor: { value: new THREE.Color(0x05243b) },
-        uSunDir: { value: sunDir },
+        ...this.water,
       },
     });
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(32, 32, 24), this.domeMat));
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(32, 32, 24), this.domeMat);
+    dome.frustumCulled = false;
+    this.scene.add(dome);
 
     // 2. Real Overhead Gerstner-Wave Water Surface (Snell's Window + liquid-silver TIR!)
     const surfGeo = new THREE.PlaneGeometry(54, 54, 96, 96);
@@ -2969,8 +2978,7 @@ export class OceanStage {
         uRockTint:{value:new THREE.Color(0xb6aa86)},uGravelBias:{value:0},
         uContact: { value: new THREE.CanvasTexture(bed) },
         uSandColor: { value: new THREE.Color(0xc9bfa2) },
-        uFogColor: { value: new THREE.Color(0x075371) },
-        uSunDir: { value: sunDir },
+        ...this.water,
       },
     });
     const floor = new THREE.Mesh(floorGeo, this.seabedMat);
@@ -3091,7 +3099,6 @@ export class OceanStage {
       this.waterSurfMat.uniforms.uTopColor.value.set(0x47b59a);
       this.waterSurfMat.uniforms.uDeepColor.value.set(0x0c423c);
       this.scene.fog.color.set(0x0e4742);
-      this.seabedMat.uniforms.uFogColor.value.set(0x0e4742);
       this.seabedMat.uniforms.uSandColor.value.set(0x99a385);
       this.beamColor.set(0xbef5cf);
     } else if (theme === "night") {
@@ -3101,7 +3108,6 @@ export class OceanStage {
       this.waterSurfMat.uniforms.uTopColor.value.set(0x244e87);
       this.waterSurfMat.uniforms.uDeepColor.value.set(0x071630);
       this.scene.fog.color.set(0x081936);
-      this.seabedMat.uniforms.uFogColor.value.set(0x081936);
       this.seabedMat.uniforms.uSandColor.value.set(0x738199);
       this.beamColor.set(0xb5d6ff);
     } else {
@@ -3111,7 +3117,6 @@ export class OceanStage {
       this.waterSurfMat.uniforms.uTopColor.value.set(0x2ec7cf);
       this.waterSurfMat.uniforms.uDeepColor.value.set(0x083a54);
       this.scene.fog.color.set(0x075371);
-      this.seabedMat.uniforms.uFogColor.value.set(0x075371);
       this.seabedMat.uniforms.uSandColor.value.set(0xc9bfa2);
       this.beamColor.set(0xa6f7f5);
     }

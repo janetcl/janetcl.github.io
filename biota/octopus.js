@@ -186,8 +186,7 @@ export function buildDayOctopus(sp) {
   const v = sp.visual;
   const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 });
   // Read by enhanceProcedural in diveScene.js, which owns the water shading.
-  skin.userData.water = { key: "octopus-hide", patch: skinShader, causticStrength: 0.26, sssStrength: 0.06,
-    sssColor: new THREE.Color(0xd07a5c), scaleStrength: 0, isDenticle: false };
+  skin.userData.water = { key: "octopus-hide", patch: skinShader, causticStrength: 0.26, scaleStrength: 0, isDenticle: false };
 
   const bodyGeo = new THREE.BufferGeometry();
   const rest = new Float32Array(bodyShape.rest);

@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { ANIMAL_GRADE, loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=2";
+import { loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=3";
 
 // Stations in the 400 x 225 field plates: longitudinal coordinate, dorsal
 // and ventral contours, half-thickness. Separate rays describe fin margins.
@@ -587,14 +587,11 @@ export function mountReefFish(actor, template, enhance) {
   for (const mat of [skin, fin]) {
     const body = mat === skin;
     enhance(mat, {
-      ...ANIMAL_GRADE,
       key: body ? "reef-skin" : "reef-fin",
       swim: {...swim, finWave:body ? 0 : actor.sp.id==="humuhumu" ? .024 : .006},
       scaleStrength: body ? relief : 0,
       scaleFreq: density,
-      iridStrength: body ? glint : 0,
       causticStrength: 0.22,
-      sssStrength: body ? 0.06 : 0.18,
       grimeStrength: 0,
     });
   }
