@@ -1311,7 +1311,17 @@ function buildReefFish(sp) {
     root.rotation.y = Math.sin(t * 0.55) * 0.08;
   };
 
-  return { group: root, animate };
+  // Lets a school bend these on the graphics chip instead, in the same travelling wave.
+  const bendOnGpu = () => {
+    for (const mesh of deformMeshes) {
+      if (!mesh.geometry.userData.restPos) continue;
+      mesh.geometry.userData.restPos = null;
+      mesh.material = mesh.material.clone();
+      mesh.userData.swim = { phase: 0, freq: speed, amp: travel, wave: 4.4, maxX: v.length * 0.48 - mesh.position.x, spanX: v.length * 1.25, halfY: v.height };
+    }
+  };
+
+  return { group: root, animate, bendOnGpu };
 }
 
 // ============================================================================

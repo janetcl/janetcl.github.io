@@ -1,4 +1,4 @@
-import { population } from "./populations.js?v=3";
+import { population } from "./populations.js?v=4";
 import { loadReefFish, mountReefFish } from "./reefFish.js?v=9";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
@@ -10,6 +10,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=9";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
+import { School } from "./schools.js?v=1";
 import { rockTops } from "./sandDrifts.js?v=2";
 import { prepareDayOctopus } from "./octopus.js?v=3";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
@@ -21,9 +22,9 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=38";
+} from "./creatures3d.js?v=39";
 import { oceanWater, sandShading } from "./shaders.js?v=27";
-import { SPECIES } from "./data.js?v=15";
+import { SPECIES } from "./data.js?v=16";
 
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
@@ -119,7 +120,13 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       shader.uniforms.uHalfY = { value: swim.halfY };
       shader.uniforms.uSwimMode = { value: swim.isOcto ? 2.0 : swim.isRay ? 1.0 : 0.0 };
       vertHeader += `
-        uniform float uFinWave, uWave, uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
+        #ifdef USE_INSTANCING
+          attribute float aSwimPhase;
+          #define uSwimPhase aSwimPhase
+        #else
+          uniform float uSwimPhase;
+        #endif
+        uniform float uFinWave, uWave, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
       `;
     }
 
@@ -159,7 +166,11 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       #endif
       bioWp = modelMatrix * bioWp;
       vBioWorldPos = bioWp.xyz;
-      vBioWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+      vec3 bioNormal = objectNormal;
+      #ifdef USE_INSTANCING
+        bioNormal = mat3(instanceMatrix) * bioNormal;
+      #endif
+      vBioWorldNormal = normalize(mat3(modelMatrix) * bioNormal);
       vBioLocalPos = position;
       ${swim && !swim.isRay && !swim.isOcto ? "vBioBodyMask = smoothstep(0.18, 0.34, clamp((uMaxX - position.x) / uSpanX, 0.0, 1.0));" : "vBioBodyMask = 1.0;"}`
     );
@@ -321,6 +332,7 @@ function enhanceProcedural(group, sp, extra) {
       scaleFreq: 32,
       grimeStrength: 0,
       causticStrength: isOcto ? 0.28 : 0.34,
+      swim: child.userData.swim,
       ...mat.userData.water,
       ...extra,
     });
@@ -401,6 +413,10 @@ function lifeSize(model, { sp, length }) {
   const span = sp.archetype === "ray" ? size.z : sp.archetype === "octopus" ? Math.max(size.x, size.z) : size.x;
   return span > 0.01 ? clamp(length / span, 0.4, 2.5) : 1;
 }
+
+// Small fish are drawn a species at a time, by schools.js.
+const drawnTogether = (sp, count) => !BOTTOM_DWELLERS.has(sp.id) &&
+  (count > 1 || (sp.sizeMeters < 0.9 && !["octopus", "turtle", "ray"].includes(sp.archetype)));
 
 const modelConfig = (sp) => sp.id === "indianLion" ? SPECIES_GLB.lionfish
   : sp.model ? { url: "models/species/" + sp.model + ".glb", pbr: "velvet" } : SPECIES_GLB[sp.id];
@@ -537,6 +553,8 @@ export class DiveScene {
     this.decor = new THREE.Group();
     this.scene.add(this.decor);
     this.actorRoot = new THREE.Group();
+    this.schoolCache = new Map();
+    this.schools = []; // [school, its fish] in this dive
     this.scene.add(this.actorRoot);
     // What casts sun shadows. Raise reefVersion whenever the reef changes.
     this.env.casters = { reef: this.decor, animals: this.actorRoot, reefVersion: 0 };
@@ -574,9 +592,10 @@ export class DiveScene {
       bedMap("dark_rock_diff", true);
       bedMap("dark_rock_nor_gl");
       for (const form of REEFS[site.id][0]) loadCoral(CORAL_SCANS[form]);
-      for (const { sp } of population(site, SPECIES)) {
-        const model = modelConfig(sp);
-        if (!loadReefFish(sp.id) && model) loadGLB(model.url);
+      for (const { sp, count } of population(site, SPECIES)) {
+        const config = modelConfig(sp);
+        const model = loadReefFish(sp.id) || (config ? loadGLB(config.url) : Promise.resolve(null));
+        if (drawnTogether(sp, count)) model.then((m) => this.schoolOf(sp, m));
         if (sp.id === "dayOctopus") prepareDayOctopus();
       }
     }
@@ -637,6 +656,8 @@ export class DiveScene {
 
   clear() {
     for (const a of this.actors) this.actorRoot.remove(a.wrapper);
+    for (const [school] of this.schools) this.actorRoot.remove(school.group);
+    this.schools = [];
     this.actors = [];
     this.mixers = [];
     this.obstacles = [];
@@ -1102,7 +1123,9 @@ export class DiveScene {
     const nearReef=inBay && ["fourspot","longnoseButterfly","threadfin","puffer","saddle"].includes(sp.id);
     if (sp.id === "goatfish" || sp.id === "puffer") speed = 0.22;
     const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null));
-    const school = [];
+    const school = [], together = drawnTogether(sp, count);
+    // Big schools split up and use more of the reef.
+    const band = Math.ceil(count / Math.ceil(count / (sp.sizeMeters < 0.13 || sp.id === "sardine" ? 24 : 12)));
 
     for (let i = 0; i < count; i++) {
       const wrapper = new THREE.Group();
@@ -1138,12 +1161,13 @@ export class DiveScene {
       actor.home = start.clone();
       actor.vel.set(Math.cos(actor.yaw), 0, -Math.sin(actor.yaw)).multiplyScalar(actor.speed * 0.5);
 
-      if (i > 0 && count >= 3 && !isBottom && sp.sizeMeters < 0.9) {
-        actor.leader = school[0];
-        actor.slot = schoolSlot(i, grown);
-        actor.yaw = school[0].yaw;
+      const place = i % band;
+      if (place > 0 && count >= 3 && !isBottom && sp.sizeMeters < 0.9) {
+        actor.leader = school[i - place];
+        actor.slot = schoolSlot(place, grown);
+        actor.yaw = actor.leader.yaw;
         wrapper.rotation.y = actor.yaw;
-        actor.vel.copy(school[0].vel);
+        actor.vel.copy(actor.leader.vel);
         this.slotPosition(actor, wrapper.position);
       }
       // Start the bay dive with two fish crossing the open channel at
@@ -1173,6 +1197,7 @@ export class DiveScene {
       this.pickTarget(actor);
       if (crossing) actor.target.set(-wrapper.position.x*1.7, wrapper.position.y+.12, .35);
 
+      if (together) continue;
       modelPromise.then((model) => {
         if (token !== this.loadToken) return;
         if (reefFish && model) mountReefFish(actor, model, enhanceUnderwaterMaterial);
@@ -1181,7 +1206,33 @@ export class DiveScene {
         actor.body = measureBody(actor);
       });
     }
-    return modelPromise;
+    if (!together) return modelPromise;
+    return modelPromise.then((model) => {
+      if (token !== this.loadToken) return;
+      const batch = this.schoolOf(sp, model);
+      for (const actor of school) {
+        actor.body = batch.bodyFor(actor.length);
+        actor.ready = true;
+      }
+      this.actorRoot.add(batch.group);
+      this.schools.push([batch, school]);
+      batch.place(school, this.pos, this.time, 0);
+    });
+  }
+
+  // Build a species' school once and keep it for later dives.
+  schoolOf(sp, model) {
+    if (!this.schoolCache.has(sp.id)) {
+      const shapes = [0, 2.1, 4.4].map((phase) => {
+        const fish = { sp, phase, length: sp.sizeMeters, speed: 0.4, wrapper: new THREE.Group() };
+        if (!model) this.attachProcedural(fish, true);
+        else if (loadReefFish(sp.id)) mountReefFish(fish, model, enhanceUnderwaterMaterial);
+        else this.attachGLB(fish, model, modelConfig(sp));
+        return fish;
+      });
+      this.schoolCache.set(sp.id, new School(shapes, sp.sizeMeters));
+    }
+    return this.schoolCache.get(sp.id);
   }
 
   attachGLB(actor, gltf, cfg) {
@@ -1351,8 +1402,9 @@ export class DiveScene {
     actor.ready = true;
   }
 
-  attachProcedural(actor) {
+  attachProcedural(actor, inSchool = false) {
     const built = buildCreature(actor.sp);
+    if (inSchool) built.bendOnGpu?.();
     const base = PROCEDURAL_LENGTH[actor.sp.archetype] || 1.4;
     const scaleFactor = actor.length / base;
     built.group.scale.multiplyScalar(scaleFactor);
@@ -1596,6 +1648,7 @@ export class DiveScene {
         a.animate(this.time + a.phase, dt, false, floorCtx);
       }
     }
+    for (const [school, fish] of this.schools) school.place(fish, this.pos, this.time, dt);
   }
 
   // An octopus walks on its arms, so it may drift in any direction and turn as it goes.

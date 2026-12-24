@@ -104,15 +104,23 @@ export function populate(species,sites) {
   }
 }
 
+// Fish that gather in numbers, and how many swim together where they are abundant.
+const schooling = {
+  sardine:28,anthias:20,purple:20,creole:16,convictTang:16,hawaiianSergeant:14,sergeant:14,grunt:14,blacksmith:14,
+  yellowtail:12,redtooth:12,snapper:12,chromis:12,millet:12,yellowTang:10,squirrel:9,blueTang:9,goatfish:8,
+  regalTang:8,durgon:7,yellowtailSnapper:6,blueRock:6,senorita:6
+};
+
 export function population(site,species) {
   const plans=site.species.map(({id,rarity})=>{
     const sp=species[id];
     const single=sp.sizeMeters>.9 || ["turtle","octopus","moray"].includes(sp.archetype) || ["mandarinFish","splendidToadfish"].includes(id);
-    const count=single?1:({abundant:7,common:3}[rarity]||1);
+    const many=schooling[id];
+    const count=single?1:rarity==="abundant"?many||5:rarity==="common"?Math.max(3,Math.round((many||0)*.6)):1;
     return {sp,count};
   });
   let total=plans.reduce((sum,p)=>sum+p.count,0);
-  while(total>Math.max(40,plans.length)) {
+  while(total>Math.max(90,plans.length)) {
     plans.reduce((a,b)=>a.count>b.count?a:b).count--;
     total--;
   }

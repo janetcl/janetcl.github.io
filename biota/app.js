@@ -1,6 +1,6 @@
 import {fieldPhotos} from "./photos/catalog.js";
 import {evidence} from "./evidence.js";
-import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=4";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=5";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -10,7 +10,7 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js?v=15";
+} from "./data.js?v=16";
 import {
   earthVertex,
   earthFragment,
@@ -19,8 +19,8 @@ import {
 } from "./shaders.js?v=27";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=38";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=45";
+import { OceanStage } from "./creatures3d.js?v=39";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=46";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
