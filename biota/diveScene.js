@@ -1820,7 +1820,8 @@ export class DiveScene {
       if (a.sp.archetype !== "octopus" && !a.loop) {
         const floorY = seabedHeightAt(p.x, p.z);
         p.y = a.isBottom
-          ? clamp(p.y, floorY + a.body.tall * 1.15, floorY + a.body.tall * 1.15 + 0.15)
+          ? a.sp.id === "splendidToadfish" ? floorY + 0.09 * (a.procScale || 1) // rests its belly on the sand
+            : clamp(p.y, floorY + a.body.tall * 1.15, floorY + a.body.tall * 1.15 + 0.15)
           : clamp(p.y, floorY + (a.sandFeeder ? 0.31 * a.length : 0.12 + Math.max(a.body.tall, a.length * 0.18)), Math.max(2.85, this.env.surfaceY - 1.2));
         // Lean into turns and point along the climb.
         a.bank += (-a.turnRate * 0.14 - a.bank) * ease;

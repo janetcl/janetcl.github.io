@@ -74,7 +74,7 @@ async function getWildPhotoUrl(speciesId) {
   }
 }
 
-async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=40"; }
+async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=41"; }
 
 // ============================================================================
 // Renderer & 4 Visual Views:
@@ -433,7 +433,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="guide/fish/${sp.id}.webp?v=40" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="guide/fish/${sp.id}.webp?v=41" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
