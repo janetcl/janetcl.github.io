@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eight Count · AI dance coach</title>
+<meta name="claude:search" content="Eight Count, a dance coach prototype. Turns a dance video into a lesson taught in 8-counts: it loops each move slowly with spoken counts, chains moves together, then adds music. Red and pink phone layout with a large live count and a demo dancer.">
+<meta name="description" content="Turn a dance video into a lesson, one 8-count at a time.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffb8d2">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="home">
+<div id="stage" class="stage" hidden></div>
+
+<main id="home">
+  <div class="poster" id="poster"></div>
+  <div class="pane">
+    <h1>Learn it one eight at a time</h1>
+    <p>Eight Count loops each move slowly, counts you in, and builds the routine back up to full speed.</p>
+    <button id="demo" class="big">Start the demo lesson</button>
+    <form id="link">
+      <label for="url">Or use a YouTube link</label>
+      <div class="row"><input id="url" inputmode="url" autocomplete="off" placeholder="youtube.com/watch?v=…"><button>Open</button></div>
+    </form>
+    <label class="file">Or a video on this device <input id="file" type="file" accept="video/*"></label>
+    <p id="homeMsg" class="msg" role="status"></p>
+    <section id="savedBox" hidden><h2>Your routines</h2><ul id="saved"></ul></section>
+  </div>
+</main>
+
+<main id="setup" hidden>
+  <div class="pane">
+    <h1>Find the beat</h1>
+    <p>Play the video. When the dance starts, tap on every beat. <strong>Make your first tap land on a count 1.</strong> Sixteen taps is enough.</p>
+    <button id="tap" class="big tap">Tap the beat</button>
+    <div class="nums">
+      <label>Tempo (BPM) <input id="bpm" type="number" min="40" max="240" step="0.01" inputmode="decimal"></label>
+      <label>First count 1 (seconds) <input id="first" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    </div>
+    <p id="tapMsg" class="msg" role="status">No beat yet.</p>
+    <div class="row wrap"><button id="retap">Clear taps</button><button id="half">Half tempo</button><button id="dbl">Double tempo</button><button id="check">Check it against the video</button></div>
+    <h2>Name the moves</h2>
+    <p>One line per 8-count: the name, a colon, then what to do. Lines starting with # begin a section. The coach only knows what you write here.</p>
+    <textarea id="outline" rows="12" spellcheck="false" aria-label="Moves, one line per 8-count"></textarea>
+    <p id="length" class="msg" role="status"></p>
+    <div class="row"><button id="begin" class="big">Start the lesson</button><button data-home>Back</button></div>
+  </div>
+</main>
+
+<main id="lesson" hidden>
+  <div class="count" id="count"><b id="num">–</b><div><h1 id="title"></h1><p id="state"></p></div></div>
+  <ol id="beats" aria-hidden="true"></ol>
+  <p id="caption" role="status"></p>
+  <div id="timeline" aria-label="8-counts in this routine"></div>
+  <div class="tools">
+    <button data-do="slower">Slower</button><button data-do="faster">Faster</button>
+    <button data-focus="arms">Arms</button><button data-focus="feet">Feet</button>
+    <button id="listen">Voice on</button><button id="live" hidden>Live coach</button>
+  </div>
+  <details><summary>Timing and options</summary>
+    <label>Counts sound late or early? <output id="nudgeOut">0 ms</output><input id="nudge" type="range" min="-300" max="300" step="10" value="0"></label>
+    <label id="mirrorRow"><input id="mirror" type="checkbox"> Mirror the video</label>
+    <p>You can say: next, again, slower, just the arms, go to the second 8-count, skip to the chorus, pause. The microphone is ignored while music plays.</p>
+    <div class="row wrap"><button id="edit">Edit moves and beat</button><button data-home>End lesson</button></div>
+  </details>
+  <nav><button data-do="back">Back</button><button data-do="again">Again</button><button id="pause">Pause</button><button data-do="next" class="go">Next</button></nav>
+</main>
+
+<dialog id="pinBox"><form method="dialog"><label for="pin">Live coach PIN</label><input id="pin" type="password" autocomplete="off"><div class="row"><button value="ok">Connect</button><button value="">Cancel</button></div></form></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
