@@ -1,0 +1,12 @@
+Item	Type	Priority	Status	Test or definition of done	Confidence (0-10)
+AI drafts move names and cues	Risk	1	Not started	3 videos; a dancer grades each cue; 80% usable without edits	4
+Full lesson on a real iPhone with a YouTube link	Risk	1	Not started	Music starts without an extra tap; counts feel on the beat	6
+Live coach with a real OpenAI key	Risk	1	Built, untested	10-minute lesson; read the cost shown on screen	6
+Microphone at 2 metres with music	Risk	2	Not started	Fewer than 1 false reply in 5 minutes	5
+YouTube terms review	Risk	2	Not started	Written view before charging money	TBD
+Verify OpenAI prices	Task	2	TBD: verify	Every number in cost.js matches the pricing page	TBD
+Host the live coach	Build	2	Not started	Runs on HTTPS behind a PIN	8
+Recorded human counts	Build	3	Not started	Replaces the placeholder voice in count-clips.js	9
+Shared routine library	Build	3	Not started	Second dancer skips setup for the same video	7
+Compare GPT-Live with Realtime	Research	3	Not started	Can stay silent through a pass; cost per lesson measured	5
+Camera feedback	Build	4	Later	Pose tracking on the phone; text findings only	4

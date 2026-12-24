@@ -1,0 +1,108 @@
+# Eight Count: prototype plan
+
+*24 December 2026. "Eight Count" is a working name.*
+
+## Recommendation
+
+Let the app keep time and let the AI only talk. A voice model speaks over a network, so its words land late by a varying amount and cannot count a dancer in. Here a local clock drives the clip, the counts and the lesson order. The voice model answers questions and calls the same commands as the buttons. (Confidence 9/10.)
+
+The next thing to prove is whether AI can describe the moves well enough to teach from. Everything else in the product depends on it, and it is untested. (Confidence that it works without human edits: 4/10.)
+
+## Scope
+
+| Built now | Next | Later |
+| --- | --- | --- |
+| YouTube link, own video file, demo dancer | AI draft of move names and cues | Camera feedback on the dancer |
+| Tap-to-find beat, with a check mode | Shared library: one setup per video, reused by everyone | Tempo changes inside a song |
+| Full lesson order, count-in, looping, speeds | Recorded human counts | Accounts and progress history |
+| Buttons, on-device voice commands, live voice coach | Hosting for the live coach | |
+
+## Lesson order
+
+`warm up → watch → teach 1 → teach 2 → chain 1–2 (counts → music at 75% → music at 100%) → teach 3 → chain 1–3 → … → section checkpoint → full run → recap`
+
+**One change from the brief.** Rebuilding from count 1 after every new 8-count grows with the square of the song length. Routines of up to 8 eight-counts follow the brief exactly. Longer ones chain inside each section, then join sections at checkpoints.
+
+Estimated lesson length at 120 BPM, with four slow loops per move and about 6 seconds of talk per step:
+
+| Routine | Always from count 1 | By section (built) |
+| --- | --- | --- |
+| 8 eight-counts (32 s) | 22 min | 22 min |
+| 16 (64 s) | 60 min | 35 min |
+| 24 (96 s) | 116 min | 54 min |
+| 45 (3 min song) | 342 min | 109 min |
+
+A full song does not fit in an hour either way. An hour holds about 24 eight-counts, so sell the session as "a verse and a chorus", not "the song".
+
+## How it fits together
+
+```
+video (YouTube / file / demo) ──time──▶ clock ──▶ counts, highlights, loop points
+                                                   ▲
+buttons ─┐                                         │
+on-device voice ─┼──▶ Session.dispatch() ──▶ lesson state ──▶ runner
+live coach ─┘        (engine.js)               │
+     ▲                                         └── one-line state per turn ──▶ live coach
+     └── WebRTC to OpenAI, using a 60-second key from server.mjs
+```
+
+- **Once per video:** tempo, first count, sections, move names and cues. Stored as a small JSON object, reusable by any dancer.
+- **Live:** conversation only.
+- **Camera feedback later:** run pose tracking on the phone, compare joints with the routine per count, and send the coach a short text finding. It joins at `Session.describe()`; no video needs to leave the phone.
+- **Stack:** plain web modules on GitHub Pages plus one small Node file. No build step. Only the live coach needs a server, because the OpenAI key cannot sit in a web page.
+
+## Cost of a one-hour session
+
+| | Typical hour | Heavy hour |
+| --- | --- | --- |
+| `gpt-realtime-2.1-mini` (default) | about $1.00 | about $3.00 |
+| `gpt-realtime-2.1` | about $3.10 | about $9.90 |
+
+These are estimates, not measurements. Assumptions:
+
+- **Typical:** coach speaks 15 min, dancer 5 min, 120 turns, 3,500 tokens of context each, 80% cached.
+- **Heavy:** coach 30 min, dancer 10 min, 200 turns, 50% cached.
+- **Audio prices per 1M tokens (in / cached / out):** $32 / $0.40 / $64 for the full model, $10 / $0.30 / $20 for mini. The full model's in and out rates come from a search summary of OpenAI's pricing page. The cached and mini rates come from third-party pages. **TBD: verify all of them.**
+- **Mini text prices:** TBD, verify. The code uses placeholders, and they are a small part of the total.
+
+What keeps it down: counts and commands cost nothing; the microphone closes while music plays; context is cut at 3,000 tokens; scripted lines skip the history; the session ends itself at $5 or 60 minutes. The lesson shows a running cost from real usage data.
+
+**Alternative to test:** OpenAI's newer GPT-Live is listed at $0.05 per active minute, or $3.00 for an hour, with backend model use billed separately. Its price is more predictable. Whether it can be held silent through a dance pass is unknown.
+
+## Risks
+
+| Risk | Why it matters | Quick test |
+| --- | --- | --- |
+| AI cannot describe moves accurately | Without cues the coach can only say "watch" | Run 3 videos through a model that accepts YouTube links; a dancer grades each cue |
+| YouTube rules | Its developer policies bar downloading, and separating audio from video. This app only uses the official player, but muting and looping it for lessons deserves a proper reading of the terms | Read the policy, then get a view from a lawyer before charging money |
+| Music and echo confuse the microphone | False replies, extra cost | Phone speaker at 2 metres, with and without earbuds |
+| Phones block sound that starts without a tap | Music may fail to start on its own on iPhone | One full lesson on a real iPhone |
+| Player time is coarse | Counts could feel early or late | Compare counts with the beat by ear; use the timing slider |
+| Bluetooth delay | Counts arrive late | Same slider; later, measure it per device |
+
+On move descriptions: Google's Gemini API documents direct YouTube links for public videos, sampling 1 frame per second by default and up to 24 on request. One frame per second misses most of an 8-count, so test at 8 or more.
+
+## Running it
+
+The site version works with no server. For the live coach, from this folder:
+
+```bash
+OPENAI_API_KEY=... node server.mjs
+```
+
+Then open http://127.0.0.1:5178. To serve it to other devices, set `HOST` and `COACH_PIN` too; phones also need HTTPS before they allow the microphone.
+
+Tests:
+
+```bash
+npm test
+```
+
+## Sources
+
+- [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [voice cost guide](https://developers.openai.com/api/docs/guides/voice-latency-cost), [GPT-Live-1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2)
+- [Third-party Realtime price summary](https://www.developersdigest.tech/voice-agents/openai-realtime)
+- [YouTube developer policies](https://developers.google.com/youtube/terms/developer-policies), [player reference](https://developers.google.com/youtube/iframe_api_reference)
+- [Gemini video understanding](https://ai.google.dev/gemini-api/docs/video-understanding)
+
+All were read through search summaries, not the pages themselves. Check them before relying on a figure.

@@ -1,0 +1,252 @@
+import { fitTaps } from './beats.js';
+import { youtubeId, parseOutline, toOutline, blankOutline, sectionStarts } from './routine.js';
+import { Session, estimateMinutes, chainScope } from './engine.js';
+import { Counter } from './audio.js';
+import { youtubePlayer, filePlayer, demoPlayer } from './players.js';
+import { Runner } from './runner.js';
+import { LocalVoice, LiveCoach } from './voice.js';
+import { DEMO } from './demo.js';
+
+const $ = (id) => document.getElementById(id);
+const counter = new Counter();
+const BUDGET = 5;
+let player, routine, session, runner, live, taps = [], listening = false, lock;
+
+const store = {
+  read() { try { return JSON.parse(localStorage.getItem('eightcount')) || {}; } catch { return {}; } },
+  write(o) { try { localStorage.setItem('eightcount', JSON.stringify({ ...this.read(), ...o })); } catch {} },
+};
+counter.nudge = (store.read().nudge || 0) / 1000;
+
+const voice = new LocalVoice({
+  onCommand: (a, args) => { if (!musicPlaying()) act(a, args); },
+  onHeard: (t) => { if (!musicPlaying()) say(`Heard: ${t}`); },
+});
+const musicPlaying = () => Boolean(session && !session.paused && session.step.mode === 'music' && runner?.endPass);
+const say = (t) => { $('caption').textContent = t; };
+
+function view(name) {
+  document.body.dataset.view = name;
+  for (const v of ['home', 'setup', 'lesson']) $(v).hidden = v !== name;
+  $('stage').hidden = name === 'home';
+  scrollTo(0, 0);
+}
+
+// Home
+let poster;
+function home() {
+  runner?.stop(); live?.close(); voice.stopListening(); setListening(false);
+  player?.destroy(); player = runner = session = null; $('stage').replaceChildren();
+  lock?.release?.().catch(() => {}); lock = null;
+  view('home');
+  poster ||= demoPlayer($('poster'), { ctx: null });
+  poster.seek(DEMO.firstBeat); 
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) poster.seek(DEMO.firstBeat + 43 * 60 / DEMO.bpm); else poster.play();
+  const list = store.read().routines || [];
+  $('savedBox').hidden = !list.length;
+  $('saved').replaceChildren(...list.map((r) => {
+    const li = document.createElement('li'), open = document.createElement('button'), del = document.createElement('button');
+    open.textContent = `${r.title} (${r.eights.length} 8-counts)`;
+    open.onclick = async () => { if (await openVideo(r.source, r)) begin(); };
+    del.textContent = 'Remove'; del.onclick = () => { store.write({ routines: list.filter((x) => x !== r) }); home(); };
+    li.append(open, del); return li;
+  }));
+}
+
+async function openVideo(source, saved) {
+  $('homeMsg').textContent = 'Loading the video…';
+  await counter.unlock();
+  $('stage').hidden = false;
+  try {
+    player = source.type === 'demo' ? demoPlayer($('stage'), counter)
+      : source.type === 'file' ? await filePlayer($('stage'), source.file)
+      : await youtubePlayer($('stage'), source.id);
+  } catch (e) { $('stage').hidden = true; $('homeMsg').textContent = e.message; return false; }
+  $('homeMsg').textContent = '';
+  poster.pause();
+  routine = saved || { source: { type: source.type, id: source.id }, title: player.title, bpm: null, firstBeat: null, sections: [], eights: [] };
+  taps = [];
+  return true;
+}
+
+$('demo').onclick = async () => { if (await openVideo({ type: 'demo' }, structuredClone(DEMO))) begin(); };
+$('link').onsubmit = async (e) => {
+  e.preventDefault();
+  const id = youtubeId($('url').value);
+  if (!id) { $('homeMsg').textContent = 'That does not look like a YouTube link.'; return; }
+  const saved = (store.read().routines || []).find((r) => r.source.id === id);
+  if (await openVideo({ type: 'youtube', id }, saved)) setup();
+};
+$('file').onchange = async (e) => { const file = e.target.files[0]; if (file && await openVideo({ type: 'file', file })) setup(); };
+document.querySelectorAll('[data-home]').forEach((b) => { b.onclick = home; });
+
+// Setup
+function setup() {
+  view('setup');
+  $('bpm').value = routine.bpm ?? ''; $('first').value = routine.firstBeat ?? '';
+  $('outline').value = routine.eights.length ? toOutline(routine) : '';
+  player.rate(1); player.mute(false);
+  sizes();
+}
+$('tap').onpointerdown = (e) => {
+  e.preventDefault();
+  if (checking) stopCheck();
+  taps.push(player.time());
+  const fit = fitTaps(taps);
+  if (!fit) { $('tapMsg').textContent = taps.length < 4 ? `${taps.length} of 4 taps before the first estimate.` : 'Those taps are too uneven. Is the video playing?'; return; }
+  $('bpm').value = fit.bpm; $('first').value = fit.firstBeat;
+  $('tapMsg').textContent = fit.tooFar ? 'That jump was too long to link safely. Tap again closer to where you stopped.' : `${fit.taps} taps: ${fit.bpm} BPM.${fit.taps < 16 ? ' Keep going.' : ' Good. Now check it.'}`;
+  sizes();
+};
+$('tap').onkeydown = (e) => { if (e.key === ' ' && !e.repeat) $('tap').onpointerdown(e); };
+$('retap').onclick = () => { taps = []; $('tapMsg').textContent = 'Cleared. Tap again, starting on a count 1.'; };
+$('half').onclick = () => { $('bpm').value = +$('bpm').value / 2 || ''; sizes(); };
+$('dbl').onclick = () => { $('bpm').value = +$('bpm').value * 2 || ''; sizes(); };
+for (const id of ['bpm', 'first', 'outline']) $(id).oninput = () => sizes();
+
+function readSetup() {
+  const bpm = +$('bpm').value, firstBeat = +$('first').value;
+  if (!(bpm >= 40 && bpm <= 240) || !(firstBeat >= 0)) return null;
+  return { ...routine, bpm, firstBeat, ...parseOutline($('outline').value) };
+}
+function sizes() {
+  const bpm = +$('bpm').value;
+  if (!$('outline').value.trim() && bpm >= 40) {
+    // Start with about an hour's worth, not the whole song.
+    const fits = Math.floor((player.duration() - +$('first').value) / (480 / bpm));
+    $('outline').value = blankOutline(Math.max(1, Math.min(16, fits || 1)));
+  }
+  const r = readSetup();
+  $('begin').disabled = !r?.eights.length;
+  if (!r?.eights.length) { $('length').textContent = 'Tap the beat first.'; return; }
+  const end = r.firstBeat + r.eights.length * 480 / r.bpm, m = estimateMinutes(r);
+  if (end > player.duration() + 0.5) { $('begin').disabled = true; $('length').textContent = `${r.eights.length} 8-counts run past the end of the video. Remove some lines.`; return; }
+  $('length').textContent = `${r.eights.length} 8-counts, roughly ${m} minutes.${m > 60 ? ' That is more than an hour. Consider splitting it over two days.' : ''}${chainScope(r) === 'section' ? ' Each section is built up on its own, then joined to the rest.' : ''}`;
+}
+
+let checking = null;
+function stopCheck() { checking?.stop(); checking = null; $('check').textContent = 'Check it against the video'; }
+$('check').onclick = async () => {
+  if (checking) return stopCheck();
+  const r = readSetup();
+  if (!r) { $('tapMsg').textContent = 'Tap the beat first.'; return; }
+  await counter.unlock();
+  // Same code path as the lesson, with the music left on under the counts.
+  const s = { routine: r, step: {} };
+  checking = new Runner({ session: s, player, counter, speak: async () => {}, hush() {}, ui: { count() {}, step() {}, message() {} } });
+  const me = checking, cue = checking.cue;
+  checking.cue = function (st) { cue.call(this, st); player.mute(false); };
+  $('check').textContent = 'Stop checking';
+  $('tapMsg').textContent = 'The spoken 1 should land on the first beat of the dance. Adjust "First count 1" if it does not.';
+  const last = Math.min(3, Math.max(0, r.eights.length - 1));
+  await checking.pass({ from: 0, to: last, mode: 'counts', rate: 1 }, () => checking === me);
+  if (checking === me) stopCheck();
+};
+$('begin').onclick = () => {
+  stopCheck();
+  routine = readSetup();
+  if (routine.source.type === 'youtube') store.write({ routines: [routine, ...(store.read().routines || []).filter((r) => r.source.id !== routine.source.id)].slice(0, 30) });
+  begin();
+};
+
+// Lesson
+$('beats').innerHTML = '<li></li>'.repeat(8);
+function begin() {
+  counter.unlock();
+  view('lesson');
+  session = new Session(routine);
+  $('timeline').replaceChildren(...sectionStarts(routine).map((s) => {
+    const box = document.createElement('div'), name = document.createElement('small'), row = document.createElement('span');
+    name.textContent = s.name;
+    for (let i = s.from; i <= s.to; i++) {
+      const b = document.createElement('button');
+      b.textContent = i + 1; b.title = routine.eights[i].name; b.setAttribute('aria-label', `8-count ${i + 1}: ${routine.eights[i].name}`);
+      b.onclick = () => act('goto_eight', { number: i + 1 });
+      row.append(b);
+    }
+    box.append(name, row); return box;
+  }));
+  $('mirrorRow').hidden = !player.mirror; $('mirror').checked = false;
+  $('edit').hidden = routine.source.type === 'demo';
+  $('nudge').value = counter.nudge * 1000; $('nudgeOut').textContent = `${$('nudge').value} ms`;
+  runner = new Runner({
+    session, player, counter,
+    speak: (t) => { say(t); return live ? live.say(t) : voice.say(t); },
+    hush: () => { voice.hush(); live?.hush(); },
+    ui: { step: paint, count: paintCount, message: say },
+  });
+  runner.start();
+  navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
+}
+
+function paint() {
+  const s = session.step;
+  $('title').textContent = session.title();
+  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
+  $('pause').textContent = session.paused ? 'Resume' : 'Pause';
+  document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
+  document.querySelectorAll('#timeline button').forEach((b, i) => { b.className = i >= s.from && i <= s.to ? 'in' : ''; });
+  $('num').textContent = '–'; $('num').className = 'lead';
+  document.querySelectorAll('#beats li').forEach((li) => { li.className = ''; });
+  // Music in the room would be billed and could be mistaken for speech.
+  live?.setMic(s.mode !== 'music' || session.paused);
+}
+function paintCount(n, on, eight) {
+  $('num').textContent = n; $('num').className = on ? '' : 'lead';
+  document.querySelectorAll('#beats li').forEach((li, i) => { li.className = on && i < n ? 'on' : ''; });
+  if (on) document.querySelectorAll('#timeline button').forEach((b, i) => b.classList.toggle('now', i === eight));
+}
+
+/** The one way anything changes the lesson. */
+function act(action, args = {}) {
+  if (!session) return { ok: false, message: 'No lesson is running.' };
+  const r = session.dispatch(action, args);
+  if (!r.ok) say(r.message);
+  else if (r.moved) runner.start();
+  else if (r.restart) runner.start({ talk: action === 'focus' });
+  else if (action === 'pause') { runner.stop(); paint(); say('Paused. Take your time.'); }
+  return r;
+}
+document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => { counter.unlock(); act(b.dataset.do); }; });
+document.querySelectorAll('[data-focus]').forEach((b) => { b.onclick = () => act('focus', { part: session.focus === b.dataset.focus ? 'full' : b.dataset.focus }); });
+$('pause').onclick = () => act(session.paused ? 'resume' : 'pause');
+$('edit').onclick = () => { runner.stop(); live?.close(); setup(); };
+$('mirror').onchange = (e) => player.mirror?.(e.target.checked);
+$('nudge').oninput = (e) => { counter.nudge = e.target.value / 1000; $('nudgeOut').textContent = `${e.target.value} ms`; store.write({ nudge: +e.target.value }); };
+
+function setListening(on) { listening = on; $('listen').textContent = on ? 'Voice off' : 'Voice on'; $('listen').setAttribute('aria-pressed', on); }
+$('listen').hidden = !LocalVoice.canListen();
+$('listen').onclick = () => {
+  if (listening) { voice.stopListening(); return setListening(false); }
+  setListening(voice.listen(routine.sections.map((s) => s.name)));
+};
+
+// Live coach: only when the page is served by server.mjs with a key.
+let config = {};
+fetch('/api/config').then((r) => (r.ok ? r.json() : {})).then((c) => { config = c; $('live').hidden = !c.live; }).catch(() => {});
+function askPin() {
+  return new Promise((ok) => { const d = $('pinBox'); $('pin').value = ''; d.onclose = () => ok(d.returnValue === 'ok' ? $('pin').value : null); d.returnValue = ''; d.showModal(); });
+}
+$('live').onclick = async () => {
+  if (live) return live.close('Live coach off.');
+  const pin = config.pin ? await askPin() : '';
+  if (pin === null) return;
+  runner.stop(); voice.stopListening(); setListening(false);
+  $('live').textContent = 'Connecting…'; $('live').disabled = true;
+  const c = new LiveCoach({
+    model: config.models[0], budget: BUDGET, describe: () => session.describe(), onAction: act,
+    hold: () => runner?.stop(), release: () => { if (session && !session.paused) runner.start({ talk: false }); },
+    onCost: (d) => { $('live').textContent = `Live, $${d.toFixed(2)}`; },
+    onStatus: (t) => { if (t) $('state').textContent = t; else if (session) paint(); },
+    onEnd: (why) => { live = null; $('live').textContent = 'Live coach'; $('live').disabled = false; if (why) say(why); },
+  });
+  try {
+    await c.connect(pin);
+    if (!session) return c.close();
+    live = c; $('live').textContent = 'Live, $0.00'; $('live').disabled = false;
+    runner.start();
+  } catch (e) { c.close(e.name === 'NotAllowedError' ? 'The microphone is blocked for this page.' : e.message); }
+};
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && session && !session.paused) act('pause'); });
+home();
