@@ -62,7 +62,7 @@ export class CoachVoice {
       await new Promise((done) => {
         let timer;
         this.skip = () => { clearTimeout(timer); done(); };
-        const ms = b && this.counter.ctx.state === 'running' ? b.duration * 1000 + 140 : Math.min(4000, 400 + lines[i].split(' ').length * 220);
+        const ms = b && this.counter.ctx.state === 'running' ? b.duration * 1000 + (/[.!?]$/.test(lines[i]) ? 140 : 60) : Math.min(4000, 400 + lines[i].split(' ').length * 220);
         if (b) this.source = this.counter.play(b, this.counter.ctx.currentTime + 0.02, 1);
         timer = setTimeout(done, ms);
       });

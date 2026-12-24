@@ -56,6 +56,9 @@ canvas,video,.stage iframe{display:block;width:100%;height:100%;border:0}
 .tap{width:100%;height:100%;border-radius:50%;font-size:25px;line-height:1.05;font-weight:850;font-stretch:112%;padding:44px;color:#fff;user-select:none;-webkit-user-select:none;background:radial-gradient(circle at 38% 28%,#ff6a6a,#e2142f 46%,#a80a22 78%);border:10px solid #ffd9c4;box-shadow:inset 0 0 0 3px #7d0a1f,inset 0 -14px 26px #6b061899,0 20px 34px -10px #0b0006d0,0 4px 0 #c08a78}
 .tap:active{transform:none;box-shadow:inset 0 0 0 3px #7d0a1f,inset 0 6px 26px #6b0618,0 10px 20px -8px #0b0006d0,0 2px 0 #c08a78}
 .nums{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;align-items:end}
+/* What the coach has seen so far. */
+.watch{margin:28px 0 0;padding:18px 18px 16px;border-radius:16px;background:linear-gradient(var(--raise),var(--panel));box-shadow:var(--edge),var(--drop)}.watch b{font-size:19px;font-weight:800}.watch p{margin:4px 0 0}
+progress{display:block;appearance:none;width:100%;height:10px;margin:12px 0 10px;border:0;border-radius:5px;overflow:hidden;background:#17020c}progress::-webkit-progress-bar{background:#17020c}progress::-webkit-progress-value{background:linear-gradient(90deg,#f4304a,#ffcf9e);transition:width .3s var(--out)}progress::-moz-progress-bar{background:#f4304a}
 textarea+button{margin-top:12px;width:100%}
 
 #lesson{padding:8px 16px calc(104px + env(safe-area-inset-bottom))}

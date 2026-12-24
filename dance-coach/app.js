@@ -8,10 +8,13 @@ import { CommandListener, LiveCoach } from './voice.js';
 import { CoachVoice } from './coach-voice.js';
 import { LINES, VOICES, routineLines } from './lines.js';
 import { DEMO } from './demo.js';
+import { Watcher } from './watch.js';
+import { describe, flip, pieces } from './moves.js';
 
 const $ = (id) => document.getElementById(id);
 const counter = new Counter();
 const BUDGET = 5;
+let watcher, edited = false; // edited: the person wrote the moves, so leave them alone
 let player, routine, session, runner, live, taps = [], listening = false, lock;
 
 const store = {
@@ -45,7 +48,7 @@ const move = (el, frames, duration, easing = 'cubic-bezier(.16,1,.3,1)') => { if
 // Home
 let poster;
 function home() {
-  runner?.stop(); live?.close(); ears.stopListening(); setListening(false); coach.hush(); coach.cancel();
+  runner?.stop(); live?.close(); ears.stopListening(); setListening(false); coach.hush(); coach.cancel(); watcher?.stop(); watcher = null; edited = false;
   player?.destroy(); player = runner = session = null; $('stage').replaceChildren();
   lock?.release?.().catch(() => {}); lock = null;
   view('home');
@@ -77,6 +80,9 @@ async function openVideo(source, saved) {
   poster.pause();
   routine = saved || { source: { type: source.type, id: source.id }, title: player.title, bpm: null, firstBeat: null, sections: [], eights: [] };
   taps = [];
+  // Only words a person wrote are worth keeping over what the coach sees.
+  edited = Boolean(saved) && routine.eights.some((m) => (m.cue ? !pieces(m.cue) : !/^8-count \d+$/.test(m.name)));
+  if (source.type === 'file') watcher = new Watcher(source.file, { onProgress: learn, onError: (m) => { console.warn(m); learn(); } });
   return true;
 }
 
@@ -96,6 +102,7 @@ function setup() {
   view('setup');
   $('bpm').value = routine.bpm ?? ''; $('first').value = routine.firstBeat ?? '';
   $('outline').value = routine.eights.length ? toOutline(routine) : '';
+  seen = watcher?.track.coveredTo === Infinity ? 1 : 0;
   player.rate(1); player.mute(false);
   sizes(); voiceMoves(false);
 }
@@ -124,26 +131,62 @@ $('tap').onkeydown = (e) => { if (e.key === ' ' && !e.repeat) $('tap').onpointer
 $('retap').onclick = () => { taps = []; document.querySelectorAll('#tapBeats li').forEach((li) => { li.className = ''; }); $('tapMsg').textContent = 'Cleared. Tap again, starting on a count 1.'; };
 $('half').onclick = () => { $('bpm').value = +$('bpm').value / 2 || ''; sizes(); };
 $('dbl').onclick = () => { $('bpm').value = +$('bpm').value * 2 || ''; sizes(); };
-for (const id of ['bpm', 'first', 'outline']) $(id).oninput = () => sizes();
+for (const id of ['bpm', 'first']) $(id).oninput = () => sizes();
+$('outline').oninput = () => { edited = true; sizes(); };
+$('relearn').onclick = () => { edited = false; sizes(); voiceMoves(false); };
 
 function readSetup() {
   const bpm = +$('bpm').value, firstBeat = +$('first').value;
   if (!(bpm >= 40 && bpm <= 240) || !(firstBeat >= 0)) return null;
-  return { ...routine, bpm, firstBeat, ...parseOutline($('outline').value) };
+  const r = { ...routine, bpm, firstBeat, ...parseOutline($('outline').value) };
+  // Lines that run past the end of the video are left out, not an error.
+  let left = r.eights.length - room(bpm, firstBeat);
+  if (left > 0) { r.eights = r.eights.slice(0, -left); while (left > 0) { const s = r.sections.at(-1), n = Math.min(left, s.count); s.count -= n; left -= n; if (!s.count) r.sections.pop(); } }
+  return r;
 }
+/** How many whole 8-counts fit between the first count and the end of the video. */
+const room = (bpm, first) => Math.max(0, Math.floor((player.duration() - first + 0.5) / (480 / bpm)));
+
 function sizes() {
-  const bpm = +$('bpm').value;
-  if (!$('outline').value.trim() && bpm >= 40) {
-    // Start with about an hour's worth, not the whole song.
-    const fits = Math.floor((player.duration() - +$('first').value) / (480 / bpm));
-    $('outline').value = blankOutline(Math.max(1, Math.min(16, fits || 1)));
-  }
+  const bpm = +$('bpm').value, first = +$('first').value, ready = bpm >= 40 && bpm <= 240 && first >= 0;
+  // Follows the tempo until the person takes over. About an hour's worth, not a whole song.
+  if (!edited) $('outline').value = ready ? toOutline(withMoves({ bpm, firstBeat: first, ...parseOutline(blankOutline(Math.max(1, Math.min(16, room(bpm, first))))) })) : '';
+  $('relearn').hidden = !edited || !watcher;
+  watchNote(ready);
   const r = readSetup();
   $('begin').disabled = !r?.eights.length;
-  if (!r?.eights.length) { $('length').textContent = 'Tap the beat first.'; return; }
-  const end = r.firstBeat + r.eights.length * 480 / r.bpm, m = estimateMinutes(r);
-  if (end > player.duration() + 0.5) { $('begin').disabled = true; $('length').textContent = `${r.eights.length} 8-counts run past the end of the video. Remove some lines.`; return; }
+  if (!r?.eights.length) { $('length').textContent = ready ? 'No full 8-count fits after that first count. Check the two numbers above.' : 'Tap the beat first.'; return; }
+  const m = estimateMinutes(r);
   $('length').textContent = `${r.eights.length} 8-counts, roughly ${m} minutes.${m > 60 ? ' That is more than an hour. Consider splitting it over two days.' : ''}${chainScope(r) === 'section' ? ' Each section is built up on its own, then joined to the rest.' : ''}`;
+}
+
+/** Fill in every 8-count the coach has finished watching. */
+function withMoves(r) {
+  if (watcher?.track.length) describe(watcher.track, r, r.eights.length).forEach((m, i) => { if (m) r.eights[i] = m; });
+  return r;
+}
+let seen = 0;
+function learn(share = seen) {
+  seen = share;
+  if (!$('setup').hidden) return sizes();
+  if (!session || edited || routine.source.type !== 'file') return;
+  // The lesson has started: later moves arrive while earlier ones are being taught.
+  describe(watcher.track, routine, routine.eights.length).forEach((m, i) => {
+    if (!m || routine.eights[i].cue) return;
+    routine.eights[i] = $('mirror').checked ? { name: flip(m.name), cue: flip(m.cue) } : m;
+    const b = document.querySelectorAll('#timeline button')[i];
+    b.title = m.name; b.setAttribute('aria-label', `8-count ${i + 1}: ${m.name}`);
+  });
+  $('title').textContent = session.title();
+}
+function watchNote(ready) {
+  const file = routine.source.type === 'file', done = watcher?.track.coveredTo === Infinity, failed = watcher?.failed;
+  $('watchBar').hidden = !file || done || failed; $('watchBar').value = seen;
+  $('watchTitle').textContent = !file ? 'This one teaches by counts' : failed ? 'The coach could not follow this video' : done ? 'The coach has learned the moves' : 'The coach is watching the dancer';
+  $('watchMsg').textContent = !file ? 'YouTube does not let the coach see the picture, so it counts you through the clip. For spoken moves, open a video saved on this device.'
+    : failed ? 'You can still learn it by counts and the clip, or write the moves yourself below.'
+    : done ? (ready ? 'It will talk you through them. Nothing to type.' : 'Tap the beat so it knows which count each move is on.')
+    : 'You do not have to wait. Tap the beat, then start.';
 }
 
 let checking = null;
@@ -196,7 +239,7 @@ async function voiceMoves(asked) {
   if (asked) store.write({ moveVoice: true });
   const missing = lines.length ? await coach.missing(lines) : [];
   $('voiceMoves').hidden = !missing.length;
-  $('voiceNote').textContent = !lines.length ? '' : missing.length ? (store.read().moveVoice ? '' : 'Until then, your own move notes show on screen and the coach speaks everything else.') : 'The coach can say all your moves.';
+  $('voiceNote').textContent = !lines.length ? '' : missing.length ? (store.read().moveVoice ? '' : 'Until then, what you wrote shows on screen and the coach speaks everything else.') : 'The coach can say everything here.';
   if (!missing.length || !store.read().moveVoice) return;
   $('voiceMoves').disabled = true;
   try {
@@ -233,7 +276,7 @@ function begin() {
   $('nudge').value = counter.nudge * 1000; $('nudgeOut').textContent = `${$('nudge').value} ms`;
   runner = new Runner({
     session, player, counter,
-    speak: (lines) => { say(lines.join(' ')); return live ? live.say(lines.join(' ')) : coach.say(lines); },
+    speak: (lines) => { say(session.script(true).join(' ')); return live ? live.say(lines.join(' ')) : coach.say(lines); },
     hush: () => { coach.hush(); live?.hush(); },
     ui: { step: paint, count: paintCount, message: say },
   });
@@ -281,7 +324,12 @@ document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => { coun
 document.querySelectorAll('[data-focus]').forEach((b) => { b.onclick = () => act('focus', { part: session.focus === b.dataset.focus ? 'full' : b.dataset.focus }); });
 $('pause').onclick = () => act(session.paused ? 'resume' : 'pause');
 $('edit').onclick = () => { runner.stop(); live?.close(); setup(); };
-$('mirror').onchange = (e) => player.mirror?.(e.target.checked);
+$('mirror').onchange = (e) => {
+  player.mirror?.(e.target.checked);
+  // Left and right follow the picture.
+  routine.eights.forEach((m) => { m.name = flip(m.name); m.cue = flip(m.cue); });
+  if (!session.paused) runner.start();
+};
 $('nudge').oninput = (e) => { counter.nudge = e.target.value / 1000; $('nudgeOut').textContent = `${e.target.value} ms`; store.write({ nudge: +e.target.value }); };
 
 function setListening(on) { listening = on; $('listen').textContent = on ? 'Stop listening' : 'Listen to me'; $('listen').setAttribute('aria-pressed', on); }
