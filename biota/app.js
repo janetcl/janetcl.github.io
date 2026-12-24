@@ -102,6 +102,7 @@ const fallback3dCam = new THREE.PerspectiveCamera(40, 1, 0.05, 80);
 // 3D Earth Globe, Stars & Pins
 // ============================================================================
 const texLoader = new THREE.TextureLoader();
+const earthReady = () => Object.values(earthMat.uniforms).every(({ value }) => !value?.isTexture || value.image);
 const earthDay = texLoader.load("earth_daymap.jpg");
 const earthNight = texLoader.load("earth_nightmap.jpg");
 const earthCloud = texLoader.load("earth_clouds.jpg");
@@ -283,7 +284,17 @@ function getSpottedSet(siteId) {
   return state.spottedBySite.get(siteId);
 }
 
+// The first view of the globe: the Pacific turns into place, slowing as Hawaiʻi arrives.
+// Any touch hands the globe over from wherever it has got to.
+const ARRIVAL = { turn: 2.3, back: 0.9, seconds: 4.5 };
+let arrival = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : { t: 0 };
+function endArrival() {
+  arrival = null;
+}
+for (const type of ["pointerdown", "wheel", "keydown"]) addEventListener(type, endArrival, { capture: true, once: true });
+
 function flyGlobeTo(lat, lon, dist = 4.6) {
+  endArrival();
   const { yaw, pitch } = latLonToOrbit(lat, lon);
   state.tYaw = state.gYaw + shortestAngleDiff(state.gYaw, yaw);
   state.tPitch = clamp(pitch, -1.32, 1.32);
@@ -1359,7 +1370,11 @@ onResize();
 buildRegionalList();
 updateMapSwitcherUI();
 
-flyGlobeTo(20.2, -156.6, 7.0);
+{
+  const opening = arrival;
+  flyGlobeTo(20.2, -156.6, 7.0);
+  arrival = opening;
+}
 
 let prevTime = performance.now();
 const projVec = new THREE.Vector3();
@@ -1442,6 +1457,13 @@ function animate(now) {
     state.gYaw = lerp(state.gYaw, state.tYaw, smooth);
     state.gPitch = lerp(state.gPitch, state.tPitch, smooth);
     state.gDist = lerp(state.gDist, state.tDist, smooth);
+    if (arrival) {
+      if (earthReady() || elapsed > 6) arrival.t += dt / ARRIVAL.seconds;
+      const left = Math.pow(1 - Math.min(1, arrival.t), 3);
+      state.gYaw = state.tYaw + ARRIVAL.turn * left;
+      state.gDist = state.tDist + ARRIVAL.back * left;
+      if (arrival.t >= 1) endArrival();
+    }
 
     const cosP = Math.cos(state.gPitch);
     globeCam.position.set(
