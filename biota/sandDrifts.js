@@ -59,14 +59,16 @@ export function rockTops(rocks, n = N, step = CELL, x0 = START, z0 = START) {
   return top;
 }
 
-let bare; // sand without drifts, the same on every dive
+let bareOf;
+let bare; // sand without drifts, kept until the shape of the floor changes
 
 // Returns the banked height and a texture: sand height, rock height, banked height.
-export function pileSand(rocks, sandAt) {
+export function pileSand(rocks, sandAt, floor, keep) {
   const data = new Uint16Array(N * N * 4).fill(15360), half = THREE.DataUtils.toHalfFloat;
   const texture = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.HalfFloatType);
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
-  if (!bare) {
+  if (!bare || bareOf !== floor) {
+    bareOf = floor;
     bare = new Float32Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       bare[j * N + i] = sandAt(START + i * CELL, START + j * CELL);
@@ -82,6 +84,7 @@ export function pileSand(rocks, sandAt) {
     const k = j * N + i, lee = Math.max(0, j - 3) * N + Math.max(0, i - 4);
     const uneven = 0.8 + 0.28 * Math.sin(i * 0.13 + 2 * Math.sin(j * 0.07)) * Math.cos(j * 0.17 + 1.3 * Math.sin(i * 0.05));
     bank[k] = Math.min(0.24, (foot[k] * 0.3 + tail[lee] * 0.26) * uneven);
+    if (keep) bank[k] *= keep(START + i * CELL, START + j * CELL);
     data[k * 4] = half(bare[k] + bank[k]);
     data[k * 4 + 1] = half(Math.max(-50, top[k]));
     data[k * 4 + 2] = half(bank[k]);

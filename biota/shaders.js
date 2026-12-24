@@ -87,7 +87,24 @@ void main() {
 // ============================================================================
 export const oceanWater = /* glsl */ `
 uniform vec3 uTopColor, uMidColor, uDeepColor, uSunDir;
-uniform float uWaterAbsorb, uWaterHaze;
+uniform float uWaterAbsorb, uWaterHaze, uAbyss, uSunlit;
+uniform vec4 uLamp; // a dive light on the sea floor: position, strength
+
+// Light scattered towards the eye by the water around the lamp, in a tall column.
+vec3 lampHaze(vec3 dir, float dist) {
+  if (uLamp.w <= 0.0) return vec3(0.0);
+  const vec3 tall = vec3(1.0, 0.36, 1.0);
+  vec3 q = (cameraPosition - uLamp.xyz) * tall, d = dir * tall;
+  float a = dot(d, d), b = dot(d, q) / a, c = dot(q, q) / a;
+  float s = 1.0 / sqrt(max(c - b * b, 0.0) + 0.05);
+  return vec3(0.30, 0.62, 0.86) * uLamp.w * 0.022 * s * (atan((dist + b) * s) - atan(b * s));
+}
+vec3 lampOn(vec3 p, vec3 n) {
+  if (uLamp.w <= 0.0) return vec3(0.0);
+  vec3 to = uLamp.xyz - p;
+  float far2 = dot(to, to);
+  return vec3(1.0, 0.95, 0.82) * uLamp.w * (0.2 + 0.8 * max(dot(n, to / sqrt(far2)), 0.0)) / (1.0 + 0.55 * far2);
+}
 
 vec3 oceanGradient(vec3 d) {
   vec3 s = normalize(uSunDir);
@@ -96,11 +113,11 @@ vec3 oceanGradient(vec3 d) {
   vec3 col = mix(uDeepColor * 0.62, uDeepColor, smoothstep(-0.82, -0.22, y));
   col = mix(col, uMidColor, smoothstep(-0.28, 0.16, y));
   col = mix(col, uTopColor, smoothstep(0.08, 0.68, y));
-  col = mix(col, mix(uTopColor, vec3(0.76, 0.99, 0.98), 0.52), smoothstep(0.58, 0.96, y));
+  col = mix(col, mix(uTopColor, vec3(0.76, 0.99, 0.98), 0.52 * uSunlit), smoothstep(0.58, 0.96, y));
 
   // Forward-scattered glow around the sun
   float cosSun = max(dot(d, s), 0.0);
-  col += mix(uTopColor, vec3(0.88, 1.0, 0.97), 0.6) * (pow(cosSun, 2.6) * 0.36 + pow(cosSun, 14.0) * 0.48);
+  col += uSunlit * mix(uTopColor, vec3(0.88, 1.0, 0.97), 0.6) * (pow(cosSun, 2.6) * 0.36 + pow(cosSun, 14.0) * 0.48);
   // Turbid band along the horizon
   return mix(col, mix(uMidColor, uTopColor, 0.42), exp(-abs(y - 0.01) * 6.5) * 0.24);
 }
@@ -110,9 +127,10 @@ vec3 throughWater(vec3 col, vec3 world) {
   vec3 ray = world - cameraPosition;
   float dist = length(ray);
   vec3 dir = ray / dist;
-  dir.y = max(dir.y, -0.1);
+  vec3 straight = dir;
+  dir.y = max(dir.y, uAbyss);
   vec3 absorbed = exp(-dist * uWaterAbsorb * vec3(0.105, 0.042, 0.018));
-  return mix(oceanGradient(dir), col * absorbed, exp(-0.0068 * uWaterHaze * dist * dist));
+  return mix(oceanGradient(dir), col * absorbed, exp(-0.0068 * uWaterHaze * dist * dist)) + lampHaze(straight, dist);
 }
 `;
 
@@ -155,11 +173,11 @@ void main() {
   float lane = beam.x + 0.23 * beam.y + 0.008 * sin(uTime * 0.38);
   float streak = ridgeFbm(lane * 23. + 0.1 * uTime);
   float shafts = smoothstep(.42, .82, streak) * exp(-3. * lane * lane);
-  col += uTopColor * shafts * smoothstep(-.22, .45, y) * .42;
+  col += uTopColor * shafts * smoothstep(-.22, .45, y) * .42 * uSunlit;
 
   // Subtle upward-drifting caustic light scatter in the upper water column
   float upperShimmer = sin(az * 6.0 + uTime * 0.25) * cos(y * 10.0 - uTime * 0.18) * 0.5 + 0.5;
-  col += uTopColor * upperShimmer * smoothstep(0.05, 0.65, y) * 0.07;
+  col += uTopColor * upperShimmer * smoothstep(0.05, 0.65, y) * 0.07 * uSunlit;
 
   // Two misty parallax underwater reef-ridge & drop-off silhouettes fading into deep blue haze!
   float farRidge = -0.02 + (ridgeFbm(az * 2.8 + 1.4) - 0.5) * 0.18;
@@ -171,6 +189,7 @@ void main() {
   vec3 nearSilCol = mix(uDeepColor, uDeepColor * 0.62, 0.48);
   col = mix(col, farSilCol, farMask * 0.3);
   col = mix(col, nearSilCol, nearMask * 0.34);
+  col += lampHaze(d, 32.0);
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -221,6 +240,7 @@ uniform float uTime;
 uniform vec3 uSunDir;
 uniform vec3 uTopColor;
 uniform vec3 uDeepColor;
+uniform float uSunlit, uClear;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 
@@ -281,7 +301,9 @@ void main() {
   float dist = length(vWorldPos.xz - cameraPosition.xz);
   float fade = 1.0 - smoothstep(10.0, 26.0, dist);
 
-  gl_FragColor = vec4(col, fade * 0.94);
+  col *= mix(0.22, 1.0, uSunlit);
+  // A surface further overhead is lost to the water in between.
+  gl_FragColor = vec4(col, fade * 0.94 * uClear);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -340,7 +362,8 @@ vec3 sandLit(vec2 p, vec3 up, float time) {
   vec3 n = normalize(up + vec3(detail.x*.7 + cos(ripple)*.15*(1.-debris)*(1.-.6*banked), 0., detail.y*.7));
   vec3 albedo = mix(uSandColor*sand, mix(uSandColor,uRockTint,.65)*rubble,debris);
   float caust = bioFluidCaustic(p*.16 + vec2(time*.012,-time*.009), time*.45);
-  return albedo * (.26 + max(dot(n,normalize(uSunDir)),0.) * .83 + caust * 1.45) * vec3(.82,.97,1.);
+  return albedo * (.26 + (max(dot(n,normalize(uSunDir)),0.) * .83 + caust * 1.45) * uSunlit) * vec3(.82,.97,1.)
+    + albedo * lampOn(vec3(p.x, uLamp.y - .3, p.y), vec3(0.,1.,0.));
 }
 `;
 

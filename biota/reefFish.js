@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=6";
+import { loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=7";
 
 // Stations in the 400 x 225 field plates: longitudinal coordinate, dorsal
 // and ventral contours, half-thickness. Separate rays describe fin margins.

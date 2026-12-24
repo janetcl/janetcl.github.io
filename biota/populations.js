@@ -111,12 +111,18 @@ const schooling = {
   regalTang:8,durgon:7,yellowtailSnapper:6,blueRock:6,senorita:6
 };
 
+// Large animals these places are known for seeing together.
+const gatherings = {
+  "kona-manta":{mantaRay:3,squirrel:9}, "palau-blue-corner":{giantTrevally:7,barracuda:8,whitetipShark:4}, "sipadan":{barracuda:16,giantTrevally:6,greenTurtle:3,whitetipShark:2},
+  "galapagos-darwin":{hammerhead:6,greenTurtle:2}, "great-barrier-reef":{batfish:4}, "maldives-ari":{mantaRay:2,batfish:4}, "ras-mohammed":{batfish:7}, "raja-ampat":{batfish:6}
+};
+
 export function population(site,species) {
   const plans=site.species.map(({id,rarity})=>{
     const sp=species[id];
     const single=sp.sizeMeters>.9 || ["turtle","octopus","moray"].includes(sp.archetype) || ["mandarinFish","splendidToadfish"].includes(id);
     const many=schooling[id];
-    const count=single?1:rarity==="abundant"?many||5:rarity==="common"?Math.max(3,Math.round((many||0)*.6)):1;
+    const count=gatherings[site.id]?.[id]||(single?1:rarity==="abundant"?many||5:rarity==="common"?Math.max(3,Math.round((many||0)*.6)):1);
     return {sp,count};
   });
   let total=plans.reduce((sum,p)=>sum+p.count,0);

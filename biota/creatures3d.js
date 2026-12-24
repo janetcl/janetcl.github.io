@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { pileSand } from "./sandDrifts.js?v=2";
+import { pileSand } from "./sandDrifts.js?v=3";
 import { buildDayOctopus } from "./octopus.js?v=3";
 import {
   oceanDomeVertex,
@@ -8,8 +8,8 @@ import {
   waterSurfaceFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=27";
-import { renderOcean, warmOcean } from "./oceanPass.js?v=5";
+} from "./shaders.js?v=28";
+import { renderOcean, warmOcean } from "./oceanPass.js?v=6";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -33,11 +33,20 @@ function _smoothstep(e0, e1, x) {
   return t * t * (3 - 2 * t);
 }
 let drifts = null; // sand banked against the current reef
+let edge = null; // where the shelf breaks: { x, drop, run }
+
+// How far across the drop a point is: 0 on the shelf, 1 at the foot of the wall.
+export const rimAt = (z) => edge.x + 0.75 * Math.sin(z * 0.34 + 0.6) + 0.32 * Math.sin(z * 0.93);
 
 export function seabedHeightAt(x, z) {
   const dune = _noise2(x * 0.14, z * 0.14) * 0.85 + _noise2(x * 0.34, z * 0.34) * 0.32;
   const ripple = Math.sin(x * 2.4 + _noise2(x * 0.45, z * 0.45) * 3.0) * 0.055;
   const bowl = _smoothstep(5.5, 16.0, Math.hypot(x, z)) * 1.45;
+  if (edge) {
+    const over = _smoothstep(0, edge.run, x - rimAt(z));
+    // Past the rim the floor keeps falling away instead of rising to a horizon.
+    return -2.85 + (dune + ripple + bowl) * (1 - over) - edge.drop * over + (drifts ? drifts.heightAt(x, z) : 0);
+  }
   return -2.85 + dune + ripple + bowl + (drifts ? drifts.heightAt(x, z) : 0);
 }
 
@@ -2216,156 +2225,160 @@ function makeRayTexture(v) {
   return tex;
 }
 
+// The underside of a manta: pale, with gill slits, a few spots and a smoky trailing edge.
+function makeRayBelly(v) {
+  const { c, ctx } = makeCanvas(1024, 512), W = c.width, H = c.height; // across the wings, nose to tail
+  ctx.fillStyle = v.bellyColor;
+  ctx.fillRect(0, 0, W, H);
+  const smoke = ctx.createLinearGradient(0, 0, 0, H);
+  smoke.addColorStop(0, "rgba(60,70,80,.35)");
+  smoke.addColorStop(.12, "rgba(60,70,80,0)");
+  smoke.addColorStop(.68, "rgba(60,70,80,0)");
+  smoke.addColorStop(1, "rgba(44,52,62,.85)");
+  ctx.fillStyle = smoke;
+  ctx.fillRect(0, 0, W, H);
+  for (const side of [-1, 1]) {
+    const tip = ctx.createLinearGradient(W / 2 + side * W * .33, 0, W / 2 + side * W * .5, 0);
+    tip.addColorStop(0, "rgba(44,52,62,0)");
+    tip.addColorStop(1, "rgba(44,52,62,.8)");
+    ctx.fillStyle = tip;
+    ctx.fillRect(side < 0 ? 0 : W / 2, 0, W / 2, H);
+    ctx.strokeStyle = "rgba(52,46,52,.8)";
+    ctx.lineCap = "round";
+    for (let k = 0; k < 5; k++) {
+      ctx.lineWidth = 5 - k * .5;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 + side * (22 - k), H * (.25 + k * .068));
+      ctx.quadraticCurveTo(W / 2 + side * (46 - k * 2), H * (.225 + k * .068), W / 2 + side * (74 - k * 6), H * (.255 + k * .068));
+      ctx.stroke();
+    }
+  }
+  if (v.style === "manta") for (let k = 0; k < 16; k++) {
+    ctx.fillStyle = `rgba(48,52,60,${.5 + .3 * Math.random()})`;
+    ctx.beginPath();
+    ctx.ellipse(W / 2 + (Math.random() - .5) * 150, H * (.6 + Math.random() * .22), 3 + Math.random() * 7, 5 + Math.random() * 10, Math.random() * 3, 0, 7);
+    ctx.fill();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
 function buildRay(sp) {
-  const root = new THREE.Group();
-  const v = sp.visual;
-  const span = v.wingspan;
-  const chord = 1.48;
-
-  // Parametric continuous wing-disc grid (40 x 40) with smooth airfoil thickness!
-  const nx = 36, nz = 44;
-  const positions = [];
-  const uvs = [];
-  const indices = [];
-
-  for (let iz = 0; iz <= nz; iz++) {
-    const zv = iz / nz; // 0 (-span/2) .. 0.5 (center) .. 1 (+span/2)
-    const zn = (zv - 0.5) * 2; // -1 .. 1
-    const absZ = Math.abs(zn);
-    // Swept manta/eagle diamond chord envelope
-    const leadingX = 0.52 * chord * (1 - Math.pow(absZ, 0.88) * 1.12);
-    const trailingX = -0.48 * chord * (1 - Math.pow(absZ, 0.92) * 0.86);
-    const bodyThick = 0.13 * Math.exp(-Math.pow(absZ * 2.5, 2)) + 0.025 * (1 - absZ);
-
-    for (let ix = 0; ix <= nx; ix++) {
-      const xu = ix / nx; // 0 (leading) -> 1 (trailing)
-      const x = leadingX + (trailingX - leadingX) * xu;
-      const z = zn * span * 0.5;
-      const y = Math.sin(xu * Math.PI) * bodyThick;
-      positions.push(x, y, z);
-      uvs.push(zv, xu);
+  const root = new THREE.Group(), v = sp.visual, span = v.wingspan, manta = v.style === "manta";
+  // Outline of one wing, as shares of the span: a runs from the backbone to the tip.
+  const lead = (a) => manta ? .185 - .025 * Math.min(1, a * 9) ** 2 - .27 * a ** 1.75 : .13 - .05 * Math.min(1, a * 6) - .21 * a ** 1.35;
+  const trail = (a) => (manta ? -.215 + .15 * Math.sin(Math.min(1, a * 1.3) * Math.PI / 2) : -.19 + .13 * Math.sin(Math.min(1, a * 1.2) * Math.PI / 2)) - .055 * a ** 7;
+  const NX = 16, NZ = 52, positions = [], uvs = [], index = [];
+  // Both faces in one skin, so light wraps around the leading edge.
+  for (const face of [1, -1]) for (let iz = 0; iz <= NZ; iz++) {
+    const w = iz / NZ * 2 - 1, a = Math.abs(w), front = lead(a), back = Math.min(trail(a), front - .004);
+    const thick = (manta ? .05 : .056) * Math.exp(-((a * (manta ? 3.4 : 4.4)) ** 2)) + .02 * (1 - a) ** 1.4 + .0015;
+    for (let ix = 0; ix <= NX; ix++) {
+      const u = ix / NX, across = u ** 1.4; // more points near the leading edge
+      const lift = Math.sin(Math.PI * across ** .55) * thick * (face > 0 ? 1 : .6);
+      positions.push((front + (back - front) * across) * span, face * lift * span, w * span / 2);
+      uvs.push(iz / NZ, face > 0 ? across : 1 - across);
     }
   }
-  for (let iz = 0; iz < nz; iz++) {
-    for (let ix = 0; ix < nx; ix++) {
-      const a = iz * (nx + 1) + ix;
-      const b = a + (nx + 1);
-      indices.push(a, a + 1, b);
-      indices.push(a + 1, b + 1, b);
-    }
+  const row = NX + 1, half = row * (NZ + 1), top = [], under = [];
+  for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) {
+    const a = iz * row + ix, b = a + row, c = a + half, d = b + half;
+    top.push(a, a + 1, b, a + 1, b + 1, b);
+    under.push(c, d, c + 1, c + 1, d, d + 1);
   }
-
   const wingGeo = new THREE.BufferGeometry();
   wingGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   wingGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  wingGeo.setIndex(indices);
+  wingGeo.setIndex([...top, ...under]);
+  // facing check: the back must point up
   wingGeo.computeVertexNormals();
-  wingGeo.userData.restPos = new Float32Array(positions);
-
-  const topMat = new THREE.MeshPhysicalMaterial({
-    map: makeRayTexture(v),
-    roughness: 0.34,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.16,
-    side: THREE.FrontSide,
+  if (wingGeo.attributes.normal.getY(Math.floor(NZ / 2) * row + 8) < 0) {
+    for (const list of [top, under]) for (let i = 0; i < list.length; i += 3) [list[i], list[i + 1]] = [list[i + 1], list[i]];
+    wingGeo.setIndex([...top, ...under]);
+  }
+  wingGeo.addGroup(0, top.length, 0);
+  wingGeo.addGroup(top.length, under.length, 1);
+  const rest = new Float32Array(positions);
+  const skin = { roughness: .58, clearcoat: .12, clearcoatRoughness: .5, envMapIntensity: .5 };
+  const backMat = new THREE.MeshPhysicalMaterial({ map: makeRayTexture(v), ...skin });
+  const bellyMat = new THREE.MeshPhysicalMaterial({ map: makeRayBelly(v), ...skin });
+  const parts = [[top, backMat], [under, bellyMat]].map(([list, material]) => {
+    const g = new THREE.BufferGeometry();
+    for (const name of ["position", "uv"]) g.setAttribute(name, wingGeo.attributes[name]);
+    g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(positions.length), 3));
+    g.setIndex(list);
+    const mesh = new THREE.Mesh(g, material);
+    root.add(mesh);
+    return g;
   });
-  const bellyMat = new THREE.MeshPhysicalMaterial({
-    color: v.bellyColor,
-    roughness: 0.45,
-    clearcoat: 0.35,
-    side: THREE.BackSide,
-  });
+  const dark = new THREE.MeshPhysicalMaterial({ color: v.topColor, ...skin });
 
-  const topMesh = new THREE.Mesh(wingGeo, topMat);
-  const bellyMesh = new THREE.Mesh(wingGeo, bellyMat);
-  root.add(topMesh, bellyMesh);
-
-  // Species-specific head features
-  const darkMat = new THREE.MeshPhysicalMaterial({ color: v.topColor, roughness: 0.35, clearcoat: 0.6 });
-  if (v.style === "manta") {
-    // Iconic twin curled cephalic horn lobes flanking the wide mouth!
-    for (const side of [-1, 1]) {
-      const hornPts = [
-        new THREE.Vector3(0.58, 0.0, side * 0.22),
-        new THREE.Vector3(0.84, -0.02, side * 0.20),
-        new THREE.Vector3(0.98, -0.05, side * 0.14),
-      ];
-      const hornGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hornPts), 14, 0.048, 10, false);
-      const horn = new THREE.Mesh(hornGeo, darkMat);
-      root.add(horn);
-
-      const eye = createEye(0.028, "#b8c8d8");
-      eye.position.set(0.68, 0.03, side * 0.26);
-      eye.rotation.y = side > 0 ? 0.2 : Math.PI - 0.2;
-      root.add(eye);
+  // A tapering limb with an oval section: points, then half height and half width at each.
+  const limb = (points, tall, wide, material) => {
+    const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p).multiplyScalar(span))), N = 18, M = 12;
+    const p = [], idx = [], at = (list, t) => { const k = t * (list.length - 1), i = Math.min(list.length - 2, Math.floor(k)); return list[i] + (list[i + 1] - list[i]) * (k - i); };
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, c = curve.getPoint(t), along = curve.getTangent(t), out = new THREE.Vector3(0, 1, 0).cross(along).normalize(), up = along.clone().cross(out);
+      for (let j = 0; j < M; j++) {
+        const q = j / M * 6.2832, d = c.clone().addScaledVector(up, Math.cos(q) * at(tall, t) * span).addScaledVector(out, Math.sin(q) * at(wide, t) * span);
+        p.push(d.x, d.y, d.z);
+        if (i) { const k = i * M + j, n = i * M + (j + 1) % M; idx.push(k - M, k, n - M, n - M, k, n); }
+      }
     }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, material);
+    root.add(mesh);
+    return mesh;
+  };
+  dark.side = THREE.DoubleSide;
+  for (const side of [-1, 1]) {
+    // The lobes either side of a manta's mouth, unrolled to steer plankton in.
+    if (manta) limb([[.12, 0, side * .078], [.19, -.002, side * .08], [.245, -.012, side * .068], [.285, -.024, side * .046]], [.016, .02, .022, .006], [.02, .011, .007, .003], dark);
+    const eye = createEye(span * (manta ? .009 : .0125), manta ? "#4a4f55" : "#a88d4c");
+    if (manta) eye.position.set(.155 * span, .004 * span, side * .099 * span);
+    else eye.position.set(.155 * span, .012 * span, side * .045 * span);
+    eye.rotation.y = side > 0 ? .2 : Math.PI - .2;
+    root.add(eye);
+  }
+  if (manta) {
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 1 }));
+    mouth.scale.set(.012 * span, .017 * span, .07 * span);
+    mouth.position.set(.166 * span, -.004 * span, 0);
+    root.add(mouth);
   } else {
-    // Sculpted duck-billed Spotted Eagle Ray snout!
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 14), darkMat);
-    snout.position.set(0.76, 0.02, 0);
-    snout.scale.set(1.5, 0.55, 0.78);
-    root.add(snout);
-    for (const side of [-1, 1]) {
-      const eye = createEye(0.032, "#e8d27c");
-      eye.position.set(0.72, 0.07, side * 0.12);
-      eye.rotation.y = side > 0 ? 0.3 : Math.PI - 0.3;
-      root.add(eye);
-    }
+    limb([[.05, .008, 0], [.13, .008, 0], [.18, 0, 0], [.225, -.008, 0]], [.05, .042, .026, .006], [.05, .05, .04, .014], dark);
   }
-
-  // Long graceful tapering whip tail
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.62, 0.01, 0),
-    new THREE.Vector3(-0.62 - v.tailLength * 0.45, -0.02, 0),
-    new THREE.Vector3(-0.62 - v.tailLength, 0.02, 0),
-  ]);
-  const tailGeo = new THREE.TubeGeometry(tailCurve, 24, 0.022, 8, false);
-  const tPos = tailGeo.attributes.position;
-  for (let i = 0; i < tPos.count; i++) {
-    const f = Math.floor(i / 9) / 24;
-    const cPt = tailCurve.getPoint(Math.min(1, f));
-    const taper = 1 - f * 0.88;
-    tPos.setXYZ(i, cPt.x, cPt.y + (tPos.getY(i) - cPt.y) * taper, cPt.z + (tPos.getZ(i) - cPt.z) * taper);
-  }
-  tailGeo.computeVertexNormals();
-  tailGeo.userData.restPos = new Float32Array(tPos.array);
-  const tail = new THREE.Mesh(tailGeo, darkMat);
-  root.add(tail);
-
-  root.scale.setScalar(0.84);
+  const length = manta ? .34 : 1.05;
+  const tail = limb([[-.18, .004, 0], [-.2 - length * .3, .002, 0], [-.2 - length * .7, 0, 0], [-.2 - length, 0, 0]], [.011, .006, .0035, .001], [.013, .006, .0035, .001], dark);
+  const fin = limb([[-.165, .012, 0], [-.195, .03, 0], [-.215, .036, 0]], [.012, .009, .002], [.004, .003, .001], dark);
+  fin.userData.noSwim = true;
+  const tailRest = new Float32Array(tail.geometry.attributes.position.array);
 
   const animate = (t, dt, paused) => {
     if (paused) return;
-    // Hypnotic traveling sinusoidal wave along wingtips!
-    const rest = wingGeo.userData.restPos;
-    const pos = wingGeo.attributes.position;
+    const pos = wingGeo.attributes.position, beat = t * 1.75;
     for (let i = 0; i < pos.count; i++) {
-      const rx = rest[i * 3];
-      const ry = rest[i * 3 + 1];
-      const rz = rest[i * 3 + 2];
-      const wingFrac = Math.abs(rz) / (span * 0.5);
-      const lift = Math.pow(wingFrac, 1.45) * 0.46 * Math.sin(t * 2.1 - wingFrac * 2.2 - rx * 1.1);
-      pos.setXYZ(i, rx, ry + lift, rz);
+      const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2], a = Math.abs(z) / (span / 2);
+      // The stroke starts at the shoulder and reaches the tip and trailing edge later.
+      const lift = span * (.15 * a ** 1.5 * Math.sin(beat - a * 1.5 + x / span * 2.2) + .05 * a * a);
+      pos.setXYZ(i, x, y + lift, z * (1 - .06 * a * a * Math.abs(Math.sin(beat - a))));
     }
     pos.needsUpdate = true;
     wingGeo.computeVertexNormals();
-
-    // Gentle trailing whip tail wave
-    const tRest = tailGeo.userData.restPos;
-    const tp = tailGeo.attributes.position;
+    for (const g of parts) { g.attributes.normal.array.set(wingGeo.attributes.normal.array); g.attributes.normal.needsUpdate = true; }
+    const tp = tail.geometry.attributes.position;
     for (let i = 0; i < tp.count; i++) {
-      const rx = tRest[i * 3];
-      const ry = tRest[i * 3 + 1];
-      const rz = tRest[i * 3 + 2];
-      const along = Math.max(0, (-0.62 - rx) / v.tailLength);
-      tp.setXYZ(i, rx, ry + Math.sin(t * 2.1 - along * 3.2) * 0.14 * along, rz);
+      const along = Math.max(0, -.18 - tailRest[i * 3] / span) / length;
+      tp.setXYZ(i, tailRest[i * 3], tailRest[i * 3 + 1] - Math.sin(beat - along * 2.4) * .03 * span * along, tailRest[i * 3 + 2] + Math.sin(t * .6 - along * 2) * .03 * span * along);
     }
     tp.needsUpdate = true;
-
-    root.position.y = Math.sin(t * 2.1 - 0.9) * 0.12;
-    root.rotation.z = Math.sin(t * 2.1) * 0.04;
+    root.position.y = -Math.sin(beat - .4) * .018 * span;
   };
-
   return { group: root, animate };
 }
 
@@ -2480,28 +2493,33 @@ function buildShark(sp) {
     metalness: 0.06,
     clearcoat: 0.06,
     clearcoatRoughness: 0.55,
-    envMapIntensity: 1.15,
+    envMapIntensity: 0.6,
   });
   const bodyMesh = new THREE.Mesh(bodyGeo, skinMat);
   root.add(bodyMesh);
 
-  // Dorsal Fin (with white paint tip for Whitetip Reef Shark!)
+  // Fins share the skin's colour. White tips are painted on, fading in over the last quarter.
+  const finMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, clearcoat: 0.06, envMapIntensity: 0.6 });
+  const finSkin = (g, reach) => {
+    const p = g.attributes.position, colors = new Float32Array(p.count * 3), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const k = reach ? Math.max(0, Math.min(1, (reach(p.getX(i), p.getY(i)) - 0.74) * 9)) : 0;
+      c.set(v.bodyColor).multiplyScalar(0.92).lerp(new THREE.Color(0xf1f4f4), k);
+      colors.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    return g;
+  };
   const makeTriFin = (w, h, tipWhite = false) => {
     const sh = new THREE.Shape();
     sh.moveTo(w * 0.5, 0);
     sh.quadraticCurveTo(w * 0.1, h * 0.72, -w * 0.28, h);
     sh.quadraticCurveTo(-w * 0.18, h * 0.42, -w * 0.45, 0);
     sh.closePath();
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 3 });
+    const g = new THREE.ExtrudeGeometry(sh, { curveSegments: 24, depth: 0.025, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 3 });
     g.translate(0, 0, -0.0125);
     g.userData.restPos = new Float32Array(g.attributes.position.array);
-    const mat = new THREE.MeshPhysicalMaterial({
-      map: tipWhite ? makeFinTexture(v.bodyColor, "#ffffff", "edged", 1.0) : null,
-      color: tipWhite ? 0xffffff : v.bodyColor,
-      roughness: 0.35,
-      clearcoat: 0.55,
-    });
-    return new THREE.Mesh(g, mat);
+    return new THREE.Mesh(finSkin(g, tipWhite && ((x, y) => y / h)), finMat);
   };
 
   const dorsal1 = makeTriFin(0.46, v.style === "hammerhead" ? 0.54 : 0.42, v.style === "whitetip");
@@ -2522,7 +2540,7 @@ function buildShark(sp) {
   pecGeo.rotateX(Math.PI * 0.5);
   const finUV=pecGeo.attributes.uv;
   for(let i=0;i<finUV.count;i++)finUV.setXY(i,-finUV.getX(i)/.34,.5+finUV.getY(i)/.32);
-  const pecMat = new THREE.MeshPhysicalMaterial({ color: v.bodyColor, roughness: 0.36, clearcoat: 0.5 });
+  const pecMat = new THREE.MeshPhysicalMaterial({ color: v.bodyColor, roughness: 0.62, clearcoat: 0.06, envMapIntensity: 0.6 });
   for (const side of [-1, 1]) {
     const p = new THREE.Mesh(pecGeo, pecMat);
     p.position.set(L * 0.16, -0.10, side * 0.16);
@@ -2539,33 +2557,12 @@ function buildShark(sp) {
   tailSh.quadraticCurveTo(-0.34, -0.22, -0.44, -0.36);
   tailSh.quadraticCurveTo(-0.18, -0.18, 0, -0.07);
   tailSh.closePath();
-  const tailGeo = new THREE.ExtrudeGeometry(tailSh, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2 });
+  const tailGeo = new THREE.ExtrudeGeometry(tailSh, { curveSegments: 24, depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2 });
   tailGeo.translate(0, 0, -0.011);
   tailGeo.userData.restPos = new Float32Array(tailGeo.attributes.position.array);
-  const tailMesh = new THREE.Mesh(
-    tailGeo,
-    new THREE.MeshPhysicalMaterial({
-      color: v.bodyColor,
-      roughness: 0.36,
-      clearcoat: 0.55,
-    })
-  );
+  const tailMesh = new THREE.Mesh(finSkin(tailGeo, v.style === "whitetip" && ((x, y) => y / 0.62)), finMat);
   tailMesh.position.set(-L * 0.46, 0, 0);
   root.add(tailMesh);
-
-  // Whitetip white paint accent right on dorsal & upper tail tips!
-  if (v.style === "whitetip") {
-    const tipMat = new THREE.MeshStandardMaterial({ color: 0xf7fbff, roughness: 0.35 });
-    const dTip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), tipMat);
-    dTip.position.set(-0.08, 0.38, 0);
-    dTip.scale.set(1.2, 1.3, 0.35);
-    dorsal1.add(dTip);
-
-    const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), tipMat);
-    tTip.position.set(-0.52, 0.56, 0);
-    tTip.scale.set(1.3, 1.2, 0.35);
-    tailMesh.add(tTip);
-  }
 
   // Species-specific Head & Eyes!
   if (v.style === "hammerhead") {
@@ -2883,6 +2880,9 @@ export class OceanStage {
       uSunDir: { value: sunDir },
       uWaterAbsorb: { value: 0.6 },
       uWaterHaze: { value: 1 },
+      uAbyss: { value: -0.1 }, // how steeply down the open water is seen
+      uSunlit: { value: 1 },
+      uLamp: { value: new THREE.Vector4(0, -50, 0, 0) },
     };
 
     // 1. Pelagic Underwater Volume Dome (Mie forward-scattering sunlight!)
@@ -2914,10 +2914,13 @@ export class OceanStage {
         uSunDir: { value: sunDir },
         uTopColor: { value: new THREE.Color(0x2ec7cf) },
         uDeepColor: { value: new THREE.Color(0x083a54) },
+        uSunlit: this.water.uSunlit,
+        uClear: { value: 1 },
       },
     });
     const waterSurface = new THREE.Mesh(surfGeo, this.waterSurfMat);
-    waterSurface.position.y = 3.85;
+    this.waterSurface = waterSurface;
+    this.surfaceY = waterSurface.position.y = 3.85;
     this.scene.add(waterSurface);
 
     // 0. Procedural Underwater HDR Environment Map so reflective/iridescent fish catch real ocean light!
@@ -2991,7 +2994,11 @@ export class OceanStage {
     });
     const floor = new THREE.Mesh(floorGeo, this.seabedMat);
     floor.position.y = -2.85;
+    // Another stage's sea floor may be in use, so put it back afterwards.
+    const inUse = [drifts, edge];
+    edge = null;
     this.bankSand([]);
+    [drifts, edge] = inUse;
     // Blended things draw in a fixed order: sand, water surface, sheer fins, then motes and bubbles.
     floor.renderOrder = -2;
     waterSurface.renderOrder = -1;
@@ -3242,9 +3249,25 @@ export class OceanStage {
     drifts = null;
   }
 
+  // Where the reef drops off, how deep the dive is, and how much daylight gets down there.
+  setPlace({ edge: rim = null, surface = 3.85, sunlit = 1, haze = 1 } = {}) {
+    if (JSON.stringify(rim) !== JSON.stringify(edge)) {
+      this.level = null;
+      edge = rim;
+    }
+    this.surfaceY = this.waterSurface.position.y = surface;
+    this.water.uAbyss.value = rim ? -1 : -0.1;
+    this.water.uSunlit.value = sunlit;
+    this.water.uWaterHaze.value = haze;
+    this.waterSurfMat.uniforms.uClear.value = Math.exp(-0.0075 * haze * Math.max(0, surface - 3.85) ** 2);
+    this.beamColor.multiplyScalar(sunlit < 1 ? sunlit * 0.6 : 1);
+    this.sunLight.intensity = 2.95 * sunlit;
+    this.fillLight.intensity = 1.65 * (0.25 + 0.75 * sunlit);
+    this.rimLight.intensity = 1.35 * (0.3 + 0.7 * sunlit);
+  }
   bankSand(rocks) {
     drifts = null;
-    const next = pileSand(rocks, seabedHeightAt);
+    const next = pileSand(rocks, seabedHeightAt, edge, edge && ((x, z) => _smoothstep(0.1, 1.1, rimAt(z) - x))); // no banks on the lip
     drifts = next;
     const { uGround } = this.seabedMat.uniforms;
     uGround.value?.dispose();

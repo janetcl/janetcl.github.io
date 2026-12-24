@@ -1,7 +1,7 @@
 // Fish of one species, drawn together. However many there are, each body part is one draw for
 // those close to the diver and one, with a lighter mesh, for those further off.
 import * as THREE from "./three.js";
-import { sunStandIns } from "./oceanPass.js?v=5";
+import { sunStandIns } from "./oceanPass.js?v=6";
 import { measureBody } from "./swimming.js?v=2";
 
 const MOST = 32; // fish per species
@@ -9,12 +9,12 @@ const FAR = 9; // body lengths from the diver at which the lighter mesh is enoug
 const local = new THREE.Matrix4(), base = new THREE.Matrix4(), size = new THREE.Vector3();
 
 // Merge vertices that share a cell, a patch of skin and a side of the body.
-function lighten(geometry) {
+export function lighten(geometry, cells = 44) {
   const { position, uv, normal } = geometry.attributes, index = geometry.index;
-  if (!index || !uv || !normal || index.count < 12000) return null;
+  if (!index || !uv || !normal || index.count < (cells < 44 ? 3000 : 12000)) return null;
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
-  const cell = Math.max(...max.clone().sub(min).toArray()) / 44;
+  const cell = Math.max(...max.clone().sub(min).toArray()) / cells;
   const first = new Map(), keep = new Uint32Array(position.count);
   for (let i = 0; i < position.count; i++) {
     const key = [

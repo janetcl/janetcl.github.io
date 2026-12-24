@@ -1,5 +1,5 @@
 import {evidence} from "./evidence.js";
-import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=16";
+import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=17";
 const el = id => document.getElementById(id);
 const noaa = "https://www.fisheries.noaa.gov/species/green-turtle";
 const clues = {

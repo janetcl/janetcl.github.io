@@ -1,0 +1,367 @@
+// What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
+// the colour of its water. The builders below make the parts that only some sites have.
+import * as THREE from "./three.js";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=40";
+
+// base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
+// relief, width: height of the reef and half the width of the sand channel through it.
+// surface: height of the water's surface over the diver's world (the sand is near -2.85).
+// edge: a drop-off on the right at x, falling `drop` metres. rise: a reef wall on the left.
+// A long `run` makes a slope of it. face: what grows on the cliff, if not the canopy corals.
+// tint: how much colour the corals keep, 0 to 1.
+export const PLACES = {
+  // Shallow lava shelf inside a breakwater.
+  "kahaluu-bay": { base: [0], canopy: [1], relief: .66, width: 2.7, stone: 0x64594e, gravel: .17, rounded: true, absorb: .42 },
+  // Flooded tuff cone: pale sand pockets between low, scattered heads.
+  "hanauma-bay": { base: [0], canopy: [1], relief: .6, width: 2.7, stone: 0xb49d78, gravel: .02, absorb: .42, surface: 4.2,
+    water: [0x40d8c1, 0x086e82, 0xeadbb4], opening: ["parrotfish", "convictTang"] },
+  // A shelf carpeted in finger and lobe coral that falls away into deep blue.
+  "kealakekua-bay": { base: [0], canopy: [0, 1], relief: 1.05, width: 1.9, stone: 0x625b50, gravel: .2, surface: 5.4, haze: .8, carpet: 26,
+    edge: { x: 4.4, drop: 11, run: 1.6 }, water: [0x269bc9, 0x084773, 0xaba290], opening: ["yellowTang", "longnoseButterfly"] },
+  // Inside the crescent: sand, basalt boulders and coral, sloping to the crater mouth.
+  "molokini-crater": { base: [0], canopy: [1], relief: .85, width: 2.5, stone: 0x766155, gravel: .19, surface: 7, haze: .5, boulders: 9,
+    edge: { x: 3.4, drop: 7, run: 7.5 }, water: [0x3eabcf, 0x063969, 0x968d82], opening: ["durgon", "millet"] },
+  // Rocky, uneven bottom after dark, lit from a crate of lights on the sea floor.
+  "kona-manta": { base: [0], canopy: [1], relief: .5, width: 3.9, stone: 0x554d4a, gravel: .3, surface: 6.5, sunlit: .07, haze: 1.1, boulders: 15, lamp: true,
+    water: [0x0f2644, 0x071328, 0x738199], opening: ["snapper"] },
+  // Current-fed slopes crowded with hard coral, sea fans and barrel sponges.
+  "raja-ampat": { base: [0], canopy: [2, 1, 2], relief: 1.18, width: 1.95, stone: 0xb99f75, gravel: .1, surface: 6, carpet: 20, tables: 5, fans: 9, barrels: 3, tint: .6,
+    water: [0x5cdda5, 0x096b71, 0xc9bda1], opening: ["batfish", "clownTrigger"] },
+  // Bommies on bright sand, capped with plate and staghorn coral.
+  "great-barrier-reef": { base: [0], canopy: [2, 1], relief: 1.05, width: 2.6, stone: 0xcfba93, gravel: .04, surface: 5.4, tables: 9, carpet: 10, tint: .6,
+    water: [0x3fd2cd, 0x065673, 0xefdda7], opening: ["regalTang", "batfish"] },
+  // A low outer reef on white sand beside a channel to the open ocean.
+  "maldives-ari": { base: [0], canopy: [2, 1], relief: .73, width: 3.1, stone: 0xdac7a8, gravel: -.04, surface: 7, tables: 7, fans: 2, tint: .5,
+    edge: { x: 4, drop: 7.5, run: 6.5 }, water: [0x5fe4db, 0x066580, 0xfff5d8], opening: ["redtooth", "moorishIdol"] },
+  // A deep plateau of low coral ending at a sheer wall, where the current brings the hunters.
+  "palau-blue-corner": { base: [0], canopy: [1, 2], relief: .62, width: 1.9, stone: 0xb5a993, gravel: .3, surface: 13, haze: .6, carpet: 24, fans: 8, tint: .45,
+    edge: { x: 2.9, drop: 14, run: .9 }, water: [0x298fca, 0x083667, 0x99958d], opening: ["napoleonWrasse", "moorishIdol"] },
+  // A narrow ledge on the side of a sea mount: reef wall above, abyss below.
+  "sipadan": { base: [0], canopy: [2, 1], relief: .9, width: 1.8, stone: 0xbcab84, gravel: .09, surface: 7.5, haze: .8, carpet: 10, fans: 9, barrels: 2, tables: 3, tint: .55,
+    edge: { x: 2.7, drop: 14, run: .8 }, rise: { x: -4.4, top: 4.2 }, water: [0x31c7bf, 0x084e68, 0xc1b698], opening: ["batfish", "moorishIdol"] },
+  // Bare volcanic blocks on a shelf, then nothing but blue.
+  "galapagos-darwin": { base: [], canopy: [], relief: 1.5, width: 1.7, stone: 0xa89684, gravel: .35, surface: 11, haze: .75, blocks: 44, crust: [0xb3ab98, 0x7c8a5e, 0xa05f52],
+    edge: { x: 3.1, drop: 13, run: 1.1 }, water: [0x438e99, 0x103b4d, 0x807969], opening: ["king", "yellowtail"] },
+  // Coral buttresses hung with sponges and fans, with white sand between.
+  "cozumel-palancar": { base: [4, 0], canopy: [0, 4], relief: 1.35, width: 2.1, stone: 0xb9a184, gravel: -.02, surface: 11, haze: .55, fans: 14, barrels: 6, tubes: 11, purple: true, tint: .5, face: [5, 4, 5],
+    edge: { x: 4.6, drop: 12, run: 1.6 }, water: [0x57daf3, 0x0e4782, 0xe5ddbf], opening: ["frenchAngelfish", "grunt"] },
+  // Granite reef under a canopy of giant kelp.
+  "monterey-bay": { base: [], canopy: [], relief: 1.25, width: 1.7, stone: 0x8d8574, gravel: .3, surface: 7.5, haze: 1.1, blocks: 42, kelp: 40, understory: 420, crust: [0xa8606b, 0x9a5a2e, 0xb5485a],
+    opening: ["garibaldi", "blacksmith"] },
+  // A sunlit wall of coral dropping straight into sapphire water.
+  "ras-mohammed": { base: [0], canopy: [1, 2, 1], relief: .95, width: 1.8, stone: 0xd6ac86, gravel: .1, surface: 8, haze: .55, fans: 9, tables: 5, carpet: 12, tint: .65,
+    edge: { x: 2.8, drop: 14, run: .8 }, rise: { x: -4.4, top: 5 }, water: [0x45c9e3, 0x0d4980, 0xe1b688], opening: ["anthias", "batfish"] },
+};
+
+const growth = [0x9a5148, 0x8a7a3c, 0x76506e, 0xa8743a, 0x55694c].map((c) => new THREE.Color(c));
+const rand = (a, b) => a + Math.random() * (b - a);
+const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+function noise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+  const s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k), mix = (a, b, t) => a + (b - a) * t;
+  const at = (a, b, c) => hash(i + a, j + b, k + c);
+  return mix(mix(mix(at(0, 0, 0), at(1, 0, 0), u), mix(at(0, 1, 0), at(1, 1, 0), u), v),
+    mix(mix(at(0, 0, 1), at(1, 0, 1), u), mix(at(0, 1, 1), at(1, 1, 1), u), v), w);
+}
+
+// A weathered block: a sphere cut by random planes, with worn corners and pits.
+// crust: colours of what grows on it, in patches.
+export function makeBlock(rad, seed, crust) {
+  const slices = rad > 1.5 ? 64 : rad > .7 ? 44 : 26, g = new THREE.SphereGeometry(1, slices, slices / 2);
+  const { position: pos, uv } = g.attributes, cuts = [], colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < 15; i++) {
+    const y = 1 - 2 * (i + .5) / 15, a = i * 2.39996 + seed * 1.7, r = Math.sqrt(1 - y * y);
+    cuts.push([r * Math.cos(a), y, r * Math.sin(a), .6 + .38 * hash(i, seed, 3)]);
+  }
+  const repeat = Math.max(1, Math.round(rad * 2.2)), paint = crust?.map((c) => new THREE.Color(c)), col = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    let sum = 0;
+    for (const [a, b, c, h] of cuts) sum += Math.max(0, (a * x + b * y + c * z) / h) ** 14;
+    const big = noise(x * 2.1 + seed, y * 2.1, z * 2.1) - .5, fine = noise(x * 6 * Math.sqrt(rad) + seed, y * 6 * Math.sqrt(rad), z * 6 * Math.sqrt(rad)) - .5;
+    const r = rad * (sum ** (-1 / 14)) * (1 + .3 * big + .17 * fine);
+    pos.setXYZ(i, 1.25 * r * x, .66 * r * y, 1.1 * r * z);
+    uv.setXY(i, uv.getX(i) * repeat + seed, uv.getY(i) * repeat * .5);
+    const age = .66 + .24 * y + .3 * fine + .16 * big;
+    col.setRGB(age, age * 1.03, age * .93);
+    if (paint) {
+      const patch = noise(x * 2.6 * rad + seed * 3, y * 2.6 * rad, z * 2.6 * rad), kind = Math.floor(noise(x * 1.3 * rad, y * 1.3 * rad + seed, z * 1.3 * rad) * 2.99);
+      const much = Math.max(0, Math.min(1, (patch - .42) * 5)) * .8;
+      col.lerp(paint[kind].clone().multiplyScalar(1.5 * age), much);
+    }
+    colors.set([col.r, col.g, col.b], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  joinSeam(g, slices);
+  return g;
+}
+
+// The sphere's first and last columns meet, as do all points at each pole.
+export function joinSeam(g, slices) {
+  const normals = g.attributes.normal, avg = new THREE.Vector3(), other = new THREE.Vector3(), rows = slices / 2;
+  for (let j = 0; j <= rows; j++) {
+    const i = j * (slices + 1);
+    avg.fromBufferAttribute(normals, i).add(other.fromBufferAttribute(normals, i + slices)).normalize();
+    if (j === 0 || j === rows) {
+      avg.set(0, j === 0 ? 1 : -1, 0);
+      for (let k = 1; k < slices; k++) normals.setXYZ(i + k, 0, avg.y, 0);
+    }
+    for (const k of [i, i + slices]) normals.setXYZ(k, avg.x, avg.y, avg.z);
+  }
+}
+
+// A cliff facing +x. Each row runs along z; `lineAt(z, t)` gives where the plain cliff stands
+// and how high, for t from 0 at the top to 1 at the foot.
+export function makeCliff(lineAt, z0, z1, rough = 1) {
+  const nz = 150, nt = 72, count = (nz + 1) * (nt + 1), pos = new Float32Array(count * 3), uv = new Float32Array(count * 2), colors = new Float32Array(count * 3), index = [];
+  for (let j = 0, k = 0; j <= nt; j++) for (let i = 0; i <= nz; i++, k++) {
+    const z = z0 + (z1 - z0) * i / nz, t = j / nt, [x, y] = lineAt(z, t);
+    const loose = Math.min(1, t * 13); // hold the top edge to the reef it belongs to
+    const buttress = noise(z * .42, y * .16, 3), ledges = noise(z * .3, y * 1.25, 9), lumps = noise(z * 1.5, y * 1.6, 5), pits = noise(z * 5, y * 5, 1);
+    const out = (1.5 * buttress + .62 * ledges * ledges + .5 * lumps + .16 * pits) * rough * loose;
+    pos.set([x + out, y + .25 * (lumps - .5) * loose, z + .3 * (ledges - .5) * loose], k * 3);
+    uv.set([z * .42, (y - x) * .42], k * 2);
+    const age = .55 + .6 * buttress + .45 * lumps + .55 * pits;
+    // Encrusting life covers much of the rock in patches.
+    const patch = Math.max(0, Math.min(1, (noise(z * 1.3, y * 1.3, 21) - .4) * 6)) * .85, kind = growth[Math.floor(noise(z * .55, y * .55, 33) * (growth.length - .01))];
+    colors.set([age * (1 - patch) + patch * kind.r * 4.4 * age, (age * (1 - patch) + patch * kind.g * 4.4 * age) * .99, (age * (1 - patch) + patch * kind.b * 4.4 * age) * .92], k * 3);
+    if (i < nz && j < nt) { const a = k, b = k + 1, c = k + nz + 1, d = c + 1; index.push(a, b, c, b, d, c); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  // A place on the face, with the way it faces.
+  g.userData.spot = (z, t) => {
+    const i = Math.round((z - z0) / (z1 - z0) * nz), k = Math.round(t * nt) * (nz + 1) + Math.max(0, Math.min(nz, i));
+    return [new THREE.Vector3().fromBufferAttribute(g.attributes.position, k), new THREE.Vector3().fromBufferAttribute(g.attributes.normal, k)];
+  };
+  return g;
+}
+
+// The wall under the rim of the shelf, standing just clear of the sand that falls behind it.
+export const dropCliff = ({ drop, run }) => makeCliff((z, t) => {
+  const rim = rimAt(z), top = seabedHeightAt(rim - .2, z);
+  if (t < .05) return [rim - .4 + t * 9, top - .06 + t];
+  // Follow the falling sand down, a hand's width in front of it.
+  const fall = ((t - .05) / .95) ** 1.2;
+  return [rim + .08 + run * (.5 - Math.sin(Math.asin(1 - 2 * fall) / 3)), top - .03 - fall * drop];
+}, -15, 13);
+
+export const riseCliff = ({ x, top }) => makeCliff((z, t) => {
+  const foot = seabedHeightAt(x + .8, z) - .4, line = x + .5 * Math.sin(z * .4 + 2);
+  if (t < .12) return [line - 3 * (1 - t / .12), top + .5 * Math.sin(z * .5)];
+  return [line, top + .5 * Math.sin(z * .5) + (foot - top) * (t - .12) / .88];
+}, -14, 11, .8);
+
+// Barrel and tube sponges, turned on a lathe and fluted.
+export function makeSponge(kind, height, seed) {
+  const flutes = kind === "barrel" ? 22 : 0, rim = kind === "barrel" ? .36 : .13;
+  const outline = kind === "barrel"
+    ? [[.2, 0], [.3, .12], [.38, .35], [.41, .6], [.38, .86], [.34, 1], [.29, .99], [.25, .84], [.2, .6], [.02, .5]]
+    : [[.08, 0], [.095, .2], [.1, .5], [.12, .8], [.13, .95], [.12, 1], [.095, .985], [.08, .9], [.07, .7], [.01, .55]];
+  const curve = new THREE.SplineCurve(outline.map(([r, y]) => new THREE.Vector2(r, y)));
+  const g = new THREE.LatheGeometry(curve.getPoints(30), kind === "barrel" ? 110 : 18), p = g.attributes.position, colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z), inside = i % 31 > 17;
+    const rib = flutes && !inside ? 1 + .17 * Math.abs(Math.sin(a * flutes / 2 + .5 * Math.sin(y * 7 + seed))) * (.3 + noise(Math.cos(a) * 5 + seed, y * 4, Math.sin(a) * 5) * 1.4) + .22 * (noise(Math.cos(a) * 1.6 + seed, y * 2, Math.sin(a) * 1.6) - .5) : 1 + .16 * (noise(x * 9 + seed, y * 5, z * 9) - .5);
+    const lean = flutes ? 0 : .16 * Math.sin(seed) * y * y;
+    p.setXYZ(i, (x * rib + lean) * height, y * height, z * rib * height);
+    const shade = inside ? .16 : (.5 + (rib - 1) * 3.2) * (.55 + .45 * Math.min(1, y * 3)) * (r > rim * .9 && y > .93 ? 1.15 : 1);
+    colors.set([shade, shade, shade], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+// One giant kelp: several stipes from one holdfast, hung with blades on gas floats, spreading
+// into a canopy where they meet the surface.
+export function makeKelp(height, seed) {
+  const pos = [], colors = [], index = [], v = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), col = new THREE.Color();
+  const point = (p, c) => { pos.push(p.x, p.y, p.z); colors.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+  const stipes = 5 + seed % 3;
+  for (let s = 0; s < stipes; s++) {
+    const a = s / stipes * 6.283 + seed, out = .12 + .26 * hash(s, seed, 1), stop = s % 3 === 2 ? .55 + .3 * hash(s, seed, 2) : 1, trail = stop === 1 ? 1.2 + 2 * hash(s, seed, 4) : 0;
+    const at = (t) => { // metres along the stipe
+      const up = Math.min(t, height * stop), run = Math.max(0, t - height * stop), f = up / height;
+      return new THREE.Vector3(Math.cos(a) * (.05 + out * Math.sqrt(f)) + .16 * Math.sin(f * 5 + a) + run * Math.cos(a * 1.3 + 1), up - .02 * run, Math.sin(a) * (.05 + out * Math.sqrt(f)) + .16 * Math.cos(f * 4 + a * 2) + run * Math.sin(a * 1.3 + 1));
+    };
+    const total = height * stop + trail, steps = Math.round(total * 3);
+    col.set(0x6d5a1c);
+    for (let j = 0; j <= steps; j++) {
+      const p = at(total * j / steps);
+      for (let k = 0; k < 3; k++) {
+        const b = k * 2.094, n = point(v.set(p.x + .009 * Math.cos(b), p.y, p.z + .009 * Math.sin(b)), col);
+        if (j) { const m = n - k + (k + 1) % 3; index.push(n - 3, n, m - 3, n, m, m - 3); }
+      }
+    }
+    for (let t = .5 + .2 * hash(s, seed, 6), n = 0; t < total; t += t > height ? .11 : .19 + .05 * hash(n, s, seed), n++) {
+      const p = at(t), b = n * 2.4 + a, long = (.42 + .38 * hash(n, s, 7)) * (t < 1.4 ? .6 : 1), wide = .032 + .024 * hash(n, s, 8);
+      dir.set(Math.cos(b) * .6 + .85, t > height ? -.3 : .5 - .5 * hash(n, s, 9), Math.sin(b) * .75 + .15).normalize();
+      side.set(-dir.z, .9 * Math.sin(n * 1.7), dir.x).normalize();
+      const tone = hash(n, s, 10);
+      col.setRGB(.27 + .15 * tone, .19 + .085 * tone, .03 + .025 * tone);
+      const first = pos.length / 3, SEG = 9;
+      for (let j = 0; j <= SEG; j++) {
+        // the first piece is the float, then the blade widens, ruffles and droops to a point
+        const u = j / SEG, w = j === 0 ? .004 : j === 1 ? .021 : wide * Math.sin(Math.PI * Math.pow((u - .1) / .9, .62)) + .002;
+        const q = v.copy(p).addScaledVector(dir, u * long); q.y -= .55 * long * u * u; const wave = .016 * Math.sin(u * 21 + n) * (u > .2);
+        point(new THREE.Vector3(q.x + side.x * w, q.y + side.y * w + wave, q.z + side.z * w), col);
+        point(new THREE.Vector3(q.x - side.x * w, q.y - side.y * w - wave, q.z - side.z * w), col);
+        if (j) { const k = first + j * 2; index.push(k - 2, k - 1, k, k, k - 1, k + 1); }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// A clump of leafy red and brown algae, one unit tall.
+export function makeTuft(seed) {
+  const pos = [], index = [];
+  for (let b = 0; b < 22; b++) {
+    const a = b * 2.4 + seed, h = .4 + .6 * hash(b, seed, 1), lean = .15 + .75 * hash(b, seed, 2), broad = .035 + .05 * hash(b, seed, 3), first = pos.length / 3, c = Math.cos(a), s = Math.sin(a);
+    for (let j = 0; j <= 6; j++) {
+      const u = j / 6, r = lean * u ** 1.6 + .06 * hash(b, seed, 4), w = broad * (.35 + 1.3 * u * (1.25 - u)) * (1 + .4 * Math.sin(u * 17 + b)), side = .12 * Math.sin(u * 4 + b);
+      const y = h * (u - .22 * lean * u * u);
+      pos.push(c * r - s * (side + w), y, s * r + c * (side + w), c * r - s * (side - w), y + .04 * Math.sin(u * 13 + b), s * r + c * (side - w));
+      if (j) { const k = first + j * 2; index.push(k - 2, k - 1, k, k, k - 1, k + 1); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// The body of a plate coral one unit across: a stalk that flares into a wide shallow dish.
+export function makePlate(high, seed) {
+  const outline = [[.05, 0], [.06, .35], [.09, .62], [.2, .82], [.38, .95], [.5, 1.04], [.5, 1.07], [.36, 1.02], [.18, .97], [0, .95]];
+  const g = new THREE.LatheGeometry(new THREE.SplineCurve(outline.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(36), 56), p = g.attributes.position, colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z), lobe = 1 + r * 1.1 * (noise(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7, 2) - .5) + .1 * r * Math.sin(a * 11 + seed) * noise(Math.cos(a) * 3, Math.sin(a) * 3, seed);
+    p.setXYZ(i, x * lobe, y * high + .1 * r * (noise(x * 5 + seed, z * 5, 1) - .5), z * lobe);
+    const shade = (.45 + .4 * noise(x * 26, z * 26, seed)) * (r > .44 ? 1.45 : 1) * (y < .8 ? .7 : 1);
+    colors.set([shade, shade, shade], i * 3);
+  }
+  // Short branches crowd the upper face, paler at their tips.
+  const pos = [...p.array], tone = [...colors], index = [...g.index.array];
+  for (let n = 0; n < 620; n++) {
+    const r = .47 * Math.sqrt((n + .5) / 620), a = n * 2.39996, lobe = 1 + r * 1.1 * (noise(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7, 2) - .5);
+    const x = Math.cos(a) * r * lobe, z = Math.sin(a) * r * lobe, y = high * (.95 + .32 * r * r) + .1 * r * (noise(Math.cos(a) * r * 5 + seed, Math.sin(a) * r * 5, 1) - .5) - .004;
+    const tall = .035 + .035 * hash(n, seed, 5), wide = .009 + .005 * hash(n, seed, 6), lean = [.03 * (hash(n, 1, seed) - .5) + x * .05, .03 * (hash(n, 2, seed) - .5) + z * .05], first = pos.length / 3;
+    for (let k = 0; k < 5; k++) for (const top of [0, 1]) {
+      const b = k * 1.2566, w = wide * (top ? .6 : 1), shade = top ? 1.25 : .42;
+      pos.push(x + Math.cos(b) * w + lean[0] * top, y + tall * top, z + Math.sin(b) * w + lean[1] * top);
+      tone.push(shade, shade, shade);
+      const i = first + k * 2, j = first + (k + 1) % 5 * 2;
+      if (top) index.push(i, i + 1, j, j, i + 1, j + 1);
+    }
+    index.push(first + 1, first + 5, first + 3, first + 1, first + 7, first + 5, first + 1, first + 9, first + 7);
+  }
+  const all = new THREE.BufferGeometry();
+  all.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  all.setAttribute("color", new THREE.Float32BufferAttribute(tone, 3));
+  all.setIndex(index);
+  all.computeVertexNormals();
+  return all;
+}
+
+// A sea fan: branches in one plane, joined into lace, one unit tall.
+let lace;
+export function makeFan() {
+  const g = new THREE.PlaneGeometry(1.1, 1.05, 14, 14).translate(0, .5, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    p.setZ(i, .16 * x * x + .07 * Math.sin(y * 4 + x * 3) * y);
+  }
+  g.computeVertexNormals();
+  if (!lace) {
+    const c = document.createElement("canvas"), S = c.width = c.height = 1024, k = c.getContext("2d"), tips = [];
+    k.lineCap = "round";
+    const grow = (x, y, a, w, len, deep) => {
+      if (deep > 9 || w < 1.1) return;
+      const bend = a + (Math.sin(x * .031 + y * .017 + deep) * .16), u = x + Math.cos(bend) * len, v = y - Math.sin(bend) * len;
+      const shade = 150 + 11 * deep;
+      k.strokeStyle = `rgb(${shade},${shade},${shade})`;
+      k.lineWidth = w;
+      k.beginPath(); k.moveTo(x, y); k.lineTo(u, v); k.stroke();
+      tips.push([u, v]);
+      const split = .3 + .12 * hash(deep, x, y);
+      grow(u, v, bend + split * (.5 + hash(x, deep, 1)), w * .74, len * .93, deep + 1);
+      grow(u, v, bend - split * (.5 + hash(y, deep, 2)), w * .74, len * .93, deep + 1);
+    };
+    for (const a of [.55, 1.05, 1.57, 2.1, 2.6]) grow(S / 2, S * .97, a, 19, 84, 0);
+    // Cross links close the gaps between neighbouring branches.
+    k.strokeStyle = "rgb(215,215,215)";
+    k.lineWidth = 2;
+    for (let i = 0; i < tips.length; i++) for (let j = i + 1; j < Math.min(tips.length, i + 260); j += 5) {
+      const [x, y] = tips[i], [u, v] = tips[j], far = Math.hypot(x - u, y - v);
+      if (far > 8 && far < 24) { k.beginPath(); k.moveTo(x, y); k.lineTo(u, v); k.stroke(); }
+    }
+    lace = new THREE.CanvasTexture(c);
+    lace.colorSpace = THREE.SRGBColorSpace;
+    lace.anisotropy = 4;
+  }
+  return [g, new THREE.MeshStandardMaterial({ map: lace, alphaTest: .35, side: THREE.DoubleSide, roughness: .9 })];
+}
+
+// Let long plants move with the swell. `reach` is the height at which they swing furthest.
+export const sway = (reach, amount) => (shader) => {
+  shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+    float bend = clamp(position.y / ${reach.toFixed(2)}, 0.0, 1.0);
+    float when = uBioTime * 0.55 - instanceMatrix[3].x * 0.35 - instanceMatrix[3].z * 0.22;
+    transformed.x += ${amount.toFixed(3)} * bend * bend * (sin(when) + 0.35 * sin(when * 2.3 + position.y * 1.2));
+    transformed.z += ${(amount * .6).toFixed(3)} * bend * bend * sin(when * 0.8 + 1.0);
+    transformed.y -= ${(amount * .12).toFixed(3)} * bend * (1.0 + sin(when));
+    transformed += normal * 0.012 * sin(uBioTime * 1.6 + position.y * 9.0 + position.x * 7.0) * bend;`);
+};
+
+// The night dive's lights, set in a crate on the sea floor and shining up through the plankton.
+export function makeLamp(enhance) {
+  const group = new THREE.Group();
+  const box = new THREE.MeshStandardMaterial({ color: 0x5a5f63, roughness: .6 });
+  enhance(box, { key: "crate", causticStrength: 0, grimeStrength: .5 });
+  const bar = new THREE.BoxGeometry(.72, .035, .035);
+  for (const y of [.05, .26]) for (let k = 0; k < 4; k++) {
+    const m = new THREE.Mesh(bar, box);
+    m.position.set(k < 2 ? 0 : (k * 2 - 5) * .345, y, k < 2 ? (k * 2 - 1) * .345 : 0);
+    m.rotation.y = k < 2 ? 0 : Math.PI / 2;
+    group.add(m);
+  }
+  const lens = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 5.4, 5.6), fog: false }), body = new THREE.CylinderGeometry(.06, .05, .24, 14), face = new THREE.CircleGeometry(.052, 16).rotateX(-Math.PI / 2);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 5 * 6.283, r = i < 5 ? .2 : 0, tube = new THREE.Mesh(body, box), glow = new THREE.Mesh(face, lens);
+    tube.position.set(Math.cos(a) * r, .17, Math.sin(a) * r);
+    glow.position.set(tube.position.x, .295, tube.position.z);
+    group.add(tube, glow);
+  }
+  // Plankton gathers in the light.
+  const n = 1500, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const h = Math.pow(Math.random(), .8) * 6, r = Math.sqrt(Math.random()) * (.35 + h * .34), a = Math.random() * 6.283;
+    p.set([Math.cos(a) * r, .3 + h, Math.sin(a) * r], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const x = c.getContext("2d"), fade = x.createRadialGradient(16, 16, 0, 16, 16, 15);
+  fade.addColorStop(0, "#fff"); fade.addColorStop(1, "#fff0");
+  x.fillStyle = fade; x.fillRect(0, 0, 32, 32);
+  const motes = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), color: 0xcfeaff, size: .032, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  motes.renderOrder = 1;
+  motes.onBeforeRender = () => { motes.rotation.y = performance.now() * .00003; };
+  motes.userData.noSunShadow = true;
+  group.add(motes);
+  return group;
+}

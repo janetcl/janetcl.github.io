@@ -4,7 +4,6 @@
 import * as THREE from "./three.js";
 
 const SUN_RANGE = 60; // depth covered by the shadow cameras
-const SURFACE_Y = 3.85; // height of the water surface in OceanStage
 
 // Coarser geometry to use in place of a detailed one when drawing sun shadows.
 export const sunStandIns = new WeakMap();
@@ -39,13 +38,13 @@ uniform mat4 uSunView;
 uniform float uShadows;
 const float SUN_RANGE = ${SUN_RANGE.toFixed(1)};
 uniform vec3 uSunDir;
-uniform float uTime;
+uniform float uTime, uSurface;
 ${readDepth}
 const float REACH = 17.0;
 
 // Shafts keep one cross-section along the sun direction, so index them by where they enter.
 float shaft(vec3 p) {
-  vec2 q = p.xz + uSunDir.xz / uSunDir.y * (${SURFACE_Y.toFixed(2)} - p.y);
+  vec2 q = p.xz + uSunDir.xz / uSunDir.y * (uSurface - p.y);
   float wide = texture2D(uNoise, q * 0.038 + uTime * vec2(0.0016, -0.0011)).r;
   float fine = texture2D(uNoise, q * 0.092 - uTime * vec2(0.0021, 0.0027)).g;
   return pow(smoothstep(0.47, 0.76, wide * 0.5 + fine * 0.5), 1.8);
@@ -115,7 +114,7 @@ void main() {
   vec3 dir = mat3(uCamera) * (toPoint / seen);
   vec3 eye = uCamera[3].xyz;
   float end = min(seen, REACH);
-  if (dir.y > 0.001) end = min(end, max(0.0, (${SURFACE_Y.toFixed(2)} - eye.y) / dir.y));
+  if (dir.y > 0.001) end = min(end, max(0.0, (uSurface - eye.y) / dir.y));
 
   // Stagger the samples in a 4x4 tile. The final pass averages the tile away.
   ivec2 c = ivec2(gl_FragCoord.xy) & 3;
@@ -124,8 +123,8 @@ void main() {
   for (int i = 0; i < STEPS; i++) {
     float t = (float(i) + (float(bayer) + 0.5) / 16.0) * stride;
     vec3 p = eye + dir * t;
-    float below = ${SURFACE_Y.toFixed(2)} - p.y;
-    sum += shaft(p) * exp(-0.24 * below - 0.075 * t) * smoothstep(0.4, 2.6, t);
+    float below = uSurface - p.y;
+    sum += shaft(p) * exp(-0.24 * below * 6.7 / (uSurface + 2.85) - 0.075 * t) * smoothstep(0.4, 2.6, t);
   }
   float forward = 0.6 + 0.8 * pow(max(dot(dir, uSunDir), 0.0), 2.0);
   float open = 1.0, shade = 0.0;
@@ -272,7 +271,7 @@ class OceanPass {
     this.animalSun = sunMap(phone ? 512 : 1024, 12);
     this.frame = 0;
     this.beamMat = material(beamFragment, {
-      uNoise: { value: noiseTexture() }, uCamera: { value: null }, uSunDir: { value: null }, uTime: { value: 0 },
+      uNoise: { value: noiseTexture() }, uCamera: { value: null }, uSunDir: { value: null }, uTime: { value: 0 }, uSurface: { value: 3.85 },
       uFocal: { value: new THREE.Vector2() },
       uReefMap: { value: this.reefSun.target.depthTexture }, uAnimalMap: { value: this.animalSun.target.depthTexture },
       uReach: { value: new THREE.Vector2(17, 12) }, uSunView: { value: null }, uShadows: { value: 0 },
@@ -366,6 +365,7 @@ class OceanPass {
     beam.uCamera.value = camera.matrixWorld;
     beam.uSunDir.value = stage.sunDir;
     beam.uTime.value = stage.time;
+    beam.uSurface.value = stage.surfaceY;
     beam.uShadows.value = casters ? 1 : 0;
     beam.uSunView.value = this.animalSun.camera.matrixWorldInverse;
     const lens = camera.projectionMatrix.elements;

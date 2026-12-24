@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { sunStandIns } from "./oceanPass.js?v=5";
+import { sunStandIns } from "./oceanPass.js?v=6";
 
 // Animals skinned with licensed field photographs (see skins/CREDITS.md).
 // Each skin stacks the levelled side view over its silhouette. Stations are
