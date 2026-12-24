@@ -69,10 +69,10 @@
 
 <main id="lesson" hidden>
   <div class="count" id="count"><i id="flash" aria-hidden="true"></i><b id="num">5</b><div><h1 id="title"></h1><p id="state"></p>
-    <div id="speed" class="stepper" role="group" aria-label="Speed"><button data-do="slower" aria-label="Slower">−</button><output id="rate"></output><button data-do="faster" aria-label="Faster">+</button></div></div></div>
+    <div id="speed" class="stepper" role="group" aria-label="Speed"><button data-do="slower" aria-label="Slower" data-sign="−"></button><output id="rate"></output><button data-do="faster" aria-label="Faster" data-sign="+"></button></div></div></div>
   <ol id="beats" class="beats" aria-hidden="true"></ol>
   <section id="moves" class="moves">
-    <div class="bar"><h2>Moves</h2><div class="pick" role="group" aria-label="Which moves to practise"><button data-focus="full">All</button><button data-focus="arms">Arms</button><button data-focus="feet">Feet</button></div></div>
+    <div class="bar"><h2>Moves</h2><div class="pick" role="group" aria-label="Which moves to practise"><button data-focus="full"><span>All</span></button><button data-focus="arms"><span>Arms</span></button><button data-focus="feet"><span>Feet</span></button></div></div>
     <p id="caption" role="status"></p>
     <ol id="sheet" class="sheet" hidden></ol>
   </section>
