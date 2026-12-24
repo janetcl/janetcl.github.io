@@ -1,3 +1,4 @@
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=1";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -86,7 +87,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
   // Spectral fog is applied in linear light before the display transform.
   mat.fog = false;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uBioTime = SWIM_TIME;
+    shader.uniforms.uBioTime = opts.clock || SWIM_TIME;
     shader.uniforms.uBioSun = UNDERWATER_SUN;
     shader.uniforms.uBioFog = UNDERWATER_FOG;
     shader.uniforms.uBioSand = UNDERWATER_SAND;
@@ -108,6 +109,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       varying float vBioBodyMask;
     `;
     if (swim) {
+      shader.uniforms.uWave = { value: swim.wave || 4.6 };
       shader.uniforms.uSwimPhase = { value: swim.phase };
       shader.uniforms.uSwimFreq = { value: swim.freq };
       shader.uniforms.uSwimAmp = { value: swim.amp };
@@ -116,7 +118,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       shader.uniforms.uHalfY = { value: swim.halfY };
       shader.uniforms.uSwimMode = { value: swim.isOcto ? 2.0 : swim.isRay ? 1.0 : 0.0 };
       vertHeader += `
-        uniform float uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
+        uniform float uWave, uSwimPhase, uSwimFreq, uSwimAmp, uMaxX, uSpanX, uHalfY, uSwimMode;
       `;
     }
 
@@ -139,7 +141,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
           transformed.z += sin(uBioTime * uSwimFreq - wing * 2.4 - alongR * 1.6 + uSwimPhase) * pow(wing, 1.35) * uSwimAmp;
         } else {
           float along = clamp((uMaxX - transformed.x) / uSpanX, 0.0, 1.0);
-          transformed.z += sin(uBioTime * uSwimFreq - along * 4.6 + uSwimPhase) * pow(along, 1.55) * uSwimAmp;
+          transformed.z += sin(uBioTime * uSwimFreq - along * uWave + uSwimPhase) * pow(max(0., (along - .18) / .82), 1.65) * uSwimAmp;
         }`
       );
     }
@@ -839,7 +841,8 @@ export class DiveScene {
     if (sp.id === "whaleShark") speed = 0.38;
     if (isBottom) speed = 0.12;
 
-    const glbPromise = glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null);
+    const reefFish = loadReefFish(sp.id);
+    const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null));
     const school = [];
 
     for (let i = 0; i < count; i++) {
@@ -877,6 +880,17 @@ export class DiveScene {
         actor.nextOffset = actor.offset.clone();
         wrapper.position.copy(school[0].wrapper.position).add(actor.offset);
       }
+      // Start the bay dive with two fish crossing the open channel at
+      // different depths. Leave the rest of the population randomized.
+      const crossing = this.site.id === "kahaluu-bay" && i === 0 &&
+        (sp.id === "parrotfish" || sp.id === "humuhumu");
+      if (crossing) {
+        const near = sp.id === "parrotfish";
+        wrapper.position.set(near ? -.88 : .94, near ? -.24 : .23, near ? 2.0 : 1.15);
+        actor.yaw = near ? .16 : Math.PI - .19;
+        wrapper.rotation.y = actor.yaw;
+        actor.vel.set(Math.cos(actor.yaw),0,-Math.sin(actor.yaw)).multiplyScalar(actor.speed);
+      }
       school.push(actor);
 
       const hit = new THREE.Mesh(
@@ -891,14 +905,16 @@ export class DiveScene {
       this.actorRoot.add(wrapper);
       this.actors.push(actor);
       this.pickTarget(actor);
+      if (crossing) actor.target.set(-wrapper.position.x*1.7, wrapper.position.y+.12, .35);
 
-      glbPromise.then((gltf) => {
+      modelPromise.then((model) => {
         if (token !== this.loadToken) return;
-        if (gltf) this.attachGLB(actor, gltf, glbCfg);
+        if (reefFish && model) mountReefFish(actor, model, enhanceUnderwaterMaterial);
+        else if (model) this.attachGLB(actor, model, glbCfg);
         else this.attachProcedural(actor);
       });
     }
-    return glbPromise;
+    return modelPromise;
   }
 
   attachGLB(actor, gltf, cfg) {
@@ -1411,4 +1427,28 @@ export class DiveScene {
       }
     }
   }
+}
+
+// Use the same meshes for the specimen viewer, with an independent pause clock.
+export function showSpecimen(stage, sp, site) {
+  stage.loadSpecies(sp, site);
+  const original = stage.activeCreature;
+  loadReefFish(sp.id)?.then(template => {
+    if (!template || stage.activeCreature !== original) return;
+    const actor = { wrapper: new THREE.Group(), length: 1.65, speed: .48, phase: 0 };
+    const clock = { value: 0 };
+    mountReefFish(actor, template, (material, options) =>
+      enhanceUnderwaterMaterial(material, { ...options, clock }));
+    stage.specimenMount.remove(original.group);
+    stage.specimenMount.add(actor.wrapper);
+    stage.activeCreature = {
+      group: actor.wrapper,
+      animate(t, dt, paused) {
+        if (!paused) clock.value += dt * (stage.playTimer > 0 ? 1.65 : 1);
+        actor.animate(clock.value);
+        actor.wrapper.rotation.y = .38 * Math.sin(clock.value * .52);
+        actor.wrapper.position.y = .045 * Math.sin(clock.value * 1.2);
+      }
+    };
+  });
 }

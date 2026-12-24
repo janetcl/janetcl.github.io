@@ -17,7 +17,7 @@ import {
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
 import { OceanStage } from "./creatures3d.js?v=28";
-import { DiveScene } from "./diveScene.js?v=33";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=34";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -740,7 +740,7 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
   if (preferMode === "3d") {
     state.specimenArtMode = "3d";
     state.useFallback3D = true;
-    fallback3dStage.loadSpecies(sp, state.activeSiteId);
+    showSpecimen(fallback3dStage, sp, state.activeSiteId);
     setViewModeUI("3d", !!media.art);
     return;
   }
@@ -752,7 +752,7 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
     livingStage.loadArt(media.art, (ok) => {
       if (!ok) {
         state.useFallback3D = true;
-        fallback3dStage.loadSpecies(sp, state.activeSiteId);
+        showSpecimen(fallback3dStage, sp, state.activeSiteId);
         setViewModeUI("3d", true);
       }
     });
@@ -768,13 +768,13 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
     livingStage.loadArt(wildUrl, (ok) => {
       if (!ok) {
         state.useFallback3D = true;
-        fallback3dStage.loadSpecies(sp, state.activeSiteId);
+        showSpecimen(fallback3dStage, sp, state.activeSiteId);
         setViewModeUI("3d", !!media.art);
       }
     });
   } else {
     state.useFallback3D = true;
-    fallback3dStage.loadSpecies(sp, state.activeSiteId);
+    showSpecimen(fallback3dStage, sp, state.activeSiteId);
     setViewModeUI("3d", !!media.art);
   }
 }
