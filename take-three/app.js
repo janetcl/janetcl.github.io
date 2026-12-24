@@ -71,7 +71,7 @@
   var WEEKS = { 1: 'Your normal voice', 2: 'Being clear, being funny', 3: 'Slower and softer', 4: 'Characters' };
 
   // ---------- Saved state: notes and choices in localStorage, audio in IndexedDB ----------
-  var KEY = 'take-three', state = { marks: {}, notes: {}, picks: {}, dirs: {}, custom: [], room: null, settings: {} };
+  var KEY = 'take-three', state = { marks: {}, notes: {}, picks: {}, dirs: {}, custom: [], room: null, settings: {}, days: {} };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
@@ -260,16 +260,20 @@
   }
   player.addEventListener('ended', stopPlayback);
 
-  function strip(key) {
-    var t = takes[key], wave = h('span', { class: 'wave', 'aria-hidden': 'true' }), max = Math.max.apply(null, t.bars.concat(0.05));
-    var bs = t.bars.map(function (b) { var i = h('i', { style: 'height:' + Math.max(6, Math.round(100 * b / max)) + '%' }); wave.append(i); return i; });
+  function playBtn(key, onMove) {
     var btn = h('button', { class: 'play', type: 'button', 'aria-label': 'Play' });
     btn.addEventListener('click', function () {
       toggle(key, function (f, on) {
         btn.classList.toggle('is-on', on); btn.setAttribute('aria-label', on ? 'Stop' : 'Play');
-        bs.forEach(function (b, i) { b.classList.toggle('is-past', on && i / bs.length < f); });
+        if (onMove) onMove(f, on);
       }).catch(function () { stopPlayback(); });
     });
+    return btn;
+  }
+  function strip(key) {
+    var t = takes[key], wave = h('span', { class: 'wave', 'aria-hidden': 'true' }), max = Math.max.apply(null, t.bars.concat(0.05));
+    var bs = t.bars.map(function (b) { var i = h('i', { style: 'height:' + Math.max(6, Math.round(100 * b / max)) + '%' }); wave.append(i); return i; });
+    var btn = playBtn(key, function (f, on) { bs.forEach(function (b, i) { b.classList.toggle('is-past', on && i / bs.length < f); }); });
     return h('div', { class: 'strip' }, btn, wave, h('span', { class: 'strip__t' }, clock(t.secs)));
   }
 
@@ -304,6 +308,11 @@
   }
   function suggested(s) { var m = {}; tokenize(s.text).forEach(function (p) { p.words.forEach(function (w) { if (w.sug) m[w.i] = w.sug; }); }); return m; }
 
+  // Who, where and how, typed at the top of the page like real audition copy.
+  function specs(s) {
+    return h('dl', { class: 'specs' }, [['Role', s.who], ['Scene', s.scene], ['Talking to', s.to], ['Direction', s.note]].filter(function (x) { return x[1]; }).map(function (x) { return h('div', null, h('dt', null, x[0]), h('dd', null, x[1])); }));
+  }
+
   function page(s) {
     var editing = false, box = h('div', { class: 'sheet__text' });
     function marks() { return state.marks[s.id] || (state.marks[s.id] = suggested(s)); }
@@ -334,46 +343,89 @@
     var edit = h('button', { class: 'link', type: 'button', onclick: function () { editing = !editing; edit.lastChild.textContent = editing ? 'Done' : 'Mark up'; help.hidden = !editing; clear.hidden = !editing; draw(); } }, icon('pen'), 'Mark up');
     var clear = h('button', { class: 'link', type: 'button', hidden: true, onclick: function () { state.marks[s.id] = {}; save(); draw(); } }, 'Clear marks');
     draw();
-    return h('article', { class: 'sheet' }, h('span', { class: 'holes', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
-      h('div', { class: 'sheet__bar' }, h('span', null, '/ = breathe'), h('span', { class: 'sheet__tools' }, clear, edit)),
+    return h('article', { class: 'sheet' }, specs(s), h('div', { class: 'sheet__bar' }, h('span', null, '/ = breathe'), h('span', { class: 'sheet__tools' }, clear, edit)),
       help, box, s.source ? h('p', { class: 'sheet__src' }, 'From ' + s.source) : null);
   }
 
   // ---------- Views ----------
   function home() {
-    var next = window.SCRIPTS.find(function (s) { return !takeCount(s.id); }) || window.SCRIPTS[0], started = Object.keys(takes).length;
-    var meter = h('div', { class: 'vu vu--hero', 'aria-hidden': 'true' }); var set = makeVu(meter); for (var i = 0; i < 30; i++) set(0.36);
+    var next = window.SCRIPTS.find(function (s) { return !takeCount(s.id); }) || window.SCRIPTS[0];
     var tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Script collections' }), list = h('div');
     function show() {
       tabs.replaceChildren.apply(tabs, PACKS.map(function (p) {
         return h('button', { type: 'button', 'aria-pressed': String(p[0] === tab), onclick: function () { tab = p[0]; show(); tabs.children[PACKS.indexOf(p)].focus(); } }, p[1]);
       }));
       var pack = PACKS.find(function (p) { return p[0] === tab; }), out = [h('p', { class: 'pack__about' }, pack[2])];
-      if (tab === 'plan') Object.keys(WEEKS).forEach(function (w) {
-        out.push(h('section', { class: 'week' }, h('h3', null, h('span', { class: 'tape' }, 'week ' + w), WEEKS[w]),
-          h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.week == w; }).map(card))));
-      });
-      else if (tab === 'yours') out.push(h('ul', { class: 'cards' }, state.custom.map(card), h('li', null, h('a', { class: 'card card--add', href: '#/new' }, 'Add a script'))));
-      else out.push(h('ul', { class: 'cards' }, window.SCRIPTS.filter(function (s) { return s.pack === tab; }).map(card)));
+      if (tab === 'plan') Object.keys(WEEKS).forEach(function (w) { out.push(table(window.SCRIPTS.filter(function (s) { return s.week == w; }), 'Week ' + w + ': ' + WEEKS[w])); });
+      else if (tab === 'yours') out.push(state.custom.length ? table(state.custom, 'Script') : null, h('a', { class: 'btn btn--ghost', href: '#/new' }, 'Add a script'));
+      else out.push(table(window.SCRIPTS.filter(function (s) { return s.pack === tab; }), 'Script'));
       if (tab === 'movies' || tab === 'epic') out.push(h('p', { class: 'fine measure pack__tip' }, 'You can also type up a scene from something you love and ', h('a', { href: '#/new' }, 'add it here'), '. Just don\u2019t post the recording, since the script isn\u2019t yours.'));
-      list.replaceChildren.apply(list, out);
+      list.replaceChildren.apply(list, out.filter(Boolean));
     }
     show();
-    return [
-      h('section', { class: 'hero' },
-        h('div', { class: 'hero__text' },
-          h('h1', null, 'Practice voice acting'),
-          h('p', { class: 'lead' }, 'Here are ' + window.SCRIPTS.length + ' scripts and a recorder. Read one out loud three times, listen back, and keep the take you like. You don\u2019t need any experience or a fancy mic.'),
-          h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/script/' + next.id }, (started ? 'Next: ' : 'Start with ') + next.title), h('a', { class: 'btn btn--ghost', href: '#/guide' }, 'How to set up'))),
-        h('div', { class: 'console' }, h('span', { class: 'tape' }, 'drink some water first'), meter, roomCheck())),
-      h('h2', null, 'Scripts'), tabs, list
-    ];
+    return [h('div', { class: 'split' },
+      h('div', { class: 'split__main' },
+        h('h1', null, 'Practice voice acting'),
+        h('p', { class: 'lead' }, 'Pick a script, read it out loud three times, and keep the take you like.'),
+        h('section', { class: 'next' }, h('div', { class: 'next__page' },
+          h('h2', null, next.title), h('p', { class: 'next__meta' }, next.type + ', ' + clock(next.secs)), copyOf(next.text.split('\n\n')[0]),
+          h('a', { class: 'btn', href: '#/script/' + next.id }, Object.keys(takes).length ? 'Read this one next' : 'Start with this one'))),
+        h('h2', { class: 'lib' }, 'All ' + window.SCRIPTS.length + ' scripts'), tabs, list),
+      h('aside', { class: 'rail' }, roomBox(), weekBox(), latestBox(), twisterBox()))];
   }
-  function card(s) {
-    var n = takeCount(s.id), sl = slotsOf(s);
-    return h('li', null, h('a', { class: 'card', href: '#/script/' + s.id },
-      h('b', null, s.title), h('span', null, s.type + ', ' + clock(s.secs)),
-      h('span', { class: 'lamps', 'aria-label': n + ' of ' + sl.length + ' takes recorded' }, sl.map(function (_, i) { return h('i', { class: takes[s.id + ':' + i] ? 'on' : null }); }))));
+  function table(scripts, title) {
+    return h('section', { class: 'list' }, h('div', { class: 'list__head' }, h('h3', null, title), h('span', { 'aria-hidden': 'true' }, 'Length'), h('span', { 'aria-hidden': 'true' }, 'Takes')),
+      h('ul', null, scripts.map(function (s) {
+        var n = takeCount(s.id), of = slotsOf(s).length;
+        return h('li', null, h('a', { class: 'item' + (n ? ' is-begun' : ''), href: '#/script/' + s.id },
+          h('b', null, s.title), h('span', { class: 'item__type' }, s.type), h('span', { class: 'item__len' }, clock(s.secs)),
+          h('span', { class: 'item__n' }, n + ' of ' + of, h('span', { class: 'sr' }, ' takes recorded'))));
+      })));
+  }
+  // Script text with its highlights and breaths, for previews.
+  function copyOf(text) {
+    return h('div', { class: 'sheet__text' }, tokenize(text).map(function (p) {
+      var el = h('p');
+      if (p.name) el.append(h('b', { class: 'who' }, p.name));
+      if (p.cue) el.append(h('span', { class: 'cue' }, p.cue));
+      p.words.forEach(function (w) { el.append(w.sug & 1 ? h('span', { class: 'key' }, w.t) : w.t, w.sug & 2 ? h('span', { class: 'breath', 'aria-hidden': 'true' }, ' / ') : ' '); });
+      return el;
+    }));
+  }
+
+  // ---------- Right-hand column ----------
+  function box(title) { return h('section', { class: 'box' }, h('h2', null, title), [].slice.call(arguments, 1).flat().filter(Boolean)); }
+  function roomBox() {
+    var meter = h('div', { class: 'vu', 'aria-hidden': 'true' }), set = makeVu(meter); for (var i = 0; i < 30; i++) set(0.02);
+    return box('Room check', meter, roomCheck());
+  }
+  function dayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function weekBox() {
+    var kept = {}, today = new Date(), monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() + 6) % 7), total = 0;
+    Object.keys(takes).forEach(function (k) { if (takes[k].at) { var d = dayKey(new Date(takes[k].at)); kept[d] = (kept[d] || 0) + 1; } });
+    var days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (name, i) {
+      var d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i), key = dayKey(d), n = Math.max((state.days || {})[key] || 0, kept[key] || 0); total += n;
+      return h('li', { class: (key === dayKey(today) ? 'is-today' : '') + (n ? ' has' : ''), 'aria-label': name + ', ' + n + (n === 1 ? ' take' : ' takes') }, h('span', null, name), h('b', null, d > today ? '' : String(n)));
+    });
+    return box('Takes this week', h('ol', { class: 'days' }, days), h('p', { class: 'fine' }, total ? total + (total === 1 ? ' take' : ' takes') + ' so far.' : 'None yet.'));
+  }
+  function latestBox() {
+    var keys = Object.keys(takes).filter(function (k) { return find(k.split(':')[0]); }).sort(function (a, b) { return (takes[b].at || 0) - (takes[a].at || 0); }).slice(0, 3);
+    return keys.length ? box('Latest takes', h('ul', { class: 'latest' }, keys.map(function (key) {
+      var s = find(key.split(':')[0]);
+      return h('li', null, playBtn(key), h('div', null, h('a', { href: '#/script/' + s.id }, s.title), h('p', null, takeName(s, key) + ', ' + clock(takes[key].secs))));
+    })), h('a', { href: '#/takes' }, 'See all takes')) : null;
+  }
+  function twister() {
+    var last = -1, line = h('p', { class: 'twist__line', role: 'status' });
+    function next() { var i; do i = Math.floor(Math.random() * TWISTERS.length); while (i === last); last = i; line.textContent = TWISTERS[i]; }
+    next(); return { line: line, next: next };
+  }
+  function twisterBox() { var t = twister(); return box('Say it three times fast', t.line, h('button', { class: 'link', type: 'button', onclick: t.next }, 'Another one')); }
+  function moreBox(s) {
+    var pool = s.pack ? window.SCRIPTS.filter(function (x) { return x.pack === s.pack; }) : s.week ? window.SCRIPTS.filter(function (x) { return x.week; }) : window.SCRIPTS;
+    var at = pool.indexOf(s), pick = [1, 2, 3].map(function (d) { return pool[(at + d) % pool.length]; });
+    return h('section', { class: 'more' }, table(pick, 'More like this'));
   }
 
   function roomCheck() {
@@ -405,15 +457,15 @@
       var pool = MOODS.filter(function (m) { return used.indexOf(m.name) < 0; });
       state.dirs[s.id] = slots.map(function (x, i) { return takes[s.id + ':' + i] ? x.name : pool.splice(Math.floor(Math.random() * pool.length), 1)[0].name; });
       save(); draw();
-    } }, icon('mix'), 'Shuffle'), usual = iconBtn('redo', 'Back to the usual three', function () { delete state.dirs[s.id]; save(); draw(); shuffle.focus(); });
+    } }, icon('mix'), 'Shuffle moods'), usual = iconBtn('redo', 'Back to natural, bigger, quieter', function () { delete state.dirs[s.id]; save(); draw(); shuffle.focus(); });
     function draw() {
       slots = slotsOf(s); rows.replaceChildren.apply(rows, slots.map(row));
       shuffle.hidden = !!s.slots || slots.every(function (x, i) { return takes[s.id + ':' + i]; });
       usual.hidden = !!s.slots || !state.dirs[s.id];
     }
     function picker(slot, i) {
-      if (s.slots) return h('b', { class: 'tape' }, slot.name);
-      var sel = h('select', { class: 'tape tape--pick', 'aria-label': 'How to do take ' + (i + 1) }, [['The usual', SLOTS], ['Something else', MOODS]].map(function (g) {
+      if (s.slots) return h('b', { class: 'mood' }, slot.name);
+      var sel = h('select', { class: 'mood mood--pick', 'aria-label': 'How to do take ' + (i + 1) }, [['The usual', SLOTS], ['Something else', MOODS]].map(function (g) {
         return h('optgroup', { label: g[0] }, g[1].map(function (m) { return h('option', { value: m.name, selected: m.name === slot.name }, m.name); }));
       }));
       sel.addEventListener('change', function () { var d = slots.map(function (x) { return x.name; }); d[i] = sel.value; state.dirs[s.id] = d; save(); draw(); rows.children[i].querySelector('select').focus(); });
@@ -425,7 +477,7 @@
       if (!t) return h('li', { class: 'take' }, h('div', { class: 'take__head' }, h('div', null, picker(slot, i), h('p', null, slot.how)), rec));
       var a = levelAdvice(t.peak == null ? -Infinity : t.peak);
       return h('li', { class: 'take is-done' },
-        h('div', { class: 'take__head' }, h('b', { class: 'tape' }, takeName(s, key)), picked ? h('span', { class: 'tag' }, KINDS[s.slot] + ' sample') : null),
+        h('div', { class: 'take__head' }, h('b', { class: 'mood' }, takeName(s, key)), picked ? h('span', { class: 'tag' }, KINDS[s.slot] + ' sample') : null),
         strip(key),
         h('div', { class: 'take__do' }, h('p', { class: 'take__level ' + a[0] }, a[1]), h('span', null,
           iconBtn('star', picked ? 'Remove from samples' : 'Use as my ' + KINDS[s.slot].toLowerCase() + ' sample', function () { if (picked) delete state.picks[s.slot]; else state.picks[s.slot] = key; save(); draw(); rows.children[i].querySelector('.icon').focus(); }, picked),
@@ -446,6 +498,7 @@
         var m = A.measure(r.x);
         await putTake(key, { secs: r.x.length / r.rate, peak: isFinite(m.peak) ? m.peak : null, rms: isFinite(m.rms) ? m.rms : null, bars: A.bars(r.x, 56), as: as.name, at: Date.now() }, A.wav(r.x, r.rate));
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+        var today = dayKey(new Date()); state.days = Object.assign({}, state.days); state.days[today] = (state.days[today] || 0) + 1; save();
         countUp(); draw(); rows.children[i].scrollIntoView({ block: 'nearest' }); rows.children[i].querySelector('.play').focus();
       } catch (e) {
         err.textContent = /Quota/.test(e && e.name) ? 'This device is out of space for recordings. Download and delete some takes, then try again.' : micProblem(e);
@@ -462,22 +515,27 @@
       h('div', { class: 'studio' },
         h('div', { class: 'studio__left' }, sheet, s.secs > 40 ? h('label', { class: 'check' }, auto, 'Scroll while I record') : null),
         h('div', { class: 'studio__right' },
-          h('dl', { class: 'direct' }, [['you', s.who], ['scene', s.scene], ['talking to', s.to], ['tip', s.note]].filter(function (x) { return x[1]; }).map(function (x) { return h('div', null, h('dt', null, x[0] + ':'), ' ', h('dd', null, x[1])); })),
-          h('div', { class: 'takes__head' }, h('h2', { class: 'h2--sm' }, 'Your takes'), h('span', null, usual, shuffle)), err, rows,
+          h('div', { class: 'takes__head' }, h('h2', { class: 'h2--sm' }, 'Takes'), h('span', null, usual, shuffle)), err, rows,
           h('label', { class: 'label', for: 'note' }, 'Notes'), note,
           String(s.id).charAt(0) === 'c' ? h('button', { class: 'link', type: 'button', onclick: async function () {
             if (!confirm('Delete this script and its takes?')) return;
             for (var i = 0; i < 3; i++) if (takes[s.id + ':' + i]) await dropTake(s.id + ':' + i);
             state.custom = state.custom.filter(function (c) { return c.id !== s.id; }); delete state.marks[s.id]; delete state.notes[s.id]; delete state.dirs[s.id]; save(); location.hash = '#/';
-          } }, icon('bin'), 'Delete script') : null))
+          } }, icon('bin'), 'Delete script') : null, moreBox(s)))
     ];
   }
 
   function newView() {
     var title = h('input', { id: 'nt', required: true, maxlength: 80 }), text = h('textarea', { id: 'nx', rows: 10, required: true }), to = h('input', { id: 'nw', maxlength: 160 }), who = h('input', { id: 'nc', maxlength: 160 }), scene = h('input', { id: 'ns', maxlength: 240 });
+    var pre = h('div', { class: 'sheet sheet--pre' });
+    function preview() {
+      var body = text.value.replace(/\r/g, '').replace(/[*|]/g, '').trim().replace(/\n\s*\n+/g, '\n\n');
+      pre.replaceChildren(specs({ who: who.value.trim(), scene: scene.value.trim(), to: to.value.trim() }), body ? copyOf(body) : h('p', { class: 'sheet__src' }, 'Your script shows up here as you type.'));
+    }
+    [text, who, scene, to].forEach(function (x) { x.addEventListener('input', preview); }); preview();
     var kind = h('select', { id: 'nk' }, Object.keys(KINDS).map(function (k) { return h('option', { value: k }, KINDS[k]); }));
     return [h('a', { class: 'back', href: '#/' }, 'All scripts'), h('h1', { class: 'h1--sm' }, 'Add a script'),
-      h('form', { class: 'form', onsubmit: function (e) {
+      h('div', { class: 'split split--even' }, h('form', { class: 'form', onsubmit: function (e) {
         e.preventDefault();
         var body = text.value.replace(/\r/g, '').replace(/[*|]/g, '').trim().replace(/\n\s*\n+/g, '\n\n'); if (!body || !title.value.trim()) return;
         var s = { id: 'c' + Date.now(), title: title.value.trim(), type: KINDS[kind.value], slot: kind.value, who: who.value.trim(), scene: scene.value.trim(), to: to.value.trim() || 'Someone you know', note: '', secs: Math.max(5, Math.round(body.split(/\s+/).length / 150 * 12) * 5), text: body };
@@ -488,7 +546,7 @@
         h('label', { class: 'label', for: 'nw' }, 'Who are you talking to? (optional)'), to,
         h('label', { class: 'label', for: 'nx' }, 'Script'), text,
         h('p', { class: 'fine' }, 'If it\u2019s from an ad, a show or a movie, keep the recording to yourself.'),
-        h('button', { class: 'btn', type: 'submit' }, 'Save script'))];
+        h('button', { class: 'btn', type: 'submit' }, 'Save script')), h('aside', { class: 'rail', 'aria-label': 'Preview' }, pre))];
   }
 
   var STEPS = [
@@ -510,13 +568,11 @@
       warmTimer = setInterval(function () { left--; big.textContent = clock(left); if (left <= 0) step(at + 1); }, 1000);
     }
     btn.addEventListener('click', function () { step(0); skip.focus(); }); skip.addEventListener('click', function () { step(at + 1); if (at >= STEPS.length) btn.focus(); });
-    var last = -1, tw = h('p', { class: 'twist__line', role: 'status' }), more = h('button', { class: 'btn btn--ghost', type: 'button', onclick: twist }, icon('mix'), 'Another one');
-    function twist() { var i; do i = Math.floor(Math.random() * TWISTERS.length); while (i === last); last = i; tw.textContent = TWISTERS[i]; }
-    twist();
+    var tw = twister(), more = h('button', { class: 'btn btn--ghost', type: 'button', onclick: tw.next }, 'Another one');
     return [h('h1', { class: 'h1--sm' }, 'Five-minute warm-up'), h('p', { class: 'lead' }, 'One minute each. Stop if your throat hurts.'),
       h('div', { class: 'warm' }, h('div', { class: 'warm__clock' }, big, h('div', { class: 'row' }, btn, skip), live), h('ol', { class: 'warm__steps' }, lis)),
-      h('section', { class: 'twist' }, h('h2', null, 'Tongue twisters'), h('div', { class: 'twist__card' }, h('span', { class: 'tape' }, 'three times fast'), tw, more),
-        h('details', null, h('summary', null, 'See all ' + TWISTERS.length), h('ul', null, TWISTERS.map(function (x) { return h('li', null, x); }))))];
+      h('section', { class: 'twist' }, h('h2', null, 'Tongue twisters'), h('div', { class: 'twist__card' }, tw.line, more),
+        h('ul', { class: 'twist__all' }, null, TWISTERS.map(function (x) { return h('li', null, x); })))];
   }
 
   function samplesView() {
@@ -529,6 +585,9 @@
         return h('li', { class: 'sample' }, h('h2', { class: 'h2--sm' }, KINDS[k]), h('p', null, h('a', { href: '#/script/' + s.id }, s.title), ', ' + takeName(s, key).toLowerCase() + ' take'), strip(key),
           h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { download(key, true); } }, icon('down'), 'Download'), h('button', { class: 'link', type: 'button', onclick: function () { download(key, false); } }, 'Unedited')));
       })),
+      h('section', { class: 'send' }, h('h2', null, 'Places to send them'), h('ul', { class: 'links' },
+        h('li', null, h('a', { href: 'https://www.castingcall.club', target: '_blank', rel: 'noopener' }, 'Casting Call Club'), ' Fan projects and indie games, mostly unpaid.'),
+        h('li', null, h('a', { href: 'https://wiki.librivox.org/index.php/Newbie_Guide_to_Recording', target: '_blank', rel: 'noopener' }, 'LibriVox'), ' Free audiobooks read by volunteers. They\u2019ll check a one-minute test for you.'))),
       h('p', { class: 'fine measure' }, 'Downloads have the volume evened out. Recordings only live in this browser, so save the ones you like.')];
   }
 
@@ -538,8 +597,9 @@
       try { var r = await fetch('coach-prompt.txt'); if (!r.ok) throw 0; await navigator.clipboard.writeText(await r.text()); copy.lastChild.textContent = 'Copied'; } catch (e) { copy.lastChild.textContent = 'Couldn\u2019t copy. Open it below.'; }
       setTimeout(function () { copy.lastChild.textContent = 'Copy the prompt'; }, 2500);
     } }, icon('copy'), 'Copy the prompt');
+    var body;
     return [h('h1', { class: 'h1--sm' }, 'How to set up'), h('p', { class: 'lead' }, 'Your phone or laptop mic is fine. Find a quiet room with soft stuff in it.'),
-      h('div', { class: 'guide' },
+      h('div', { class: 'split' }, body = h('div', { class: 'guide' },
         h('section', null, h('h2', null, 'Your room and mic'), h('ol', { class: 'nums' },
           h('li', null, h('b', null, 'Go in the closet.'), ' Clothes soak up echo. A bed or couch works too.'),
           h('li', null, h('b', null, 'Turn off noisy things.'), ' Then try the ', h('a', { href: '#/' }, 'room check'), '.'),
@@ -567,7 +627,10 @@
         h('section', null, h('h2', null, 'Scams and contracts'), h('ul', { class: 'links' },
           h('li', null, 'Don\u2019t pay for a demo until a coach who isn\u2019t selling one says you\u2019re ready.'),
           h('li', null, 'Overpaid and asked for some back? It\u2019s a scam. ', L('https://navavoices.org/vo-scams-red-flags/', 'More scams, from NAVA')),
-          h('li', null, 'Check contracts for \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), ' you can add.'))))];
+          h('li', null, 'Check contracts for \u201csynthesization\u201d or \u201cdigital double.\u201d NAVA has a ', L('https://navavoices.org/synth-ai/', 'free AI rider'), ' you can add.')))),
+        h('aside', { class: 'rail' }, box('On this page', h('ul', { class: 'toc' }, [].map.call(body.querySelectorAll('h2'), function (x) {
+          return h('li', null, h('button', { class: 'link', type: 'button', onclick: function () { x.tabIndex = -1; x.scrollIntoView({ block: 'start' }); x.focus({ preventScroll: true }); } }, x.textContent));
+        }))), roomBox()))];
   }
 
   // ---------- Every take in one list ----------
@@ -580,7 +643,7 @@
       list.replaceChildren.apply(list, keys.map(function (key) {
         var s = find(key.split(':')[0]), picked = state.picks[s.slot] === key;
         return h('li', { class: 'take' },
-          h('div', { class: 'take__head' }, h('div', null, h('b', { class: 'tape' }, takeName(s, key)), h('p', null, h('a', { href: '#/script/' + s.id }, s.title))), takes[key].at ? h('time', { class: 'fine' }, new Date(takes[key].at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : null),
+          h('div', { class: 'take__head' }, h('div', null, h('a', { class: 'mood', href: '#/script/' + s.id }, s.title), h('p', null, takeName(s, key))), takes[key].at ? h('time', { class: 'fine' }, new Date(takes[key].at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : null),
           strip(key),
           h('div', { class: 'take__do' }, h('p', { class: 'take__level fine' }, picked ? KINDS[s.slot] + ' sample' : ''), h('span', null,
             iconBtn('star', picked ? 'Remove from samples' : 'Use as my ' + KINDS[s.slot].toLowerCase() + ' sample', function () { if (picked) delete state.picks[s.slot]; else state.picks[s.slot] = key; save(); draw(); }, picked),
@@ -602,7 +665,7 @@
     var mic = h('select', { id: 's-mic', onchange: function () { setPref('micId', this.selectedOptions[0].dataset.id || ''); setPref('mic', this.value); } }), find = h('button', { class: 'link', type: 'button' }, 'Show my mics'), micErr = h('p', { class: 'error', role: 'alert', hidden: true });
     async function list() {
       var named = await mics();
-      mic.replaceChildren.apply(mic, [h('option', { value: '' }, 'Whatever my device is using')].concat(named.map(function (d) { return h('option', { value: d.label, 'data-id': d.deviceId, selected: d.label === pref('mic') }, d.label); })));
+      mic.replaceChildren.apply(mic, [h('option', { value: '' }, 'Default mic')].concat(named.map(function (d) { return h('option', { value: d.label, 'data-id': d.deviceId, selected: d.label === pref('mic') }, d.label); })));
       if (pref('mic') && !named.some(function (d) { return d.label === pref('mic'); })) mic.append(h('option', { value: pref('mic'), 'data-id': pref('micId'), selected: true }, pref('mic') + (named.length ? ' (unplugged)' : '')));
       find.hidden = named.length > 0;
     }
@@ -638,7 +701,7 @@
       stopPlayback(); await tx('readwrite', function (m, a) { m.clear(); a.clear(); }); takes = {}; state.picks = {}; save(); countUp(); usage();
     });
     usage();
-    return [h('h1', { class: 'h1--sm' }, 'Settings'), h('div', { class: 'sets' },
+    return [h('h1', { class: 'h1--sm' }, 'Settings'), h('div', { class: 'split' }, h('div', { class: 'sets' },
       h('section', null, h('h2', { class: 'h2--sm' }, 'Recording'),
         h('div', { class: 'set' }, h('div', null, h('label', { for: 's-mic' }, 'Microphone'), find), mic), micErr,
         choose('count', 'Countdown', [[0, 'None'], [3, '3'], [5, '5'], [10, '10']]),
@@ -650,7 +713,8 @@
       h('section', null, h('h2', { class: 'h2--sm' }, 'Downloads'),
         item('Name on files', 'Casting people usually want your name in there.', name, 's-name'),
         flip('even', 'Even out the volume', 'Samples always give you both.')),
-      h('section', null, h('h2', { class: 'h2--sm' }, 'Your recordings'), used, h('div', { class: 'row' }, zip, wipe)))];
+      h('section', null, h('h2', { class: 'h2--sm' }, 'Your recordings'), used, h('div', { class: 'row' }, zip, wipe))),
+      h('aside', { class: 'rail' }, h('section', { class: 'box' }, h('h2', null, 'How scripts will look'), h('div', { class: 'sheet sheet--pre' }, copyOf(window.SCRIPTS[0].text.split('\n\n').slice(-2).join('\n\n')))), roomBox()))];
   }
   function countUp() {
     var n = new Set(Object.keys(takes).map(function (k) { return k.split(':')[0]; }).filter(find)).size;
