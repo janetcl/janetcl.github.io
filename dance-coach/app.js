@@ -4,7 +4,9 @@ import { Session, estimateMinutes, chainScope } from './engine.js';
 import { Counter } from './audio.js';
 import { youtubePlayer, filePlayer, demoPlayer } from './players.js';
 import { Runner } from './runner.js';
-import { LocalVoice, LiveCoach } from './voice.js';
+import { CommandListener, LiveCoach } from './voice.js';
+import { CoachVoice } from './coach-voice.js';
+import { LINES, VOICES, routineLines } from './lines.js';
 import { DEMO } from './demo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,7 +20,10 @@ const store = {
 };
 counter.nudge = (store.read().nudge || 0) / 1000;
 
-const voice = new LocalVoice({
+const saved = store.read().voice;
+const coach = new CoachVoice(counter, VOICES.some((v) => v.id === saved) ? saved : VOICES[0].id);
+const ears = new CommandListener({
+  isTalking: () => coach.talking,
   onCommand: (a, args) => { if (!musicPlaying()) act(a, args); },
   onHeard: (t) => { if (!musicPlaying()) say(`Heard: ${t}`); },
 });
@@ -28,14 +33,15 @@ const say = (t) => { $('caption').textContent = t; };
 function view(name) {
   document.body.dataset.view = name;
   for (const v of ['home', 'setup', 'lesson']) $(v).hidden = v !== name;
-  $('stage').hidden = name === 'home';
+  $('stage').hidden = $('bar').hidden = name === 'home';
+  $('barTitle').textContent = routine?.title || '';
   scrollTo(0, 0);
 }
 
 // Home
 let poster;
 function home() {
-  runner?.stop(); live?.close(); voice.stopListening(); setListening(false);
+  runner?.stop(); live?.close(); ears.stopListening(); setListening(false); coach.hush(); coach.cancel();
   player?.destroy(); player = runner = session = null; $('stage').replaceChildren();
   lock?.release?.().catch(() => {}); lock = null;
   view('home');
@@ -56,6 +62,7 @@ function home() {
 async function openVideo(source, saved) {
   $('homeMsg').textContent = 'Loading the video…';
   await counter.unlock();
+  coach.use();
   $('stage').hidden = false;
   try {
     player = source.type === 'demo' ? demoPlayer($('stage'), counter)
@@ -86,12 +93,19 @@ function setup() {
   $('bpm').value = routine.bpm ?? ''; $('first').value = routine.firstBeat ?? '';
   $('outline').value = routine.eights.length ? toOutline(routine) : '';
   player.rate(1); player.mute(false);
-  sizes();
+  sizes(); voiceMoves(false);
+}
+/** Restarts on every tap, so quick tempos still get one bounce per beat. */
+function bounce(el) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.getAnimations().forEach((a) => a.cancel());
+  el.animate(calm ? [{ opacity: 0.7 }, { opacity: 1 }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'scale(0.98)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
 }
 $('tap').onpointerdown = (e) => {
   e.preventDefault();
   if (checking) stopCheck();
   taps.push(player.time());
+  bounce($('tap'));
   const fit = fitTaps(taps);
   if (!fit) { $('tapMsg').textContent = taps.length < 4 ? `${taps.length} of 4 taps before the first estimate.` : 'Those taps are too uneven. Is the video playing?'; return; }
   $('bpm').value = fit.bpm; $('first').value = fit.firstBeat;
@@ -149,11 +163,51 @@ $('begin').onclick = () => {
   begin();
 };
 
+// Coach voice
+for (const box of ['voicesHome', 'voicesLesson']) {
+  $(box).append(...VOICES.map((v) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = v.name; b.dataset.voice = v.id;
+    b.onclick = async () => {
+      await counter.unlock();
+      store.write({ voice: v.id });
+      if (session && !session.paused) act('pause'); else coach.hush();
+      await coach.use(v.id); showVoice(); coach.say([LINES.hello]);
+      if (routine && routine.source.type !== 'demo') voiceMoves(false);
+    };
+    return b;
+  }));
+}
+const showVoice = () => document.querySelectorAll('[data-voice]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.voice === coach.id));
+showVoice();
+
+/** Record this routine's own lines. The first time costs a large download, so it is asked for. */
+async function voiceMoves(asked) {
+  const r = $('setup').hidden ? routine : readSetup();
+  const lines = r ? routineLines(r) : [];
+  if (asked) store.write({ moveVoice: true });
+  const missing = lines.length ? await coach.missing(lines) : [];
+  $('voiceMoves').hidden = !missing.length;
+  $('voiceNote').textContent = !lines.length ? '' : missing.length ? (store.read().moveVoice ? '' : 'Until then, your own move notes show on screen and the coach speaks everything else.') : 'The coach can say all your moves.';
+  if (!missing.length || !store.read().moveVoice) return;
+  $('voiceMoves').disabled = true;
+  try {
+    await coach.make(lines, (p) => {
+      $('voiceNote').textContent = p.loading !== undefined ? `Getting the voice: ${p.loading}%` : p.done < p.total ? `Recording your moves: ${p.done} of ${p.total}. You can start now.` : 'The coach can say all your moves.';
+      $('voiceMoves').hidden = p.total !== undefined && p.done === p.total;
+    });
+  } catch (e) { $('voiceNote').textContent = e.message; }
+  $('voiceMoves').disabled = false;
+}
+$('voiceMoves').onclick = async () => { await counter.unlock(); voiceMoves(true); };
+$('outline').onchange = () => voiceMoves(false);
+
 // Lesson
 $('beats').innerHTML = '<li></li>'.repeat(8);
 function begin() {
   counter.unlock();
   view('lesson');
+  if (routine.source.type !== 'demo') voiceMoves(false);
   session = new Session(routine);
   $('timeline').replaceChildren(...sectionStarts(routine).map((s) => {
     const box = document.createElement('div'), name = document.createElement('small'), row = document.createElement('span');
@@ -171,8 +225,8 @@ function begin() {
   $('nudge').value = counter.nudge * 1000; $('nudgeOut').textContent = `${$('nudge').value} ms`;
   runner = new Runner({
     session, player, counter,
-    speak: (t) => { say(t); return live ? live.say(t) : voice.say(t); },
-    hush: () => { voice.hush(); live?.hush(); },
+    speak: (lines) => { say(lines.join(' ')); return live ? live.say(lines.join(' ')) : coach.say(lines); },
+    hush: () => { coach.hush(); live?.hush(); },
     ui: { step: paint, count: paintCount, message: say },
   });
   runner.start();
@@ -203,7 +257,7 @@ function act(action, args = {}) {
   const r = session.dispatch(action, args);
   if (!r.ok) say(r.message);
   else if (r.moved) runner.start();
-  else if (r.restart) runner.start({ talk: action === 'focus' });
+  else if (r.restart) runner.start({ talk: action === 'focus' || action === 'set_speed' });
   else if (action === 'pause') { runner.stop(); paint(); say('Paused. Take your time.'); }
   return r;
 }
@@ -214,11 +268,11 @@ $('edit').onclick = () => { runner.stop(); live?.close(); setup(); };
 $('mirror').onchange = (e) => player.mirror?.(e.target.checked);
 $('nudge').oninput = (e) => { counter.nudge = e.target.value / 1000; $('nudgeOut').textContent = `${e.target.value} ms`; store.write({ nudge: +e.target.value }); };
 
-function setListening(on) { listening = on; $('listen').textContent = on ? 'Voice off' : 'Voice on'; $('listen').setAttribute('aria-pressed', on); }
-$('listen').hidden = !LocalVoice.canListen();
+function setListening(on) { listening = on; $('listen').textContent = on ? 'Stop listening' : 'Listen to me'; $('listen').setAttribute('aria-pressed', on); }
+$('listen').hidden = !CommandListener.canListen();
 $('listen').onclick = () => {
-  if (listening) { voice.stopListening(); return setListening(false); }
-  setListening(voice.listen(routine.sections.map((s) => s.name)));
+  if (listening) { ears.stopListening(); return setListening(false); }
+  setListening(ears.listen(routine.sections.map((s) => s.name)));
 };
 
 // Live coach: only when the page is served by server.mjs with a key.
@@ -231,7 +285,7 @@ $('live').onclick = async () => {
   if (live) return live.close('Live coach off.');
   const pin = config.pin ? await askPin() : '';
   if (pin === null) return;
-  runner.stop(); voice.stopListening(); setListening(false);
+  runner.stop(); ears.stopListening(); setListening(false);
   $('live').textContent = 'Connecting…'; $('live').disabled = true;
   const c = new LiveCoach({
     model: config.models[0], budget: BUDGET, describe: () => session.describe(), onAction: act,
