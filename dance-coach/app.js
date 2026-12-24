@@ -340,7 +340,7 @@ function paintCount(n, on, eight) {
   document.querySelectorAll('#beats li').forEach((li, i) => { li.className = !on || i >= n ? '' : i === n - 1 ? 'on hit' : 'on'; });
   // The room keeps time: the number lands and the light swells, hardest on count 1.
   const one = n === 1 || n === 5;
-  move($('num'), [{ transform: `scale(${one ? 1.16 : 1.08})` }, { transform: 'scale(1)' }], 320);
+  move($('num'), [{ transform: `scale(${one ? 1.06 : 1.03})` }, { transform: 'scale(1)' }], 320);
   if (on) move($('flash'), [{ opacity: one ? 1 : 0.55 }, { opacity: 0 }], 620, 'ease-out');
   if (on) document.querySelectorAll('#timeline button').forEach((b, i) => b.classList.toggle('now', i === eight));
 }
