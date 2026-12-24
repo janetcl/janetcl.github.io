@@ -1,6 +1,7 @@
 import * as THREE from "./three.js";
 import { pileSand } from "./sandDrifts.js?v=3";
 import { buildDayOctopus } from "./octopus.js?v=3";
+import { buildPhotoRay, hasRaySkin } from "./rays.js?v=1";
 import {
   oceanDomeVertex,
   oceanDomeFragment,
@@ -2831,7 +2832,7 @@ export function buildCreature(sp) {
     case "turtle":
       return buildTurtle(sp);
     case "ray":
-      return buildRay(sp);
+      return hasRaySkin(sp.id) ? buildPhotoRay(sp) : buildRay(sp);
     case "shark":
       return buildShark(sp);
     case "moray":

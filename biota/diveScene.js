@@ -1,4 +1,5 @@
 import { population } from "./populations.js?v=5";
+import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
 import { loadReefFish, mountReefFish } from "./reefFish.js?v=10";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
@@ -594,7 +595,7 @@ export class DiveScene {
       for (const form of coralsAt(PLACES[site.id])) loadCoral(CORAL_SCANS[form]);
       for (const { sp, count } of population(site, SPECIES)) {
         const config = modelConfig(sp);
-        const model = loadReefFish(sp.id) || (config ? loadGLB(config.url) : Promise.resolve(null));
+        const model = loadReefFish(sp.id) || (config ? loadGLB(config.url) : hasRaySkin(sp.id) ? loadRaySkin(sp.id).then(() => null) : Promise.resolve(null));
         if (drawnTogether(sp, count)) model.then((m) => this.schoolOf(sp, m));
         if (sp.id === "dayOctopus") prepareDayOctopus();
       }
@@ -1276,7 +1277,7 @@ export class DiveScene {
     const sandFeeder=sp.id==="goatfish";
     const nearReef=["fourspot","longnoseButterfly","threadfin","puffer","saddle"].includes(sp.id);
     if (sp.id === "goatfish" || sp.id === "puffer") speed = 0.22;
-    const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null));
+    const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : hasRaySkin(sp.id) ? loadRaySkin(sp.id).then(() => null) : Promise.resolve(null));
     const school = [], together = drawnTogether(sp, count);
     // Big schools split up and use more of the reef.
     const band = Math.ceil(count / Math.ceil(count / (sp.sizeMeters < 0.13 || sp.id === "sardine" ? 24 : 12)));
