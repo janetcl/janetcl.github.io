@@ -1,5 +1,5 @@
 // Steps through a second, hidden copy of the video and collects the dancer's track.
-const FPS = 12, HEIGHT = 480, LONGEST = 240;
+const FPS = 15, HEIGHT = 480, LONGEST = 240;
 
 export class Watcher {
   /** onProgress(share 0-1), onError(message). The track grows in place. */
@@ -29,8 +29,8 @@ export class Watcher {
       await new Promise((ok) => { const go = () => { clearTimeout(late); v.onseeked = null; ok(); }; const late = setTimeout(go, 1500); v.onseeked = go; v.currentTime = t; });
       g.drawImage(v, 0, 0, c.width, c.height);
       const frame = await createImageBitmap(c);
-      const { p } = await this.ask({ frame, t, aspect }, [frame]);
-      if (p) this.track.push({ t, p });
+      const { p, w } = await this.ask({ frame, t, aspect }, [frame]);
+      if (p) this.track.push({ t, p, w });
       this.track.coveredTo = t;
       if (i % 6 === 0) onProgress(t / end);
     }

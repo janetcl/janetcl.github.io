@@ -2,7 +2,8 @@
 // the live voice coach all go through Session.dispatch, so none can disagree
 // about where the lesson is.
 import { period } from './beats.js';
-import { sectionStarts } from './routine.js';
+import { sectionStarts, hasLayers } from './routine.js';
+import { beatsOf, callFor } from './moves.js';
 import { LINES, pace, nameLine, cueLines, number } from './lines.js';
 
 export const RATES = [0.25, 0.5, 0.75, 1];
@@ -14,6 +15,9 @@ export function buildPlan(r, scope = chainScope(r)) {
   const last = r.eights.length - 1;
   const secs = sectionStarts(r);
   const plan = [{ phase: 'warmup' }];
+  // The coach may still be watching, so every file lesson gets feet and arms steps;
+  // Session.move steps over the ones that turn out to have nothing in them.
+  const layered = (e) => r.source?.type === 'file' ? !e.cue || hasLayers(e) : hasLayers(e);
   const add = (phase, from, to, mode, rate, loop = false) => {
     const p = plan[plan.length - 1];
     if (p.from === from && p.to === to && p.mode === mode && p.rate === rate && !loop) return; // just done
@@ -24,7 +28,8 @@ export function buildPlan(r, scope = chainScope(r)) {
     if (k && scope === 'section') add('preview', s.from, s.to, 'music', 1);
     const start = scope === 'all' ? 0 : s.from;
     for (let i = s.from; i <= s.to; i++) {
-      add('teach', i, i, 'counts', 0.5, true);
+      if (layered(r.eights[i])) for (const part of ['feet', 'arms']) plan.push({ phase: 'teach', part, from: i, to: i, mode: 'counts', rate: 0.5, loop: true });
+      plan.push({ phase: 'teach', from: i, to: i, mode: 'counts', rate: 0.5, loop: true });
       if (i > start) {
         add('chain', start, i, 'counts', 0.75);
         add('chain', start, i, 'music', 0.75);
@@ -63,7 +68,12 @@ export class Session {
     this.override = {};
   }
   get step() { return { ...this.plan[this.idx], ...this.override }; }
-  move(idx) { this.idx = Math.max(0, Math.min(this.plan.length - 1, idx)); this.override = {}; this.paused = false; }
+  /** What to teach right now: the step's own part, unless the dancer asked for one. */
+  get part() { return this.focus !== 'full' ? this.focus : this.step.part || 'full'; }
+  move(idx, way = 1) {
+    while (this.plan[idx]?.part && !hasLayers(this.routine.eights[this.plan[idx].from])) idx += way;
+    this.idx = Math.max(0, Math.min(this.plan.length - 1, idx)); this.override = {}; this.paused = false;
+  }
   mark(weight) {
     const s = this.step;
     // Repeating one 8-count is a clear signal; repeating a long chain is a weak one.
@@ -82,7 +92,7 @@ export class Session {
         this.move(this.idx + 1); return ok({ moved: true });
       case 'back':
         if (!this.idx) return no('This is the first step.');
-        this.move(this.idx - 1); return ok({ moved: true });
+        this.move(this.idx - 1, -1); return ok({ moved: true });
       case 'again': this.mark(1); this.paused = false; return ok({ restart: true });
       case 'slower': case 'faster': case 'set_speed': {
         if (s.rate === undefined) return no('There is no clip playing in this step.');
@@ -141,7 +151,13 @@ export class Session {
     switch (s.phase) {
       case 'warmup': return [LINES.warmup];
       case 'preview': return [s.from === 0 ? LINES.preview : LINES.newSection];
-      case 'teach': return [shown ? null : nameLine(e), ...(e.cue ? (shown ? [e.cue] : cueLines(e)) : [LINES.noCue]), ...part, pace(s.rate, s.mode)].filter(Boolean);
+      case 'teach': {
+        const known = beatsOf(e.cue), told = shown ? [] : cueLines(e, this.part);
+        if (!known) return [shown ? null : nameLine(e), ...(e.cue ? [e.cue] : [LINES.noCue]), ...part, pace(s.rate, s.mode)].filter(Boolean);
+        // Feet, then arms, then both. By the third step the words are familiar, so only the calls remain.
+        const intro = this.focus !== 'full' ? part : s.part === 'feet' ? [LINES.feetFirst] : s.part === 'arms' ? [LINES.armsNext] : hasLayers(e) ? [LINES.both] : [];
+        return [...intro, ...(this.part === 'full' && hasLayers(e) ? [] : told), s.mode === 'counts' ? LINES.callAlong : pace(s.rate, s.mode)];
+      }
       case 'chain': return [s.mode === 'counts' ? LINES.together : s.rate < 1 ? LINES.sameAgain : LINES.forReal, ...part, pace(s.rate, s.mode)];
       case 'checkpoint': return [s.from === 0 && s.to >= this.routine.sections[0].count ? LINES.soFar : LINES.section];
       case 'fullrun': return [LINES.fullrun];
@@ -154,6 +170,12 @@ export class Session {
       .map(([i]) => ({ n: +i + 1, name: this.routine.eights[i].name }));
     const names = list.map((x) => nameLine(this.routine.eights[x.n - 1]) || number(x.n));
     return { list, lines: list.length ? [LINES.recapFix, ...names, LINES.recapPlan] : [LINES.recapGood] };
+  }
+
+  /** What starts on this count (c can be a half) in the parts being taught. */
+  callAt(eight, c) {
+    const b = beatsOf(this.routine.eights[eight]?.cue || '')?.find((x) => x.c === c);
+    return b ? { feet: this.part === 'arms' ? [] : b.feet, arms: this.part === 'feet' ? [] : b.arms, calls: [...(this.part === 'arms' ? [] : b.feet), ...(this.part === 'feet' ? [] : b.arms)].map(callFor).filter(Boolean) } : { feet: [], arms: [], calls: [] };
   }
 
   /** One compact line for the voice model. Sent per turn instead of history. */
