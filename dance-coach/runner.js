@@ -73,7 +73,7 @@ export class Runner {
         const t = this.clock.sample(raw, now, st.rate), b = beatAt(r, t);
         const next = Math.max(scheduled + 1, Math.ceil(b - 0.15));
         const wait = (beatTime(r, next) - t) / st.rate;
-        if (wait < 0.11 && next < (st.to + 1) * 8) {
+        if (wait < 0.25 && next < (st.to + 1) * 8) {
           scheduled = next;
           const inCount = next < st.from * 8;
           if (st.mode === 'counts' || inCount) this.counter.count((((next % 8) + 8) % 8) + 1, wait);

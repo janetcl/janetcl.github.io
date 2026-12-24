@@ -3,6 +3,7 @@
 // about where the lesson is.
 import { period } from './beats.js';
 import { sectionStarts } from './routine.js';
+import { LINES, pace, nameLine } from './lines.js';
 
 export const RATES = [0.25, 0.5, 0.75, 1];
 const SHORT_ROUTINE = 8; // 8-counts; above this, chains restart at each section
@@ -130,31 +131,29 @@ export class Session {
     return s.from === s.to ? e[s.from].name : `8-counts ${s.from + 1} to ${s.to + 1}`;
   }
 
-  /** What the coach says before a step. Never describes a move nobody described to us. */
+  /**
+   * What the coach says before a step, as separate lines so fixed ones can be
+   * recorded. Never describes a move nobody described to us.
+   */
   script() {
-    const s = this.step, e = this.routine.eights;
-    const pace = s.rate === 1 ? 'full speed' : s.rate === 0.75 ? 'three-quarter speed' : s.rate === 0.5 ? 'half speed' : 'quarter speed';
-    const part = this.focus === 'full' ? '' : ` Just the ${this.focus} this time.`;
+    const s = this.step, e = this.routine.eights[s.from];
+    const part = this.focus === 'full' ? [] : [LINES[this.focus]];
     switch (s.phase) {
-      case 'warmup': return "Let's warm up. Roll your shoulders, loosen your knees, and give yourself some space. Say next when you're ready.";
-      case 'preview': return s.from === 0 ? 'Just watch this first one. This is where we are headed.' : 'New section. Watch it once.';
-      case 'teach': return `${e[s.from].name}. ${e[s.from].cue || 'Watch the clip and follow the counts.'}${part} ${pace[0].toUpperCase() + pace.slice(1)}, counts only.`;
-      case 'chain': return `Now from ${s.from + 1} through ${s.to + 1}, ${s.mode === 'counts' ? 'counts only' : 'with music'}, ${pace}.${part}`;
-      case 'checkpoint': return `Checkpoint. ${s.from + 1} through ${s.to + 1}, with music.`;
-      case 'fullrun': return 'Full run, top to bottom. I will stay quiet. Enjoy it.';
-      case 'recap': return this.recap().line;
+      case 'warmup': return [LINES.warmup];
+      case 'preview': return [s.from === 0 ? LINES.preview : LINES.newSection];
+      case 'teach': return [nameLine(e), e.cue || LINES.noCue, ...part, pace(s.rate, s.mode)].filter(Boolean);
+      case 'chain': return [s.mode === 'counts' ? LINES.together : s.rate < 1 ? LINES.sameAgain : LINES.forReal, ...part, pace(s.rate, s.mode)];
+      case 'checkpoint': return [s.from === 0 && s.to >= this.routine.sections[0].count ? LINES.soFar : LINES.section];
+      case 'fullrun': return [LINES.fullrun];
+      case 'recap': return this.recap().lines;
     }
   }
 
   recap() {
     const list = Object.entries(this.shaky).filter(([, w]) => w >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3)
       .map(([i]) => ({ n: +i + 1, name: this.routine.eights[i].name }));
-    return {
-      list,
-      line: list.length
-        ? `Good work. Next time, start with ${list.map((x) => x.name).join(', then ')}. Five slow passes each, then one full run.`
-        : 'Good work. You did not need many repeats. Next time, warm up and go straight to the full run.',
-    };
+    const names = list.map((x) => nameLine(this.routine.eights[x.n - 1]) || `Number ${x.n}.`);
+    return { list, lines: list.length ? [LINES.recapFix, ...names, LINES.recapPlan] : [LINES.recapGood] };
   }
 
   /** One compact line for the voice model. Sent per turn instead of history. */

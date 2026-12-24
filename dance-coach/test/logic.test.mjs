@@ -4,6 +4,10 @@ import { fitTaps, MediaClock, rangeOf } from '../beats.js';
 import { youtubeId, parseOutline, toOutline, blankOutline } from '../routine.js';
 import { buildPlan, Session, estimateMinutes } from '../engine.js';
 import { parseCommand } from '../commands.js';
+import { existsSync } from 'node:fs';
+import { DEMO } from '../demo.js';
+import { fixedLines, routineLines, VOICES } from '../lines.js';
+import { CLIPS, LEADS } from '../clips/index.js';
 import { usageCost, estimateSession } from '../cost.js';
 
 const routine = (n, bpm = 120) => ({ bpm, firstBeat: 4, ...parseOutline(blankOutline(n)) });
@@ -62,7 +66,7 @@ test('long routines chain inside a section, and that is what makes them fit', ()
 });
 test('every step has a script, title and description', () => {
   const s = new Session(routine(12));
-  for (let i = 0; i < s.plan.length; i++) { s.move(i); assert.ok(s.script() && s.title() && s.describe()); }
+  for (let i = 0; i < s.plan.length; i++) { s.move(i); assert.ok(s.script().length && s.title() && s.describe()); }
 });
 test('dispatch: jumps, limits, repeats', () => {
   const s = new Session(routine(12));
@@ -97,3 +101,14 @@ test('cost: cached tokens bill at the cached rate', () => {
   assert.ok(estimateSession('gpt-realtime-2.1').total < 5);
 });
 test('range maths', () => assert.deepEqual(rangeOf(routine(4), 1, 2), [8, 16]));
+
+test('every standard line, demo line and count is recorded in every voice', () => {
+  const need = new Set([...fixedLines(), ...routineLines(DEMO)]);
+  const s = new Session(DEMO);
+  for (let i = 0; i < s.plan.length; i++) for (const f of ['full', 'arms', 'feet']) { s.move(i); s.focus = f; s.script().forEach((l) => need.add(l)); }
+  for (const v of VOICES) {
+    for (const l of need) assert.ok(CLIPS[l] && existsSync(new URL(`../clips/${v.id}/${CLIPS[l]}.mp3`, import.meta.url)), `${v.id}: ${l}`);
+    for (let n = 1; n <= 8; n++) assert.ok(existsSync(new URL(`../clips/${v.id}/n${n}.mp3`, import.meta.url)));
+    assert.equal(LEADS[v.id].length, 8);
+  }
+});
