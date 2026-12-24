@@ -9,6 +9,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=7";
 // - Physically-inspired Gerstner Snell's Window water surface, RGB seabed caustics & feathered god-rays
 
 import * as THREE from "./three.js";
+import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=1";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
@@ -1040,8 +1041,12 @@ export class DiveScene {
         bank: 0, pitch: 0, turnRate: 0,
         phase: rand(0, 10),
         retargetAt: 0,
+        climb: 0, pace: speed,
+        body: defaultBody(length),
+        nudge: new THREE.Vector3(),
+        bornAt: this.time,
         leader: null,
-        offset: null,
+        slot: null,
         home: null,
         animate: null,
         ready: false,
@@ -1055,16 +1060,11 @@ export class DiveScene {
 
       if (i > 0 && count >= 3 && !isBottom && sp.sizeMeters < 0.9) {
         actor.leader = school[0];
-        const spread = clamp(length * 2.1, 0.8, 1.9);
-        actor.offset = new THREE.Vector3();
-        // Stagger followers in depth and start them moving with the school.
-        const angle = i * 2.4;
-        actor.offset.set(Math.cos(angle)*spread, .38*Math.sin(angle*2), Math.sin(angle)*spread);
+        actor.slot = schoolSlot(i, length);
         actor.yaw = school[0].yaw;
         wrapper.rotation.y = actor.yaw;
         actor.vel.copy(school[0].vel);
-        actor.nextOffset = actor.offset.clone();
-        wrapper.position.copy(school[0].wrapper.position).add(actor.offset);
+        this.slotPosition(actor, wrapper.position);
       }
       // Start the bay dive with two fish crossing the open channel at
       // different depths. Leave the rest of the population randomized.
@@ -1098,6 +1098,7 @@ export class DiveScene {
         if (reefFish && model) mountReefFish(actor, model, enhanceUnderwaterMaterial);
         else if (model) this.attachGLB(actor, model, glbCfg);
         else this.attachProcedural(actor);
+        actor.body = measureBody(actor);
       });
     }
     return modelPromise;
@@ -1306,7 +1307,24 @@ export class DiveScene {
     return new THREE.Vector3(Math.cos(a) * r, rand(-1.25, 1.75), Math.sin(a) * r);
   }
 
+  // This fish's place in its school, turned with the school. Places drift a little.
+  slotPosition(actor, out) {
+    const { leader, slot, phase } = actor, yaw = leader.schoolYaw ?? leader.yaw;
+    const c = Math.cos(yaw), s = Math.sin(yaw), loose = 1 + 0.1 * Math.sin(this.time * 0.35 + phase);
+    return out.set((slot.x * c + slot.z * s) * loose, slot.y + 0.05 * Math.sin(this.time * 0.5 + phase * 2), (slot.z * c - slot.x * s) * loose)
+      .add(leader.wrapper.position);
+  }
+
+  // Choose somewhere to swim that isn't inside the coral.
   pickTarget(actor) {
+    for (let tries = 0; tries < 8; tries++) {
+      this.chooseTarget(actor);
+      const room = actor.body.wide + 0.3;
+      if (actor.isBottom || !this.obstacles.some((o) => o.box.distanceToPoint(actor.target) < room)) return;
+    }
+  }
+
+  chooseTarget(actor) {
     if(actor.sandFeeder || (actor.nearReef && Math.random()<.75)){
       actor.target.copy(this.reefTarget(actor.sp));
     } else if (this.perch && actor.sp.archetype === "octopus") {
@@ -1425,186 +1443,94 @@ export class DiveScene {
     this.camera.position.set(this.pos.x, this.pos.y + bob, this.pos.z);
     this.camera.lookAt(this.pos.x + fwd.x, this.pos.y + bob + fwd.y, this.pos.z + fwd.z);
 
-    const tmp = new THREE.Vector3();
+    const goal = new THREE.Vector3();
+    const around = { actors: this.actors, obstacles: this.obstacles, diver: this.pos, limit: 0 };
+    for (const a of this.actors) {
+      if (a.sp.archetype === "octopus") {
+        this.crawl(a, dt);
+        continue;
+      }
+      const p = a.wrapper.position;
+      let cruise = a.speed * (1 + 0.08 * Math.sin(this.time * 0.7 + a.phase));
+      a.dip = 0;
+      if (a.leader) {
+        // Hold a place in the school: swim with it, and speed up or ease off to close the gap.
+        this.slotPosition(a, goal).sub(p);
+        const ahead = goal.x * Math.cos(a.yaw) - goal.z * Math.sin(a.yaw);
+        const gap = goal.length();
+        cruise = a.leader.pace * clamp(1 + ahead * 0.9, 0.55, 1.75);
+        const lead = a.leader.vel;
+        const keep = 1.4 / (0.5 + gap);
+        const speed = Math.max(lead.length(), 0.05);
+        goal.set(goal.x + (lead.x / speed) * keep, goal.y * 1.4, goal.z + (lead.z / speed) * keep);
+      } else {
+        // The school turns about its first fish more slowly than that fish does.
+        a.schoolYaw = (a.schoolYaw ?? a.yaw) + clamp(angleDiff(a.schoolYaw ?? a.yaw, a.yaw), -0.35 * dt, 0.35 * dt);
+        const close = a.isBottom ? 0.3 : Math.max(0.8, a.length * 0.7);
+        goal.copy(a.target).sub(p);
+        // Once a goal has slipped by, move on rather than circle back for it.
+        const passed = !a.isBottom && goal.length() < close + 1.4 && goal.x * Math.cos(a.yaw) - goal.z * Math.sin(a.yaw) < 0;
+        if (passed || goal.length() < close || this.time > a.retargetAt) {
+          this.pickTarget(a);
+          goal.copy(a.target).sub(p);
+        }
+        // Reef fish cruise mostly level.
+        if (!a.isBottom) goal.y *= 0.6;
+      }
+      if (a.sandFeeder) {
+        // Slow down and dip the chin as the barbels approach the sand.
+        const clearance = p.y - seabedHeightAt(p.x, p.z);
+        a.dip = Math.pow(0.5 + 0.5 * Math.sin(this.time * 1.36 + a.phase), 3) * clamp((0.45 - clearance) * 5, 0, 1);
+        cruise *= 1 - 0.76 * a.dip;
+        goal.y = (0.245 - 0.072 * a.dip - clearance) * 3 * Math.hypot(goal.x, goal.z);
+      }
+      around.limit = a.isOpen ? ARENA_R + 1.5 : ARENA_R;
+      steer(a, goal, cruise, dt, around);
+    }
+
+    keepApart(this.actors, this.obstacles, dt, this.time);
+
+    const ease = 1 - Math.exp(-dt * 4.5);
     for (const a of this.actors) {
       const p = a.wrapper.position;
-      let target;
-      let speed = a.speed;
-
-      if (a.leader) {
-        a.offset.lerp(a.nextOffset, 1 - Math.exp(-dt*.65));
-        target = tmp.copy(a.leader.wrapper.position).add(a.offset);
-        const gap = p.distanceTo(target);
-        speed = a.leader.speed * (1 + clamp(gap - 0.4, 0, 2.5) * 0.6);
-        if (Math.random() < dt * 0.05) {
-          const s = clamp(a.length * 1.8, 0.7, 1.8);
-          a.nextOffset.set(rand(-s, s), rand(-0.45, 0.45), rand(-s, s));
-        }
-      } else {
-        if (p.distanceTo(a.target) < (a.isBottom ? .12 : .8) || this.time > a.retargetAt) this.pickTarget(a);
-        target = a.target;
-      }
-
-      const desired = tmp.copy(target).sub(p);
-      // Reef fish cruise predominantly horizontally rather than zooming vertically like aircraft!
-      if (!a.isBottom) desired.y *= 0.45;
-      const dist = desired.length();
-      if (dist > 0.001) desired.multiplyScalar(speed / dist);
-      // Slow down and dip the chin periodically as the barbels approach sand.
-      const clearance=p.y-seabedHeightAt(p.x,p.z);
-      const probe=a.sandFeeder ? Math.pow(.5+.5*Math.sin(this.time*1.36+a.phase),3)*
-        clamp((.45-clearance)*5,0,1) : 0;
-      if(a.sandFeeder){
-        desired.multiplyScalar(1-.76*probe);
-        desired.y=clamp((.245-.072*probe-clearance)*2,-.26,.26);
-      }
-      if (a.leader) {
-        desired.multiplyScalar(Math.min(1, dist / 1.1));
-        desired.addScaledVector(a.leader.vel, .78);
-      }
-
-      // Separation so fish & turtles never clip through each other
-      for (const other of this.actors) {
-        if (other === a) continue;
-        const minGap = (a.length + other.length) * 0.58;
-        const dx = p.x - other.wrapper.position.x;
-        const dy = p.y - other.wrapper.position.y;
-        const dz = p.z - other.wrapper.position.z;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > 0.0001 && d2 < minGap * minGap) {
-          const d = Math.sqrt(d2);
-          const pushRep = ((minGap - d) / minGap) * 0.85;
-          desired.x += (dx / d) * pushRep;
-          desired.y += (dy / d) * pushRep * 0.4;
-          desired.z += (dz / d) * pushRep;
-        }
-      }
-
-      // Predictive AABB coral obstacle steering: fish see corals AHEAD and smoothly arc AROUND or OVER them!
-      const closest = new THREE.Vector3();
-      const velDir = a.vel.lengthSq() > 1e-4 ? a.vel.clone().normalize() : new THREE.Vector3(Math.cos(a.yaw), 0, -Math.sin(a.yaw));
-      const lookAhead = p.clone().addScaledVector(velDir, a.length * 1.15 + 0.85);
-      const avoidMargin = a.length * 0.72 + 0.45;
-
-      for (const obs of this.obstacles) {
-        if (obs.perch && a.isBottom) continue;
-        obs.box.clampPoint(lookAhead, closest);
-        const dAhead = lookAhead.distanceTo(closest);
-        if (dAhead < avoidMargin) {
-          const out = lookAhead.clone().sub(closest);
-          if (out.lengthSq() < 1e-6) out.set(p.x - obs.x, 0.5, p.z - obs.z);
-          out.normalize();
-          // Add tangential horizontal detour around the coral + gentle lift over low corals
-          const sideSign = (p.x - obs.x) * (-velDir.z) + (p.z - obs.z) * velDir.x >= 0 ? 1 : -1;
-          const tangX = -out.z * sideSign;
-          const tangZ = out.x * sideSign;
-          const urgency = Math.pow((avoidMargin - dAhead) / avoidMargin, 1.2) * 3.4;
-          desired.x += (out.x * 0.65 + tangX * 0.75) * urgency;
-          desired.z += (out.z * 0.65 + tangZ * 0.75) * urgency;
-          if (!a.isBottom) desired.y += Math.max(0.2, out.y) * urgency * 0.55;
-        }
-      }
-
-      // Gentle personal-space glide around the diver (fish stay calm and curious instead of rocketing away!)
-      const toDiver = p.clone().sub(this.pos);
-      const dd = toDiver.length();
-      if (dd < 1.25 && dd > 0.001) desired.addScaledVector(toDiver, ((1.25 - dd) * 0.32) / dd);
-
-      const turn = a.length > 2 ? 0.75 : a.isBottom ? 1.0 : 1.75;
-      // Dense obstacle clusters must not multiply the cruising speed.
-      desired.clampLength(0, speed * 1.25);
-      a.vel.lerp(desired, 1 - Math.exp(-dt * turn));
-      const before = p.clone();
-      p.addScaledVector(a.vel, dt);
-
-      // Hard Exact-AABB Collision Resolution: guarantees NO fish can EVER penetrate any coral polygon!
-      const hardMargin = a.length * 0.54 + 0.18;
-      for (const obs of this.obstacles) {
-        if (obs.perch && a.isBottom) continue;
-        obs.box.clampPoint(p, closest);
-        const dx = p.x - closest.x;
-        const dy = p.y - closest.y;
-        const dz = p.z - closest.z;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < hardMargin * hardMargin) {
-          let nx, ny, nz, pushOut;
-          if (d2 > 1e-6) {
-            const d = Math.sqrt(d2);
-            nx = dx / d; ny = dy / d; nz = dz / d;
-            pushOut = hardMargin - d;
-          } else {
-            // Inside box center — push straight up and out
-            const ox = p.x - obs.x, oz = p.z - obs.z;
-            const olen = Math.hypot(ox, oz) || 1;
-            nx = (ox / olen) * 0.6; ny = 0.8; nz = (oz / olen) * 0.6;
-            pushOut = hardMargin;
-          }
-          p.x += nx * pushOut;
-          p.y += ny * pushOut;
-          p.z += nz * pushOut;
-          // Slide velocity cleanly along the outside tangent (remove inward velocity component!)
-          const vn = a.vel.x * nx + a.vel.y * ny + a.vel.z * nz;
-          if (vn < 0) {
-            a.vel.x -= nx * vn * 1.15;
-            a.vel.y -= ny * vn * 1.15;
-            a.vel.z -= nz * vn * 1.15;
-          }
-        }
-      }
-
-      const r = Math.hypot(p.x, p.z);
-      const maxR = a.isOpen ? ARENA_R + 1.5 : ARENA_R;
-      if (r > maxR) {
-        p.x *= maxR / r;
-        p.z *= maxR / r;
-      }
-      const perched = this.perch && a.sp.archetype === "octopus";
-      const localFloorY = perched ? this.groundAt(p.x, p.z) : seabedHeightAt(p.x, p.z);
-      if (a.sp.archetype === "octopus") {
-        // Keep the 17k-tri matte papillated octopus gliding right over the undulating sand contour!
-        const targetY = localFloorY + 0.14 * (a.procScale || 1);
-        p.y += (targetY - p.y) * (1 - Math.exp(-dt * 8));
-      } else {
+      if (a.sp.archetype !== "octopus") {
+        const floorY = seabedHeightAt(p.x, p.z);
         p.y = a.isBottom
-          ? clamp(p.y, localFloorY + 0.32, localFloorY + 0.58)
-          : clamp(p.y, localFloorY + (a.sandFeeder?.155:.65 + a.length * 0.18), 2.85);
+          ? clamp(p.y, floorY + 0.32, floorY + 0.58)
+          : clamp(p.y, floorY + (a.sandFeeder ? 0.155 : 0.3 + Math.max(a.body.tall, a.length * 0.18)), 2.85);
+        // Lean into turns and point along the climb.
+        a.bank += (-a.turnRate * 0.14 - a.bank) * ease;
+        a.pitch += (a.climb * 0.8 - a.dip * 0.36 - a.pitch) * ease;
+        a.wrapper.rotation.set(a.bank, a.yaw, a.pitch, "YZX");
       }
-
-      // Bound the combined correction from overlapping obstacle boxes.
-      p.sub(before).clampLength(0, dt * (speed * 1.45 + .12)).add(before);
-      const v = a.vel.length();
-      if (v > 0.015) {
-        const desiredYaw = Math.atan2(-a.vel.z, a.vel.x);
-        const yawStep = angleDiff(a.yaw, desiredYaw);
-        const limit = a.isBottom ? .85 : a.length > 1 ? 1.25 : 2.15;
-        const rate = clamp(yawStep * 3, -limit, limit);
-        a.turnRate += (rate - a.turnRate) * (1 - Math.exp(-dt*6));
-        a.yaw += a.turnRate * dt;
-
-        if (a.sp.archetype === "octopus") {
-          // Align octopus body naturally to the exact seabed slope normal!
-          // (on the ledge the body stays level and the arms take up the slope)
-          const slopeN = perched ? new THREE.Vector3(0, 1, 0) : seabedNormalAt(p.x, p.z);
-          const upQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), slopeN);
-          const yawQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a.yaw);
-          a.wrapper.quaternion.slerp(upQ.multiply(yawQ), 1 - Math.exp(-dt * 5));
-        } else {
-          const pitch = clamp((a.vel.y / v) * 0.28, -0.20, 0.20) - probe*.36;
-          // Natural aerodynamic/hydrodynamic body roll banking gently into turns!
-          const damp = 1 - Math.exp(-dt * 4.5);
-          a.bank += (-a.turnRate * .10 - a.bank) * damp;
-          a.pitch += (pitch - a.pitch) * damp;
-          a.wrapper.rotation.set(a.bank, a.yaw, a.pitch, "YZX");
-        }
-      }
-
       if (a.animate) {
         const floorCtx =
           a.sp.archetype === "octopus"
-            ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: perched ? (x, z) => this.groundAt(x, z) : seabedHeightAt }
+            ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: this.perch ? (x, z) => this.groundAt(x, z) : seabedHeightAt }
             : null;
         a.animate(this.time + a.phase, dt, false, floorCtx);
       }
+    }
+  }
+
+  // An octopus walks on its arms, so it may drift in any direction and turn as it goes.
+  crawl(a, dt) {
+    const p = a.wrapper.position;
+    if (p.distanceTo(a.target) < 0.12 || this.time > a.retargetAt) this.pickTarget(a);
+    const go = a.target.clone().sub(p).setY(0);
+    go.setLength(Math.min(a.speed, go.length()));
+    a.vel.lerp(go, 1 - Math.exp(-dt));
+    p.addScaledVector(a.vel, dt);
+    const floorY = this.perch ? this.groundAt(p.x, p.z) : seabedHeightAt(p.x, p.z);
+    p.y += (floorY + 0.14 * (a.procScale || 1) - p.y) * (1 - Math.exp(-dt * 8));
+    if (a.vel.length() > 0.015) {
+      const rate = clamp(angleDiff(a.yaw, Math.atan2(-a.vel.z, a.vel.x)) * 3, -0.85, 0.85);
+      a.turnRate += (rate - a.turnRate) * (1 - Math.exp(-dt * 6));
+      a.yaw += a.turnRate * dt;
+      // On the ledge the body stays level and the arms take up the slope.
+      const up = new THREE.Vector3(0, 1, 0);
+      const tilt = new THREE.Quaternion().setFromUnitVectors(up, this.perch ? up : seabedNormalAt(p.x, p.z));
+      a.wrapper.quaternion.slerp(tilt.multiply(new THREE.Quaternion().setFromAxisAngle(up, a.yaw)), 1 - Math.exp(-dt * 5));
     }
   }
 }
