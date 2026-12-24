@@ -744,6 +744,15 @@
     .etools .btn.small { padding: 6px 11px; font-size: 14px; }
     .etools .sep { display: none; }
   }
+
+  #spots { display:grid; gap:8px; align-content:start }
+  #spots button { text-align:left; white-space:normal; display:block; width:100%; border-radius:15px }
+  #spots button[aria-pressed=true] { background:var(--sun-soft); border-color:var(--sun); color:var(--ink) }
+  #spots small { display:block; margin-top:5px }
+  #review summary { cursor:pointer; font-weight:650; margin:16px 0 }
+  .spotLayout { display:grid; grid-template-columns:minmax(155px,26%) minmax(0,1fr); gap:18px }
+  .spotLayout #takeCanvas { margin-top:0 }
+  @media(max-width:680px){.spotLayout {display:block} #spots{margin-bottom:12px} #spots button small{display:inline;margin-left:10px}}
 </style>
 </head>
 <body>
@@ -1108,11 +1117,15 @@
   <section id="review" class="card" hidden>
     <div class="pipsays"><span data-pip="happy" id="revPip" style="width:70px;flex:none"></span><div class="bubble" id="revSays"></div></div>
     <h2 id="takeTitle" style="margin-top:16px"></h2>
-    <div class="stats" id="stats"></div>
+
     <div class="win-banner" id="revWins" hidden></div>
     <div class="timing-bar" id="revTiming" hidden></div>
     <div class="sheet" id="sheet" hidden></div>
-    <canvas id="takeCanvas" aria-label="Pitch of this take. Click to play from that point."></canvas>
+    <div id="reviewPlot">
+      <nav id="spots" aria-label="Practice spots" hidden></nav>
+      <div style="min-width:0"><canvas id="takeCanvas" aria-label="Pitch of this take. Click to play from that point."></canvas>
+      <button class="btn small" id="spotPlay" hidden>▶ Replay phrase</button></div>
+    </div>
     <div class="player">
       <button id="play" class="btn small" title="Play / Pause (Space)">▶ Play</button>
       <span id="playTime" class="time">0:00.0</span>
@@ -1122,8 +1135,9 @@
       <p class="fine" id="mixHint" hidden style="margin-top:8px">This take is just your voice. To keep the video's sound too, choose “Your voice and the video's sound” before you press Record.</p>
     </div>
     <audio id="audio" preload="auto"></audio>
-    <h3>Where to look</h3>
-    <ol class="pointers" id="pointers"></ol>
+    <details id="scoreFold"><summary>Pitch summary</summary><div class="stats" id="stats"></div></details>
+    <details id="noteFold"><summary>Note details</summary>
+    <ol class="pointers" id="pointers"></ol></details>
     <div class="coach" id="coach" hidden></div>
     <h3 id="tipsTitle">One thing to try</h3>
     <div id="tips"></div>
@@ -3291,6 +3305,64 @@ function severity(n) {
 const audio = $('#audio');
 let stopAt = null;
 
+let reviewSpan = null;
+function practiceSpots(take) {
+  const groups = [];
+  for (const n of take.a.notes) {
+    let group = groups.at(-1);
+    if (!group || n.t0 - group.end > 0.7 || n.t1 - group.start > 5) {
+      group = {start:n.t0, end:n.t1, counts:{}, flags:0};
+      groups.push(group);
+    }
+    group.end = n.t1;
+    if (n.issues.length) group.flags++;
+    for (const {k} of n.issues) group.counts[k] = (group.counts[k] || 0) + 1;
+  }
+  for (const g of groups) {
+    g.key = Object.keys(g.counts).sort((a,b) => g.counts[b] - g.counts[a])[0];
+    g.rank = (g.counts[g.key] || 0) * 10 + g.flags;
+  }
+  return groups.filter(g => g.flags).sort((a,b) => b.rank - a.rank).slice(0,3);
+}
+function setupPracticeSpots(take) {
+  const simple = take.meta.kind === 'tuner' && !take.meta.lesson && !take.meta.guided;
+  const groups = simple ? practiceSpots(take) : [];
+  const spots = $('#spots'), replay = $('#spotPlay');
+  reviewSpan = null;
+  spots.replaceChildren();
+  spots.hidden = !groups.length;
+  replay.hidden = !groups.length || !take.url;
+  $('#reviewPlot').classList.toggle('spotLayout', !!groups.length);
+  for (const fold of [$('#scoreFold'), $('#noteFold')]) {
+    fold.open = !simple;
+    fold.querySelector('summary').hidden = !simple;
+  }
+  $('#scoreFold summary').textContent = 'Pitch summary · ' + Math.round(take.a.pct * 100) + '% within ±' + take.tol + '¢';
+  $('#noteFold summary').textContent = 'Note details · ' + take.a.notes.length + ' segments';
+  groups.forEach((g,i) => {
+    const button = document.createElement('button');
+    button.className = 'btn small';
+    const tip = g.key === 'wrong' ? ['Check the target', 'Check which note you intended. Slides can change the tuner’s target.'] : TIPS[g.key] || ['Check this phrase', 'Listen through once, then try it slowly.'];
+    button.textContent = (i+1) + ' · ' + tip[0];
+    const time = document.createElement('small');
+    time.textContent = fmtT(g.start) + ' – ' + fmtT(g.end);
+    button.append(time);
+    button.onclick = () => {
+      audio.pause(); stopAt = null;
+      for (const b of spots.children) b.setAttribute('aria-pressed', String(b === button));
+      reviewSpan = g;
+      $('#revSays').textContent = tip[1];
+      replay.onclick = () => playRange(Math.max(0,g.start-.2),Math.min(take.duration,g.end+.2));
+      drawTake();
+    };
+    spots.append(button);
+  });
+  if (groups.length) {
+    $('#tipsTitle').hidden = true;
+    $('#tips').replaceChildren();
+    spots.firstElementChild.click();
+  }
+}
 function showTake(take, scroll) {
   shown = take;
   const a = take.a, m = take.meta, isSong = m.kind === 'song', wait = isSong && m.run.mode === 'wait';
@@ -3449,6 +3521,7 @@ function showTake(take, scroll) {
   $('#playTime').textContent = fmtT(0) + ' / ' + fmtT(take.duration);
   const mine = takes.filter(t => t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
   $('#takes').innerHTML = mine.length > 1 ? mine.map(t => '<button class="btn small" data-n="' + t.n + '" aria-pressed="' + (t === take) + '">Run ' + t.n + (t.meta.kind === 'song' && t.meta.run.mode === 'wait' ? '' : ' · ' + Math.round(t.a.pct * 100) + '%') + '</button>').join('') : '';
+  setupPracticeSpots(take);
   drawTake();
   if (scroll) {
     if (document.activeElement && /^(pGo|drillGo|rec)$/.test(document.activeElement.id)) document.activeElement.blur();
@@ -3470,12 +3543,17 @@ function drawTake() {
   const yOf = m => H - 14 - (m - lo) / (hi - lo) * (H - 28);
   const { xOf } = takeGeom(W);
   drawLanes(g, W, H, lo, hi, yOf);
+  if (reviewSpan) {
+    const x = xOf(reviewSpan.start), w = xOf(reviewSpan.end) - x;
+    g.fillStyle = 'rgba(255,179,79,.17)'; g.fillRect(x,0,w,H);
+    g.fillStyle = '#FFAD68'; g.fillRect(x,0,w,4);
+  }
   const bars = t.bars || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
   for (const b of bars) drawBar(g, xOf(b.s), xOf(b.e), b.m, yOf, t.tol);
   drawLine(g, t.points, p => xOf(p.t), yOf, 0.12, t.tol);
   g.font = '600 13px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const n of t.a.notes) {
-    if (!n.num) continue;
+    if (!n.num || (reviewSpan && !$('#noteFold').open)) continue;
     const x = Math.max(44, xOf(n.t0)), y = Math.max(10, yOf(n.target + 0.5) - 12);
     g.fillStyle = '#FFC93C'; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#2B2238'; g.fillText(n.num, x, y + 0.5);
@@ -3500,6 +3578,7 @@ audio.addEventListener('play', () => { $('#play').textContent = '❚❚ Pause'; 
 audio.addEventListener('pause', () => { $('#play').textContent = '▶ Play'; drawTake(); });
 audio.addEventListener('ended', () => { stopAt = null; });
 $('#play').addEventListener('click', () => { stopAt = null; audio.paused ? audio.play() : audio.pause(); });
+$('#noteFold').addEventListener('toggle', drawTake);
 $('#takeCanvas').addEventListener('click', e => {
   if (!shown || !shown.url) return;
   const r = e.currentTarget.getBoundingClientRect();
