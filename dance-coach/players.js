@@ -1,7 +1,8 @@
 // One interface over three sources:
 // time() duration() play() pause() seek(t) rate(r) mute(bool) destroy()
 import { beatTime } from './beats.js';
-import { DEMO, drawDancer } from './demo.js';
+import { DEMO } from './demo.js';
+import { drawScene } from './scene.js';
 
 let ytApi;
 function loadYouTube() {
@@ -68,7 +69,7 @@ export function demoPlayer(box, counter) {
   const rebase = () => { base = time(); started = performance.now(); nextHalf = Math.ceil(((base - DEMO.firstBeat) * DEMO.bpm) / 30 - 0.01); };
   const frame = () => {
     const t = time();
-    drawDancer(canvas, t, part);
+    drawScene(canvas, t, part);
     while (playing && counter.ctx) {
       const at = DEMO.firstBeat + (nextHalf * 30) / DEMO.bpm, wait = (at - t) / speed;
       if (wait > 0.12) break;

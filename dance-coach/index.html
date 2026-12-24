@@ -4,17 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eight Count · AI dance coach</title>
-<meta name="claude:search" content="Eight Count, a dance coach prototype. Turns a dance video into a lesson taught in 8-counts: it loops each move slowly with spoken counts, chains moves together, then adds music. Red and pink phone layout with a large live count and a demo dancer.">
+<meta name="claude:search" content="Eight Count, a dance coach prototype. Turns a dance video into a lesson taught in 8-counts: it loops each move slowly with spoken counts, chains moves together, then adds music. A dark red studio scene with a dancer, stage lights and floor tiles that light on each count.">
 <meta name="description" content="Turn a dance video into a lesson, one 8-count at a time.">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#ffb8d2">
+<meta name="theme-color" content="#2b0517">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-view="home">
-<header id="bar" hidden><button data-home>Home</button><span id="barTitle"></span></header>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M18.5 5.5 9 12l9.5 6.5zM5.5 5.5v13"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M5.5 5.5 15 12l-9.5 6.5zM18.5 5.5v13"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4.5V9h4.5"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5 18.5 12l-11 7z"/></symbol>
+</defs></svg>
+<header id="bar" hidden><button data-home><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</button><span id="barTitle"></span></header>
 <div id="stage" class="stage" hidden></div>
 
 <main id="home">
@@ -22,12 +30,12 @@
   <div class="pane">
     <h1>Learn it one eight at a time</h1>
     <p>Eight Count loops each move slowly, counts you in, and builds the routine back up to full speed.</p>
-    <button id="demo" class="big">Start the demo lesson</button>
+    <button id="demo" class="big"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>Start the demo lesson</button>
     <form id="link">
       <label for="url">Or use a YouTube link</label>
       <div class="row"><input id="url" inputmode="url" autocomplete="off" placeholder="youtube.com/watch?v=…"><button>Open</button></div>
     </form>
-    <label class="file">Or a video on this device <input id="file" type="file" accept="video/*"></label>
+    <label class="file"><input id="file" type="file" accept="video/*"><span>Use a video on this device</span></label>
     <div class="voices" role="group" aria-label="Coach voice"><b>Coach voice</b><div class="row wrap" id="voicesHome"></div></div>
     <p id="homeMsg" class="msg" role="status"></p>
     <section id="savedBox" hidden><h2>Your routines</h2><ul id="saved"></ul></section>
@@ -38,7 +46,8 @@
   <div class="pane">
     <h1>Find the beat</h1>
     <p>Play the video. When the dance starts, tap on every beat. <strong>Make your first tap land on a count 1.</strong> Sixteen taps is enough.</p>
-    <button id="tap" class="big tap">Tap the beat</button>
+    <div class="pad"><button id="tap" class="tap">Tap the beat</button></div>
+    <ol class="beats" id="tapBeats" aria-hidden="true"></ol>
     <div class="nums">
       <label>Tempo (BPM) <input id="bpm" type="number" min="40" max="240" step="0.01" inputmode="decimal"></label>
       <label>First count 1 (seconds) <input id="first" type="number" min="0" step="0.01" inputmode="decimal"></label>
@@ -56,8 +65,8 @@
 </main>
 
 <main id="lesson" hidden>
-  <div class="count" id="count"><b id="num">–</b><div><h1 id="title"></h1><p id="state"></p></div></div>
-  <ol id="beats" aria-hidden="true"></ol>
+  <div class="count" id="count"><i id="flash" aria-hidden="true"></i><b id="num">–</b><div><h1 id="title"></h1><p id="state"></p></div></div>
+  <ol id="beats" class="beats" aria-hidden="true"></ol>
   <p id="caption" role="status"></p>
   <div id="timeline" aria-label="8-counts in this routine"></div>
   <div class="tools">
@@ -72,7 +81,7 @@
     <p>You can say: next, again, slower, just the arms, go to the second 8-count, skip to the chorus, pause. The microphone is ignored while music plays.</p>
     <div class="row wrap"><button id="edit">Edit moves and beat</button></div>
   </details>
-  <nav><button data-do="back">Back</button><button data-do="again">Again</button><button id="pause">Pause</button><button data-do="next" class="go">Next</button></nav>
+  <nav><button data-do="back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><button data-do="again"><svg class="i" aria-hidden="true"><use href="#i-again"/></svg>Again</button><button id="pause"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button><button data-do="next" class="go"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg>Next</button></nav>
 </main>
 
 <dialog id="pinBox"><form method="dialog"><label for="pin">Live coach PIN</label><input id="pin" type="password" autocomplete="off"><div class="row"><button value="ok">Connect</button><button value="">Cancel</button></div></form></dialog>

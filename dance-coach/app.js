@@ -38,6 +38,10 @@ function view(name) {
   scrollTo(0, 0);
 }
 
+for (const id of ['beats', 'tapBeats']) $(id).innerHTML = '<li></li>'.repeat(8);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const move = (el, frames, duration, easing = 'cubic-bezier(.16,1,.3,1)') => { if (!calm.matches) { el.getAnimations().forEach((a) => a.cancel()); el.animate(frames, { duration, easing }); } };
+
 // Home
 let poster;
 function home() {
@@ -47,7 +51,7 @@ function home() {
   view('home');
   poster ||= demoPlayer($('poster'), { ctx: null });
   poster.seek(DEMO.firstBeat); 
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) poster.seek(DEMO.firstBeat + 43 * 60 / DEMO.bpm); else poster.play();
+  if (calm.matches) poster.seek(DEMO.firstBeat + 43 * 60 / DEMO.bpm); else poster.play();
   const list = store.read().routines || [];
   $('savedBox').hidden = !list.length;
   $('saved').replaceChildren(...list.map((r) => {
@@ -97,15 +101,19 @@ function setup() {
 }
 /** Restarts on every tap, so quick tempos still get one bounce per beat. */
 function bounce(el) {
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   el.getAnimations().forEach((a) => a.cancel());
-  el.animate(calm ? [{ opacity: 0.7 }, { opacity: 1 }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'scale(0.98)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  el.animate(calm.matches ? [{ opacity: 0.7 }, { opacity: 1 }] : [{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.3 }, { transform: 'scale(0.98)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+  if (calm.matches) return;
+  const ring = document.createElement('i');
+  el.parentNode.append(ring);
+  ring.animate([{ transform: 'scale(1)', opacity: 0.8 }, { transform: 'scale(1.38)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => ring.remove();
 }
 $('tap').onpointerdown = (e) => {
   e.preventDefault();
   if (checking) stopCheck();
   taps.push(player.time());
   bounce($('tap'));
+  document.querySelectorAll('#tapBeats li').forEach((li, i) => { const n = (taps.length - 1) % 8; li.className = i > n ? '' : i === n ? 'on hit' : 'on'; });
   const fit = fitTaps(taps);
   if (!fit) { $('tapMsg').textContent = taps.length < 4 ? `${taps.length} of 4 taps before the first estimate.` : 'Those taps are too uneven. Is the video playing?'; return; }
   $('bpm').value = fit.bpm; $('first').value = fit.firstBeat;
@@ -113,7 +121,7 @@ $('tap').onpointerdown = (e) => {
   sizes();
 };
 $('tap').onkeydown = (e) => { if (e.key === ' ' && !e.repeat) $('tap').onpointerdown(e); };
-$('retap').onclick = () => { taps = []; $('tapMsg').textContent = 'Cleared. Tap again, starting on a count 1.'; };
+$('retap').onclick = () => { taps = []; document.querySelectorAll('#tapBeats li').forEach((li) => { li.className = ''; }); $('tapMsg').textContent = 'Cleared. Tap again, starting on a count 1.'; };
 $('half').onclick = () => { $('bpm').value = +$('bpm').value / 2 || ''; sizes(); };
 $('dbl').onclick = () => { $('bpm').value = +$('bpm').value * 2 || ''; sizes(); };
 for (const id of ['bpm', 'first', 'outline']) $(id).oninput = () => sizes();
@@ -203,7 +211,7 @@ $('voiceMoves').onclick = async () => { await counter.unlock(); voiceMoves(true)
 $('outline').onchange = () => voiceMoves(false);
 
 // Lesson
-$('beats').innerHTML = '<li></li>'.repeat(8);
+
 function begin() {
   counter.unlock();
   view('lesson');
@@ -233,13 +241,17 @@ function begin() {
   navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
 }
 
+/** Taught already: its teach step is behind us. */
+const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
+
 function paint() {
   const s = session.step;
   $('title').textContent = session.title();
   $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
-  $('pause').textContent = session.paused ? 'Resume' : 'Pause';
+  $('pause').querySelector('span').textContent = session.paused ? 'Resume' : 'Pause';
+  $('pause').querySelector('use').setAttribute('href', session.paused ? '#i-play' : '#i-pause');
   document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
-  document.querySelectorAll('#timeline button').forEach((b, i) => { b.className = i >= s.from && i <= s.to ? 'in' : ''; });
+  document.querySelectorAll('#timeline button').forEach((b, i) => { b.className = i >= s.from && i <= s.to ? 'in' : learned(i) ? 'done' : ''; });
   $('num').textContent = '–'; $('num').className = 'lead';
   document.querySelectorAll('#beats li').forEach((li) => { li.className = ''; });
   // Music in the room would be billed and could be mistaken for speech.
@@ -247,7 +259,11 @@ function paint() {
 }
 function paintCount(n, on, eight) {
   $('num').textContent = n; $('num').className = on ? '' : 'lead';
-  document.querySelectorAll('#beats li').forEach((li, i) => { li.className = on && i < n ? 'on' : ''; });
+  document.querySelectorAll('#beats li').forEach((li, i) => { li.className = !on || i >= n ? '' : i === n - 1 ? 'on hit' : 'on'; });
+  // The room keeps time: the number lands and the light swells, hardest on count 1.
+  const one = n === 1 || n === 5;
+  move($('num'), [{ transform: `scale(${one ? 1.16 : 1.08})` }, { transform: 'scale(1)' }], 320);
+  if (on) move($('flash'), [{ opacity: one ? 1 : 0.55 }, { opacity: 0 }], 620, 'ease-out');
   if (on) document.querySelectorAll('#timeline button').forEach((b, i) => b.classList.toggle('now', i === eight));
 }
 
