@@ -1,6 +1,6 @@
 import {fieldPhotos} from "./photos/catalog.js";
 import {evidence} from "./evidence.js";
-import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=3";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=4";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -20,7 +20,7 @@ import {
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
 import { OceanStage } from "./creatures3d.js?v=36";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=42";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=43";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -848,17 +848,19 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
 
     $("#specimen-back").textContent =
       returnView === "dive" && currentSite
-        ? `← Dive · ${currentSite.name}`
+        ? `← ${currentSite.name}`
         : currentSite
-        ? `← Back to ${currentSite.name}`
-        : "← 3D Globe";
-    $("#sp-scientific").textContent = sp.localName === sp.scientific ? sp.scientific : `${sp.scientific} · ${sp.localName}`;
+        ? `← ${currentSite.name}`
+        : "← Globe";
+    const latin = document.createElement("i");
+    latin.textContent = sp.scientific;
+    $("#sp-scientific").replaceChildren(...(sp.localName === sp.scientific ? [latin] : [sp.localName, " · ", latin]));
     const title = $("#sp-name");
     title.textContent = sp.id==="greenTurtle" ? "Green sea turtle" : sp.id==="dayOctopus" ? "Day octopus" : sp.name;
     title.classList.toggle("long", sp.name.length > 17);
 
     const locs=SPECIES_LOCATIONS[sp.id] || [];
-    $("#sp-badges").textContent = sp.group+" · "+locs.length+(locs.length===1?" dive":" dives");
+    $("#sp-dives").textContent = `Appears in ${locs.length} ${locs.length===1?"dive":"dives"}`;
     const pauseBtn=$("#btn-pause");
     pauseBtn.classList.remove("active");
     pauseBtn.setAttribute("aria-pressed","false");
@@ -875,11 +877,10 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
 
     const regEl = $("#sp-regions");
     regEl.innerHTML = "";
-    locs.forEach(({ site, rarity }) => {
-      const rm = RARITY_META[rarity];
+    locs.forEach(({ site }) => {
       const chip = document.createElement("button");
-      chip.className = "region-chip" + (currentSite && site.id === currentSite.id ? " current" : "");
-      chip.innerHTML = `<i style="background:${rm.color}"></i><span>${site.name}</span><small>${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small>`;
+      if (site.id === currentSite?.id) chip.className = "current";
+      chip.innerHTML = `<span>${site.name}</span><small>${site.region}</small>`;
       chip.onclick = () => openSite(site.id);
       regEl.appendChild(chip);
     });

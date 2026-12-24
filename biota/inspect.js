@@ -128,5 +128,5 @@ export function inspect(sp,current,open) {
   question(sp,site);
   const next=site.species[(site.species.findIndex(e=>e.id===sp.id)+1)%site.species.length].id;
   el("next-animal").onclick=()=>open(next);
-  el("next-animal").textContent="Next · "+SPECIES[next].shortName+" →";
+  el("next-animal").textContent="Next: "+SPECIES[next].shortName;
 }

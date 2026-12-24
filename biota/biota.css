@@ -1007,45 +1007,6 @@ article .lead {
 }
 
 /* ==================== CREATURE DETAIL FOLIO ==================== */
-.sp-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: -2px 0 12px;
-}
-
-.specimen-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.specimen-actions button {
-  padding: 7px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 2px 2px 0 #1B1B1B;
-}
-.specimen-actions button:hover {
-  background: var(--wash);
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 #1B1B1B;
-}
-.specimen-actions button.primary-action {
-  background: var(--pen);
-  color: #fff;
-}
-.specimen-actions button.primary-action:hover {
-  background: var(--pen-dark);
-}
-.specimen-actions button.active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
 .culinary-card {
   padding: 12px 14px;
   margin-bottom: 16px;
@@ -1103,39 +1064,6 @@ article .lead {
 .stats-table .v {
   text-align: right;
   line-height: 1.42;
-}
-
-.region-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.region-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  font-size: 12.5px;
-  font-weight: 600;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-}
-.region-chip:hover {
-  background: var(--peach);
-}
-.region-chip i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.region-chip small {
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-.region-chip.current {
-  background: var(--wash);
-  border-color: var(--pen);
-  color: var(--pen);
 }
 
 /* ==================== UNDERWATER DIVE MODE ==================== */
@@ -1560,45 +1488,78 @@ body:has(#dive-bar:not([hidden])) #controls button:hover { background: #ffffff26
 .guide-link:hover,.log-guide:hover{text-decoration:underline}
 .log-guide {display:block;color:#9af1db;padding:9px 0}
 .dive-log-item img {border-radius:6px}
+/* Animal page: one typeface, with the serif kept for the animal's name. Blue marks what can be
+   pressed, thin rules separate sections, and every button shares one shape. */
 #specimen-panel {
-  background:#f4f7f1; border:0; padding:20px 24px 44px; color:#12343a;
-  box-shadow:0 0 40px #03272c22;
+  padding: 18px 24px 40px;
+  border: 0;
+  box-shadow: 0 0 40px #03272c22;
+  font: 15px/1.5 var(--sans);
 }
-#specimen-panel .journal-top-bar {gap:8px;flex-wrap:wrap}
-#specimen-panel h1 {font-size:clamp(25px,2.6vw,38px);letter-spacing:-.03em;margin:4px 0 10px}
-#sp-scientific {font:italic 16px Georgia,serif;text-transform:none;letter-spacing:0;color:#286862}
-#sp-badges {font-size:13px;color:#52706c}
-#specimen-panel .lead {font:16px/1.5 var(--sans, sans-serif);margin:14px 0}
-#specimen-panel :is(.view-tools,.specimen-actions) {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
-#specimen-panel .view-tools[hidden], #view-modes button[hidden] {display:none}
-#specimen-panel :is(.view-tools,.specimen-actions) button, #next-animal,#choices button {
- border:1px solid #c5d7d1;border-radius:12px;box-shadow:none;padding:9px 12px;font-size:14px;font-weight:600;line-height:1.25;
- background:#fff;color:#11383e;
+#specimen-panel button { font: inherit; }
+#specimen-panel :is(.back-btn, .view-modes button) { font-size: 14px; font-weight: 600; }
+#specimen-panel h1 { margin: 0; font-size: clamp(27px, 2.6vw, 36px); line-height: 1.12; }
+#sp-scientific { margin: 4px 0 18px; color: var(--ink-soft); }
+#sp-summary { margin: 18px 0 14px; font-size: 16px; }
+#specimen-panel .view-tools[hidden], #view-modes button[hidden] { display: none; }
+
+#specimen-panel .view-tools { display: flex; gap: 8px; }
+#specimen-panel .segments { display: flex; flex: 1; border: 1px solid var(--rule-strong); border-radius: 8px; overflow: hidden; }
+#specimen-panel .segments button { flex: 1; padding: 8px 6px; font-weight: 500; }
+#specimen-panel .segments button + button { border-left: 1px solid var(--rule-strong); }
+#btn-pause, #choices button {
+  padding: 8px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  font-weight: 500;
 }
-#specimen-panel :is(.view-tools,.specimen-actions) button:hover,#choices button:hover {background:#d7eee5}
-#specimen-panel .view-tools button {flex:1;color:#166156}
-#specimen-panel .challenge {margin:18px 0 10px;background:#103740;color:white;padding:17px;border-radius:18px}
-.challenge small {color:#98e6ca;letter-spacing:.15em;font-size:10px;font-weight:700}
-#challenge {font:600 19px/1.25 Georgia,serif;margin:7px 0 14px}
-#choices {display:flex;gap:6px;align-items:stretch}
-#choices button {flex:1;min-width:0;font-size:13px;padding:8px 4px}
-#choices button:has(img) {padding:0;overflow:hidden;background:#123841}
-#choices img {display:block;width:100%}
-#choices button.miss {border:2px solid #fb9a88}
-#choices button.correct {background:#abf4cc;border:2px solid #60f2af}
-#feedback:not(:empty){margin:12px 0 0;line-height:1.4;font-size:14px}
-#next-animal {width:100%;background:#166156;color:white;margin-bottom:15px}
-#specimen-panel details {border-top:1px solid #ceded6;padding:13px 0}
-#specimen-panel summary {font-weight:700;cursor:pointer}
-#evidence {font-size:14px;line-height:1.45;padding-top:12px}
-#evidence p {margin:6px 0}
-#evidence a {color:#135d56}
+#btn-pause { min-width: 84px; }
+body:has(#specimen-panel:not([hidden])) #controls { border: 0; border-radius: 8px; overflow: hidden; box-shadow: none; }
+#specimen-panel :is(.segments button, #btn-pause, #choices button:enabled):hover { background: var(--wash); }
+#specimen-panel button:focus-visible { outline: 2px solid var(--pen); outline-offset: -2px; }
+
+#compare-photo:not([hidden]) { display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; font-weight: 600; color: var(--pen); }
+#compare-photo img { width: 72px; height: 48px; object-fit: cover; border-radius: 8px; }
+#compare-photo:hover span, #btn-range:hover, #sp-regions button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+
+#specimen-panel .challenge { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--rule); }
+#specimen-panel :is(#challenge, summary) { margin: 0; font: 600 16px/1.35 var(--sans); }
+#choices { display: grid; gap: 6px; margin-top: 12px; }
+#choices button { text-align: left; color: var(--ink); }
+#choices button:disabled { color: var(--ink-soft); cursor: default; }
+#choices button.correct { border-color: var(--pen); background: var(--wash); color: var(--ink); font-weight: 600; }
+#choices button.miss { text-decoration: line-through; }
+#feedback { margin: 0; }
+#feedback:not(:empty) { margin-top: 12px; }
+#next-animal { width: 100%; margin: 16px 0 20px; padding: 10px 14px; border-radius: 8px; background: var(--pen); color: #fff; }
+#specimen-panel #next-animal { font-weight: 600; }
+#next-animal:hover { background: var(--pen-dark); }
+
+#specimen-panel details { padding: 14px 0; border-top: 1px solid var(--rule); }
+#specimen-panel summary { display: flex; justify-content: space-between; cursor: pointer; list-style: none; }
+#specimen-panel summary::-webkit-details-marker { display: none; }
+#specimen-panel summary::after { content: "+"; font-weight: 400; color: var(--ink-soft); }
+#specimen-panel details[open] > summary::after { content: "\2212"; }
+#specimen-panel .stats-table { margin: 8px 0 0; }
+#specimen-panel .stats-table .row { grid-template-columns: 88px 1fr; padding: 5px 0; border: 0; font-size: inherit; }
+#specimen-panel .stats-table .k { font-weight: 400; }
+#specimen-panel .stats-table .v { text-align: left; line-height: inherit; }
+#sp-regions { margin: 8px 0 10px; }
+#sp-regions button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 5px 0; text-align: left; }
+#sp-regions small { font-size: inherit; color: var(--ink-soft); }
+#sp-regions .current span { font-weight: 600; }
+#btn-range { padding: 4px 0; color: var(--pen); }
+#specimen-panel #btn-range { font-weight: 600; }
+#evidence { padding-top: 8px; }
+#evidence p { margin: 6px 0; }
+#evidence a { color: var(--pen); }
+
 #specimen-hud {color:white;background:#062f3dce;border:0;border-radius:22px;box-shadow:none;padding:10px 18px}
 body:has(#specimen-panel:not([hidden])) #stage {cursor:grab;touch-action:none}
 body:has(#specimen-panel:not([hidden])) #stage:active {cursor:grabbing}
 body:has(#dive-bar:not([hidden])) .guide-link {display:none}
 @media(max-width:760px) {
- #specimen-panel {width:100%;height:47dvh;top:auto;bottom:0;border-radius:22px 22px 0 0;padding:16px}
+ #specimen-panel {width:100%;height:47dvh;top:auto;bottom:0;border-radius:22px 22px 0 0;padding:16px 18px 32px}
  body:has(#specimen-panel:not([hidden])) #journal-toggle {display:none}
  body:has(#specimen-panel:not([hidden])) #controls {bottom:49dvh;right:8px}
  body:has(#specimen-panel:not([hidden])) #search-wrap {display:none}
@@ -1636,9 +1597,6 @@ body {background:#030a14}
  .guide-link {white-space:nowrap}
 }
 
-#compare-photo:not([hidden]){display:flex;align-items:center;gap:14px;padding:0;text-align:left;color:#125d57;font-size:14px;font-weight:600}
-#compare-photo img{width:91px;height:62px;object-fit:cover;border-radius:8px}
-#compare-photo:hover span{text-decoration:underline}
 body:has(#specimen-panel:not([hidden])) #field-photo:not([hidden]){
  display:flex;position:fixed;inset:54px 0 0 min(440px,42vw);z-index:7;
  margin:0;padding:18px;gap:10px;flex-direction:column;justify-content:center;align-items:center;

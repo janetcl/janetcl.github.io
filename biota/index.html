@@ -16,7 +16,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="biota.css?v=19" />
+    <link rel="stylesheet" href="biota.css?v=20" />
   </head>
   <body>
     <!-- Layer 1: 3D Earth, Underwater Bay Dive Scene & Living Specimen Stage -->
@@ -220,29 +220,22 @@
         </div>
       </div>
 
-      <p class="eyebrow hand" id="sp-scientific"></p>
       <h1 id="sp-name"></h1>
-      <div class="sp-badges" id="sp-badges"></div>
+      <p id="sp-scientific"></p>
 
-      <div class="view-tools"><button id="side">Side</button><button id="above">Overhead</button><button id="front">Face</button></div>
-      <p class="lead" id="sp-summary"></p>
-      <button id="compare-photo" hidden><img alt=""><span>Compare with a real photo →</span></button>
-
-      <div class="specimen-actions">
-
-        <button id="btn-range">Show on globe</button>
+      <div class="view-tools">
+        <div class="segments" role="group" aria-label="Viewing angle"><button id="side">Side</button><button id="above">Overhead</button><button id="front">Face</button></div>
         <button id="btn-pause" aria-pressed="false">Pause</button>
       </div>
+      <p id="sp-summary"></p>
+      <button id="compare-photo" hidden><img alt=""><span>Compare with a real photo</span></button>
 
-      <section class="challenge"><small>FIELD CHALLENGE</small><h3 id="challenge"></h3><div id="choices"></div><p id="feedback" aria-live="polite"></p></section>
+      <section class="challenge"><h2 id="challenge"></h2><div id="choices"></div><p id="feedback" aria-live="polite"></p></section>
       <button id="next-animal"></button>
-      <details open><summary>Field notes</summary><div class="stats-table" id="sp-stats"></div></details>
-      <details><summary>Records &amp; sources</summary><div id="evidence"></div></details>
 
-      <div class="section-head">
-        <h3>Dives featuring this animal</h3>
-      </div>
-      <div class="region-chips" id="sp-regions"></div>
+      <details open><summary>Field notes</summary><div class="stats-table" id="sp-stats"></div></details>
+      <details><summary id="sp-dives"></summary><div id="sp-regions"></div><button id="btn-range">Show on globe</button></details>
+      <details><summary>Records and sources</summary><div id="evidence"></div></details>
     </article>
 
     <!-- Docked Upcoming Biome Folio -->
@@ -290,6 +283,6 @@
       </p>
     </dialog>
 
-    <script type="module" src="app.js?v=43"></script>
+    <script type="module" src="app.js?v=44"></script>
   </body>
 </html>
