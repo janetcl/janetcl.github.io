@@ -1520,11 +1520,15 @@ export class DiveScene {
   pick(ndc) {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.hitTargets, false);
-    for (const h of hits) {
-      const a = h.object.userData.actor;
-      if (a && a.ready) return a;
+    // Targets overlap in a school, so take the fish the pointer is most squarely on.
+    let best = null, least = Infinity;
+    for (const { object } of hits) {
+      const a = object.userData.actor;
+      if (!a?.ready) continue;
+      const off = this.raycaster.ray.distanceToPoint(a.wrapper.position) / object.scale.x;
+      if (off < least) { best = a; least = off; }
     }
-    return null;
+    return best;
   }
 
   setHovered(actor) {
