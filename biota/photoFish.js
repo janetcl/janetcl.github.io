@@ -234,7 +234,7 @@ async function loadFish(id) {
 // Green turtle: a photograph from directly above, raised by a relief map (tools/turtle_relief.py).
 // Relief channels: height above the centreline, depth below it, carapace mask.
 async function loadTurtle() {
-  const [skin, relief] = await Promise.all([loadSkin("greenTurtle.webp", 2), loadSkin("greenTurtle-height.png", 2)]);
+  const [skin, relief] = await Promise.all([loadSkin("greenTurtle.webp", 3), loadSkin("greenTurtle-height.png", 3)]);
   const height = skin.image.height / 3;
   const canvas = document.createElement("canvas");
   const w = (canvas.width = relief.image.width), h = (canvas.height = relief.image.height);
@@ -251,7 +251,9 @@ async function loadTurtle() {
   const sag = (x, y) => {
     const dy = Math.abs(y - MID), free = 1 - relief3(x, y, 2);
     const root = dy < 110 && x > 700 ? 1 - smoothstep(x, 850, 960) : x > 500 ? 1 - smoothstep(dy, 200, 400) : smoothstep(x, 20, 200);
-    return -0.024 * free * root;
+    // The rim of the shell curls down over the skin beneath it.
+    const rim = (1 - free) * (1 - smoothstep(relief3(x, y, 0) * 0.2, 0.004, 0.075));
+    return -0.024 * free * root - 0.032 * rim;
   };
   const sheet = (channel, flip) => {
     const g = surface(150, 146, (u, v) => {
@@ -271,7 +273,7 @@ async function loadTurtle() {
     return new THREE.MeshStandardMaterial({ map, alphaMap, alphaTest: 0.5, alphaToCoverage: true, bumpMap: map, bumpScale: 0.0016, roughness: 0.74, metalness: 0, envMapIntensity: 0.5 });
   };
   const topMat = material(0), underMat = material(1);
-  underMat.color.setRGB(1.2, 0.92, 0.84); // the plastron is warm cream
+  underMat.color.setRGB(1.12, 0.96, 0.9);
   const parts = [], sheets = [[sheet(0), topMat], [sheet(1, true), underMat]];
   // Limb vertices only: [index, pivot side, reach beyond the joint, chord offset, fore/hind]
   const limbs = [];

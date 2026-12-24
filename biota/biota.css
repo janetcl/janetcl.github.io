@@ -98,7 +98,7 @@ dialog p {
 
 #transition-veil {
   pointer-events: none;
-  background: radial-gradient(circle at 50% 28%, #166e92 0%, #0b4160 48%, #051c2e 100%);
+  background: linear-gradient(#1aa3b8, #076a86 45%, #063b52);
   opacity: 0;
   transition: opacity 0.3s ease;
   display: grid;
@@ -110,12 +110,24 @@ dialog p {
   opacity: 1;
   pointer-events: auto;
 }
-.veil-bubbles {
+#dive-loader { position: absolute; inset: 0; color: #fff; }
+#dive-loader[hidden] { display: none; }
+/* One tall view of the water, surface at the top and reef at the bottom, sliding up as you sink. */
+#descent {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
+  top: 0;
+  left: 50%;
+  height: 185vh;
+  min-width: 100%;
+  object-fit: cover;
+  transform: translate(-50%, 0);
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
+#descent.ready { opacity: 1; animation: descend 5.5s cubic-bezier(0.3, 0.1, 0.2, 1) both; }
+@keyframes descend { to { transform: translate(-50%, -85vh); } }
+#dive-loader::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(#02293a00, #02293ab8); }
+.veil-bubbles { position: absolute; inset: 0; overflow: hidden; }
 .veil-bubbles span {
   position: absolute;
   left: var(--x);
@@ -123,68 +135,31 @@ dialog p {
   width: var(--s);
   height: var(--s);
   border-radius: 50%;
-  filter: blur(var(--blur, 0px));
-  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.55) 0%, rgba(162, 240, 240, 0.14) 45%, rgba(126, 226, 212, 0.04) 76%, rgba(255, 255, 255, 0.22) 100%);
+  background: radial-gradient(circle at 32% 26%, #fff 0 7%, #ffffff38 16%, #d8fbff14 58%, #e6fdff80 92%, #fff0 100%);
   animation: veil-bubble-rise var(--d) linear var(--delay) infinite;
 }
 @keyframes veil-bubble-rise {
   0%   { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0; }
-  15%  { opacity: 0.45; }
-  50%  { transform: translate3d(var(--drift), -54vh, 0) scale(1.0); }
-  85%  { opacity: 0.35; }
-  100% { transform: translate3d(calc(var(--drift) * -0.4), -110vh, 0) scale(1.08); opacity: 0; }
+  12%  { opacity: 0.8; }
+  50%  { transform: translate3d(var(--drift), -56vh, 0); }
+  90%  { opacity: 0.7; }
+  100% { transform: translate3d(calc(var(--drift) * -0.4), -112vh, 0) scale(1.1); opacity: 0; }
 }
-#dive-loader {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  color: #f4f8f8;
-  text-align: center;
-}
-#dive-loader[hidden] {
-  display: none;
-}
-.scuba-bubbles {
-  position: relative;
-  width: 68px;
-  height: 76px;
-  margin-bottom: 4px;
-}
-.scuba-bubbles i {
+.descent-title {
   position: absolute;
-  bottom: 4px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.92) 0%, rgba(168, 244, 242, 0.28) 44%, rgba(110, 216, 224, 0.08) 76%, rgba(255, 255, 255, 0.48) 100%);
-  box-shadow: inset 0 0 5px rgba(255, 255, 255, 0.5), 0 0 10px rgba(140, 240, 240, 0.2);
-  animation: scuba-float 2.1s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
-  opacity: 0;
+  z-index: 1;
+  left: clamp(22px, 6vw, 96px);
+  right: 22px;
+  bottom: clamp(48px, 12vh, 120px);
+  display: grid;
+  gap: 6px;
+  font-size: 16px;
+  text-shadow: 0 1px 18px #022b3db0;
 }
-.scuba-bubbles .sb-1 { left: 26px; width: 16px; height: 16px; animation-delay: 0.00s; --dx: -6px; }
-.scuba-bubbles .sb-2 { left: 36px; width: 10px; height: 10px; animation-delay: 0.35s; --dx: 8px; }
-.scuba-bubbles .sb-3 { left: 18px; width: 12px; height: 12px; animation-delay: 0.70s; --dx: -9px; }
-.scuba-bubbles .sb-4 { left: 30px; width: 20px; height: 20px; animation-delay: 1.05s; --dx: 5px; }
-.scuba-bubbles .sb-5 { left: 42px; width: 8px;  height: 8px;  animation-delay: 1.40s; --dx: 10px; }
-.scuba-bubbles .sb-6 { left: 22px; width: 14px; height: 14px; animation-delay: 1.75s; --dx: -4px; }
-@keyframes scuba-float {
-  0%   { transform: translate3d(0, 6px, 0) scale(0.35); opacity: 0; }
-  18%  { opacity: 0.95; }
-  55%  { transform: translate3d(var(--dx), -32px, 0) scale(0.95); opacity: 0.85; }
-  88%  { transform: translate3d(calc(var(--dx) * -0.35), -58px, 0) scale(1.12); opacity: 0.45; }
-  100% { transform: translate3d(calc(var(--dx) * -0.5), -68px, 0) scale(1.24); opacity: 0; }
-}
-#dive-loader strong {
-  font-family: var(--serif);
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  text-shadow: 0 2px 14px rgba(4, 22, 36, 0.45);
-}
-#dive-loader span {
-  font-size: 13px;
-  color: rgba(232, 248, 248, 0.78);
+.descent-title strong { font: 700 clamp(38px, 6vw, 84px)/1.02 var(--serif); letter-spacing: -0.03em; }
+@media (prefers-reduced-motion: reduce) {
+  #descent.ready { animation: none; transform: translate(-50%, -85vh); }
+  .veil-bubbles { display: none; }
 }
 
 button,

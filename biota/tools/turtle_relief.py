@@ -35,8 +35,8 @@ u=vault(masks[0])
 # Low vault, tallest over the shoulders, with a thin flared margin and a faint keel.
 top=.150*u**.95*(.5+.5*step(u,0,.3))*(1+.16*np.clip((X-430)/350,-1,1))+.007*np.exp(-((Y-mid)/26)**2)*step(u,.05,.4)
 top+=.004*step(u,0,.05)
-# Flat plastron set in from the margin, so the shell overhangs the body.
-under=.004*step(u,0,.05)+.078*step(u,.06,.52)
+# The shell is a bowl turned over the body: a lip under the margin, then soft skin, then a small flat plastron.
+under=.003*step(u,0,.05)+.064*step(u,.13,.5)
 limbTop=np.zeros_like(u);limbUnder=np.zeros_like(u)
 skull=step(X,850,930)
 for i,m in enumerate(masks[1:],1):
@@ -61,13 +61,35 @@ upper=skin[:H].copy();lower=skin[H:2*H].copy()
 plate=cv2.medianBlur((upper*255).astype(np.uint8),31).astype(np.float32)/255
 seam=np.clip((upper.mean(2)-plate.mean(2)-.05)/.2,0,1)[...,None]*inside
 upper=upper*(1-.68*seam)+(plate*np.float32([.92,1.10,1.18])+.02)*.68*seam
-# Colour clipping left green threads on the underside of the limbs.
-bad=cv2.dilate((lower[...,1]>lower[...,2]*1.02).astype(np.uint8),np.ones((3,3)))[...,None]*(1-inside)
-lum=lower.mean(2,keepdims=True)
-lower=lower*(1-bad)+np.clip(lum*np.float32([.62,.95,1.35]),0,1)*bad
-# Cream plastron rather than khaki, and countershaded limbs.
-cream=np.clip(lower*np.float32([1.22,1.10,1.06]),0,1)
-lower=cream*inside+lower*(1-inside)
+# Belly. The photograph shows only the back, so the plastron is painted from its known plates:
+# six pairs either side of a midline seam, joined to the shell by a bridge between the flippers.
+rng=np.random.default_rng(4)
+def grain(size):
+    n=cv2.GaussianBlur(rng.standard_normal((H,W)).astype(np.float32),(0,0),size);return n/n.std()
+U=cv2.resize(u.astype(np.float32),(W,H),interpolation=cv2.INTER_CUBIC)
+yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
+wob=grain(14)*3;px=xx+wob;off=np.abs(yy-mid)+grain(17)*2
+bgr=lambda r,g,b:np.float32([b,g,r])/255
+belly=np.ones((H,W,3),np.float32)*bgr(226,207,158)
+belly*=(1+.035*grain(40)+.025*grain(7)+.015*grain(1.5))[...,None]
+belly=belly*(1-.16*np.clip(grain(22)-.6,0,1)[...,None]*np.float32([1.3,1,.7]))
+seams=np.abs(off)*1.0
+for x0,bow in ((175,22),(270,-10),(385,8),(500,-8),(605,14),(690,-26)):
+    line=np.abs(px-(x0+bow*np.minimum(off/170,1)**2));line=np.where(off<205,line,99);seams=np.minimum(seams,line)
+edge=np.abs(off-(128+62*step(xx,140,360)*(1-step(xx,560,760))));seams=np.minimum(seams,np.where((xx>140)&(xx<740),edge,99))
+belly*=1-(.34*np.exp(-(seams/2.6)**2)+.07*np.exp(-(seams/13)**2))[...,None]*np.float32([1.15,1,.85])
+skinTone=bgr(188,172,140)*(1+.07*grain(5)+.05*grain(2))[...,None]
+plastron=step(U,.30,.46)[...,None];belly=skinTone*(1-plastron)+belly*plastron
+# Undersides of the limbs keep the photographed scales, faintly, on pale skin.
+lum=cv2.GaussianBlur(upper,(0,0),1).mean(2);lum=(lum/np.maximum(cv2.GaussianBlur(lum,(0,0),14),.05)-1).clip(-.6,.6)
+limb=bgr(206,186,142)*(1+.16*lum+.04*grain(9))[...,None]
+lower=belly*inside+limb*(1-inside)
+# Around every outline the belly takes the colour of the back, so there is no line where they meet.
+whole=np.any(masks,0).astype(np.uint8);far=cv2.distanceTransform(whole,cv2.DIST_L2,5)
+rim=cv2.distanceTransform(masks[0].astype(np.uint8),cv2.DIST_L2,5)
+near=1-step(far,3,26);lip=(1-step(rim,8,62))*masks[0]
+turn=np.maximum(near,lip*.7)[...,None];soft=cv2.GaussianBlur(upper,(0,0),2)
+lower=lower*(1-turn)+soft*turn
 skin[:H]=upper;skin[H:2*H]=lower
 cv2.imwrite('skins/greenTurtle.webp',np.round(np.clip(skin,0,1)*255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,90])
 print(W,H,top.max(),under.max())

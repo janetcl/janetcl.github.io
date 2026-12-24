@@ -16,11 +16,11 @@ import {
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js?v=26";
+} from "./shaders.js?v=27";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=36";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=43";
+import { OceanStage } from "./creatures3d.js?v=37";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=44";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -450,6 +450,9 @@ $("#dive-counter").addEventListener("click", () => {
   $("#dive-counter").setAttribute("aria-expanded", String(!log.hidden));
 });
 
+// Rendered by tools/descents.cjs.
+const descentImage = (siteId) => `descents/${siteId}.webp?v=1`;
+
 function enterDive(siteId, reloadScene = true) {
   const site = DIVE_SITES.find((s) => s.id === siteId);
   if (!site) return;
@@ -458,7 +461,11 @@ function enterDive(siteId, reloadScene = true) {
   const needsLoad = reloadScene || diveScene.site?.id !== site.id;
 
   if (needsLoad) {
-    $("#dive-loader-title").textContent = `Descending into ${site.name}`;
+    $("#dive-loader-title").textContent = site.name;
+    const view = $("#descent");
+    view.classList.remove("ready");
+    view.src = descentImage(site.id);
+    view.decode().then(() => view.classList.add("ready"), () => {});
     $("#dive-loader-sub").textContent = `${site.depth} · ${site.temp}`;
     loader.hidden = false;
   } else {
@@ -631,6 +638,8 @@ function openSite(siteId) {
   if (!site) return;
 
   if (state.biome !== "ocean") setBiome("ocean", false);
+
+  new Image().src = descentImage(site.id); // ready for when they dive in
 
   const renderSite = () => {
     state.activeSiteId = site.id;

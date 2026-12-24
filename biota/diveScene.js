@@ -1,5 +1,5 @@
 import { population } from "./populations.js?v=3";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=7";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=8";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -9,7 +9,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=7";
 // - Physically-inspired Gerstner Snell's Window water surface, RGB seabed caustics & feathered god-rays
 
 import * as THREE from "./three.js";
-import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=1";
+import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
@@ -19,8 +19,8 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=36";
-import { oceanWater } from "./shaders.js?v=26";
+} from "./creatures3d.js?v=37";
+import { oceanWater, sandShading } from "./shaders.js?v=27";
 import { SPECIES } from "./data.js?v=15";
 
 const BOTTOM_DWELLERS = new Set([
@@ -59,6 +59,7 @@ const UNDERWATER_SAND = { value: new THREE.Color(0xc9bfa2) };
 // The scene lights are blue-green. This returns pigments to how they read up close,
 // identically for animals, coral and rock. Distance then strips colour in throughWater.
 const LIGHT_BALANCE = { value: new THREE.Vector3(1.36, 0.92, 0.80) };
+let SAND; // and those of its sea floor
 let WATER; // uniforms of the dive's OceanStage
 const SHALLOW = new Set(["kahaluu-bay", "hanauma-bay"]);
 
@@ -76,7 +77,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     isDenticle = false,
     causticStrength = 0.42,
     grimeStrength = 0.16,
-    baseSiltY = -999.0,
+    settle = null, // for reef pieces: how high sand climbs them, as { sand, height, onRock }
     swim = null,
     absorb = null, // the specimen viewer overrides the water with its own
     haze = null,
@@ -96,7 +97,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     shader.uniforms.uIsDenticle = { value: isDenticle === "octopus" ? 2.0 : isDenticle ? 1.0 : 0.0 };
     shader.uniforms.uCausticStrength = { value: causticStrength };
     shader.uniforms.uGrimeStrength = { value: grimeStrength };
-    shader.uniforms.uBaseSiltY = { value: baseSiltY };
+    if (settle) Object.assign(shader.uniforms, SAND, { uSettle: { value: settle.height }, uOnRock: { value: settle.onRock ? 1 : 0 } });
 
     let vertHeader = `
       uniform float uBioTime;
@@ -162,7 +163,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     );
 
     const fragHeader = `
-      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uCausticStrength, uGrimeStrength, uBaseSiltY;
+      uniform float uBioTime, uScaleStrength, uScaleFreq, uIsDenticle, uCausticStrength, uGrimeStrength;
       uniform vec3 uBalance, uBioSand;
       ${oceanWater}
       varying vec3 vBioWorldPos;
@@ -217,6 +218,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
         float rim = smoothstep(0.56, 0.44, d) - smoothstep(0.44, 0.30, d);
         return vec3(f.x * dome + f.x * rim * 1.4, f.y * dome + f.y * rim * 1.4, rim);
       }
+      ${settle ? `uniform float uSettle, uOnRock;\n${sandShading}` : ""}
     `;
 
     // Translucent fins cover a share of each pixel's samples. Dither hides the steps between shares.
@@ -262,12 +264,6 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
         gl_FragColor.rgb = mix(gl_FragColor.rgb, warmSpot, smoothstep(0.56, 0.78, m2) * 0.85);
       }
 
-      // 2. Coral-base sandy sediment transition (locks corals seamlessly into the seafloor!)
-      if (uBaseSiltY > -500.0) {
-        float siltMask = 1.0 - smoothstep(uBaseSiltY, uBaseSiltY + 0.38, vBioWorldPos.y);
-        gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - siltMask * 0.3) + uBioSand * siltMask * 0.022;
-      }
-
       // 3. Projected sunlit fluid caustics washing over upward-facing coral ridges & fish backs!
       if (uCausticStrength > 0.001) {
         float upMask = smoothstep(-0.08, 0.72, bioN.y);
@@ -277,7 +273,29 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
         gl_FragColor.rgb += vec3(0.58, 0.96, 1.0) * cVal * upMask * distFade * uCausticStrength;
       }
 
-      gl_FragColor.rgb = throughWater(gl_FragColor.rgb * uBalance, vBioWorldPos);
+      gl_FragColor.rgb *= uBalance;
+      ${settle ? `
+      // Sand laps up the foot of rock and coral in an uneven line, and lies on low ledges.
+      vec4 bed = groundAt(vBioWorldPos.xz);
+      float above = vBioWorldPos.y - bed.r;
+      vec3 face = inverseTransformDirection(normalize(vNormal), viewMatrix); // true for stretched rocks too
+      float grain = bioNoise3(vBioWorldPos * 6.0) * 0.6 + bioNoise3(vBioWorldPos * 21.0) * 0.4;
+      // Living coral stops short of the rock. Its foot is bare and overgrown.
+      float foot = uOnRock * (1.0 - smoothstep(0.02, 0.07 + 0.22 * grain, vBioWorldPos.y - bed.g));
+      float light = dot(gl_FragColor.rgb, vec3(0.3, 0.5, 0.2));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, light * vec3(0.42, 0.40, 0.30), foot * 0.85);
+      float sandy = 1.0 - smoothstep(-0.01, (0.02 + 0.26 * grain * grain) * uSettle, above);
+      float ledge = smoothstep(0.80, 0.98, face.y) * smoothstep(0.46, 0.72, bioNoise3(vBioWorldPos * 2.3) * 0.6 + grain * 0.4);
+      sandy = max(sandy, ledge * (1.0 - smoothstep(0.1, 1.1, above)) * 0.5 * uSettle);
+      // Break the edge into grains.
+      float fine = bioNoise3(vBioWorldPos * 85.0) * 0.6 + bioNoise3(vBioWorldPos * 190.0) * 0.4;
+      sandy = clamp(sandy + (fine - 0.5) * 1.3 * (1.0 - abs(2.0 * sandy - 1.0)), 0.0, 1.0);
+      // Unroll the sand down the slope so steep faces don't smear it.
+      float lean = length(face.xz);
+      vec2 lie = vBioWorldPos.xz - face.xz / max(lean, 0.05) * smoothstep(0.45, 0.8, lean) * min(above, 0.35);
+      if (sandy > 0.004) gl_FragColor.rgb = mix(gl_FragColor.rgb, sandLit(lie, normalize(vec3(0.0, 1.0, 0.0) + face * 0.5), uBioTime), sandy);
+      ` : ""}
+      gl_FragColor.rgb = throughWater(gl_FragColor.rgb, vBioWorldPos);
 
       #include <tonemapping_fragment>`
     );
@@ -355,6 +373,14 @@ function loadGLB(url) {
   return promise;
 }
 
+// How much to resize a model so its real measurement is right: wingspan for rays, arm span for
+// octopuses, nose to tail for the rest.
+function lifeSize(model, { sp, length }) {
+  const size = new THREE.Box3().setFromObject(model, true).getSize(new THREE.Vector3());
+  const span = sp.archetype === "ray" ? size.z : sp.archetype === "octopus" ? Math.max(size.x, size.z) : size.x;
+  return span > 0.01 ? clamp(length / span, 0.4, 2.5) : 1;
+}
+
 // Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
 // The far mesh shares the scan's vertex buffers, UVs and material.
 const farMeshes = new WeakMap();
@@ -401,7 +427,7 @@ async function loadCoral({ url }) {
   return gltf;
 }
 
-function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2) {
+function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0) {
   const clone = gltf.scene.clone(true);
   if (rotX) clone.rotation.x = rotX;
   clone.updateMatrixWorld(true);
@@ -442,7 +468,7 @@ function makeCoralInstance(gltf, targetSize, tintHex, rotX = 0, baseSiltY = -2.2
         key: "coral",
         causticStrength: 0.46,
         grimeStrength: 0.52,
-        baseSiltY,
+        settle: { height: 0.8, onRock: true },
       });
       child.material = m;
     }
@@ -468,6 +494,8 @@ export class DiveScene {
   constructor() {
     this.env = new OceanStage();
     WATER = this.env.water;
+    const { uTime, ...sand } = this.env.seabedMat.uniforms;
+    SAND = sand;
     this.scene = this.env.scene;
     this.camera = new THREE.PerspectiveCamera(56, 1, 0.05, 80);
 
@@ -568,6 +596,7 @@ export class DiveScene {
     this.hovered = null;
     while (this.decor.children.length) this.decor.remove(this.decor.children[0]);
     this.env.casters.reefVersion++;
+    this.env.clearSand();
   }
 
   // Real 3D Smithsonian Coral Reef + Sculpted Volcanic Outcrops!
@@ -613,7 +642,9 @@ export class DiveScene {
     rockMat.normalScale.setScalar(.9);
     rockMat.color.setHex(stone).lerp(new THREE.Color(0xc6cdc8),.5).multiplyScalar(3.1);
     rockMat.vertexColors=true;
-    enhanceUnderwaterMaterial(rockMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38});
+    enhanceUnderwaterMaterial(rockMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38,settle:{height:1}});
+    const stoneMat=rockMat.clone();
+    enhanceUnderwaterMaterial(stoneMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38,settle:{height:.35}});
     const makeBasaltBase = (rad,seed) => {
       // Indexed rings share normals. Keep erosion in normalized coordinates so
       // large outcrops have the same broad, rounded contours as smaller ledges.
@@ -670,7 +701,7 @@ export class DiveScene {
       this.decor.add(rock);
       shadeRock(x,z,rad);
     }
-    const stones=new THREE.InstancedMesh(makeBasaltBase(1,3),rockMat,180);
+    const stones=new THREE.InstancedMesh(makeBasaltBase(1,3),stoneMat,180);
     const pose=new THREE.Object3D();
     for(let i=0;i<stones.count;i++){
       const z=rand(-10,8),x=Math.sin(z*.24)*1.15+(i%2?1:-1)*rand(width*.53,width*1.36);
@@ -698,7 +729,7 @@ export class DiveScene {
       const centerSandY = seabedHeightAt(x, z);
       const y = minSandY - targetSize * 0.22 + yOffset;
 
-      const coral = makeCoralInstance(gltf, targetSize, new THREE.Color(cfg.tint).lerp(new THREE.Color(0xb3ad98),rand(.3,.7)).getHex(), cfg.rotX || 0, centerSandY);
+      const coral = makeCoralInstance(gltf, targetSize, new THREE.Color(cfg.tint).lerp(new THREE.Color(0xb3ad98),rand(.3,.7)).getHex(), cfg.rotX || 0);
       coral.position.set(x, y, z);
       coral.rotation.y = rand(0, Math.PI * 2);
       coral.rotation.x = rand(-tilt, tilt);
@@ -762,15 +793,17 @@ export class DiveScene {
         }
 
         // Layer 2: Sunlit upper canopy — branching cauliflower / elkhorn / staghorn growing ON TOP of the boulder crest!
-        const canopyCount = scale > 1.05 ? 3 : 1;
+        const canopyCount = scale > 1.05 ? 4 : 3;
         for (let c = 0; c < canopyCount; c++) {
           const ca = (c / canopyCount) * Math.PI * 2 + rand(-0.4, 0.4);
           const cr = baseSize * rand(0.10, 0.28);
           const tx = cx + Math.cos(ca) * cr;
           const tz = cz + Math.sin(ca) * cr;
-          const canopySize = scale * rand(0.85, 1.38);
+          // Cauliflower coral grows in heads of about half a metre. Elkhorn and staghorn spread wider.
+          const kind = pickCanopy(k + c);
+          const canopySize = kind === 1 ? rand(0.32, 0.6) : scale * rand(0.85, 1.38);
           // Elevated onto the upper shelf of the boulder mound so corals form true 3D terraced tiers!
-          placeCoral(tx, moundH * rand(0.59, 0.79), tz, canopySize, pickCanopy(k + c), 0.14, false);
+          placeCoral(tx, moundH * rand(0.59, 0.79), tz, canopySize, kind, 0.14, false);
         }
 
       };
@@ -849,6 +882,7 @@ export class DiveScene {
           tuft.add(blade);
         }
         tuft.position.set(tx, ty, tz);
+        tuft.userData.onSand = true;
         this.decor.add(tuft);
       }
     } else {
@@ -931,6 +965,21 @@ export class DiveScene {
         this.decor.add(blade);
       }
     }
+
+    // Bank the sand once everything has its place, then lift what lies loose on it.
+    this.env.bankSand(this.decor.children.filter((o) => o.material === rockMat));
+    const lift = (x, z) => this.env.bankedAt(x, z);
+    for (const loose of this.decor.children) {
+      if (loose.userData.onSand) loose.position.y += lift(loose.position.x, loose.position.z);
+      else if (loose.isInstancedMesh) {
+        for (let i = 0; i < loose.count; i++) {
+          loose.getMatrixAt(i, pose.matrix);
+          pose.matrix.elements[13] += lift(pose.matrix.elements[12], pose.matrix.elements[14]) * 0.8;
+          loose.setMatrixAt(i, pose.matrix);
+        }
+        loose.instanceMatrix.needsUpdate = true;
+      }
+    }
   }
 
   // A lava ledge with den boulders on its reef side and a midden of shells below.
@@ -1002,15 +1051,17 @@ export class DiveScene {
     const z=rand(-7,4), channel=1.15*Math.sin(.24*z);
     const sand=sp.id==="goatfish";
     const x=channel+(sand?rand(-.85,.85):(Math.random()<.5?-1:1)*rand(.95,1.7));
-    return new THREE.Vector3(x,seabedHeightAt(x,z)+(sand?.21:rand(.8,1.5)),z);
+    return new THREE.Vector3(x,seabedHeightAt(x,z)+(sand?.15:rand(.5,1.3)),z);
   }
 
   spawnSpecies(sp, count, token) {
     const glbCfg = sp.id==="indianLion" ? SPECIES_GLB.lionfish : sp.model ? {url: "models/species/" + sp.model + ".glb", pbr:"velvet"} : SPECIES_GLB[sp.id];
     const isBottom = BOTTOM_DWELLERS.has(sp.id);
     const isOpen = OPEN_WATER.has(sp.id);
-    const length = clamp(sp.sizeMeters * 1.55, 0.45, isOpen ? 3.8 : 2.0);
-    let speed = clamp(0.42 + sp.sizeMeters * 0.18, 0.36, 0.85);
+    // One unit is one metre and animals are life size. Only the whale shark is a young one:
+    // a full-grown animal would not fit in the bay.
+    const grown = Math.min(sp.sizeMeters, 6);
+    let speed = clamp(0.7 * Math.sqrt(grown), 0.2, 0.85);
     if (sp.archetype === "turtle") speed = 0.34;
     if (sp.archetype === "ray") speed = 0.5;
     if (sp.id === "whaleShark") speed = 0.38;
@@ -1020,13 +1071,13 @@ export class DiveScene {
     const inBay=this.site.id==="kahaluu-bay";
     const sandFeeder=inBay && sp.id==="goatfish";
     const nearReef=inBay && ["fourspot","longnoseButterfly","threadfin","puffer","saddle"].includes(sp.id);
-    if(inBay) speed=({goatfish:.28,puffer:.245,threadfin:.31,fourspot:.32,longnoseButterfly:.34,
-      chromis:.5,hawaiianSergeant:.54,snapper:.57,saddle:.46,durgon:.4})[sp.id]??speed;
+    if (sp.id === "goatfish" || sp.id === "puffer") speed = 0.22;
     const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : Promise.resolve(null));
     const school = [];
 
     for (let i = 0; i < count; i++) {
       const wrapper = new THREE.Group();
+      const length = grown * (i ? rand(0.78, 1) : 0.95); // no two the same size
       const actor = {
         sp,
         wrapper,
@@ -1060,7 +1111,7 @@ export class DiveScene {
 
       if (i > 0 && count >= 3 && !isBottom && sp.sizeMeters < 0.9) {
         actor.leader = school[0];
-        actor.slot = schoolSlot(i, length);
+        actor.slot = schoolSlot(i, grown);
         actor.yaw = school[0].yaw;
         wrapper.rotation.y = actor.yaw;
         actor.vel.copy(school[0].vel);
@@ -1083,7 +1134,7 @@ export class DiveScene {
         new THREE.SphereGeometry(1, 8, 6),
         new THREE.MeshBasicMaterial({ visible: false })
       );
-      hit.scale.setScalar(Math.max(0.35, length * 0.5));
+      hit.scale.setScalar(Math.max(0.2, length * 0.5));
       hit.userData.actor = actor;
       wrapper.add(hit);
       this.hitTargets.push(hit);
@@ -1266,6 +1317,7 @@ export class DiveScene {
       this.mixers.push(mixer);
     }
 
+    holder.scale.multiplyScalar(lifeSize(holder, actor));
     actor.wrapper.add(holder);
     actor.ready = true;
   }
@@ -1275,6 +1327,7 @@ export class DiveScene {
     const base = PROCEDURAL_LENGTH[actor.sp.archetype] || 1.4;
     const scaleFactor = actor.length / base;
     built.group.scale.multiplyScalar(scaleFactor);
+    built.group.scale.multiplyScalar(lifeSize(built.group, actor));
     actor.procScale = built.group.scale.x;
 
     enhanceProcedural(built.group, actor.sp);
@@ -1303,8 +1356,10 @@ export class DiveScene {
       const r = rand(4.5, ARENA_R + 1.0);
       return new THREE.Vector3(Math.cos(a) * r, rand(0.4, 2.5), Math.sin(a) * r);
     }
-    const r = rand(1.6, ARENA_R - 1.0);
-    return new THREE.Vector3(Math.cos(a) * r, rand(-1.25, 1.75), Math.sin(a) * r);
+    // Small fish keep to the near reef, where they can be seen, and close to its shelter.
+    const small = 1 - clamp((actor.length - 0.15) / 0.45, 0, 1);
+    const r = rand(1.2, ARENA_R - 1.0 - 3.5 * small);
+    return new THREE.Vector3(Math.cos(a) * r, rand(-1.5, 1.75 - 1.6 * small), Math.sin(a) * r + 1.2 * small);
   }
 
   // This fish's place in its school, turned with the school. Places drift a little.
@@ -1376,7 +1431,8 @@ export class DiveScene {
     const to = best.wrapper.position.clone().sub(this.pos);
     this.tYaw = this.yaw + angleDiff(this.yaw, Math.atan2(-to.x, -to.z));
     this.tPitch = clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -1.0, 0.9);
-    if (bestD > 3.5) this.swimVel = Math.min(2.2, (bestD - 2.5) * 0.6);
+    const stop = clamp(best.length * 4, 0.7, 2.5);
+    if (bestD > stop + 0.5) this.swimVel = Math.min(2.8, (bestD - stop) * 1.3);
     return best;
   }
 
@@ -1480,9 +1536,9 @@ export class DiveScene {
       if (a.sandFeeder) {
         // Slow down and dip the chin as the barbels approach the sand.
         const clearance = p.y - seabedHeightAt(p.x, p.z);
-        a.dip = Math.pow(0.5 + 0.5 * Math.sin(this.time * 1.36 + a.phase), 3) * clamp((0.45 - clearance) * 5, 0, 1);
+        a.dip = Math.pow(0.5 + 0.5 * Math.sin(this.time * 1.36 + a.phase), 3) * clamp((0.95 * a.length - clearance) * 8, 0, 1);
         cruise *= 1 - 0.76 * a.dip;
-        goal.y = (0.245 - 0.072 * a.dip - clearance) * 3 * Math.hypot(goal.x, goal.z);
+        goal.y = ((0.5 - 0.14 * a.dip) * a.length - clearance) * 3 * Math.hypot(goal.x, goal.z);
       }
       around.limit = a.isOpen ? ARENA_R + 1.5 : ARENA_R;
       steer(a, goal, cruise, dt, around);
@@ -1496,8 +1552,8 @@ export class DiveScene {
       if (a.sp.archetype !== "octopus") {
         const floorY = seabedHeightAt(p.x, p.z);
         p.y = a.isBottom
-          ? clamp(p.y, floorY + 0.32, floorY + 0.58)
-          : clamp(p.y, floorY + (a.sandFeeder ? 0.155 : 0.3 + Math.max(a.body.tall, a.length * 0.18)), 2.85);
+          ? clamp(p.y, floorY + a.body.tall * 1.15, floorY + a.body.tall * 1.15 + 0.15)
+          : clamp(p.y, floorY + (a.sandFeeder ? 0.31 * a.length : 0.12 + Math.max(a.body.tall, a.length * 0.18)), 2.85);
         // Lean into turns and point along the climb.
         a.bank += (-a.turnRate * 0.14 - a.bank) * ease;
         a.pitch += (a.climb * 0.8 - a.dip * 0.36 - a.pitch) * ease;

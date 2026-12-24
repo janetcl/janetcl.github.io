@@ -132,7 +132,7 @@ export function steer(a, goal, cruise, dt, { actors, obstacles, diver, limit }) 
     want.z -= (p.z / r) * pull;
   }
   const ex = p.x + fx * a.body.reach - diver.x, ey = p.y - diver.y, ez = p.z + fz * a.body.reach - diver.z;
-  const near = Math.hypot(ex, ey, ez), space = 1.1 + size * 0.35;
+  const near = Math.hypot(ex, ey, ez), space = 0.45 + size * 0.75;
   if (near < space && near > 0.01) {
     const push = ((space - near) / space) * 3;
     want.x += (ex / near) * push;

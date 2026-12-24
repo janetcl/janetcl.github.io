@@ -306,28 +306,51 @@ void main() {
 }
 `;
 
+// The sand itself, for the sea floor and for rock and coral where sand covers them.
+// Needs bioFluidCaustic and oceanWater first.
+export const sandShading = /* glsl */ `
+uniform float uGravelBias;
+uniform vec3 uRockTint, uSandColor;
+uniform sampler2D uContact, uSandMap, uSandN, uRubble, uRubbleN;
+uniform sampler2D uGround; // sand height, rock height, how much is banked
+float sandHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float sandNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(sandHash(i), sandHash(i + vec2(1.0, 0.0)), f.x),
+    mix(sandHash(i + vec2(0.0, 1.0)), sandHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+vec4 groundAt(vec2 p) { return texture2D(uGround, .5 + p / 40.); }
+
+vec3 sandLit(vec2 p, vec3 up, float time) {
+  float contact = texture2D(uContact, .5 + p * vec2(1.,-1.) / 32.).a;
+  float banked = smoothstep(.02, .10, groundAt(p).b);
+  float patches = sandNoise(p * 1.3) * .55 + sandNoise(p * 5.) * .30 + sandNoise(p * 17.) * .15;
+  // Fine sand banks against the rocks. Rubble lies beyond it.
+  float debris = smoothstep(.40,.79, contact * .42 + patches * .74 + uGravelBias) * (1. - .8 * banked);
+  vec2 uv = p * .53 + .035 * vec2(sandNoise(p*.8),sandNoise(p*.77+5.));
+  vec2 rubbleUV = p * .79;
+  vec3 sand = texture2D(uSandMap,uv).rgb * vec3(3.3,3.9,5.);
+  vec3 rubble = texture2D(uRubble,rubbleUV).rgb * vec3(2.3,2.9,3.5);
+  vec3 detail = mix(texture2D(uSandN,uv).rgb, texture2D(uRubbleN,rubbleUV).rgb, debris)*2.-1.;
+  float ripple = p.x*24. + p.y*4. + sandNoise(p*.96)*6. + 1.2*sin(p.y*2.2);
+  vec3 n = normalize(up + vec3(detail.x*.7 + cos(ripple)*.15*(1.-debris)*(1.-.6*banked), 0., detail.y*.7));
+  vec3 albedo = mix(uSandColor*sand, mix(uSandColor,uRockTint,.65)*rubble,debris);
+  float caust = bioFluidCaustic(p*.16 + vec2(time*.012,-time*.009), time*.45);
+  return albedo * (.26 + max(dot(n,normalize(uSunDir)),0.) * .83 + caust * 1.45) * vec3(.82,.97,1.);
+}
+`;
+
 export const seabedFragment = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vWorldPos;
 varying vec3 vNormal;
 varying float vElev;
 uniform float uTime;
-uniform float uGravelBias;
-uniform vec3 uRockTint;
-uniform sampler2D uContact, uSandMap, uSandN, uRubble, uRubbleN;
-uniform vec3 uSandColor;
 ${oceanWater}
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
       float bioFluidCaustic(vec2 uv, float t) {
         vec2 p = mod(uv * 6.2831853, 6.2831853) - 250.0;
         vec2 i = p;
@@ -343,24 +366,9 @@ float noise(vec2 p) {
         return clamp(pow(abs(c), 7.0), 0.0, 1.4);
       }
 
-
+${sandShading}
 void main() {
-  vec2 p = vWorldPos.xz;
-  vec3 l = normalize(uSunDir);
-  float contact = texture2D(uContact, .5 + p * vec2(1.,-1.) / 32.).a;
-  float patches = noise(p * 1.3) * .55 + noise(p * 5.) * .30 + noise(p * 17.) * .15;
-  float debris = smoothstep(.40,.79, contact * .5 + patches * .74 + uGravelBias);
-  vec2 uv = p * .53 + .035 * vec2(noise(p*.8),noise(p*.77+5.));
-  vec2 rubbleUV = p * .79;
-  vec3 sand = texture2D(uSandMap,uv).rgb * vec3(3.3,3.9,5.);
-  vec3 rubble = texture2D(uRubble,rubbleUV).rgb * vec3(2.3,2.9,3.5);
-  vec3 detail = mix(texture2D(uSandN,uv).rgb, texture2D(uRubbleN,rubbleUV).rgb, debris)*2.-1.;
-  float ripple = p.x*24. + p.y*4. + noise(p*.96)*6. + 1.2*sin(p.y*2.2);
-  vec3 n = normalize(vNormal + vec3(detail.x*.7 + cos(ripple)*.15*(1.-debris), 0., detail.y*.7));
-  vec3 albedo = mix(uSandColor*sand, mix(uSandColor,uRockTint,.65)*rubble,debris);
-  float caust = bioFluidCaustic(p*.16 + vec2(uTime*.012,-uTime*.009), uTime*.45);
-  vec3 col = albedo * (.26 + max(dot(n,l),0.) * .83 + caust * 1.45);
-  col *= vec3(.82,.97,1.);
+  vec3 col = sandLit(vWorldPos.xz, vNormal, uTime);
   col = throughWater(col, vWorldPos);
 
   float edgeFade = 1.0 - smoothstep(16.0, 23.0, length(vWorldPos.xz));

@@ -1,4 +1,5 @@
 import * as THREE from "./three.js";
+import { pileSand } from "./sandDrifts.js?v=1";
 import { buildDayOctopus } from "./octopus.js?v=2";
 import {
   oceanDomeVertex,
@@ -7,7 +8,7 @@ import {
   waterSurfaceFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=26";
+} from "./shaders.js?v=27";
 import { renderOcean } from "./oceanPass.js?v=4";
 
 // Shared terrain for navigation, reef placement and rendered sand
@@ -31,11 +32,13 @@ function _smoothstep(e0, e1, x) {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 }
+let drifts = null; // sand banked against the current reef
+
 export function seabedHeightAt(x, z) {
   const dune = _noise2(x * 0.14, z * 0.14) * 0.85 + _noise2(x * 0.34, z * 0.34) * 0.32;
   const ripple = Math.sin(x * 2.4 + _noise2(x * 0.45, z * 0.45) * 3.0) * 0.055;
   const bowl = _smoothstep(5.5, 16.0, Math.hypot(x, z)) * 1.45;
-  return -2.85 + dune + ripple + bowl;
+  return -2.85 + dune + ripple + bowl + (drifts ? drifts.heightAt(x, z) : 0);
 }
 
 export function seabedNormalAt(x, z, out = new THREE.Vector3()) {
@@ -2951,14 +2954,10 @@ export class OceanStage {
     this.beamColor = new THREE.Color(0xa6f7f5);
 
     // 5. Sculpted Hawaiian Sandy/Volcanic Seabed with RGB Prismatic Caustics (NO plastic spheres!)
-    const floorGeo = new THREE.PlaneGeometry(48, 48, 192, 192);
+    const floorGeo = new THREE.PlaneGeometry(48, 48, 256, 256);
     floorGeo.rotateX(-Math.PI * 0.5);
     // Avoid CPU/GPU differences in the sine hash used for the dunes.
-    const grid = floorGeo.attributes.position;
-    for (let i = 0; i < grid.count; i++) {
-      grid.setY(i, seabedHeightAt(grid.getX(i), grid.getZ(i)) + 2.85);
-    }
-    floorGeo.computeVertexNormals();
+    this.floorGeo = floorGeo;
     // Where coral rubble gathers, painted once per reef layout.
     const bed = document.createElement("canvas");
     bed.width = bed.height = 512;
@@ -2974,6 +2973,7 @@ export class OceanStage {
         uRubble: { value: bedMap("coral_gravel_diff", true) },
         uRubbleN: { value: bedMap("coral_gravel_nor_gl") },
         uRockTint:{value:new THREE.Color(0xb6aa86)},uGravelBias:{value:0},
+        uGround: { value: null },
         uContact: { value: new THREE.CanvasTexture(bed) },
         uSandColor: { value: new THREE.Color(0xc9bfa2) },
         ...this.water,
@@ -2981,6 +2981,7 @@ export class OceanStage {
     });
     const floor = new THREE.Mesh(floorGeo, this.seabedMat);
     floor.position.y = -2.85;
+    this.bankSand([]);
     // Blended things draw in a fixed order: sand, water surface, sheer fins, then motes and bubbles.
     floor.renderOrder = -2;
     waterSurface.renderOrder = -1;
@@ -3213,6 +3214,34 @@ export class OceanStage {
   setCompareVisible(visible) {
     this.showCompare = visible;
     if (this.compareGroup) this.compareGroup.visible = visible;
+  }
+
+  // How deep sand is banked at a point.
+  bankedAt(x, z) {
+    return drifts ? drifts.heightAt(x, z) : 0;
+  }
+
+  // Shape the sea floor around the rocks of a dive, or level it with none.
+  // Forget the last reef's drifts while the next one is laid out.
+  clearSand() {
+    drifts = null;
+  }
+
+  bankSand(rocks) {
+    drifts = null;
+    const next = pileSand(rocks, seabedHeightAt);
+    drifts = next;
+    const { uGround } = this.seabedMat.uniforms;
+    uGround.value?.dispose();
+    uGround.value = next.texture;
+    const grid = this.floorGeo.attributes.position;
+    this.level ??= Float32Array.from({ length: grid.count }, (_, i) => {
+      const x = grid.getX(i), z = grid.getZ(i);
+      return seabedHeightAt(x, z) - drifts.heightAt(x, z) + 2.85;
+    });
+    for (let i = 0; i < grid.count; i++) grid.setY(i, this.level[i] + drifts.heightAt(grid.getX(i), grid.getZ(i)));
+    grid.needsUpdate = true;
+    this.floorGeo.computeVertexNormals();
   }
 
   update(dt) {
