@@ -1,28 +1,12 @@
-// Two interchangeable coaches. LocalVoice is free and runs on the device.
+// CommandListener: free, on-device voice commands.
 // LiveCoach is a real conversation over OpenAI's Realtime API.
 import { parseCommand } from './commands.js';
 import { usageCost } from './cost.js';
 
-export class LocalVoice {
-  constructor({ onCommand, onHeard }) { Object.assign(this, { onCommand, onHeard }); this.talking = false; }
+export class CommandListener {
+  /** isTalking() lets us ignore the coach's own voice. */
+  constructor({ onCommand, onHeard, isTalking }) { Object.assign(this, { onCommand, onHeard, isTalking }); }
   static canListen() { return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition); }
-  say(text) {
-    this.hush();
-    const synth = window.speechSynthesis;
-    const fallback = 900 + text.split(' ').length * 330;
-    return new Promise((done) => {
-      let timer;
-      const end = () => { clearTimeout(timer); this.talking = false; this.finish = null; done(); };
-      this.finish = end; this.talking = true;
-      // Some phones never fire onend, and some browsers have no voices at all.
-      timer = setTimeout(end, synth?.getVoices().length ? fallback * 2 : Math.min(fallback, 3500));
-      if (!synth) return;
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US'; u.rate = 1.05; u.onend = end;
-      synth.speak(u);
-    });
-  }
-  hush() { window.speechSynthesis?.cancel(); this.finish?.(); }
   listen(sections) {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!R) return false;
@@ -31,7 +15,7 @@ export class LocalVoice {
     rec.continuous = true; rec.lang = 'en-US';
     rec.onresult = (e) => {
       const text = e.results[e.results.length - 1][0].transcript;
-      if (this.talking) return; // do not obey the coach's own voice
+      if (this.isTalking()) return; // do not obey the coach's own voice
       this.onHeard?.(text);
       const c = parseCommand(text, sections);
       if (c) this.onCommand(c.action, c.args);
@@ -69,7 +53,7 @@ export class LiveCoach {
     if (!sdp.ok) throw new Error(`The live coach was refused (${sdp.status}).`);
     await pc.setRemoteDescription({ type: 'answer', sdp: await sdp.text() });
     await open;
-    this.hour = setTimeout(() => this.close('One hour is up. Buttons and device voice still work.'), 60 * 60e3);
+    this.hour = setTimeout(() => this.close('One hour is up. The recorded coach still works.'), 60 * 60e3);
   }
   send(o) { if (this.dc?.readyState === 'open') this.dc.send(JSON.stringify(o)); }
   /** Muting stops audio being sent, so music in the room is neither billed nor answered. */
@@ -130,7 +114,7 @@ export class LiveCoach {
       this.after = after;
       if (!this.speaking) this.spoken();
     }
-    if (this.spent >= this.budget) this.close(`The $${this.budget} budget for this session is used. Buttons and device voice still work.`);
+    if (this.spent >= this.budget) this.close(`The $${this.budget} budget for this session is used. The recorded coach still works.`);
   }
   /** Runs once the coach has gone quiet, not when the text is ready. */
   spoken() {

@@ -69,6 +69,17 @@ What keeps it down: counts and commands cost nothing; the microphone closes whil
 
 **Alternative to test:** OpenAI's newer GPT-Live is listed at $0.05 per active minute, or $3.00 for an hour, with backend model use billed separately. Its price is more predictable. Whether it can be held silent through a dance pass is unknown.
 
+## Coach voices
+
+| Job | Voice | Cost |
+| --- | --- | --- |
+| Counts, standard lines, demo lesson | Kokoro-82M, recorded ahead by `scripts/render_voice.py`, four voices | None |
+| Moves typed for one routine | Kokoro-82M in the browser: 92 MB download once, then saved on the device | None |
+| Live conversation (built) | OpenAI Realtime | See above |
+| Live conversation (candidate) | Meta's Muse Realtime Voice, opened to developers 17 December 2026 | Reported $0.02 per connected minute, silence included: $1.20 an hour plus reasoning |
+
+Muse is speech-to-speech; no plain text-to-speech version turned up, so it cannot replace the recordings. On a 4-core test machine the browser took about 3.5 seconds per second of speech, so moves are recorded during setup, not on the spot. Phone speed and memory are untested.
+
 ## Risks
 
 | Risk | Why it matters | Quick test |
@@ -92,6 +103,8 @@ OPENAI_API_KEY=... node server.mjs
 
 Then open http://127.0.0.1:5178. To serve it to other devices, set `HOST` and `COACH_PIN` too; phones also need HTTPS before they allow the microphone.
 
+To re-record the coach after editing `lines.js` or `demo.js`, see the top of `scripts/render_voice.py`.
+
 Tests:
 
 ```bash
@@ -103,6 +116,7 @@ npm test
 - [OpenAI pricing](https://developers.openai.com/api/docs/pricing), [voice cost guide](https://developers.openai.com/api/docs/guides/voice-latency-cost), [GPT-Live-1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2)
 - [Third-party Realtime price summary](https://www.developersdigest.tech/voice-agents/openai-realtime)
 - [YouTube developer policies](https://developers.google.com/youtube/terms/developer-policies), [player reference](https://developers.google.com/youtube/iframe_api_reference)
+- [Muse Realtime Voice coverage](https://thenewstack.io/meta-muse-realtime-voice/), [billing details](https://www.techtimes.com/articles/332736/20261218/meta-muse-realtime-voice-api-opens-developers-2-cents-per-minute-bills-silence-reasoning-extra.htm)
 - [Gemini video understanding](https://ai.google.dev/gemini-api/docs/video-understanding)
 
 All were read through search summaries, not the pages themselves. Check them before relying on a figure.

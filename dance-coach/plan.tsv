@@ -6,7 +6,9 @@ Microphone at 2 metres with music	Risk	2	Not started	Fewer than 1 false reply in
 YouTube terms review	Risk	2	Not started	Written view before charging money	TBD
 Verify OpenAI prices	Task	2	TBD: verify	Every number in cost.js matches the pricing page	TBD
 Host the live coach	Build	2	Not started	Runs on HTTPS behind a PIN	8
-Recorded human counts	Build	3	Not started	Replaces the placeholder voice in count-clips.js	9
+Recorded human counts	Build	3	Not started	Optional now that Kokoro counts are in; replaces clips/<voice>/n1-n8.mp3	9
 Shared routine library	Build	3	Not started	Second dancer skips setup for the same video	7
 Compare GPT-Live with Realtime	Research	3	Not started	Can stay silent through a pass; cost per lesson measured	5
 Camera feedback	Build	4	Later	Pose tracking on the phone; text findings only	4
+Kokoro on a real iPhone	Risk	1	Built, untested on a phone	16 typed moves voiced without a crash; note how long it takes	5
+Muse Realtime Voice as the live coach	Research	2	Not started; needs a Meta Model API key	One lesson on each; compare voice, false replies and real cost	6

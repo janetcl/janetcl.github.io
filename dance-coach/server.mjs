@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 const MODELS = ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'];
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 
 export const INSTRUCTIONS = `You are a dance teacher coaching one person live, by voice, while they dance.
 Speak like a person in the room: warm, brief, at most two short sentences.
@@ -79,7 +79,7 @@ export function createApp({ key = '', pin = '', fetchImpl = fetch, perHour = 10 
       }
       const name = path === '/' ? 'index.html' : decodeURIComponent(path.slice(1));
       const file = join(ROOT, name);
-      if (!/^[\w-]+\.\w+$/.test(name) || !TYPES[extname(name)]) return json(res, 404, { error: 'Not found.' });
+      if (!/^(clips\/(\w+\/)?)?[\w-]+\.\w+$/.test(name) || !TYPES[extname(name)]) return json(res, 404, { error: 'Not found.' });
       const data = await readFile(file);
       // YouTube needs the Referer header (its error 153).
       res.writeHead(200, { 'content-type': TYPES[extname(file)], 'cache-control': 'no-cache', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-content-type-options': 'nosniff' });
