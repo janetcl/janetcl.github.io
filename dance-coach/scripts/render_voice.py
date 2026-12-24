@@ -20,7 +20,7 @@ EVERYTHING = '--all' in sys.argv  # otherwise only lines with no recording yet
 def spoken(text):
     """Fragments are read as short phrases, not as bare words."""
     if text.startswith('On ') and text.endswith(','):
-        return f'On {NUMBERS[int(text[3]) - 1]},'
+        return f'On {NUMBERS[int(text[3]) - 1]}{" and" if text.endswith(" and,") else ""},'
     return text if text[-1] in '.!?' else text[0].upper() + text[1:] + '.'
 
 
@@ -53,7 +53,7 @@ for v in spec["voices"]:
     for text, name in clips.items():
         if (out / f"{name}.mp3").exists():
             continue
-        a, sr = k.create(spoken(text), voice=v, speed=1.05, lang="en-us")
+        a, sr = k.create(spoken(text), voice=v, speed=1.25 if text.endswith('!') and len(text.split()) < 5 else 1.05, lang="en-us")
         save(trim(a, sr), sr, out / f"{name}.mp3", .85)
     leads[v] = []
     for i, word in enumerate("One Two Three Four Five Six Seven Eight".split()):

@@ -9,7 +9,7 @@ import { CoachVoice } from './coach-voice.js';
 import { LINES, VOICES, routineLines } from './lines.js';
 import { DEMO } from './demo.js';
 import { Watcher } from './watch.js';
-import { describe, flip, pieces } from './moves.js';
+import { describe, flip, beatsOf } from './moves.js';
 
 const $ = (id) => document.getElementById(id);
 const counter = new Counter();
@@ -81,7 +81,7 @@ async function openVideo(source, saved) {
   routine = saved || { source: { type: source.type, id: source.id }, title: player.title, bpm: null, firstBeat: null, sections: [], eights: [] };
   taps = [];
   // Only words a person wrote are worth keeping over what the coach sees.
-  edited = Boolean(saved) && routine.eights.some((m) => (m.cue ? !pieces(m.cue) : !/^8-count \d+$/.test(m.name)));
+  edited = Boolean(saved) && routine.eights.some((m) => (m.cue ? !beatsOf(m.cue) : !/^8-count \d+$/.test(m.name)));
   if (source.type === 'file') watcher = new Watcher(source.file, { onProgress: learn, onError: (m) => { console.warn(m); learn(); } });
   return true;
 }
@@ -178,6 +178,7 @@ function learn(share = seen) {
     b.title = m.name; b.setAttribute('aria-label', `8-count ${i + 1}: ${m.name}`);
   });
   $('title').textContent = session.title();
+  if (session.step.from !== undefined && session.step.from === session.step.to) sheet(session.step.from);
 }
 function watchNote(ready) {
   const file = routine.source.type === 'file', done = watcher?.track.coveredTo === Infinity, failed = watcher?.failed;
@@ -275,7 +276,7 @@ function begin() {
   $('edit').hidden = routine.source.type === 'demo';
   $('nudge').value = counter.nudge * 1000; $('nudgeOut').textContent = `${$('nudge').value} ms`;
   runner = new Runner({
-    session, player, counter,
+    session, player, counter, recording: (t) => coach.line(t),
     speak: (lines) => { say(session.script(true).join(' ')); return live ? live.say(lines.join(' ')) : coach.say(lines); },
     hush: () => { coach.hush(); live?.hush(); },
     ui: { step: paint, count: paintCount, message: say },
@@ -285,22 +286,46 @@ function begin() {
 }
 
 /** Taught already: its teach step is behind us. */
-const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
+const learned = (i) => session.plan.findLastIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
 
 function paint() {
   const s = session.step;
   $('title').textContent = session.title();
-  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
+  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.part ? `${s.part === 'feet' ? 'Feet' : 'Arms'} only` : s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
   $('pause').querySelector('span').textContent = session.paused ? 'Resume' : 'Pause';
   $('pause').querySelector('use').setAttribute('href', session.paused ? '#i-play' : '#i-pause');
   document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
   document.querySelectorAll('#timeline button').forEach((b, i) => { b.className = i >= s.from && i <= s.to ? 'in' : learned(i) ? 'done' : ''; });
+  sheet(s.phase === 'preview' || s.phase === 'fullrun' ? undefined : s.from);
   $('num').textContent = '–'; $('num').className = 'lead';
   document.querySelectorAll('#beats li').forEach((li) => { li.className = ''; });
   // Music in the room would be billed and could be mistaken for speech.
   live?.setMic(s.mode !== 'music' || session.paused);
 }
+/** The moves of one 8-count as a list that lights up in time. Only for cues the coach worked out. */
+let sheetKey = '';
+function sheet(eight) {
+  const beats = eight === undefined ? null : beatsOf(routine.eights[eight].cue || '');
+  const rows = (beats || []).map((b) => ({ c: b.c, ...session.callAt(eight, b.c) })).filter((b) => b.feet.length + b.arms.length);
+  const key = JSON.stringify(rows);
+  if (key === sheetKey) return;
+  sheetKey = key;
+  $('sheet').hidden = !rows.length;
+  $('sheet').replaceChildren(...rows.map((b) => {
+    const li = document.createElement('li'), n = document.createElement('b'), words = document.createElement('span');
+    li.dataset.c = b.c; n.textContent = b.c % 1 ? `${Math.floor(b.c) + 1}&` : b.c + 1;
+    const line = [...b.feet, ...b.arms].join(' + '); words.textContent = line[0].toUpperCase() + line.slice(1);
+    li.append(n, words); return li;
+  }));
+}
+function lightSheet(n) {
+  const rows = [...document.querySelectorAll('#sheet li')], at = rows.findLast((li) => +li.dataset.c < n);
+  rows.forEach((li) => li.classList.toggle('on', li === at));
+}
 function paintCount(n, on, eight) {
+  const st = session.step;
+  if (on && st.from !== st.to && st.phase !== 'preview' && st.phase !== 'fullrun') sheet(eight);
+  lightSheet(on ? n : 0);
   $('num').textContent = n; $('num').className = on ? '' : 'lead';
   document.querySelectorAll('#beats li').forEach((li, i) => { li.className = !on || i >= n ? '' : i === n - 1 ? 'on hit' : 'on'; });
   // The room keeps time: the number lands and the light swells, hardest on count 1.

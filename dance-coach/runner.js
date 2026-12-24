@@ -6,8 +6,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Runner {
   /** ui: { step(), count(n, playing), message(text) }, speak(text) resolves when the coach stops talking. */
-  constructor({ session, player, counter, speak, hush, ui }) {
-    Object.assign(this, { session, player, counter, speak, hush, ui });
+  constructor({ session, player, counter, speak, hush, ui, recording }) {
+    Object.assign(this, { session, player, counter, speak, hush, ui, recording });
     this.clock = new MediaClock();
     this.token = 0;
   }
@@ -43,12 +43,34 @@ export class Runner {
     this.player.rate(st.rate); this.player.mute(st.mode === 'counts');
     this.player.seek(beatTime(r, st.from * 8 - PREROLL));
   }
+  /** The words to call on each beat, cut to what can be said before the next ones. */
+  async calls(st) {
+    const beat = period(this.session.routine) / st.rate, at = [];
+    for (let c = st.from * 8; c < (st.to + 1) * 8; c += 0.5) { const w = this.session.callAt(Math.floor(c / 8), c % 8).calls; if (w.length) at.push([c, w]); }
+    const out = new Map();
+    await Promise.all(at.map(async ([c, words], i) => {
+      const room = ((at[i + 1]?.[0] ?? c + 2) - c) * beat + 0.08, say = [];
+      let used = 0;
+      for (const buffer of await Promise.all(words.map((w) => this.recording(w)))) if (buffer && (!say.length || used + buffer.duration <= room)) { say.push(buffer); used += buffer.duration; }
+      if (say.length) out.set(c, say);
+    }));
+    return out;
+  }
+  /** Call the words `wait` seconds from now. Returns when the voice is free again. */
+  call(buffers, wait, now, busy) {
+    let at = Math.max(now + wait - 0.04, busy);
+    if (at > now + wait + 0.2) return busy; // too late to mean this beat
+    for (const b of buffers) { this.counter.play(b, this.counter.ctx.currentTime + at - now - (this.counter.ctx.outputLatency || 0) + this.counter.nudge, 1); at += b.duration; }
+    return at;
+  }
   /** One pass over the range. Resolves false if the video never starts. */
   async pass(st, live) {
     const r = this.session.routine, p = period(r);
     const [start, end] = rangeOf(r, st.from, st.to);
     const lead = beatTime(r, st.from * 8 - PREROLL);
     this.cue(st);
+    const calls = st.mode === 'counts' ? await this.calls(st) : new Map();
+    if (!live()) return true;
     // Not enough video before count 1: count in over the paused first frame.
     if (lead < 0) {
       this.player.seek(start);
@@ -57,7 +79,7 @@ export class Runner {
     }
     this.clock.reset();
     const from = lead < 0 ? start : lead;
-    let scheduled = Math.round(beatAt(r, from)) - 1, shown = null, moved = false;
+    let busy = 0, half = Math.round(beatAt(r, from)) - 1, scheduled = half, shown = null, moved = false;
     const began = performance.now();
     this.player.play();
     return new Promise((done) => {
@@ -76,8 +98,15 @@ export class Runner {
         if (wait < 0.25 && next < (st.to + 1) * 8) {
           scheduled = next;
           const inCount = next < st.from * 8;
-          if (st.mode === 'counts' || inCount) this.counter.count((((next % 8) + 8) % 8) + 1, wait);
+          if (st.mode === 'counts' || inCount) {
+            const call = calls.get(next);
+            this.counter.count((((next % 8) + 8) % 8) + 1, wait, { voice: !call && now + wait > busy - 0.05 });
+            if (call) busy = this.call(call, wait, now, busy);
+          }
         }
+        // Moves on the "and".
+        const h = Math.max(half + 1, Math.ceil(b - 0.65)), hw = (beatTime(r, h + 0.5) - t) / st.rate;
+        if (hw < 0.25 && h < (st.to + 1) * 8) { half = h; const call = calls.get(h + 0.5); if (call) busy = this.call(call, hw, now, busy); }
         const cur = Math.floor(b + 0.02);
         if (cur !== shown && t < end) { shown = cur; this.ui.count((((cur % 8) + 8) % 8) + 1, cur >= st.from * 8, Math.floor(cur / 8)); }
         if (t >= end - 0.02) { this.player.pause(); finish(true); }
