@@ -58,18 +58,28 @@ function field(x, y, z) {
   return blend(d, capsule(x, y, z, [-0.08, 0.17, 0.12], [0.0, 0.13, 0.225], 0.045, 0.026), 0.04);
 }
 
+const FAR = 0.06;
 function polygonise() {
   const h = 0.0135, lo = [-0.68, -0.1, -0.5], n = [92, 56, 75];
   const at = (i, j, k) => i + n[0] * (j + n[1] * k);
   const v = new Float32Array(n[0] * n[1] * n[2]);
-  for (let k = 0, q = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++)
-    v[q++] = field(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const sample = (i, j, k) => field(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  // Blocks far from the skin only need to know which side they are on.
+  const B = 4;
+  for (let k = 0; k < n[2]; k += B) for (let j = 0; j < n[1]; j += B) for (let i = 0; i < n[0]; i += B) {
+    const middle = sample(i + 1.5, j + 1.5, k + 1.5), near = Math.abs(middle) < FAR;
+    for (let c = k; c < Math.min(k + B, n[2]); c++) for (let b = j; b < Math.min(j + B, n[1]); b++)
+      for (let a = i; a < Math.min(i + B, n[0]); a++) v[at(a, b, c)] = near ? sample(a, b, c) : middle;
+  }
   const id = new Int32Array(v.length).fill(-1), rest = [], index = [];
   const edges = [];
   for (let a = 0; a < 8; a++) for (let b = 1; b < 8; b <<= 1) if (!(a & b)) edges.push([a, a | b]);
   for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
     let x = 0, y = 0, z = 0, hits = 0;
     const corner = (m) => v[at(i + (m & 1), j + ((m >> 1) & 1), k + (m >> 2))];
+    const q0 = at(i, j, k), inside = v[q0] < 0, up = n[0], over = n[0] * n[1];
+    if (v[q0 + 1] < 0 === inside && v[q0 + up] < 0 === inside && v[q0 + up + 1] < 0 === inside && v[q0 + over] < 0 === inside
+      && v[q0 + over + 1] < 0 === inside && v[q0 + over + up] < 0 === inside && v[q0 + over + up + 1] < 0 === inside) continue;
     for (const [a, b] of edges) {
       const p = corner(a), q = corner(b);
       if (p < 0 === q < 0) continue;
@@ -106,6 +116,17 @@ function polygonise() {
 }
 
 let bodyShape, hide;
+
+// The slow parts, done ahead of the dive that needs them.
+export function prepareDayOctopus() {
+  if (!hide) {
+    hide = new THREE.TextureLoader().load("skins/octopus-skin.webp?v=1");
+    hide.colorSpace = THREE.SRGBColorSpace;
+    hide.wrapS = hide.wrapT = THREE.RepeatWrapping;
+    hide.anisotropy = 8;
+  }
+  bodyShape ||= polygonise();
+}
 
 // --------------------------------------------------------------------------
 // Skin: photographed hide projected in rest space so it travels with the flesh
@@ -175,13 +196,7 @@ function eyeTexture() {
 }
 
 export function buildDayOctopus(sp) {
-  if (!hide) {
-    hide = new THREE.TextureLoader().load("skins/octopus-skin.webp?v=1");
-    hide.colorSpace = THREE.SRGBColorSpace;
-    hide.wrapS = hide.wrapT = THREE.RepeatWrapping;
-    hide.anisotropy = 8;
-  }
-  bodyShape ||= polygonise();
+  prepareDayOctopus();
   const root = new THREE.Group();
   const v = sp.visual;
   const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 });

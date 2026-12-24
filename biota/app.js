@@ -19,8 +19,8 @@ import {
 } from "./shaders.js?v=27";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=37";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=44";
+import { OceanStage } from "./creatures3d.js?v=38";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=45";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -284,9 +284,9 @@ function getSpottedSet(siteId) {
   return state.spottedBySite.get(siteId);
 }
 
-// The first view of the globe: the Pacific turns into place, slowing as Hawaiʻi arrives.
+// The first view of the globe: it drifts gently to a stop over Hawaiʻi.
 // Any touch hands the globe over from wherever it has got to.
-const ARRIVAL = { turn: 2.3, back: 0.9, seconds: 4.5 };
+const ARRIVAL = { turn: 0.4, back: 0.12, seconds: 5 };
 let arrival = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : { t: 0 };
 function endArrival() {
   arrival = null;
@@ -475,7 +475,10 @@ function enterDive(siteId, reloadScene = true) {
   veil.classList.add("show");
 
   const startTime = performance.now();
-  const prepPromise = needsLoad ? diveScene.load(site) : Promise.resolve();
+  clearTimeout(preparing);
+  // Shaders compile alongside the downloads. The second pass covers the animals and reef.
+  const warm = () => diveScene.env.warm(renderer, diveScene.camera);
+  const prepPromise = needsLoad ? Promise.all([diveScene.load(site), warm()]).then(warm) : Promise.resolve();
 
   prepPromise.then(() => {
     state.view = "dive";
@@ -506,12 +509,14 @@ function enterDive(siteId, reloadScene = true) {
 
     const elapsed = performance.now() - startTime;
     const minHold = needsLoad ? Math.max(0, 420 - elapsed) : 160;
-    setTimeout(() => {
+    const reveal = () => {
       veil.classList.remove("show");
       setTimeout(() => {
         loader.hidden = true;
       }, 280);
-    }, minHold);
+    };
+    // Lift the veil only after the first frames have been drawn.
+    setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(reveal)), minHold);
   });
 }
 
@@ -633,13 +638,17 @@ function buildRegionalList() {
   list.appendChild(surprise);
 }
 
+let preparing;
 function openSite(siteId) {
   const site = DIVE_SITES.find((s) => s.id === siteId);
   if (!site) return;
 
   if (state.biome !== "ocean") setBiome("ocean", false);
 
-  new Image().src = descentImage(site.id); // ready for when they dive in
+  // Get the dive ready while they read, once the map has settled.
+  new Image().src = descentImage(site.id);
+  clearTimeout(preparing);
+  if (!navigator.connection?.saveData) preparing = setTimeout(() => diveScene.prepare(site, renderer), 900);
 
   const renderSite = () => {
     state.activeSiteId = site.id;

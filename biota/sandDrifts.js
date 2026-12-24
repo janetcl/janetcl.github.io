@@ -4,7 +4,8 @@ import * as THREE from "./three.js";
 
 export const DRIFT_SPAN = 40; // metres covered, centred on the dive
 const N = 400, CELL = DRIFT_SPAN / N;
-const cellOf = (v) => (v + DRIFT_SPAN / 2) / CELL - 0.5;
+const START = (CELL - DRIFT_SPAN) / 2; // middle of the first cell
+const cellOf = (v) => (v - START) / CELL;
 
 // Running average along rows then columns, twice, for a soft round falloff.
 function soften(src, reach) {
@@ -27,30 +28,30 @@ function soften(src, reach) {
   return from;
 }
 
-// Highest rock over each cell.
-function rockTops(rocks) {
-  const top = new Float32Array(N * N).fill(-99), v = new THREE.Vector3();
+// Highest rock over each point of an n by n grid that starts at (x0, z0).
+export function rockTops(rocks, n = N, step = CELL, x0 = START, z0 = START) {
+  const top = new Float32Array(n * n).fill(-99), v = new THREE.Vector3();
   for (const rock of rocks) {
     rock.updateWorldMatrix(true, false);
     const { position } = rock.geometry.attributes, index = rock.geometry.index.array;
     const at = new Float32Array(position.count * 3);
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(rock.matrixWorld);
-      at.set([cellOf(v.x), v.y, cellOf(v.z)], i * 3);
+      at.set([(v.x - x0) / step, v.y, (v.z - z0) / step], i * 3);
     }
     for (let i = 0; i < index.length; i += 3) {
       const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
       const ax = at[a], az = at[a + 2], bx = at[b], bz = at[b + 2], cx = at[c], cz = at[c + 2];
       const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
       if (area > -1e-6) continue; // facing down
-      const x1 = Math.min(N - 1, Math.floor(Math.max(ax, bx, cx))), z1 = Math.min(N - 1, Math.floor(Math.max(az, bz, cz)));
+      const x1 = Math.min(n - 1, Math.floor(Math.max(ax, bx, cx))), z1 = Math.min(n - 1, Math.floor(Math.max(az, bz, cz)));
       for (let z = Math.max(0, Math.ceil(Math.min(az, bz, cz))); z <= z1; z++) {
         for (let x = Math.max(0, Math.ceil(Math.min(ax, bx, cx))); x <= x1; x++) {
           const u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area;
           const w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area;
           if (u < 0 || w < 0 || u + w > 1) continue;
           const y = at[a + 1] + u * (at[b + 1] - at[a + 1]) + w * (at[c + 1] - at[a + 1]);
-          if (y > top[z * N + x]) top[z * N + x] = y;
+          if (y > top[z * n + x]) top[z * n + x] = y;
         }
       }
     }
@@ -68,7 +69,7 @@ export function pileSand(rocks, sandAt) {
   if (!bare) {
     bare = new Float32Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      bare[j * N + i] = sandAt((i + 0.5) * CELL - DRIFT_SPAN / 2, (j + 0.5) * CELL - DRIFT_SPAN / 2);
+      bare[j * N + i] = sandAt(START + i * CELL, START + j * CELL);
     }
   }
   const proud = new Float32Array(N * N), top = rockTops(rocks);

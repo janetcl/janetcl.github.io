@@ -1,5 +1,5 @@
 import { population } from "./populations.js?v=3";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=8";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=9";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -10,6 +10,8 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=8";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
+import { rockTops } from "./sandDrifts.js?v=2";
+import { prepareDayOctopus } from "./octopus.js?v=3";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
@@ -19,7 +21,7 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=37";
+} from "./creatures3d.js?v=38";
 import { oceanWater, sandShading } from "./shaders.js?v=27";
 import { SPECIES } from "./data.js?v=15";
 
@@ -335,6 +337,25 @@ const CORAL_SCANS = [
   { url: "models/corals/corallium_fan.glb",  tint: 0xd46a7a, size: 1.75, rotX: 0 },
 ];
 
+// Growth forms, mound height, sand channel half-width, exposed side, rock tint, rubble.
+// A wall is represented by a high shelf on the left opening into blue water.
+const REEFS = {
+  "kahaluu-bay":       [[0,1],.66,2.7,false,0x64594e,.17],
+  "hanauma-bay":      [[0,1],.58,2.3,false,0xb49d78,.08],
+  "kealakekua-bay":   [[0,1],1.12,2.5,false,0x625b50,.14],
+  "molokini-crater":  [[0,1],.85,2.6,true,0x766155,.19],
+  "kona-manta":       [[0,1],.53,3.6,false,0x554d4a,.22],
+  "raja-ampat":       [[0,1,2],1.18,2.55,false,0xb99f75,.1],
+  "great-barrier-reef":[[0,1,2],.96,2.8,false,0xcfba93,.12],
+  "maldives-ari":     [[0,1,2],.73,3.2,false,0xdac7a8,.04],
+  "palau-blue-corner":[[0,1,2],1.05,2.45,true,0xb5a993,.16],
+  "sipadan":          [[0,1,2],1.2,2.7,true,0xbcab84,.09],
+  "galapagos-darwin": [[],1.48,3,true,0x514e4b,.29],
+  "cozumel-palancar": [[4,2],1.27,2.9,false,0xdebfa1,.06],
+  "monterey-bay":     [[],.89,3,false,0x817765,.18],
+  "ras-mohammed":     [[0,1,2],1.14,2.5,true,0xd6ac86,.14],
+};
+
 const SEABED_Y = -2.65;
 const ARENA_R = 9.5;
 const DIVER_R = 5.4;
@@ -381,6 +402,9 @@ function lifeSize(model, { sp, length }) {
   return span > 0.01 ? clamp(length / span, 0.4, 2.5) : 1;
 }
 
+const modelConfig = (sp) => sp.id === "indianLion" ? SPECIES_GLB.lionfish
+  : sp.model ? { url: "models/species/" + sp.model + ".glb", pbr: "velvet" } : SPECIES_GLB[sp.id];
+
 // Compute normalized clone of a static 3D coral scan grounded cleanly at y=0
 // The far mesh shares the scan's vertex buffers, UVs and material.
 const farMeshes = new WeakMap();
@@ -403,11 +427,19 @@ function trimElkhornMount(geometry) {
   geometry.setIndex(kept);
 }
 
-async function loadCoral({ url }) {
+const corals = new Map();
+function loadCoral({ url }) {
+  if (!corals.has(url)) corals.set(url, fetchCoral(url));
+  return corals.get(url);
+}
+
+async function fetchCoral(url) {
+  const lod = fetch(url + ".lod");
+  lod.catch(() => {});
   const gltf = await loadGLB(url);
   if (!gltf) return null;
   try {
-    const response = await fetch(url + ".lod");
+    const response = await lod;
     if (!response.ok) return gltf;
     const indices = new Uint16Array(await response.arrayBuffer());
     gltf.scene.traverse(({ geometry }) => {
@@ -535,6 +567,22 @@ export class DiveScene {
     this.env.render(renderer, this.camera);
   }
 
+  // Fetch and build what a dive needs while its page is being read, so diving in is quick.
+  prepare(site, renderer) {
+    if (this.prepared !== site.id) {
+      this.prepared = site.id;
+      bedMap("dark_rock_diff", true);
+      bedMap("dark_rock_nor_gl");
+      for (const form of REEFS[site.id][0]) loadCoral(CORAL_SCANS[form]);
+      for (const { sp } of population(site, SPECIES)) {
+        const model = modelConfig(sp);
+        if (!loadReefFish(sp.id) && model) loadGLB(model.url);
+        if (sp.id === "dayOctopus") prepareDayOctopus();
+      }
+    }
+    return this.env.warm(renderer, this.camera);
+  }
+
   load(site) {
     const token = ++this.loadToken;
     this.clear();
@@ -604,24 +652,7 @@ export class DiveScene {
     const bed = this.env.bedContext;
     bed.clearRect(0, 0, 512, 512);
     this.env.seabedMat.uniforms.uContact.value.needsUpdate = true;
-    // Growth forms, mound height, sand channel half-width, exposed side, rock tint, rubble.
-    // A wall is represented by a high shelf on the left opening into blue water.
-    const [forms,relief,width,wall,stone,gravel] = {
-      "kahaluu-bay":       [[0,1],.66,2.7,false,0x64594e,.17],
-      "hanauma-bay":      [[0,1],.58,2.3,false,0xb49d78,.08],
-      "kealakekua-bay":   [[0,1],1.12,2.5,false,0x625b50,.14],
-      "molokini-crater":  [[0,1],.85,2.6,true,0x766155,.19],
-      "kona-manta":       [[0,1],.53,3.6,false,0x554d4a,.22],
-      "raja-ampat":       [[0,1,2],1.18,2.55,false,0xb99f75,.1],
-      "great-barrier-reef":[[0,1,2],.96,2.8,false,0xcfba93,.12],
-      "maldives-ari":     [[0,1,2],.73,3.2,false,0xdac7a8,.04],
-      "palau-blue-corner":[[0,1,2],1.05,2.45,true,0xb5a993,.16],
-      "sipadan":          [[0,1,2],1.2,2.7,true,0xbcab84,.09],
-      "galapagos-darwin": [[],1.48,3,true,0x514e4b,.29],
-      "cozumel-palancar": [[4,2],1.27,2.9,false,0xdebfa1,.06],
-      "monterey-bay":     [[],.89,3,false,0x817765,.18],
-      "ras-mohammed":     [[0,1,2],1.14,2.5,true,0xd6ac86,.14],
-    }[site.id];
+    const [forms,relief,width,wall,stone,gravel] = REEFS[site.id];
     const floorUniforms=this.env.seabedMat.uniforms;
     floorUniforms.uGravelBias.value=gravel;
     floorUniforms.uRockTint.value.setHex(stone);
@@ -1006,12 +1037,10 @@ export class DiveScene {
     }
     // Sample the finished surface so the arms can feel their way over it.
     const n = 48, size = r * 4.4, x0 = x - size / 2, z0 = z - size / 2, grid = new Float32Array(n * n);
-    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+    const tops = rockTops(rocks, n, size / (n - 1), x0, z0);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const px = x0 + (i / (n - 1)) * size, pz = z0 + (j / (n - 1)) * size;
-      ray.ray.origin.set(px, 4, pz);
-      const hit = ray.intersectObjects(rocks, false)[0];
-      grid[j * n + i] = Math.max(seabedHeightAt(px, pz), hit ? hit.point.y : -99);
+      grid[j * n + i] = Math.max(seabedHeightAt(px, pz), tops[j * n + i]);
     }
     Object.assign(this.perch, { grid, n, size, x0, z0 });
     // Shells and crab leftovers outside the den
@@ -1055,7 +1084,7 @@ export class DiveScene {
   }
 
   spawnSpecies(sp, count, token) {
-    const glbCfg = sp.id==="indianLion" ? SPECIES_GLB.lionfish : sp.model ? {url: "models/species/" + sp.model + ".glb", pbr:"velvet"} : SPECIES_GLB[sp.id];
+    const glbCfg = modelConfig(sp);
     const isBottom = BOTTOM_DWELLERS.has(sp.id);
     const isOpen = OPEN_WATER.has(sp.id);
     // One unit is one metre and animals are life size. Only the whale shark is a young one:

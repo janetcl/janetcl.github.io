@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=5";
+import { loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=6";
 
 // Stations in the 400 x 225 field plates: longitudinal coordinate, dorsal
 // and ventral contours, half-thickness. Separate rays describe fin margins.
@@ -345,7 +345,7 @@ function loadPlate(id) {
     cache.set(
       id,
       new THREE.TextureLoader()
-        .loadAsync("sprites/" + id + ".jpg")
+        .loadAsync("sprites/" + id + ".webp")
         .then((tex) => makeTemplate(profile, tex))
         .catch((error) => {
           console.warn("Fish texture unavailable", id, error);

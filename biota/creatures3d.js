@@ -1,6 +1,6 @@
 import * as THREE from "./three.js";
-import { pileSand } from "./sandDrifts.js?v=1";
-import { buildDayOctopus } from "./octopus.js?v=2";
+import { pileSand } from "./sandDrifts.js?v=2";
+import { buildDayOctopus } from "./octopus.js?v=3";
 import {
   oceanDomeVertex,
   oceanDomeFragment,
@@ -9,7 +9,7 @@ import {
   seabedVertex,
   seabedFragment,
 } from "./shaders.js?v=27";
-import { renderOcean } from "./oceanPass.js?v=4";
+import { renderOcean, warmOcean } from "./oceanPass.js?v=5";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -2838,7 +2838,7 @@ export function buildCreature(sp) {
 const bedMaps = new Map();
 export function bedMap(name, color = false) {
   if (!bedMaps.has(name)) {
-    const map = new THREE.TextureLoader().load("textures/" + name + "_1k.jpg");
+    const map = new THREE.TextureLoader().load("textures/" + name + "_1k.webp");
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.anisotropy = 4;
     if (color) map.colorSpace = THREE.SRGBColorSpace;
@@ -3222,6 +3222,11 @@ export class OceanStage {
   }
 
   // Shape the sea floor around the rocks of a dive, or level it with none.
+  // Compile every shader this stage needs without holding up the page.
+  warm(renderer, camera) {
+    return warmOcean(renderer, this, camera);
+  }
+
   // Forget the last reef's drifts while the next one is laid out.
   clearSand() {
     drifts = null;

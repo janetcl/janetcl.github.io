@@ -285,6 +285,22 @@ class OceanPass {
     });
   }
 
+  // Compile ahead of the first frame, side by side where the browser can.
+  warm(renderer, stage, camera) {
+    const jobs = [], parallel = renderer.extensions.has("KHR_parallel_shader_compile");
+    const compile = (scene, view, target) => {
+      renderer.setRenderTarget(target);
+      jobs.push(parallel ? renderer.compileAsync(scene, view) : renderer.compile(scene, view));
+    };
+    compile(stage.scene, camera, this.color);
+    for (const [material, target] of [[this.beamMat, this.beams], [this.brightMat, this.bright], [this.blurMat, this.bloom[0]], [this.finalMat, null]]) {
+      this.quad.material = material;
+      compile(this.quad, this.camera, target);
+    }
+    renderer.setRenderTarget(null);
+    return Promise.all(jobs);
+  }
+
   draw(renderer, material, target) {
     this.quad.material = material;
     renderer.setRenderTarget(target);
@@ -367,4 +383,11 @@ let pass; // shared by the dive and the specimen viewer
 export function renderOcean(renderer, stage, camera) {
   pass ||= new OceanPass();
   pass.render(renderer, stage, camera);
+}
+
+// Settles once the shaders are ready, or after a few seconds if a dive was abandoned midway.
+export function warmOcean(renderer, stage, camera) {
+  if (!renderer.extensions.has("EXT_color_buffer_float")) return Promise.resolve();
+  pass ||= new OceanPass();
+  return Promise.race([pass.warm(renderer, stage, camera), new Promise((done) => setTimeout(done, 4000))]);
 }
