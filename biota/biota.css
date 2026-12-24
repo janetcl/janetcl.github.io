@@ -1635,3 +1635,20 @@ body {background:#030a14}
  body:has(#map-switcher:not([hidden])) #map-switcher button {padding:5px 6px;font-size:12px}
  .guide-link {white-space:nowrap}
 }
+
+#compare-photo:not([hidden]){display:flex;align-items:center;gap:14px;padding:0;text-align:left;color:#125d57;font-size:14px;font-weight:600}
+#compare-photo img{width:91px;height:62px;object-fit:cover;border-radius:8px}
+#compare-photo:hover span{text-decoration:underline}
+body:has(#specimen-panel:not([hidden])) #field-photo:not([hidden]){
+ display:flex;position:fixed;inset:54px 0 0 min(440px,42vw);z-index:7;
+ margin:0;padding:18px;gap:10px;flex-direction:column;justify-content:center;align-items:center;
+ background:radial-gradient(ellipse at 52% 46%,#194452,#061925 78%);color:#e4f2f5;
+}
+#field-photo {display:none}
+#field-photo img {min-height:0;height:100%;width:100%;max-width:1100px;object-fit:contain}
+#field-photo figcaption {text-align:center;font-size:13px}
+#field-photo a {color:inherit}
+body.journal-collapsed #field-photo:not([hidden]){left:0!important}
+body:has(#specimen-panel:not([hidden])):has(#field-photo:not([hidden])) :is(#controls,#specimen-hud){display:none}
+@media(max-width:960px){body:has(#specimen-panel:not([hidden])) #field-photo:not([hidden]){left:min(390px,90vw)}}
+@media(max-width:760px){body:has(#specimen-panel:not([hidden])) #field-photo:not([hidden]){left:0;bottom:47dvh;padding:12px}}

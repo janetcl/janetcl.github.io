@@ -64,7 +64,7 @@ export function populate(species,sites) {
     const long=shape==="long", rock=shape==="rock";
     const profiles={
       saddle:["wrasse",.41,"rounded"],senorita:["wrasse",.29,"rounded"],
-      millet:["butterfly",.85,"rounded"],threadfin:["butterfly",.9,"rounded"],fourspot:["butterfly",.88,"rounded"],
+      millet:["millet",.95,"truncate"],threadfin:["butterfly",.9,"rounded"],fourspot:["butterfly",.88,"rounded"],
       blueTang:["tang",.82,"forked"],yellowtail:["tang",.76,"forked"],
       king:["disc",.94,"rounded"],emperor:["disc",.86,"rounded"],regalAngel:["disc",.91,"rounded"],
       sardine:["slender",.255,"deepFork"],anthias:["trevally",.48,"deepFork"],purple:["trevally",.47,"forked"],

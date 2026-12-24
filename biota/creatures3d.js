@@ -184,12 +184,26 @@ function makeFishSkinTexture(sp) {
             g.moveTo(x,0);g.quadraticCurveTo(x-65,110,x+22,256);g.stroke();
           }
         }
+      } else if(sp.id==="hawaiianSergeant"){
+        const back=g.createLinearGradient(0,0,0,256);
+        back.addColorStop(0,"#87905d");back.addColorStop(.41,"#bcbb92");back.addColorStop(1,"#e1eee7");
+        g.fillStyle=back;g.fillRect(0,0,W,256);
+        for(let i=0;i<5;i++){
+          const x=262+i*167;
+          const band=g.createLinearGradient(0,0,0,242);
+          band.addColorStop(.4,"#172832");band.addColorStop(1,"#20314025");
+          g.lineWidth=58;g.strokeStyle=band;g.beginPath();g.moveTo(x,0);
+          g.quadraticCurveTo(x-42,113,x-18,234);g.stroke();
+        }
       } else if (mark==="bars") {
         g.fillStyle="#f1cf44";g.fillRect(0,0,W,92);
         for(let i=0;i<5;i++) bar(150+i*167,58,"#142433");
       }
       if(mark==="saddle"){
-        bar(0,275,"#24617a");bar(275,135,"#db7227");g.fillStyle="#367b6a";g.fillRect(275,170,140,86);
+        bar(0,278,"#226f77");
+        const saddle=g.createLinearGradient(0,0,0,202);
+        saddle.addColorStop(.1,"#cb4f19");saddle.addColorStop(.55,"#ff8b2d");saddle.addColorStop(1,"#c9471400");
+        g.fillStyle=saddle;g.beginPath();g.moveTo(218,0);g.lineTo(437,0);g.lineTo(373,203);g.lineTo(297,200);g.fill();
         for(let i=0;i<5;i++){
           g.strokeStyle="#30bba1";g.lineWidth=5;g.beginPath();
           g.moveTo(27,52+i*32);g.quadraticCurveTo(120,16+i*34,260,64+i*31);g.stroke();
@@ -197,17 +211,28 @@ function makeFishSkinTexture(sp) {
         for(let i=0;i<22;i++)for(let j=0;j<10;j++) dot(420+i*27,12+j*23+(i%2)*10,5,"#91402e80");
       }
       if(mark==="four"){
-        g.fillStyle="#2e2c29";g.fillRect(0,0,W,138);bar(185,70,"#221f1b");
+        bar(0,298,"#f4f3de");
+        g.fillStyle="#2e2c29";g.fillRect(264,0,W,138);bar(188,55,"#221f1b");bar(0,103,"#f3c147");
+        for(let i=0;i<20;i++)for(let j=0;j<5;j++){
+          dot(318+i*27,137+10*j+Math.sin(i*.23)*6,4.5-j*.72,"#3927159e");
+        }
         for(const x of [440,712]){g.fillStyle="#fffce6";g.beginPath();g.ellipse(x,80,60,23,-.13,0,Math.PI*2);g.fill();}
       }
       if (mark==="king") {bar(280,80,"#fff6de");bar(875,150,"#f2ca23");}
       if (mark==="yellow") {bar(182,62,"#303336");bar(875,150,"#ffd21c");}
-      if (mark==="stripe") {g.fillStyle="#f5ae24";g.fillRect(0,112,W,30);}
+      if(sp.id==="goatfish"){
+        const silver=g.createLinearGradient(0,0,0,256);
+        silver.addColorStop(0,"#a58a65");silver.addColorStop(.6,"#f7e7d4");silver.addColorStop(1,"#e3dac9");
+        g.fillStyle=silver;g.fillRect(0,0,W,256);
+        for(const y of [92,143,158,172]){g.fillStyle="#c8834c65";g.fillRect(98,y,900,3);}
+        g.strokeStyle="#e8ae21";g.lineWidth=21;g.beginPath();g.moveTo(130,116);
+        g.quadraticCurveTo(627,128,1024,119);g.stroke();
+      } else if (mark==="stripe") {g.fillStyle="#f5ae24";g.fillRect(0,112,W,30);}
       if (mark==="tail") dot(917,124,53,"#171d28");
       if (mark==="cheek") {g.fillStyle="#bd3572";g.fillRect(110,124,205,15);}
-      if (mark==="edge") {g.fillStyle="#b6eaef";g.fillRect(320,10,580,12);g.fillRect(320,234,580,12);}
+      if (mark==="edge" && sp.id!=="durgon") {g.fillStyle="#b6eaef";g.fillRect(320,10,580,12);g.fillRect(320,234,580,12);}
       if (mark==="blue") dot(884,122,16,"#dee098");
-      if (mark==="opal") {dot(403,57,14,"#faf2dd");dot(532,62,12,"#faf2dd");}
+      if (mark==="opal" && sp.id!=="chromis") {dot(403,57,14,"#faf2dd");dot(532,62,12,"#faf2dd");}
       if (mark==="silver") for(let i=0;i<10;i++)dot(290+i*58,90,7,"#34414c");
       if(sp.id==="emperor"){
         for(let j=0;j<12;j++){
@@ -218,8 +243,34 @@ function makeFishSkinTexture(sp) {
       }else if (["lines","gold"].includes(mark)) for(let i=0;i<(sp.id==="snapper"?4:6);i++){
         g.fillStyle=mark==="gold"?"#f2bc34":"#baf0ff";g.fillRect(95,25+i*38,840,10);
       }
-      if (mark==="dots") {
-        bar(sp.id==="millet"?190:139,52,"#27241b");bar(860,68,"#27241b");
+      if(sp.id==="millet"){
+        // The vertical texture axis is angular, so space rows in flank
+        // height first, then map back onto the curved body.
+        const lemon=g.createLinearGradient(0,0,0,256);
+        for(const [stop,color] of [[0,"#f4c92b"],[.29,"#f7df79"],[.59,"#fff1b4"],[.86,"#f6e9cf"],[1,"#edce61"]])lemon.addColorStop(stop,color);
+        g.fillStyle=lemon;g.fillRect(0,0,W,256);
+        const face=g.createLinearGradient(0,0,350,0);
+        face.addColorStop(0,"#fff1c5");face.addColorStop(.5,"#e2decd");face.addColorStop(1,"#f6e6c500");
+        g.fillStyle=face;g.fillRect(0,0,350,256);
+        g.beginPath();g.moveTo(166,0);g.lineTo(108,150);g.lineTo(140,227);g.lineTo(193,100);g.lineTo(238,0);
+        g.fillStyle="#5b474686";g.fill();
+        for(let i=0;i<16;i++){
+          for(let j=0;j<17;j++){
+            const h=(j-8)/9;
+            const y=Math.acos(-h)*256/Math.PI;
+            const x=293+i*36+48*h+15*Math.sin(y*.018+i*.13);
+            const fade=Math.min(1,(16-i)*.25)*Math.min(1,(17-j)*.19);
+            const radius=(5.9+1.45*Math.sin(i*2.13+j*4.8))*fade;
+            g.beginPath();
+            g.ellipse(x,y,radius,radius*.49,-.15,0,Math.PI*2);
+            g.fillStyle="rgba(44,29,23,"+(.5+.42*fade)+")";g.fill();
+          }
+        }
+        const blotch=g.createRadialGradient(1017,125,25,1017,125,109);
+        blotch.addColorStop(0,"#170f10");blotch.addColorStop(.74,"#2b1716");blotch.addColorStop(1,"#75431b00");
+        g.fillStyle=blotch;g.fillRect(894,0,130,256);
+      } else if (mark==="dots") {
+        bar(139,52,"#27241b");bar(860,68,"#27241b");
         for(let i=0;i<11;i++)for(let j=0;j<8;j++){
           g.fillStyle="#372c23";g.beginPath();g.ellipse(264+i*54,17+j*30+Math.sin(i*.53)*6,9,4,0,0,Math.PI*2);g.fill();
         }
@@ -233,10 +284,19 @@ function makeFishSkinTexture(sp) {
         g.lineWidth=69;g.strokeStyle="#15181b";g.beginPath();g.moveTo(365,0);g.lineTo(178,250);g.stroke();
       }
       if(sp.id==="chromis"){
-        dot(874,72,15,"#fffce0");
+        const dusk=g.createLinearGradient(0,0,0,256);
+        dusk.addColorStop(0,"#564444");dusk.addColorStop(.6,"#866c69");dusk.addColorStop(1,"#b79b82");
+        g.fillStyle=dusk;g.fillRect(0,0,W,256);
+        for(const x of [530,728,903])dot(x,49,15,"#f9efdb");
         for(let i=0;i<8;i++)for(let j=0;j<20;j++)dot(265+j*32,50+i*17+(j%2)*7,4,"#6acbef74");
       }
       if(sp.id==="durgon"){
+        for(let i=0;i<25;i++)for(let j=0;j<16;j++)
+          dot(270+i*28+(j%2)*14,30+j*13,4,"#67889540");
+        for(const y of [22,228]){
+          g.strokeStyle="#b3e4dc";g.lineWidth=8;g.beginPath();g.moveTo(450,y);
+          g.quadraticCurveTo(740,y+(y<80?9:-9),905,y);g.stroke();
+        }
         for(let i=0;i<6;i++){
           g.beginPath();g.strokeStyle="#468caa";g.lineWidth=3;
           g.moveTo(8,125+i*6);g.quadraticCurveTo(125,120-i*13,290,35+i*10);g.stroke();
@@ -686,7 +746,7 @@ function makeFishSkinTexture(sp) {
   // Countershade the finished pigment, including the patterned regions.
   paintSymmetric(g=>{
     const shade=g.createLinearGradient(0,0,0,256);
-    shade.addColorStop(0,"#091b2da6");shade.addColorStop(.38,"#10212110");
+    shade.addColorStop(0,sp.id==="millet"?"#b19b2733":"#091b2da6");shade.addColorStop(.38,"#10212110");
     shade.addColorStop(.53,"#c9f5ff0c");shade.addColorStop(1,"#fff3db70");
     g.fillStyle=shade;g.fillRect(0,0,W,256);
     for(let i=0;i<2400;i++){
@@ -695,9 +755,9 @@ function makeFishSkinTexture(sp) {
       g.fillRect(x,y,1.7,1.1);
     }
     for(const [offset,c] of [[5,"#ffffff65"],[0,"#161517a0"]]){
-      g.strokeStyle=c;g.lineWidth=3;g.beginPath();g.moveTo(231+offset,70);
+      g.strokeStyle=c;g.lineWidth=2;g.globalAlpha=sp.id==="millet"?.31:.64;g.beginPath();g.moveTo(231+offset,70);
       g.bezierCurveTo(310+offset,88,323+offset,153,203+offset,183);g.stroke();
-      g.beginPath();g.moveTo(0,138+offset);g.quadraticCurveTo(52,140+offset,96,129+offset);g.stroke();
+      g.beginPath();g.moveTo(0,138+offset);g.quadraticCurveTo(33,138+offset,sp.id==="millet"?46:96,135+offset);g.stroke();
     }
     g.lineWidth=1.8;g.strokeStyle="#261f253e";g.beginPath();
     g.moveTo(305,93);g.bezierCurveTo(540,75,704,115,1006,124);g.stroke();
@@ -766,6 +826,13 @@ function getFishProfile(shape, u) {
     const env = u < 0.45 ? Math.pow(u / 0.45, 0.72) : Math.pow((1 - u) / 0.55, 0.82);
     const tailPed = 0.18 + 0.82 * env;
     return { top: tailPed * 0.56, bot: -tailPed * 0.52, halfW: 0.14 + 0.86 * Math.sin(Math.PI * Math.pow(u, 0.75)) };
+  }
+  if(shape==="millet"){
+    const disc=Math.pow(Math.max(0,Math.sin(Math.PI*u)),.53);
+    const rise=THREE.MathUtils.smoothstep(u,.038,.28);
+    const tail=1-THREE.MathUtils.smoothstep(u,.89,1);
+    return {top:.05+.47*disc*(.16+.84*rise)*tail-.14*(1-rise),
+      bot:-.045-.398*disc*tail-.144*(1-rise),halfW:.1+.9*disc*(.46+.54*rise)};
   }
   if (shape === "butterfly") {
     // Short projecting jaws with a high forehead, broad caudal peduncle and deep belly.
@@ -958,7 +1025,7 @@ function createRibbonFinGeo(sp, isDorsal) {
   for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i].x, pts[i].y);
 
   // Outer sweeping fin edge
-  const finScale = v.pattern==="regional" ? (v.shape==="trigger"?.22:v.shape==="butterfly"?.13:.16) :
+  const finScale = v.pattern==="regional" ? (v.shape==="millet"?.105:v.shape==="trigger"?.22:v.shape==="butterfly"?.13:.16) :
     v.shape === "disc" ? .18 : v.shape === "angel" ? 0.55 : v.shape === "moorish" ? 0.42 : v.shape === "lionfish" ? 0.46 : 0.30;
   for (let i = pts.length - 1; i >= 0; i--) {
     const p = pts[i];
@@ -1019,7 +1086,7 @@ function buildReefFish(sp) {
   root.add(bodyMesh);
 
   // Tail fin
-  const tailColorA = v.pattern === "regalTang" ? "#ffe324" : v.pattern === "moorish" ? "#11141c" : v.finColor;
+  const tailColorA = sp.id==="goatfish"?"#ffc019":sp.id==="millet"?"#392218":v.pattern === "regalTang" ? "#ffe324" : v.pattern === "moorish" ? "#11141c" : v.finColor;
   const tailColorB = v.pattern==="regional"?lighten(v.finColor,.075):v.pattern === "clownfish" ? "#101218" : v.pattern === "lionfish" ? "#9e241c" : v.accent2;
   const tailTex = makeFinTexture(
     tailColorA,
@@ -1037,7 +1104,7 @@ function buildReefFish(sp) {
     depthWrite: false,
   });
 
-  const tailGeo = createTailFinGeo(v.tailStyle, v.height * 0.68, v.length * 0.31);
+  const tailGeo = sp.id==="millet"?createTailFinGeo("truncate",v.height*.44,v.length*.22):createTailFinGeo(v.tailStyle, v.height * 0.68, v.length * 0.31);
   const tailMesh = new THREE.Mesh(tailGeo, finMat);
   tailMesh.position.set(-v.length * 0.48, 0, 0);
   root.add(tailMesh);
@@ -1175,14 +1242,14 @@ function buildReefFish(sp) {
     }
   }
   // Glossy Multi-Layer Eyes on both flanks
-  const uEye = v.shape === "butterfly" ? 0.215 : v.shape === "moorish" ? 0.26 : 0.19;
+  const uEye = sp.id==="millet"?.143:v.shape === "butterfly" ? 0.215 : v.shape === "moorish" ? 0.26 : 0.19;
   const eyeProf = getFishProfile(v.shape, uEye);
-  const eyeR = Math.min(0.068, v.height * 0.075);
+  const eyeR = sp.id==="millet"?.045:Math.min(0.068, v.height * 0.075);
   for (const side of [-1, 1]) {
     const eye = createEye(eyeR, v.eyeColor, false);
     eye.position.set(
       (0.5 - uEye) * v.length,
-      eyeProf.top * v.height * 0.36,
+      sp.id==="millet"?-.11:eyeProf.top * v.height * 0.36,
       side * eyeProf.halfW * v.width * 0.45
     );
     eye.rotation.y = side > 0 ? 0.15 : Math.PI - 0.15;
@@ -1509,6 +1576,9 @@ function buildOctopus(sp) {
   webMat.side = THREE.DoubleSide;
   const web = new THREE.Mesh(webGeo, webMat);
   root.add(web);
+  const soft=sp.id==="dayOctopus";
+  const mantleRest=soft?mPos.array.slice():null;
+  const webRest=soft?wPos.array.slice():null;
 
   // 5. Eight continuous, smooth, high-res tapered tubular arms (ZERO segmented sausage capsules!)
   //    Each arm updates its continuous vertex ring mesh in real time and clamps against the true seabed floor!
@@ -1573,6 +1643,8 @@ function buildOctopus(sp) {
     arms.push({
       angle,
       phaseOffset: a * 0.85,
+      widths:new Float32Array(RINGS),
+      heights:new Float32Array(RINGS),
       armLen: 1.11 + 0.21 * Math.cos(angle) + 0.09 * Math.sin(a * 4.1),
       mesh: armMesh,
       geo: armGeo,
@@ -1602,7 +1674,35 @@ function buildOctopus(sp) {
 
     // Subtle organic mantle respiration pulse
     const breath = 1 + Math.sin(t * spd * 1.05) * 0.04;
-    mantle.scale.set(breath, 1 / Math.sqrt(breath), breath);
+    if(!soft) mantle.scale.set(breath,1/Math.sqrt(breath),breath);
+    else {
+      // Let the mantle fill from the collar back, then squeeze out water.
+      // The neck stays anchored and a compressing mantle spreads sideways.
+      const phase=t*2.22+.23*Math.sin(.8*t);
+      const settle=.5+.5*Math.sin(t*spd*.76);
+      for(let i=0;i<mPos.count;i++){
+        const k=3*i,x=mantleRest[k],y=mantleRest[k+1],z=mantleRest[k+2];
+        const rear=THREE.MathUtils.smoothstep(-x,-.24,.38);
+        const pulse=Math.sin(phase-rear*.85)+.21*Math.sin(2*phase-rear);
+        const squash=rear*(.125*pulse-.18*settle);
+        const wave=.014*Math.sin(t*1.55+5*x+3*z)*rear;
+        mPos.setXYZ(i,x*(1-.23*squash)+wave,
+          y+(y+.21)*squash+wave,z*(1+rear*(.12*settle+.042*pulse))+.018*rear*Math.sin(phase*.6));
+      }
+      mPos.needsUpdate=true;
+      mantleGeo.computeVertexNormals();
+      head.scale.set(1,1-.08*settle,1+.054*settle);
+      head.position.y=.17-.018*settle;
+      siphon.scale.setScalar(.94+.15*Math.max(0,-Math.cos(phase)));
+      for(let i=0;i<wPos.count;i++){
+        const k=i*3,x=webRest[k]-.05,z=webRest[k+2],edge=Math.hypot(x,z)*1.8;
+        const reach=Math.sin(t*spd*.76+Math.atan2(z,x)*2-edge);
+        const spread=1+.085*edge*reach+.05*settle;
+        wPos.setXYZ(i,.05+x*spread,webRest[k+1]-.03*settle+.023*reach*edge,z*spread);
+      }
+      wPos.needsUpdate=true;
+      webGeo.computeVertexNormals();
+    }
     if (v.ringColor) {
       skinMat.emissiveIntensity = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 3.6));
     }
@@ -1636,23 +1736,31 @@ function buildOctopus(sp) {
         const curl = Math.max(0, (f - 0.6) / 0.4);
         const heading = arm.angle + Math.sin(cycle - f*6) * 0.53 * f
           + Math.sin(arm.phaseOffset * 5) * curl * curl * (2.5 + 2.1 * lift);
-        const step = arm.armLen / (RINGS - 1);
+        const strain=soft?1+.105*Math.sin(cycle-f*4.2):1;
+        const step = arm.armLen * strain / (RINGS - 1);
         const last = arm.spine[s-1];
         const lx = s ? last.x + Math.cos(heading)*step : 0.05 + cosA*0.12;
         const lz = s ? last.z + Math.sin(heading)*step : sinA*0.12;
         let y = 0.075 - 0.25 * Math.sin(Math.min(1, f*1.7)*Math.PI/2)
           + 0.23 * curl * curl * lift + 0.044 * f * Math.sin(cycle - f*5);
 
+        // Preserve cross-sectional volume as the arm extends. Where it
+        // bears weight, widen the contact patch and keep the suckers attached.
+        let radius=r/Math.sqrt(strain), squash=1;
         // Hard floor-contact constraint: NO ring (including ventral suckers & mesh triangle slope) can penetrate the seabed!
         if (floorCtx) {
           const rx = (lx * cosY + lz * sinY) * wScale;
           const rz = (-lx * sinY + lz * cosY) * wScale;
           const groundY = floorCtx.groundAt(wx0 + rx, wz0 + rz);
-          const minLocalY = (groundY - wy0) / wScale + r + 0.012;
+          const floor=(groundY-wy0)/wScale;
+          if(soft) squash=1-.26*(1-THREE.MathUtils.smoothstep(y-floor-radius,-.04,.075));
+          const minLocalY=floor+radius*squash+.012;
           if (y < minLocalY) y = minLocalY;
         }
 
-        arm.spine[s].set(lx, y, lz);
+        arm.widths[s]=radius/squash;
+        arm.heights[s]=radius*squash;
+        arm.spine[s].set(lx,y,lz);
       }
 
       // 2. Skin the continuous tubular arm mesh around the spine
@@ -1679,8 +1787,8 @@ function buildOctopus(sp) {
           // Slightly flatter ventral underside & subtly organic dermal ripple along arm
           const ventralFlat = st < 0 ? 0.78 : 1.04;
           const bump = 1 + Math.sin(f * 34 + theta * 3 + arm.phaseOffset) * 0.045;
-          const rx = ct * r * bump;
-          const ry = st * r * ventralFlat * bump;
+          const rx = ct * arm.widths[s] * bump;
+          const ry = st * arm.heights[s] * ventralFlat * bump;
 
           const idx = (s * (RADIAL + 1) + k) * 3;
           posArr[idx]     = cur.x + _right.x * rx + _norm.x * ry;
@@ -1706,8 +1814,8 @@ function buildOctopus(sp) {
         const r = arm.radii[s];
         _worldPt
           .copy(cur)
-          .addScaledVector(_right, sk.side * r * 0.42)
-          .addScaledVector(_norm, -r * 0.76);
+          .addScaledVector(_right, sk.side * arm.widths[s] * 0.42)
+          .addScaledVector(_norm, -arm.heights[s] * 0.76);
         sk.mesh.position.copy(_worldPt);
         _downQ.setFromUnitVectors(_up, _norm.clone().negate());
         sk.mesh.quaternion.copy(_downQ);
@@ -2727,7 +2835,7 @@ export function buildCreature(sp) {
 
 // Share the same scan maps across dive and specimen stages.
 const bedMaps = new Map();
-function bedMap(name, color = false) {
+export function bedMap(name, color = false) {
   if (!bedMaps.has(name)) {
     const map = new THREE.TextureLoader().load("textures/" + name + "_1k.jpg");
     map.wrapS = map.wrapT = THREE.RepeatWrapping;

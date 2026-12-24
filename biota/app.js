@@ -1,5 +1,6 @@
+import {fieldPhotos} from "./photos/catalog.js";
 import {evidence} from "./evidence.js";
-import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=2";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=3";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -9,7 +10,7 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js?v=14";
+} from "./data.js?v=15";
 import {
   earthVertex,
   earthFragment,
@@ -18,8 +19,8 @@ import {
 } from "./shaders.js?v=23";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=31";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=37";
+import { OceanStage } from "./creatures3d.js?v=32";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=38";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -73,7 +74,7 @@ async function getWildPhotoUrl(speciesId) {
   }
 }
 
-async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=37"; }
+async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=38"; }
 
 // ============================================================================
 // Renderer & 4 Visual Views:
@@ -421,7 +422,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="guide/fish/${sp.id}.webp?v=37" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="guide/fish/${sp.id}.webp?v=38" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
@@ -721,10 +722,32 @@ function renderSiteSpecies(site) {
 // ============================================================================
 // Close-Up Specimen Stage (Painting / Photo / 3D)
 // ============================================================================
+$("#compare-photo").onclick=()=>loadSpecimenVisual(SPECIES[state.activeSpeciesId],"photo");
 function setViewModeUI(mode, hasArt) {
+  const id=state.activeSpeciesId,photo=fieldPhotos[id],show=!!photo && mode==="photo";
+  const figure=$("#field-photo"),compare=$("#compare-photo");
+  compare.hidden=!photo||show;
+  figure.hidden=!show;
+  $("#btn-pause").hidden=show;
+  if(photo){
+    const [url,credit,source,license,terms]=photo;
+    compare.querySelector("img").src=url;
+    if(show){
+      const img=figure.querySelector("img");
+      img.src=url;
+      img.alt=SPECIES[id].shortName;
+      const link=(href,title)=>{
+        const a=document.createElement("a");
+        a.href=href;a.target="_blank";a.rel="noopener";a.textContent=title;
+        return a;
+      };
+      figure.querySelector("figcaption").replaceChildren("Species reference · ",
+        link(source,credit+" ↗")," · ",link(terms,license));
+    }
+  }
   $$("#view-modes button").forEach((b) => {
     b.classList.toggle("active", b.dataset.mode === mode);
-    b.hidden = (b.dataset.mode === "photo" && !SPECIES_MEDIA[state.activeSpeciesId]?.wiki) || (b.dataset.mode === "art" && !hasArt);
+    b.hidden = (b.dataset.mode === "photo" && !photo && !SPECIES_MEDIA[state.activeSpeciesId]?.wiki) || (b.dataset.mode === "art" && !hasArt);
     b.disabled = b.hidden;
     $(".view-tools").hidden = mode!=="3d";
     $("#hud-depth").textContent = mode==="3d" ? "Drag to rotate · + / − to zoom" : "Reference image";
@@ -761,6 +784,7 @@ async function loadSpecimenVisual(sp, preferMode = "art") {
   state.specimenArtMode = "photo";
   setViewModeUI("photo", !!media.art);
 
+  if(fieldPhotos[sp.id])return;
   const wildUrl = await getWildPhotoUrl(sp.id);
   if (sp.id!==state.activeSpeciesId || state.specimenArtMode!=="photo") return;
   if (wildUrl) {
@@ -1453,6 +1477,7 @@ function animate(now) {
       diveHoverTag.hidden = true;
     }
   } else {
+    if (!$("#field-photo").hidden) return;
     if (state.useFallback3D) {
       frameModel(fallback3dStage,fallback3dCam,state.journalCollapsed);
       if(!fallback3dStage.paused) fallback3dStage.update(dt);

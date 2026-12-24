@@ -1,5 +1,5 @@
-import { population } from "./populations.js?v=2";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=2";
+import { population } from "./populations.js?v=3";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=3";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -13,13 +13,13 @@ import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
 import {
-  OceanStage,
+  bedMap, OceanStage,
   buildCreature,
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=31";
-import { SPECIES } from "./data.js?v=14";
+} from "./creatures3d.js?v=32";
+import { SPECIES } from "./data.js?v=15";
 
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
@@ -592,22 +592,43 @@ export class DiveScene {
       metalness: 0.02,
       flatShading: false,
     });
-    const floorMaps = this.env.seabedMat.uniforms;
-    rockMat.map = floorMaps.uRubble.value;
-    rockMat.normalMap = floorMaps.uRubbleN.value;
-    rockMat.color.setHex(stone);
-    enhanceUnderwaterMaterial(rockMat, { key: "reef-rock", grimeStrength: .48, causticStrength: .42 });
-    const makeBasaltBase = (rad, seed) => {
-      const g = new THREE.IcosahedronGeometry(rad, 3);
-      const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        const n = Math.sin(x * 2.1 + seed) * Math.cos(y * 2.4 - seed) * Math.sin(z * 1.9 + seed);
-        const fracture = Math.sin(x*9 + z*7 + seed) * Math.cos(y*11 - z*6);
-        const sc = 1 + n*.32 + fracture*.14;
-        pos.setXYZ(i, x * sc * 1.35, y * sc * 0.43 + rad*fracture*.09, z * sc * 1.15);
+    rockMat.map=bedMap("dark_rock_diff",true);
+    rockMat.normalMap=bedMap("dark_rock_nor_gl");
+    rockMat.normalScale.setScalar(.9);
+    rockMat.color.setHex(stone).lerp(new THREE.Color(0xd6cdbd),.48).multiplyScalar(1.7);
+    rockMat.vertexColors=true;
+    enhanceUnderwaterMaterial(rockMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38});
+    const makeBasaltBase = (rad,seed) => {
+      // Indexed rings share normals. Keep erosion in normalized coordinates so
+      // large outcrops have the same broad, rounded contours as smaller ledges.
+      const slices=rad>1.5?48:32;
+      const g=new THREE.SphereGeometry(1,slices,slices/2);
+      const {position:pos,uv}=g.attributes;
+      const colors=new Float32Array(pos.count*3);
+      const repeat=Math.max(1,Math.round(rad*2.2));
+      for(let i=0;i<pos.count;i++){
+        const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+        const bed=Math.sin(3*x+seed)*Math.cos(2.6*z-seed)*Math.sin(2*y+.6*seed);
+        const pits=Math.sin(6*x+seed)*Math.cos(5*y+z)*Math.sin(6*z-seed);
+        const sc=rad*(1+.19*bed+.052*pits);
+        const height=.43*y*(1.16-.16*y*y)+.048*bed+.019*pits;
+        pos.setXYZ(i,1.35*sc*x+rad*.08*y,sc*height,1.15*sc*z);
+        uv.setXY(i,uv.getX(i)*repeat+seed,uv.getY(i)*repeat*.43);
+        const age=.72+.21*y+.1*bed+.06*pits;
+        colors.set([age,age+.05,age*.92],3*i);
       }
+      g.setAttribute("color",new THREE.BufferAttribute(colors,3));
       g.computeVertexNormals();
+      const normals=g.attributes.normal,avg=new THREE.Vector3(),other=new THREE.Vector3();
+      for(let j=0;j<=slices/2;j++){
+        const i=j*(slices+1);
+        avg.fromBufferAttribute(normals,i).add(other.fromBufferAttribute(normals,i+slices)).normalize();
+        if(j===0||j===slices/2){
+          avg.set(0,j===0?1:-1,0);
+          for(let k=1;k<slices;k++)normals.setXYZ(i+k,0,avg.y,0);
+        }
+        for(const k of [i,i+slices])normals.setXYZ(k,avg.x,avg.y,avg.z);
+      }
       return g;
     };
 
@@ -1105,7 +1126,7 @@ export class DiveScene {
           m.envMapIntensity = 1.5;
         } else if (pbr === "velvet") {
           m.metalness = 0.05;
-          m.roughness = 0.58;
+          m.roughness = actor.sp.id==="snapper"?.39:actor.sp.id==="threadfin"?.48:.58;
           m.envMapIntensity = 1.1;
         } else {
           m.metalness = 0.06;
@@ -1140,7 +1161,7 @@ export class DiveScene {
         enhanceUnderwaterMaterial(m, {
           clock: actor.clock,
           key: `fish-${pbr}`,
-          scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : actor.sp.id==="puffer" ? .047 : pbr === "velvet" ? 0.26 : 0.36,
+          scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : actor.sp.id==="puffer" ? .047 : actor.sp.id==="threadfin" ? .105 : actor.sp.id==="snapper" ? .16 : pbr === "velvet" ? 0.26 : 0.36,
           scaleFreq: child.geometry.attributes._fin ? 20 : scaleFreq,
           isDenticle: pbr === "octopus" ? "octopus" : pbr === "satin",
           iridStrength: pbr === "chrome" ? 0.34 : pbr === "iridescent" ? 0.26 : 0.0,

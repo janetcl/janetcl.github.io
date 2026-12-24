@@ -1,4 +1,4 @@
-import { populate } from "./populations.js?v=2";
+import { populate } from "./populations.js?v=3";
 // Biota — Marine Biodiversity & Global Dive Atlas Dataset
 // Curated ecological, regional rarity, and culinary data across Hawaiʻi & world dive sites,
 // plus biome previews for upcoming Safari, Rainforest, and Antarctica expedition modes.

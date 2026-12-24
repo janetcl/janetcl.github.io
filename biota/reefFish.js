@@ -435,8 +435,8 @@ function makeTemplate(profile, tex) {
   function loft(body, jaw = false) {
     const first = group.children.length;
     sheet(
-      jaw ? 32 : 96,
-      40,
+      jaw ? 40 : 112,
+      48,
       (u, v) => {
         const x = THREE.MathUtils.lerp(body[0][0], body.at(-1)[0], u);
         const [, top, base, width] = sample(body, x);
@@ -492,7 +492,7 @@ function makeTemplate(profile, tex) {
         return [
           THREE.MathUtils.lerp(bx, x, u),
           THREE.MathUtils.lerp(by + v * (bb - by), y, u),
-          3 * u * Math.sin(v * 3),
+          u*(3*Math.sin(v*3)+.48*Math.sin(v*16*Math.PI)),
         ];
       },
       membrane,
@@ -547,8 +547,19 @@ function makeTemplate(profile, tex) {
 
 export function mountReefFish(actor, template, enhance) {
   const group = template.group.clone();
+  const id=actor.sp.id;
   const skin = template.skin.clone(),
     fin = template.membrane.clone();
+  // Fine, matte surgeonfish skin and larger reflective parrotfish scales.
+  const [rough,relief,density,glint]=({
+    yellowTang:[.5,.11,63,.038], convictTang:[.48,.12,55,.045],
+    achillesTang:[.58,.105,61,.03], humuhumu:[.61,.19,39,.018],
+    parrotfish:[.41,.2,29,.088], longnoseButterfly:[.48,.095,59,.05],
+    morayEel:[.36,0,1,.015], moorishIdol:[.48,.115,54,.042]
+  })[id]||[.51,.12,52,.05];
+  skin.roughness=rough;
+  skin.bumpScale=id==="morayEel"?.00065:.0013;
+  fin.opacity=id==="moorishIdol"?.93:id==="yellowTang"?.75:.84;
   const swim = {
     phase: actor.phase,
     freq: 5.4 + actor.speed * 2,
@@ -571,9 +582,9 @@ export function mountReefFish(actor, template, enhance) {
     enhance(mat, {
       key: body ? "reef-skin" : "reef-fin",
       swim: {...swim, finWave:body ? 0 : actor.sp.id==="humuhumu" ? .024 : .006},
-      scaleStrength: body && !template.eel ? 0.15 : 0,
-      scaleFreq: actor.sp.id==="parrotfish"?29:actor.sp.id==="humuhumu"?39:57,
-      iridStrength: body ? 0.065 : 0,
+      scaleStrength: body ? relief : 0,
+      scaleFreq: density,
+      iridStrength: body ? glint : 0,
       causticStrength: 0.22,
       sssStrength: body ? 0.06 : 0.18,
       grimeStrength: 0,
@@ -590,7 +601,7 @@ export function mountReefFish(actor, template, enhance) {
   const jaw = group.children.find((c) => c.userData.jaw);
   actor.animate = (t) => {
     if (jaw) {
-      jaw.rotation.z = -0.045 * Math.sin(t * 2.3);
+      jaw.rotation.z = -.044-.058*Math.sin(t*2.15+.18*Math.sin(t*.63));
       jaw.position.y = -0.36 * Math.sin(jaw.rotation.z);
     }
     for (const fin of flippers) {

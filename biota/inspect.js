@@ -1,10 +1,20 @@
 import {evidence} from "./evidence.js";
-import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=14";
+import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=15";
 const el = id => document.getElementById(id);
 const noaa = "https://www.fisheries.noaa.gov/species/green-turtle";
 const clues = {
+ saddle:"Look just behind the head for the orange saddle. Compare its width in the photo. The markings change as this wrasse matures.",
+ hawaiianSergeant:"Count the dark bars on the sides. Follow each one down toward the pale belly and watch how its contrast fades.",
+ fourspot:"Find two white spots high on one flank. Turn the fish around to find the other two. The dark stripe near the snout hides the eye.",
+ threadfin:"Trace the diagonal lines on the white flanks. Notice how they change direction where the white meets the yellow rear.",
+ puffer:"Watch the small fins behind the head. A puffer can steer with those fins while holding its body almost still.",
+ snapper:"Start behind the eye and count the blue stripes along the side. This schooling snapper was introduced to Hawaiʻi.",
+ goatfish:"Look underneath the chin for two slender barbels. They help the fish locate prey hidden in sand.",
+ durgon:"Look for pale lines where the long fins meet the body. The fins ripple in waves as the fish swims.",
+ chromis:"Find the pale spots high along the back. Compare them with the photo. The spots are easiest to see against darker skin.",
  greenTurtle:"Turn the turtle overhead. The mosaic on its upper shell is made of plates called scutes. Now look for the long front flippers and smaller rear pair.",
- dayOctopus:"Look for the short web between eight arms. Underneath, the suckers help the octopus grip and explore.",
+ millet:"Find the dark patch where the tail meets the body. Zoom in to see the tiny spots lined up like millet seeds. This Hawaiian butterflyfish often feeds on drifting plankton.",
+ dayOctopus:"Watch the mantle fill and contract as water moves across the gills. Turn the model over to see how the arms bend around two rows of suckers.",
  giantPacificOctopus:"Rotate underneath the arms to see how the suckers are arranged.",
  blueRingOctopus:"Look for the blue rings. They can become much brighter when this venomous octopus is disturbed. Never handle one.",
  mantaRay:"Look for the two rolled fins beside the mouth. These cephalic fins guide plankton-rich water inward.",
@@ -63,7 +73,8 @@ const challenges=[
 ["lionfish indianLion","Watch the broad fins fan out. How can that help a hunt?","Corner prey","Filter plankton","Dig up clams","The spread pectoral fins can block escape routes. The venomous spines mainly serve defense."],
 ["goatfish","What would you expect the paired chin barbels to do?","Probe sand","Sting predators","Anchor in currents","Sensory barbels help detect small prey buried in sediment."],
 ["parrotfish","Where can some of the reef material scraped up by this beak end up?","As sand","As shell plates","As new coral","Grinding the hard surface to get food breaks calcium carbonate into fine grains."],
-["longnoseButterfly threadfin fourspot millet","Which feeding spot gives a narrow, projecting mouth a mechanical advantage?","A tight crevice","A hard shell","A broad algae mat","A narrow snout can reach into a small opening. Butterflyfish diets vary, and some also feed in open water."],
+["millet","A school hangs above a reef facing the current. What food can it catch there?","Drifting zooplankton","Buried clams","Attached algae","The current brings small drifting animals within reach. Milletseeds often pick them out of the water above the reef."],
+["longnoseButterfly threadfin fourspot","Which feeding spot gives a narrow, projecting mouth a mechanical advantage?","A tight crevice","A hard shell","A broad algae mat","A narrow snout can reach into a small opening. Butterflyfish diets vary, and some also feed in open water."],
 ["puffer porcupine","What fills this animal’s stomach when it inflates underwater?","Seawater","Air from the gills","Stored oil","Rapidly swallowing water makes the fish harder to swallow. Never provoke inflation."],
 ["clownfish twoBand reefClown","Where could this fish shelter from a predator that cannot follow?","Among anemone tentacles","Inside a sponge canal","Beneath loose sand","A protective mucus layer helps anemonefish live among their host’s stinging tentacles."],
 ["humuhumu durgon redtooth clownTrigger","How could a triggerfish stay wedged in a crack overnight?","Lock a dorsal spine","Grip with its tail","Suction with its mouth","A smaller spine locks the first dorsal spine upright, bracing the fish in shelter."],
