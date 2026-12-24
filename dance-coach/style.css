@@ -33,7 +33,7 @@ label{display:block;font-weight:700}label input:not([type=checkbox]){margin-top:
 .msg:empty{display:none}.pane .msg{font-weight:700;color:var(--lamp);margin-top:14px}
 
 header{display:flex;align-items:center;gap:12px;padding:max(6px,env(safe-area-inset-top)) 16px 6px}
-header button{display:flex;align-items:center;gap:8px;padding-inline:12px 16px}
+header button{flex:none;display:flex;align-items:center;gap:8px;padding-inline:12px 16px}
 header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--soft)}
 main{position:relative}
 canvas{position:absolute;inset:0}.poster,.stage{position:relative}
@@ -81,13 +81,20 @@ textarea+button{margin-top:12px;width:100%}
 #timeline .done{background:linear-gradient(var(--raise),var(--panel));box-shadow:var(--edge),var(--drop);color:var(--ink)}
 #timeline .in{box-shadow:inset 0 0 0 2px #ff6076;color:var(--ink);background:#7a1230}
 #timeline .now{background:linear-gradient(#fff6ec,#ffcf9e);box-shadow:var(--drop);color:#3a0820}
-.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.tools button{padding-inline:4px}#listen,#live{grid-column:span 2}#listen:has(+[hidden]){grid-column:1/-1}
+header .talk{display:flex;gap:8px;margin-left:auto;flex:none}body:not([data-view=lesson]) .talk{display:none}header .talk span{color:inherit}
+/* Speed belongs to the clip, so it sits with the count. */
+.stepper{display:inline-grid;grid-template-columns:44px auto 44px;align-items:center;margin-top:10px;border-radius:12px;background:#17020c80;box-shadow:inset 0 0 0 1px #ffb3cf4d}
+.stepper button{min-height:44px;padding:0;font-size:24px;line-height:1}.stepper output{padding:0 12px;min-width:112px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Arms or feet filters the list, so it sits on the list. */
+.moves{margin-bottom:18px}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.bar h2{margin:0;font-size:20px}
+.pick{display:flex;padding:3px;border-radius:12px;background:#17020c80;box-shadow:inset 0 0 0 1px #ffb3cf4d}
+.pick button{min-height:44px;padding:4px 16px;border-radius:9px;background:none;box-shadow:none;color:var(--soft)}.pick button[aria-pressed=true]{background:linear-gradient(#fff0e6,var(--lamp));color:#3a0820}
 details{margin-top:22px;border-top:1px solid #ffb3cf33}summary{min-height:52px;padding:14px 0;font-weight:700;cursor:pointer}details label{margin-bottom:16px}details p{color:var(--soft)}
 nav{position:fixed;z-index:2;inset:auto 0 0;display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#2b0517,#1f0310);box-shadow:0 -1px 0 #ffb3cf2e,0 -16px 28px -8px #0b0006b0}
 nav button{display:grid;place-items:center;align-content:center;gap:3px;min-height:66px;padding:4px;font-size:15px;line-height:1.1;border-radius:14px}
 nav .go{font-size:17px}nav .go .i{fill:currentColor}
 dialog{border:0;border-radius:18px;padding:24px;background:var(--wine);color:var(--ink);box-shadow:var(--edge),0 30px 60px #0b0006}dialog::backdrop{background:#17020cc0}
-@media(max-width:374px){#num{font-size:140px}.count h1{font-size:24px}}
+@media(max-width:374px){.stepper output{padding:0 6px;min-width:96px}.count{gap:12px}#num{font-size:140px}.count h1{font-size:24px}}
 @media(min-width:900px){
  h1{font-size:52px}
  #home:not([hidden]){display:grid;grid-template-columns:1.15fr 1fr;min-height:100dvh}#home .poster{height:auto}#home .poster canvas{-webkit-mask:linear-gradient(90deg,#000 82%,#0000);mask:linear-gradient(90deg,#000 82%,#0000)}#home .pane{align-self:center;padding:40px}
@@ -104,4 +111,5 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--wine);color:var
 .sheet b{color:var(--lamp);font-weight:800;font-variant-numeric:tabular-nums}.sheet .on{background:var(--raise);color:var(--ink);font-weight:650}
 #caption:has(+.sheet:not([hidden])){min-height:0}
 .sheet{position:relative}
-@media (max-width:859px){.sheet{max-height:max(170px,calc(100dvh - 600px));overflow-y:auto;scrollbar-width:none}}
+@media (max-width:899px){.sheet{max-height:max(170px,calc(100dvh - 640px));overflow-y:auto;scrollbar-width:none}}
+@media (min-width:900px){.sheet li{grid-template-columns:48px 1fr;font-size:clamp(16px,2vh,23px);padding:clamp(4px,.6vh,11px) 12px}.stepper output{font-size:18px}}

@@ -1,6 +1,6 @@
 import { fitTaps } from './beats.js';
 import { youtubeId, parseOutline, toOutline, blankOutline, sectionStarts } from './routine.js';
-import { Session, estimateMinutes, chainScope } from './engine.js';
+import { Session, RATES, estimateMinutes, chainScope } from './engine.js';
 import { Counter } from './audio.js';
 import { youtubePlayer, filePlayer, demoPlayer } from './players.js';
 import { Runner } from './runner.js';
@@ -295,13 +295,17 @@ const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.fr
 function paint() {
   const s = session.step;
   $('title').textContent = session.title();
-  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
+  $('state').textContent = session.paused ? 'Paused' : s.mode ? (s.mode === 'counts' ? 'Counts only' : 'With music') : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
   $('pause').querySelector('span').textContent = session.paused ? 'Resume' : 'Pause';
   $('pause').querySelector('use').setAttribute('href', session.paused ? '#i-play' : '#i-pause');
   document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
   document.querySelectorAll('#timeline button').forEach((b, i) => { b.className = i >= s.from && i <= s.to ? 'in' : learned(i) ? 'done' : ''; });
   sheet(s.phase === 'preview' || s.phase === 'fullrun' ? undefined : s.from);
-  $('num').textContent = '–'; $('num').className = 'lead';
+  $('speed').hidden = s.rate === undefined; $('rate').textContent = `${s.rate * 100}% speed`;
+  $('speed').firstElementChild.disabled = s.rate === RATES[0]; $('speed').lastElementChild.disabled = s.rate === RATES.at(-1);
+  $('moves').querySelector('.bar').hidden = s.rate === undefined;
+  // Every pass is counted in from 5. While paused, the last count stays up.
+  $('num').hidden = s.from === undefined; if (!session.paused) $('num').textContent = 5; $('num').className = 'lead';
   document.querySelectorAll('#beats li').forEach((li) => { li.className = ''; });
   // Music in the room would be billed and could be mistaken for speech.
   live?.setMic(s.mode !== 'music' || session.paused);
@@ -347,8 +351,8 @@ function act(action, args = {}) {
   const r = session.dispatch(action, args);
   if (!r.ok) say(r.message);
   else if (r.moved) runner.start();
-  else if (r.restart) runner.start({ talk: action === 'focus' || action === 'set_speed' });
-  else if (action === 'pause') { runner.stop(); paint(); say('Paused. Take your time.'); }
+  else if (r.restart) { say(session.script(true).join(' ')); runner.start({ talk: action === 'focus' || action === 'set_speed' }); }
+  else if (action === 'pause') { runner.stop(); paint(); say('Take your time.'); }
   return r;
 }
 document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => { counter.unlock(); act(b.dataset.do); }; });
@@ -363,7 +367,7 @@ $('mirror').onchange = (e) => {
 };
 $('nudge').oninput = (e) => { counter.nudge = e.target.value / 1000; $('nudgeOut').textContent = `${e.target.value} ms`; store.write({ nudge: +e.target.value }); };
 
-function setListening(on) { listening = on; $('listen').textContent = on ? 'Stop listening' : 'Listen to me'; $('listen').setAttribute('aria-pressed', on); }
+function setListening(on) { listening = on; $('listen').querySelector('span').textContent = on ? 'Listening' : 'Voice control'; $('listen').setAttribute('aria-pressed', on); }
 $('listen').hidden = !CommandListener.canListen();
 $('listen').onclick = () => {
   if (listening) { ears.stopListening(); return setListening(false); }
