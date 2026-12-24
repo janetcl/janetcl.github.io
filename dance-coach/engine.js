@@ -1,0 +1,168 @@
+// The lesson as data. No timers, audio or DOM: buttons, local voice commands and
+// the live voice coach all go through Session.dispatch, so none can disagree
+// about where the lesson is.
+import { period } from './beats.js';
+import { sectionStarts } from './routine.js';
+
+export const RATES = [0.25, 0.5, 0.75, 1];
+const SHORT_ROUTINE = 8; // 8-counts; above this, chains restart at each section
+
+export function chainScope(r) { return r.eights.length <= SHORT_ROUTINE ? 'all' : 'section'; }
+
+export function buildPlan(r, scope = chainScope(r)) {
+  const last = r.eights.length - 1;
+  const secs = sectionStarts(r);
+  const plan = [{ phase: 'warmup' }];
+  const add = (phase, from, to, mode, rate, loop = false) => {
+    const p = plan[plan.length - 1];
+    if (p.from === from && p.to === to && p.mode === mode && p.rate === rate && !loop) return; // just done
+    plan.push({ phase, from, to, mode, rate, loop });
+  };
+  add('preview', 0, last, 'music', 1);
+  secs.forEach((s, k) => {
+    if (k && scope === 'section') add('preview', s.from, s.to, 'music', 1);
+    const start = scope === 'all' ? 0 : s.from;
+    for (let i = s.from; i <= s.to; i++) {
+      add('teach', i, i, 'counts', 0.5, true);
+      if (i > start) {
+        add('chain', start, i, 'counts', 0.75);
+        add('chain', start, i, 'music', 0.75);
+        add('chain', start, i, 'music', 1);
+      }
+    }
+    add('checkpoint', s.from, s.to, 'music', 1);
+    if (k && k < secs.length - 1) add('checkpoint', 0, s.to, 'music', 1);
+  });
+  // The last chain can equal the full run; it still gets its own moment.
+  plan.push({ phase: 'fullrun', from: 0, to: last, mode: 'music', rate: 1, loop: false });
+  plan.push({ phase: 'recap' });
+  return plan;
+}
+
+/** Rough lesson length in minutes. Assumes `reps` teach loops and ~6 s of talk or reset per pass. */
+export function estimateMinutes(r, plan = buildPlan(r), reps = 4) {
+  const bar = 8 * period(r);
+  let s = 0;
+  for (const st of plan) {
+    if (st.from === undefined) { s += 45; continue; }
+    const n = st.loop ? reps : 1;
+    s += n * (((st.to - st.from + 1.5) * bar) / st.rate) + 6;
+  }
+  return Math.round(s / 60);
+}
+
+export class Session {
+  constructor(routine, scope) {
+    this.routine = routine;
+    this.plan = buildPlan(routine, scope);
+    this.idx = 0;
+    this.focus = 'full';
+    this.shaky = {};
+    this.paused = false;
+    this.override = {};
+  }
+  get step() { return { ...this.plan[this.idx], ...this.override }; }
+  move(idx) { this.idx = Math.max(0, Math.min(this.plan.length - 1, idx)); this.override = {}; this.paused = false; }
+  mark(weight) {
+    const s = this.step;
+    // Repeating one 8-count is a clear signal; repeating a long chain is a weak one.
+    if (s.from === undefined) return;
+    for (let i = s.from; i <= s.to; i++) this.shaky[i] = (this.shaky[i] || 0) + weight / (s.to - s.from + 1);
+  }
+
+  /** Returns { ok, moved, restart, message }. moved/restart tell the runner what to do. */
+  dispatch(action, args = {}) {
+    const s = this.step;
+    const ok = (o = {}) => ({ ok: true, ...o });
+    const no = (message) => ({ ok: false, message });
+    switch (action) {
+      case 'next':
+        if (this.idx === this.plan.length - 1) return no('That was the last step.');
+        this.move(this.idx + 1); return ok({ moved: true });
+      case 'back':
+        if (!this.idx) return no('This is the first step.');
+        this.move(this.idx - 1); return ok({ moved: true });
+      case 'again': this.mark(1); this.paused = false; return ok({ restart: true });
+      case 'slower': case 'faster': case 'set_speed': {
+        if (s.rate === undefined) return no('There is no clip playing in this step.');
+        const at = RATES.indexOf(s.rate);
+        const rate = action === 'set_speed' ? Number(args.rate) : RATES[at + (action === 'slower' ? -1 : 1)];
+        if (!RATES.includes(rate)) return no(action === 'slower' ? 'Already at the slowest speed.' : action === 'faster' ? 'Already at full speed.' : 'Speeds are 0.25, 0.5, 0.75 and 1.');
+        if (rate < s.rate) this.mark(1);
+        this.override.rate = rate; this.paused = false;
+        return ok({ restart: true });
+      }
+      case 'set_mode':
+        if (s.mode === undefined) return no('There is no clip playing in this step.');
+        if (!['counts', 'music'].includes(args.mode)) return no('Mode is counts or music.');
+        this.override.mode = args.mode; this.paused = false; return ok({ restart: true });
+      case 'focus':
+        if (!['full', 'arms', 'feet'].includes(args.part)) return no('Focus is full, arms or feet.');
+        this.focus = args.part; this.paused = false; return ok({ restart: true });
+      case 'goto_eight': {
+        const n = Number(args.number);
+        const at = this.plan.findIndex((p) => p.phase === 'teach' && p.from === n - 1);
+        if (at < 0) return no(`There are ${this.routine.eights.length} 8-counts in this routine.`);
+        this.move(at); return ok({ moved: true });
+      }
+      case 'goto_section': {
+        const want = String(args.name || '').toLowerCase().trim();
+        const secs = sectionStarts(this.routine);
+        const sec = want && (secs.find((x) => x.name.toLowerCase() === want) || secs.find((x) => x.name.toLowerCase().includes(want)));
+        if (!sec) return no(`Sections are ${secs.map((x) => x.name).join(', ')}.`);
+        this.move(this.plan.findIndex((p) => p.phase === 'teach' && p.from === sec.from)); return ok({ moved: true });
+      }
+      case 'full_run': this.move(this.plan.findIndex((p) => p.phase === 'fullrun')); return ok({ moved: true });
+      case 'finish': this.move(this.plan.length - 1); return ok({ moved: true });
+      case 'pause': this.paused = true; return ok();
+      case 'resume': this.paused = false; return ok({ restart: true });
+      case 'none': return ok();
+      default: return no(`Unknown action ${action}.`);
+    }
+  }
+
+  title() {
+    const s = this.step, e = this.routine.eights;
+    if (s.phase === 'warmup') return 'Warm up';
+    if (s.phase === 'recap') return 'Recap';
+    if (s.phase === 'preview') return 'Watch it once';
+    if (s.phase === 'fullrun') return 'Full run';
+    return s.from === s.to ? e[s.from].name : `8-counts ${s.from + 1} to ${s.to + 1}`;
+  }
+
+  /** What the coach says before a step. Never describes a move nobody described to us. */
+  script() {
+    const s = this.step, e = this.routine.eights;
+    const pace = s.rate === 1 ? 'full speed' : s.rate === 0.75 ? 'three-quarter speed' : s.rate === 0.5 ? 'half speed' : 'quarter speed';
+    const part = this.focus === 'full' ? '' : ` Just the ${this.focus} this time.`;
+    switch (s.phase) {
+      case 'warmup': return "Let's warm up. Roll your shoulders, loosen your knees, and give yourself some space. Say next when you're ready.";
+      case 'preview': return s.from === 0 ? 'Just watch this first one. This is where we are headed.' : 'New section. Watch it once.';
+      case 'teach': return `${e[s.from].name}. ${e[s.from].cue || 'Watch the clip and follow the counts.'}${part} ${pace[0].toUpperCase() + pace.slice(1)}, counts only.`;
+      case 'chain': return `Now from ${s.from + 1} through ${s.to + 1}, ${s.mode === 'counts' ? 'counts only' : 'with music'}, ${pace}.${part}`;
+      case 'checkpoint': return `Checkpoint. ${s.from + 1} through ${s.to + 1}, with music.`;
+      case 'fullrun': return 'Full run, top to bottom. I will stay quiet. Enjoy it.';
+      case 'recap': return this.recap().line;
+    }
+  }
+
+  recap() {
+    const list = Object.entries(this.shaky).filter(([, w]) => w >= 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3)
+      .map(([i]) => ({ n: +i + 1, name: this.routine.eights[i].name }));
+    return {
+      list,
+      line: list.length
+        ? `Good work. Next time, start with ${list.map((x) => x.name).join(', then ')}. Five slow passes each, then one full run.`
+        : 'Good work. You did not need many repeats. Next time, warm up and go straight to the full run.',
+    };
+  }
+
+  /** One compact line for the voice model. Sent per turn instead of history. */
+  describe() {
+    const s = this.step, e = this.routine.eights;
+    const base = `Lesson state: step=${s.phase}`;
+    if (s.from === undefined) return `${base}; ${e.length} 8-counts in total; sections: ${this.routine.sections.map((x) => x.name).join(', ')}.`;
+    const moves = e.slice(s.from, s.to + 1).slice(-3).map((x, k, a) => `#${s.to + 1 - (a.length - 1 - k)} ${x.name}: ${x.cue || 'NO DESCRIPTION'}`).join(' | ');
+    return `${base}; 8-counts ${s.from + 1}-${s.to + 1} of ${e.length}; mode=${s.mode}; speed=${s.rate}; focus=${this.focus}; sections: ${this.routine.sections.map((x) => x.name).join(', ')}; moves: ${moves}`;
+  }
+}

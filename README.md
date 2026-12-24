@@ -11,6 +11,7 @@ My personal site, served by GitHub Pages from `master` (custom domain in `CNAME`
 | `/sing/` | Pip: learn a song note by note with real-time pitch feedback. Import MusicXML, MIDI or tabs; review takes. Runs in the browser | `sing/index.html` |
 | `/take-three/` | Take Three: a voice acting practice booth. 77 scripts, room and level checks, a list of every take, settings, WAV and zip export. Recordings stay in the browser (IndexedDB) | `take-three/` |
 | `/orrery/` | Orrery: fly through the solar system at true scale, with moons, comets, spacecraft and a gravity sandbox. Moon maps in `orrery/maps/` are USGS mosaics | `orrery/` |
+| `/dance-coach/` | Eight Count (prototype): turns a dance video into a lesson, one 8-count at a time. The optional live voice coach needs `dance-coach/server.mjs`; plan in `dance-coach/plan.md` | `dance-coach/` |
 | `/draft/` | old preview link, redirects to `/` | `draft/` |
 | `/washington_road/` | old URL, redirects to `/washingtonroad/` (keeps ?query) | `washington_road/` (stub; game lives in [janetcl/washingtonroad](https://github.com/janetcl/washingtonroad)) |
 | `/dance-studio/` | Dance Studio app | its own repo, [janetcl/dance-studio](https://github.com/janetcl/dance-studio) |
