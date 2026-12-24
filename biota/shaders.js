@@ -315,8 +315,6 @@ uniform float uTime;
 uniform float uGravelBias;
 uniform vec3 uRockTint;
 uniform sampler2D uContact, uSandMap, uSandN, uRubble, uRubbleN;
-uniform vec3 uOctopus;
-uniform vec2 uArms[8];
 uniform vec3 uSandColor;
 ${oceanWater}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -362,19 +360,7 @@ void main() {
   vec3 albedo = mix(uSandColor*sand, mix(uSandColor,uRockTint,.65)*rubble,debris);
   float caust = bioFluidCaustic(p*.16 + vec2(uTime*.012,-uTime*.009), uTime*.45);
   vec3 col = albedo * (.26 + max(dot(n,l),0.) * .83 + caust * 1.45);
-  col *= mix(vec3(.82,.97,1.),vec3(.42,.48,.50), contact);
-  // The body and arm shadows follow the live pose in world space.
-  vec2 q = (p - uOctopus.xy) / uOctopus.z;
-  if (dot(q,q) < 3.) {
-    float shade = .85*exp(-dot(q,q)*7.);
-    for(int i=0;i<8;i++) {
-      vec2 arm = (uArms[i]-uOctopus.xy)/uOctopus.z;
-      float t = clamp(dot(q,arm)/max(dot(arm,arm),.001),0.,1.);
-      vec2 delta = q-arm*t;
-      shade = max(shade, .65*exp(-dot(delta,delta)*(38.+t*65.))*(1.-.6*t));
-    }
-    col *= 1.-shade;
-  }
+  col *= vec3(.82,.97,1.);
   col = throughWater(col, vWorldPos);
 
   float edgeFade = 1.0 - smoothstep(16.0, 23.0, length(vWorldPos.xz));

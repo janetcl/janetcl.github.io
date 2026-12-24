@@ -1,4 +1,5 @@
 import * as THREE from "./three.js";
+import { sunStandIns } from "./oceanPass.js?v=4";
 
 // Animals skinned with licensed field photographs (see skins/CREDITS.md).
 // Each skin stacks the levelled side view over its silhouette. Stations are
@@ -96,6 +97,18 @@ function surface(nx, ny, place) {
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   g.computeVertexNormals();
+  // Every other row and column is plenty for a shadow.
+  if (nx % 2 === 0 && ny % 2 === 0 && nx * ny > 2000) {
+    const few = [], row = ny + 1;
+    for (let i = 0; i < nx; i += 2) for (let j = 0; j < ny; j += 2) {
+      const a = i * row + j, b = a + 2 * row;
+      few.push(a, a + 2, b, b, a + 2, b + 2);
+    }
+    const coarse = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(g.attributes)) coarse.setAttribute(name, attribute);
+    coarse.setIndex(few);
+    sunStandIns.set(g, coarse);
+  }
   return g;
 }
 
@@ -128,6 +141,7 @@ const cornea = new THREE.MeshPhysicalMaterial({
 const glint = new THREE.MeshBasicMaterial({ color: 0xf4fdff });
 function eyeball(radius, side) {
   const eye = new THREE.Group();
+  eye.userData.noSunShadow = true;
   const lens = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 14), cornea);
   lens.scale.z = 0.45;
   const spark = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.17, 8, 6), glint);

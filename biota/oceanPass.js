@@ -1,9 +1,13 @@
 // Frame pass for every underwater view. The scene is drawn in linear light, sunbeams are
-// marched through the water up to whatever each pixel shows, creases are darkened, bright
+// marched through the water up to whatever each pixel shows, sun shadows and creases are darkened, bright
 // water blooms, and one grade and tone map finish the frame.
 import * as THREE from "./three.js";
 
+const SUN_RANGE = 60; // depth covered by the shadow cameras
 const SURFACE_Y = 3.85; // height of the water surface in OceanStage
+
+// Coarser geometry to use in place of a detailed one when drawing sun shadows.
+export const sunStandIns = new WeakMap();
 
 const vertexShader = /* glsl */ `
 varying vec2 vUv;
@@ -23,12 +27,17 @@ vec3 viewPoint(vec2 uv, float depth) {
 }
 `;
 
-// Half resolution. Red holds beam light, green the distance it was marched to, blue occlusion.
+// Half resolution. Red holds beam light, green the distance it was marched to, blue occlusion,
+// alpha sun shadow.
 const beamFragment = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uNoise;
 uniform mat4 uCamera;
-uniform vec2 uFocal;
+uniform vec2 uFocal, uReach;
+uniform sampler2D uReefMap, uAnimalMap;
+uniform mat4 uSunView;
+uniform float uShadows;
+const float SUN_RANGE = ${SUN_RANGE.toFixed(1)};
 uniform vec3 uSunDir;
 uniform float uTime;
 ${readDepth}
@@ -42,15 +51,18 @@ float shaft(vec3 p) {
   return pow(smoothstep(0.47, 0.76, wide * 0.5 + fine * 0.5), 1.8);
 }
 
-// Contact darkening: how much nearby geometry rises above the surface at a pixel.
-float occlusion(vec3 p, float spin) {
+// Surface direction in view space, from depth alone.
+vec3 surfaceNormal(vec3 p) {
   vec2 px = 1.0 / vec2(textureSize(uDepth, 0));
   // Use the flatter neighbour on each axis so silhouettes do not bend the normal.
   vec3 r = viewPoint(vUv + vec2(2.0 * px.x, 0.0), texture2D(uDepth, vUv + vec2(2.0 * px.x, 0.0)).r) - p;
   vec3 l = p - viewPoint(vUv - vec2(2.0 * px.x, 0.0), texture2D(uDepth, vUv - vec2(2.0 * px.x, 0.0)).r);
   vec3 u = viewPoint(vUv + vec2(0.0, 2.0 * px.y), texture2D(uDepth, vUv + vec2(0.0, 2.0 * px.y)).r) - p;
   vec3 d = p - viewPoint(vUv - vec2(0.0, 2.0 * px.y), texture2D(uDepth, vUv - vec2(0.0, 2.0 * px.y)).r);
-  vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+  return normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+}
+
+float occlusion(vec3 p, vec3 n, float spin) {
   const float RADIUS = 0.42;
   vec2 reach = min(RADIUS * 0.5 * uFocal / -p.z, vec2(0.16));
   float sum = 0.0;
@@ -62,6 +74,39 @@ float occlusion(vec3 p, float spin) {
     sum += max(0.0, dot(v, n) - 0.012 + 0.0025 * p.z) / (vv + 0.004) * RADIUS * max(0.0, 1.0 - vv / (RADIUS * RADIUS));
   }
   return max(0.0, 1.0 - sum * 2.4 / float(TAPS));
+}
+
+// Share of the sun blocked by one map. Edges soften with distance from whatever casts them,
+// as they do under a rippling surface. q is in sun space, slope the tilt of the lit surface there.
+float blocked(sampler2D map, float reach, vec3 q, vec2 slope, float spin) {
+  float gap = 0.0, found = 0.0, sum = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float a = float(i) * 2.39996 + spin * 6.2832;
+    vec2 o = 0.13 * sqrt((float(i) + spin) / 5.0) * vec2(cos(a), sin(a));
+    float over = q.z + dot(slope, o) - texture2D(map, (q.xy + o) / (2.0 * reach) + 0.5).r * SUN_RANGE;
+    if (over > 0.06) { gap += over; found += 1.0; }
+  }
+  if (found < 0.5) return 0.0;
+  float soft = clamp(0.02 + 0.035 * gap / found, 0.02, 0.14);
+  for (int i = 0; i < SHADOW_TAPS; i++) {
+    float a = float(i) * 2.39996 + spin * 6.2832;
+    vec2 o = soft * sqrt((float(i) + spin) / float(SHADOW_TAPS)) * vec2(cos(a), sin(a));
+    sum += step(0.045, q.z + dot(slope, o) - texture2D(map, (q.xy + o) / (2.0 * reach) + 0.5).r * SUN_RANGE);
+  }
+  // Fade out before the edge of the map.
+  vec2 e = abs(q.xy) / reach;
+  return sum / float(SHADOW_TAPS) * (1.0 - smoothstep(0.88, 0.98, max(e.x, e.y)));
+}
+
+float sunShadow(vec3 world, vec3 n, float spin) {
+  // Surfaces turned from the sun are already dark.
+  float facing = smoothstep(0.02, 0.35, dot(n, uSunDir));
+  if (uShadows < 0.5 || facing <= 0.0) return 0.0;
+  vec3 q = (uSunView * vec4(world + n * 0.015, 1.0)).xyz;
+  q.z = -q.z;
+  vec3 m = mat3(uSunView) * n;
+  vec2 slope = clamp(m.xy / max(m.z, 0.3), -2.0, 2.0);
+  return facing * max(blocked(uReefMap, uReach.x, q, slope, spin), blocked(uAnimalMap, uReach.y, q, slope, spin));
 }
 
 void main() {
@@ -83,7 +128,14 @@ void main() {
     sum += shaft(p) * exp(-0.24 * below - 0.075 * t) * smoothstep(0.4, 2.6, t);
   }
   float forward = 0.6 + 0.8 * pow(max(dot(dir, uSunDir), 0.0), 2.0);
-  gl_FragColor = vec4(sum * stride * forward, seen, seen < 24.0 ? occlusion(toPoint, (float(bayer) + 0.5) / 16.0) : 1.0, 1.0);
+  float open = 1.0, shade = 0.0;
+  if (seen < 24.0) {
+    float spin = (float(bayer) + 0.5) / 16.0;
+    vec3 n = surfaceNormal(toPoint);
+    open = occlusion(toPoint, n, spin);
+    shade = sunShadow(eye + dir * seen, mat3(uCamera) * n, spin);
+  }
+  gl_FragColor = vec4(sum * stride * forward, seen, open, shade);
 }
 `;
 
@@ -131,16 +183,20 @@ void main() {
   // Average the 4x4 tile, ignoring samples that belong to something nearer or further away.
   ivec2 last = textureSize(uBeams, 0) - 1;
   ivec2 base = ivec2(floor(vUv * vec2(last + 1) - 1.5));
-  float sum = 0.0, weight = 0.0, open = 0.0;
+  float sum = 0.0, weight = 0.0, open = 0.0, shade = 0.0;
   for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
-    vec3 s = texelFetch(uBeams, clamp(base + ivec2(x, y), ivec2(0), last), 0).rgb;
+    vec4 s = texelFetch(uBeams, clamp(base + ivec2(x, y), ivec2(0), last), 0);
     float w = 1.0 / (0.02 + abs(s.g - seen) / seen);
     sum += s.r * w;
     open += s.b * w;
+    shade += s.a * w;
     weight += w;
   }
-  // Haze lies in front of creases, so they fade with distance.
-  col *= mix(1.0, open / weight, 0.85 * exp(-0.0068 * seen * seen));
+  // Haze lies in front of creases and shadows, so they fade with distance.
+  float clear = exp(-0.0068 * seen * seen);
+  col *= mix(1.0, open / weight, 0.85 * clear);
+  // Out of the sun, blue light scattered by the water remains.
+  col *= mix(vec3(1.0), vec3(0.31, 0.42, 0.49), shade / weight * clear);
   col += uBeamColor * uStrength * (sum / weight);
   col += texture2D(uBloom, vUv).rgb * 0.22;
   // One grade for the whole frame.
@@ -204,11 +260,23 @@ class OceanPass {
     const material = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({
       vertexShader, fragmentShader, defines, uniforms: { ...shared, ...uniforms }, depthTest: false, depthWrite: false,
     });
-    const phone = matchMedia("(pointer: coarse)").matches;
+    const phone = this.phone = matchMedia("(pointer: coarse)").matches;
+    // Sun shadows: the reef is drawn once per dive, the animals as they move.
+    const sunMap = (size, reach) => {
+      const target = new THREE.WebGLRenderTarget(size, size);
+      target.depthTexture = new THREE.DepthTexture(size, size);
+      const camera = new THREE.OrthographicCamera(-reach, reach, reach, -reach, 0, SUN_RANGE);
+      return { target, camera };
+    };
+    this.reefSun = sunMap(phone ? 1024 : 2048, 17);
+    this.animalSun = sunMap(phone ? 512 : 1024, 12);
+    this.frame = 0;
     this.beamMat = material(beamFragment, {
       uNoise: { value: noiseTexture() }, uCamera: { value: null }, uSunDir: { value: null }, uTime: { value: 0 },
       uFocal: { value: new THREE.Vector2() },
-    }, { STEPS: phone ? 10 : 18, TAPS: phone ? 6 : 10 });
+      uReefMap: { value: this.reefSun.target.depthTexture }, uAnimalMap: { value: this.animalSun.target.depthTexture },
+      uReach: { value: new THREE.Vector2(17, 12) }, uSunView: { value: null }, uShadows: { value: 0 },
+    }, { STEPS: phone ? 10 : 18, TAPS: phone ? 6 : 10, SHADOW_TAPS: phone ? 4 : 7 });
     const filter = () => ({ uFrom: { value: null }, uStep: { value: new THREE.Vector2() } });
     this.brightMat = material(brightFragment, filter());
     this.blurMat = material(blurFragment, filter());
@@ -229,6 +297,31 @@ class OceanPass {
     this.draw(renderer, material, target);
   }
 
+  // Draw one group from the sun with its own materials, so swimming bends and cut-out fins match.
+  drawFromSun(renderer, stage, group, { target, camera }) {
+    camera.position.copy(stage.sunDir).multiplyScalar(SUN_RANGE / 2);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
+    const hidden = stage.scene.children.filter((o) => o.visible && o !== group && !o.isLight);
+    for (const o of hidden) o.visible = false;
+    const swapped = [];
+    group.traverse((o) => {
+      if (o.userData.noSunShadow && o.visible) {
+        hidden.push(o);
+        o.visible = false;
+      }
+      const coarse = o.geometry && sunStandIns.get(o.geometry);
+      if (coarse) {
+        swapped.push([o, o.geometry]);
+        o.geometry = coarse;
+      }
+    });
+    renderer.setRenderTarget(target);
+    renderer.render(stage.scene, camera);
+    for (const o of hidden) o.visible = true;
+    for (const [o, geometry] of swapped) o.geometry = geometry;
+  }
+
   render(renderer, stage, camera) {
     // Without float targets, fall back to drawing the scene directly with no beams.
     if (!renderer.extensions.has("EXT_color_buffer_float")) return renderer.render(stage.scene, camera);
@@ -240,6 +333,15 @@ class OceanPass {
     this.bright.setSize(Math.ceil(x / 4), Math.ceil(y / 4));
     for (const t of this.bloom) t.setSize(w, h);
 
+    const casters = stage.casters;
+    if (casters) {
+      if (this.reefDrawn !== casters.reefVersion) {
+        this.drawFromSun(renderer, stage, casters.reef, this.reefSun);
+        this.reefDrawn = casters.reefVersion;
+      }
+      if (!this.phone || this.frame++ % 2 === 0) this.drawFromSun(renderer, stage, casters.animals, this.animalSun);
+    }
+
     renderer.setRenderTarget(this.color);
     renderer.render(stage.scene, camera);
 
@@ -248,6 +350,8 @@ class OceanPass {
     beam.uCamera.value = camera.matrixWorld;
     beam.uSunDir.value = stage.sunDir;
     beam.uTime.value = stage.time;
+    beam.uShadows.value = casters ? 1 : 0;
+    beam.uSunView.value = this.animalSun.camera.matrixWorldInverse;
     const lens = camera.projectionMatrix.elements;
     beam.uFocal.value.set(lens[0], lens[5]);
     this.finalMat.uniforms.uBeamColor.value = stage.beamColor;

@@ -1,5 +1,5 @@
 import { population } from "./populations.js?v=3";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=6";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=7";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -18,8 +18,8 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=35";
-import { oceanWater } from "./shaders.js?v=25";
+} from "./creatures3d.js?v=36";
+import { oceanWater } from "./shaders.js?v=26";
 import { SPECIES } from "./data.js?v=15";
 
 const BOTTOM_DWELLERS = new Set([
@@ -264,7 +264,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       // 2. Coral-base sandy sediment transition (locks corals seamlessly into the seafloor!)
       if (uBaseSiltY > -500.0) {
         float siltMask = 1.0 - smoothstep(uBaseSiltY, uBaseSiltY + 0.38, vBioWorldPos.y);
-        gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - siltMask * 0.65) + uBioSand * siltMask * 0.022;
+        gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - siltMask * 0.3) + uBioSand * siltMask * 0.022;
       }
 
       // 3. Projected sunlit fluid caustics washing over upward-facing coral ridges & fish backs!
@@ -475,9 +475,10 @@ export class DiveScene {
     this.obstacles = [];
     this.decor = new THREE.Group();
     this.scene.add(this.decor);
-    this.shadowPoint = new THREE.Vector3();
     this.actorRoot = new THREE.Group();
     this.scene.add(this.actorRoot);
+    // What casts sun shadows. Raise reefVersion whenever the reef changes.
+    this.env.casters = { reef: this.decor, animals: this.actorRoot, reefVersion: 0 };
 
     this.time = 0;
     this.loadToken = 0;
@@ -547,7 +548,7 @@ export class DiveScene {
       const z = -1.35, x = Math.sin(z * 0.24) * 1.15 + 1.12;
       this.perch = { x, z, r: 0.82, grid: null };
     }
-    const reefReady = this.buildReal3DReef(site, theme, token);
+    const reefReady = this.buildReal3DReef(site, theme, token).then(() => { this.env.casters.reefVersion++; });
 
     const plans = population(site, SPECIES);
     const readyPromises = [reefReady];
@@ -565,6 +566,7 @@ export class DiveScene {
     this.hitTargets = [];
     this.hovered = null;
     while (this.decor.children.length) this.decor.remove(this.decor.children[0]);
+    this.env.casters.reefVersion++;
   }
 
   // Real 3D Smithsonian Coral Reef + Sculpted Volcanic Outcrops!
@@ -932,26 +934,7 @@ export class DiveScene {
 
   // A lava ledge with den boulders on its reef side and a midden of shells below.
   buildPerch(makeRock, rockMat, shade) {
-    const { x, z, r } = this.perch, bed = this.env.seabedMat.uniforms;
-    const mat = rockMat.clone();
-    enhanceUnderwaterMaterial(mat, {
-      key: "octopus-perch", grimeStrength: 0.67, causticStrength: 0.38,
-      // the same soft contact shadow the sand receives
-      patch(shader) {
-        shader.uniforms.uOctopus = bed.uOctopus;
-        shader.uniforms.uArms = bed.uArms;
-        shader.fragmentShader = "uniform vec3 uOctopus; uniform vec2 uArms[8];\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-          vec2 oq = (vBioWorldPos.xz - uOctopus.xy) / uOctopus.z;
-          float oShade = .62 * exp(-dot(oq, oq) * 7.);
-          if (dot(oq, oq) < 4.) for (int i = 0; i < 8; i++) {
-            vec2 arm = (uArms[i] - uOctopus.xy) / uOctopus.z;
-            float t = clamp(dot(oq, arm) / max(dot(arm, arm), .001), 0., 1.);
-            vec2 d = oq - arm * t;
-            oShade = max(oShade, .5 * exp(-dot(d, d) * (60. + t * 90.)) * (1. - .55 * t));
-          }
-          diffuseColor.rgb *= 1. - oShade;`);
-      },
-    });
+    const { x, z, r } = this.perch, mat = rockMat;
     const rocks = [];
     const add = (px, pz, rad, seed, tall, sink) => {
       const rock = new THREE.Mesh(makeRock(rad, seed), mat);
@@ -1405,8 +1388,6 @@ export class DiveScene {
     this.time += dt;
     SWIM_TIME.value = this.time;
     this.env.update(dt);
-    const bed = this.env.seabedMat.uniforms;
-    bed.uOctopus.value.set(100, 100, 1);
     for (const m of this.mixers) m.update(dt);
 
     const k = 1 - Math.exp(-dt * 7);
@@ -1623,15 +1604,6 @@ export class DiveScene {
             ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: perched ? (x, z) => this.groundAt(x, z) : seabedHeightAt }
             : null;
         a.animate(this.time + a.phase, dt, false, floorCtx);
-        const animal = a.wrapper.children.find(c => c.userData.armSpines);
-        if (animal) {
-          bed.uOctopus.value.set(p.x, p.z, a.procScale);
-          animal.updateWorldMatrix(true, false);
-          animal.userData.armSpines.forEach((spine, i) => {
-            const point = this.shadowPoint.copy(spine[Math.floor(spine.length*.76)]).applyMatrix4(animal.matrixWorld);
-            bed.uArms.value[i].set(point.x, point.z);
-          });
-        }
       }
     }
   }

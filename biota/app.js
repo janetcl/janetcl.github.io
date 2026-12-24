@@ -16,11 +16,11 @@ import {
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js?v=25";
+} from "./shaders.js?v=26";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=35";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=41";
+import { OceanStage } from "./creatures3d.js?v=36";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=42";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);

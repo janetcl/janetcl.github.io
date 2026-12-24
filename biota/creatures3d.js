@@ -7,8 +7,8 @@ import {
   waterSurfaceFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=25";
-import { renderOcean } from "./oceanPass.js?v=2";
+} from "./shaders.js?v=26";
+import { renderOcean } from "./oceanPass.js?v=4";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -2959,7 +2959,7 @@ export class OceanStage {
       grid.setY(i, seabedHeightAt(grid.getX(i), grid.getZ(i)) + 2.85);
     }
     floorGeo.computeVertexNormals();
-    // Bake seabed contact shadows once per reef layout.
+    // Where coral rubble gathers, painted once per reef layout.
     const bed = document.createElement("canvas");
     bed.width = bed.height = 512;
     this.bedContext = bed.getContext("2d");
@@ -2973,8 +2973,6 @@ export class OceanStage {
         uSandN: { value: bedMap("coast_sand_02_nor_gl") },
         uRubble: { value: bedMap("coral_gravel_diff", true) },
         uRubbleN: { value: bedMap("coral_gravel_nor_gl") },
-        uOctopus: { value: new THREE.Vector3(100, 100, 1) },
-        uArms: { value: Array.from({ length: 8 }, () => new THREE.Vector2()) },
         uRockTint:{value:new THREE.Color(0xb6aa86)},uGravelBias:{value:0},
         uContact: { value: new THREE.CanvasTexture(bed) },
         uSandColor: { value: new THREE.Color(0xc9bfa2) },
