@@ -1,20 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 1 56 56">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0E6BA8" />
-      <stop offset="100%" stop-color="#08324D" />
-    </linearGradient>
     <clipPath id="humu-clip">
       <!-- Classic diamond/rhomboid Humuhumunukunukuāpuaʻa silhouette -->
       <path d="M56 32 C50 22 40 16 28 17 C20 18 15 23 12 28 L5 23 L8 32 L5 41 L12 36 C16 43 24 47 34 46 C44 45 51 39 56 32 Z" />
     </clipPath>
   </defs>
-  <rect width="64" height="64" rx="14" fill="url(#bg)" />
   <!-- Erect dorsal trigger spine -->
   <path d="M35 17 L30 10 L33 17 Z" fill="#F2C14E" />
   <!-- Translucent dorsal & anal fins -->
-  <path d="M26 17 Q20 12 15 22 Z" fill="#E8F4F2" fill-opacity="0.72" />
-  <path d="M27 45 Q21 51 16 40 Z" fill="#E8F4F2" fill-opacity="0.72" />
+  <path d="M26 17 Q20 12 15 22 Z" fill="#E8F4F2" stroke="#131920" stroke-width="1" stroke-linejoin="round" />
+  <path d="M27 45 Q21 51 16 40 Z" fill="#E8F4F2" stroke="#131920" stroke-width="1" stroke-linejoin="round" />
   <!-- Clipped Humuhumu body with iconic Picasso geometric markings -->
   <g clip-path="url(#humu-clip)">
     <!-- Warm cream-tan upper body -->
@@ -34,6 +29,8 @@
     <!-- Tail fin tint -->
     <rect x="4" y="21" width="7" height="22" fill="#E6EEF0" />
   </g>
+  <!-- Fine outline keeps the pale belly legible on light and dark tabs -->
+  <path d="M56 32 C50 22 40 16 28 17 C20 18 15 23 12 28 L5 23 L8 32 L5 41 L12 36 C16 43 24 47 34 46 C44 45 51 39 56 32 Z" fill="none" stroke="#131920" stroke-width="1.6" stroke-linejoin="round" />
   <!-- Crisp high-set triggerfish eye -->
   <circle cx="42.5" cy="24.5" r="2.6" fill="#F2C14E" />
   <circle cx="42.7" cy="24.5" r="1.4" fill="#0F212B" />

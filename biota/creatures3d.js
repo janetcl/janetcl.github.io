@@ -1,4 +1,5 @@
 import * as THREE from "./three.js";
+import { buildDayOctopus } from "./octopus.js?v=1";
 import {
   oceanDomeVertex,
   oceanDomeFragment,
@@ -2819,7 +2820,7 @@ const SKIN_CACHE = new Map();
 export function buildCreature(sp) {
   switch (sp.archetype) {
     case "octopus":
-      return buildOctopus(sp);
+      return sp.id === "dayOctopus" ? buildDayOctopus(sp) : buildOctopus(sp);
     case "turtle":
       return buildTurtle(sp);
     case "ray":
@@ -3150,27 +3151,7 @@ export class OceanStage {
       this.setAtmosphere("tropical");
     }
 
-    let built;
-    switch (sp.archetype) {
-      case "octopus":
-        built = buildOctopus(sp);
-        break;
-      case "turtle":
-        built = buildTurtle(sp);
-        break;
-      case "ray":
-        built = buildRay(sp);
-        break;
-      case "shark":
-        built = buildShark(sp);
-        break;
-      case "moray":
-        built = buildMoray(sp);
-        break;
-      default:
-        built = buildReefFish(sp);
-    }
-
+    const built = buildCreature(sp);
     this.activeCreature = built;
     this.specimenMount.add(built.group);
 

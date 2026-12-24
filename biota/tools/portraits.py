@@ -1,6 +1,7 @@
-"""Run from biota/ with the parent served on localhost:8080. Requires Chromium and Playwright."""
+"""Optional arguments are site indexes (default: every site). Run from biota/ with the parent served on localhost:8080. Requires Chromium and Playwright."""
 from base64 import b64decode
 from pathlib import Path
+import sys
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
@@ -25,9 +26,12 @@ with sync_playwright() as p:
         const light=new T.DirectionalLight(color,power);
         light.position.set(x,y,z);scene.add(light);
       }
+      // Animal materials white-balance the blue reef light, so tint the studio to match.
+      scene.traverse(o=>{if(o.isLight){o.color.multiply(new T.Color(.69,1.18,1.43));o.groundColor?.multiply(new T.Color(.69,1.18,1.43))}});
       Object.assign(studio,{seen:new Set(),scene,cam:new T.OrthographicCamera(-1,1,1,-1,.01,10)});
     }""")
-    for i in [0,12,4,10,5,11,13,2,3,1,6,7,8,9]:
+    order=[int(a) for a in sys.argv[1:]] or [0,12,4,10,5,11,13,2,3,1,6,7,8,9]
+    for i in order:
         images=page.evaluate("""async i=>{
           const {sites,d,r,T,seen,scene,cam}=studio;
           const site=sites[i];await d.load(site);d.update(.016);
@@ -75,4 +79,4 @@ with sync_playwright() as p:
         for key,data in images.items():
             Path('guide/'+key+'.webp').write_bytes(b64decode(data))
         print(i,list(images),flush=True)
-    assert page.evaluate('studio.seen.size')==64
+    if len(order)==14: assert page.evaluate('studio.seen.size')==64

@@ -1,4 +1,5 @@
 import * as THREE from "./three.js";
+import { ANIMAL_GRADE, loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=1";
 
 // Stations in the 400 x 225 field plates: longitudinal coordinate, dorsal
 // and ventral contours, half-thickness. Separate rays describe fin margins.
@@ -330,7 +331,14 @@ const profiles = {
 };
 
 const cache = new Map();
+// Photographed skins first; the painted plates remain as a fallback.
 export function loadReefFish(id) {
+  const photo = loadPhotoAnimal(id);
+  if (photo) return photo.then((template) => template || loadPlate(id));
+  return loadPlate(id);
+}
+
+function loadPlate(id) {
   const profile = profiles[id];
   if (!profile) return null;
   if (!cache.has(id)) {
@@ -546,6 +554,7 @@ function makeTemplate(profile, tex) {
 }
 
 export function mountReefFish(actor, template, enhance) {
+  if (template.photo) return mountPhotoAnimal(actor, template, enhance);
   const group = template.group.clone();
   const id=actor.sp.id;
   const skin = template.skin.clone(),
@@ -580,6 +589,7 @@ export function mountReefFish(actor, template, enhance) {
   for (const mat of [skin, fin]) {
     const body = mat === skin;
     enhance(mat, {
+      ...ANIMAL_GRADE,
       key: body ? "reef-skin" : "reef-fin",
       swim: {...swim, finWave:body ? 0 : actor.sp.id==="humuhumu" ? .024 : .006},
       scaleStrength: body ? relief : 0,

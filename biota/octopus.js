@@ -1,0 +1,431 @@
+import * as THREE from "./three.js";
+
+// A day octopus modelled as one continuous skin. A smooth distance field fuses
+// mantle, neck, eye mounds, web and arm roots; eight spline arms grow from it.
+//
+// The motion borrows ideas Pixar has described for its octopus work: a bend that
+// starts at the body and rolls down to the tip, suckers that plant, hold and
+// peel away, and flesh that arrives a little after the muscle that moves it.
+
+const { lerp, clamp, smoothstep } = THREE.MathUtils;
+const TAU = Math.PI * 2;
+const ARMS = 8, RINGS = 60, SIDES = 16, CUPS = 30;
+const angles = Array.from({ length: ARMS }, (_, i) => ((i + 0.5) / ARMS) * TAU);
+const ORIGIN = 0.07; // arm crown centre, forward of the wrapper origin
+const ROOT = 0.13; // arms start this far out, inside the crown
+const armRadius = (f) => 0.088 * Math.pow(1 - f, 0.86) + 0.0035;
+const armLength = (i) => 1.36 + 0.13 * Math.cos(angles[i]) + 0.07 * Math.sin(i * 4.1);
+
+// --------------------------------------------------------------------------
+// Body: distance field polygonised once with surface nets
+// --------------------------------------------------------------------------
+function ellipsoid(x, y, z, rx, ry, rz) {
+  const a = Math.hypot(x / rx, y / ry, z / rz);
+  const b = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
+  return b < 1e-6 ? -Math.min(rx, ry, rz) : (a * (a - 1)) / b;
+}
+function capsule(x, y, z, a, b, ra, rb) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const px = x - a[0], py = y - a[1], pz = z - a[2];
+  const t = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz), 0, 1);
+  return Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - lerp(ra, rb, t);
+}
+function blend(a, b, k) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+function field(x, y, z) {
+  const side = Math.abs(z);
+  // mantle leans back and sags towards the rear
+  const c = 0.93, s = 0.36, mx = x + 0.27, my = y - 0.29;
+  let d = ellipsoid(mx * c - my * s, mx * s + my * c, z, 0.33, 0.2 + 0.04 * smoothstep(-mx, -0.1, 0.25), 0.225);
+  d = blend(d, capsule(x, y, z, [-0.06, 0.25, 0], [0.09, 0.17, 0], 0.135, 0.15), 0.11);
+  d = blend(d, ellipsoid(x - 0.1, y - 0.285, side - 0.088, 0.088, 0.088, 0.07), 0.07);
+  d = blend(d, ellipsoid(x - 0.08, y - 0.345, side - 0.105, 0.05, 0.047, 0.042), 0.045);
+  d = blend(d, capsule(x, y, side, [0.05, 0.37, 0.105], [0.03, 0.425, 0.115], 0.014, 0.004), 0.03);
+  d = blend(d, ellipsoid(x - ORIGIN, y - 0.085, z, 0.2, 0.09, 0.2), 0.1);
+  let arms = 1;
+  const a = Math.atan2(z, x - ORIGIN);
+  const n = Math.round(a / (TAU / ARMS) - 0.5);
+  for (let i = n - 1; i <= n + 1; i++) {
+    const t = (i + 0.5) * (TAU / ARMS), ct = Math.cos(t), st = Math.sin(t);
+    arms = blend(arms, capsule(x, y, z, [ORIGIN + ct * ROOT, 0.085, st * ROOT],
+      [ORIGIN + ct * 0.36, 0.02, st * 0.36], 0.088, 0.066), 0.13);
+  }
+  d = blend(d, arms, 0.09);
+  // siphon
+  return blend(d, capsule(x, y, z, [-0.08, 0.17, 0.12], [0.0, 0.13, 0.225], 0.045, 0.026), 0.04);
+}
+
+function polygonise() {
+  const h = 0.0135, lo = [-0.68, -0.1, -0.5], n = [92, 56, 75];
+  const at = (i, j, k) => i + n[0] * (j + n[1] * k);
+  const v = new Float32Array(n[0] * n[1] * n[2]);
+  for (let k = 0, q = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++)
+    v[q++] = field(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const id = new Int32Array(v.length).fill(-1), rest = [], index = [];
+  const edges = [];
+  for (let a = 0; a < 8; a++) for (let b = 1; b < 8; b <<= 1) if (!(a & b)) edges.push([a, a | b]);
+  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
+    let x = 0, y = 0, z = 0, hits = 0;
+    const corner = (m) => v[at(i + (m & 1), j + ((m >> 1) & 1), k + (m >> 2))];
+    for (const [a, b] of edges) {
+      const p = corner(a), q = corner(b);
+      if (p < 0 === q < 0) continue;
+      const t = p / (p - q);
+      x += lerp(a & 1, b & 1, t); y += lerp((a >> 1) & 1, (b >> 1) & 1, t); z += lerp(a >> 2, b >> 2, t);
+      hits++;
+    }
+    if (!hits) continue;
+    id[at(i, j, k)] = rest.length / 3;
+    rest.push(lo[0] + (i + x / hits) * h, lo[1] + (j + y / hits) * h, lo[2] + (k + z / hits) * h);
+  }
+  const step = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
+    const p = v[at(i, j, k)];
+    for (let d = 0; d < 3; d++) {
+      const q = v[at(i + step[d][0], j + step[d][1], k + step[d][2])];
+      if (p < 0 === q < 0) continue;
+      const u = step[(d + 1) % 3], w = step[(d + 2) % 3];
+      const cell = (a, b) => id[at(i - a * u[0] - b * w[0], j - a * u[1] - b * w[1], k - a * u[2] - b * w[2])];
+      const A = cell(0, 0), B = cell(1, 0), C = cell(1, 1), D = cell(0, 1);
+      if (p < 0) index.push(A, B, C, A, C, D);
+      else index.push(A, C, B, A, D, C);
+    }
+  }
+  const normal = [];
+  const e = 0.006;
+  for (let i = 0; i < rest.length; i += 3) {
+    const [x, y, z] = [rest[i], rest[i + 1], rest[i + 2]];
+    const g = [field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)];
+    const l = Math.hypot(...g) || 1;
+    normal.push(g[0] / l, g[1] / l, g[2] / l);
+  }
+  return { rest, normal, index };
+}
+
+let bodyShape, hide;
+
+// --------------------------------------------------------------------------
+// Skin: photographed hide projected in rest space so it travels with the flesh
+// --------------------------------------------------------------------------
+function skinShader(shader) {
+  shader.uniforms.uHide = { value: hide };
+  shader.vertexShader = "attribute vec3 aRest; attribute vec3 aRestN; varying vec3 vRest; varying vec3 vRestN;\n" +
+    shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = aRest; vRestN = aRestN;");
+  shader.fragmentShader = `
+    uniform sampler2D uHide; varying vec3 vRest; varying vec3 vRestN;
+    float oHash(vec3 p){ p = fract(p * .3183099 + .1) * 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float oNoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(oHash(i), oHash(i + vec3(1,0,0)), f.x), mix(oHash(i + vec3(0,1,0)), oHash(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(oHash(i + vec3(0,0,1)), oHash(i + vec3(1,0,1)), f.x), mix(oHash(i + vec3(0,1,1)), oHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    vec3 hideAt(vec3 p){ vec3 w = pow(abs(normalize(vRestN)), vec3(4.)); w /= w.x + w.y + w.z;
+      return texture2D(uHide, p.zy).rgb * w.x + texture2D(uHide, p.xz).rgb * w.y + texture2D(uHide, p.xy).rgb * w.z; }
+    float gHide;
+  ` + shader.fragmentShader
+    .replace("#include <map_fragment>", `
+      vec3 coarse = hideAt(vRest * 2.6), fine = hideAt(vRest * 6.1 + .37);
+      gHide = dot(coarse, vec3(.45)) + dot(fine, vec3(.3));
+      vec3 hideCol = coarse * mix(vec3(1.), fine / .42, .5);
+      hideCol = mix(vec3(dot(hideCol, vec3(.3, .55, .15))), hideCol, .55) * vec3(.46, .53, .50); // chocolate, not brick
+      float cloud = oNoise(vRest * 4.3 + vec3(uBioTime * .06, 0., 0.));
+      float blotch = oNoise(vRest * 9. + 3.);
+      // chromatophores: dark patches drift, pale leucophore spots stay put
+      hideCol *= mix(vec3(.50, .40, .38), vec3(1.18, 1.06, .98), smoothstep(.3, .66, cloud * .65 + blotch * .35));
+      float spot = smoothstep(.62, .86, oNoise(vRest * 23. + 9.) + .12 * (gHide - .3)) * smoothstep(-.1, .5, vRestN.y);
+      hideCol = mix(hideCol, vec3(.60, .52, .42), spot * .34);
+      float under = smoothstep(-.15, -.75, vRestN.y);
+      hideCol = mix(hideCol, vec3(.46, .40, .38), under * .7);
+      diffuseColor.rgb *= hideCol;`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      { // wrinkles and papillae from the same photograph
+        vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+        float papilla = pow(oNoise(vRest * 34.), 3.) * .5;
+        float hgt = (gHide + papilla) * .0105;
+        vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+        float det = dot(dpx, r1);
+        vec3 g = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
+        normal = normalize(abs(det) * normal - g);
+      }`);
+}
+
+function eyeTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const iris = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  iris.addColorStop(0, "#e0b565");
+  iris.addColorStop(0.5, "#a9722f");
+  iris.addColorStop(0.85, "#4a2415");
+  iris.addColorStop(1, "#241009");
+  g.fillStyle = iris;
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * TAU;
+    g.strokeStyle = i % 2 ? "rgba(40,16,6,.3)" : "rgba(255,220,150,.22)";
+    g.beginPath(); g.moveTo(64 + Math.cos(a) * 18, 64 + Math.sin(a) * 18);
+    g.lineTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52); g.stroke();
+  }
+  g.fillStyle = "#030303";
+  g.beginPath(); g.ellipse(64, 63, 36, 9, 0, 0, TAU); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export function buildDayOctopus(sp) {
+  if (!hide) {
+    hide = new THREE.TextureLoader().load("skins/octopus-skin.webp?v=1");
+    hide.colorSpace = THREE.SRGBColorSpace;
+    hide.wrapS = hide.wrapT = THREE.RepeatWrapping;
+    hide.anisotropy = 8;
+  }
+  bodyShape ||= polygonise();
+  const root = new THREE.Group();
+  const v = sp.visual;
+  const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 });
+  // Read by enhanceProcedural in diveScene.js, which owns the water shading.
+  skin.userData.water = { key: "octopus-hide", patch: skinShader, causticStrength: 0.26, sssStrength: 0.06,
+    sssColor: new THREE.Color(0xd07a5c), scaleStrength: 0, isDenticle: false };
+
+  const bodyGeo = new THREE.BufferGeometry();
+  const rest = new Float32Array(bodyShape.rest);
+  bodyGeo.setAttribute("position", new THREE.BufferAttribute(rest.slice(), 3));
+  bodyGeo.setAttribute("normal", new THREE.Float32BufferAttribute(bodyShape.normal, 3));
+  bodyGeo.setAttribute("aRest", new THREE.BufferAttribute(rest, 3));
+  bodyGeo.setAttribute("aRestN", new THREE.Float32BufferAttribute(bodyShape.normal, 3));
+  bodyGeo.setIndex(bodyShape.index);
+  const body = new THREE.Mesh(bodyGeo, skin);
+  body.frustumCulled = false;
+  root.add(body);
+  const bodyPos = bodyGeo.attributes.position;
+
+  const eyes = [];
+  const eyeGeo = new THREE.SphereGeometry(0.041, 28, 20);
+  const ep = eyeGeo.attributes.position;
+  for (let i = 0; i < ep.count; i++) eyeGeo.attributes.uv.setXY(i, 0.5 + ep.getX(i) / 0.082, 0.5 + ep.getY(i) / 0.082);
+  const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(0.093, 0.349, side * 0.119);
+    eye.rotation.set(side * -0.12, side > 0 ? 0.3 : Math.PI - 0.3, 0);
+    root.add(eye);
+    eyes.push([eye, eye.position.clone()]);
+  }
+
+  // ---- arms ----
+  const cups = new THREE.InstancedMesh(
+    new THREE.LatheGeometry([[0, 0.25], [0.45, 0.3], [0.7, 0.62], [0.92, 0.7], [1, 0.45], [0.8, 0], [0.5, -0.5]]
+      .map(([x, y]) => new THREE.Vector2(x, y)), 12),
+    new THREE.MeshStandardMaterial({ color: v.suckerColor || 0xead8c6, roughness: 0.55, side: THREE.DoubleSide }),
+    ARMS * CUPS * 2);
+  cups.frustumCulled = false;
+  root.add(cups);
+
+  const arms = angles.map((angle, i) => {
+    const count = RINGS * (SIDES + 1);
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+    const aRest = new Float32Array(count * 3), aRestN = new Float32Array(count * 3), index = [];
+    const length = armLength(i), ca = Math.cos(angle), sa = Math.sin(angle);
+    for (let s = 0, q = 0; s < RINGS; s++) for (let k = 0; k <= SIDES; k++, q += 3) {
+      const f = s / (RINGS - 1), t = (k / SIDES) * TAU, r = armRadius(f);
+      const out = ROOT + f * length, across = Math.cos(t), up = Math.sin(t);
+      // unrolled arm laid along its own bearing: continuous with the body's rest space
+      aRest.set([ORIGIN + ca * out - sa * across * r, 0.06 + up * r, sa * out + ca * across * r], q);
+      aRestN.set([-sa * across, up, ca * across], q);
+      if (s < RINGS - 1 && k < SIDES) {
+        const a = s * (SIDES + 1) + k, b = a + SIDES + 1;
+        index.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute("aRest", new THREE.BufferAttribute(aRest, 3));
+    geo.setAttribute("aRestN", new THREE.BufferAttribute(aRestN, 3));
+    geo.setIndex(index);
+    const mesh = new THREE.Mesh(geo, skin);
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return {
+      angle, length, geo, pos, nor,
+      // neighbours never step together
+      offset: ((i * 3) % ARMS) / ARMS,
+      twist: i % 2 ? 1 : -1,
+      spine: Array.from({ length: RINGS }, () => new THREE.Vector3()),
+      held: Array.from({ length: RINGS }, () => new THREE.Vector3()), // world-space, for drag
+      grip: new Float32Array(RINGS), wide: new Float32Array(RINGS), tall: new Float32Array(RINGS),
+    };
+  });
+
+  const size = 0.86 * (v.scale || 1);
+  root.scale.setScalar(size);
+
+  const tan = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
+  const goal = new THREE.Vector3(), prevGoal = new THREE.Vector3(), centre = new THREE.Vector3();
+  const matrix = new THREE.Matrix4(), scale = new THREE.Vector3(), q = new THREE.Quaternion(), basis = new THREE.Matrix4();
+  const last = new THREE.Vector3(), velocity = new THREE.Vector3(), sag = new THREE.Vector3(), sagV = new THREE.Vector3();
+  let started = false, gait = 0, stir = 0;
+
+  const animate = (t, dt, paused, floor = null) => {
+    if (paused) return;
+    dt = clamp(dt || 0.016, 0.001, 0.05);
+    const yaw = floor ? floor.yaw : 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const px = floor ? floor.pos.x : 0, py = floor ? floor.pos.y : 0, pz = floor ? floor.pos.z : 0;
+    const unit = floor ? floor.scale : size;
+    const toWorld = (p, o) => o.set(px + (p.x * cy + p.z * sy) * unit, py + p.y * unit, pz + (-p.x * sy + p.z * cy) * unit);
+    const toLocal = (p, o) => { const x = (p.x - px) / unit, z = (p.z - pz) / unit; return o.set(x * cy - z * sy, (p.y - py) / unit, x * sy + z * cy); };
+
+    // How fast the ground slips past, in body units along the body axes
+    if (!started) last.set(px, py, pz);
+    goal.set((px - last.x) / dt / unit, 0, (pz - last.z) / dt / unit).clampLength(0, 0.6);
+    last.set(px, py, pz);
+    velocity.lerp(goal, 1 - Math.exp(-dt * 2.2));
+    const vx = velocity.x * cy - velocity.z * sy, vz = velocity.x * sy + velocity.z * cy;
+    const speed = Math.hypot(vx, vz);
+    const cadence = 0.15 + speed * 0.42;
+    gait += dt * cadence;
+    stir += dt;
+
+    // Mantle hangs from the neck on a soft spring, so it trails every change of pace
+    sagV.x += (-vx * 0.22 - sag.x) * 26 * dt - sagV.x * 3.4 * dt;
+    sagV.z += (-vz * 0.22 - sag.z) * 26 * dt - sagV.z * 3.4 * dt;
+    sag.addScaledVector(sagV, dt).clampLength(0, 0.09);
+
+    // Breath: slow fill, quicker squeeze through the siphon
+    const b = (t * 0.34) % 1, fill = b < 0.64 ? smoothstep(b, 0, 0.64) : 1 - smoothstep(b, 0.64, 1);
+    const heave = 0.012 * Math.sin(gait * TAU * 2) * Math.min(1, speed * 5) + 0.008 * Math.sin(t * 0.7);
+    const flesh = (x, y, z, o) => {
+      const rear = smoothstep(-x, 0.0, 0.45), crown = smoothstep(y, 0.08, 0.24);
+      const swell = rear * (0.13 * fill - 0.05) + 0.02 * rear * Math.sin(t * 1.3 + x * 9 + y * 5);
+      const lean = rear * rear;
+      return o.set(
+        x + (x + 0.05) * swell * 0.35 + sag.x * lean,
+        y + (y - 0.22) * swell * 0.9 + heave * crown - lean * (0.018 * Math.sin(t * 0.9) + 0.012),
+        z * (1 + swell) + sag.z * lean + 0.012 * lean * Math.sin(t * 0.8 + 1));
+    };
+    for (let i = 0; i < bodyPos.count; i++) {
+      flesh(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2], goal);
+      bodyPos.setXYZ(i, goal.x, goal.y, goal.z);
+    }
+    bodyPos.needsUpdate = true;
+    for (const [eye, at] of eyes) {
+      flesh(at.x, at.y, at.z, eye.position);
+      const blink = Math.max(0, Math.sin(t * 0.37 + 2) - 0.985) * 66;
+      eye.scale.y = 1 - 0.75 * clamp(blink, 0, 1);
+    }
+
+    let cup = 0;
+    arms.forEach((arm, n) => {
+      const phase = (gait + arm.offset) % 1;
+      const reachy = 0.5 + 0.5 * Math.sin(stir * 0.31 + n * 2.3);
+      const step = arm.length / (RINGS - 1);
+      const ca = Math.cos(arm.angle), sa = Math.sin(arm.angle);
+      const stride = Math.min(0.42, (speed * 0.6) / cadence); // long enough that planted cups don't skate
+      const target = (f, o) => {
+        // Every point runs the same step a little later than the one above it:
+        // hold the ground for 60% of the cycle, then peel, roll forward and plant.
+        const p = (phase - f * 0.34 + 1) % 1;
+        const swing = p > 0.6 ? (p - 0.6) / 0.4 : 0;
+        const carry = p > 0.6 ? -0.5 + smoothstep(swing, 0, 1) : 0.5 - p / 0.6;
+        const roll = Math.sin(swing * Math.PI) ** 2;
+        const free = smoothstep(f, 0.08, 0.5);
+        const sway = (0.2 * Math.sin(stir * 0.62 + n * 1.7 - f * 4.2) + 0.1 * Math.sin(stir * 1.07 + n - f * 7)) * free;
+        const a = arm.angle + sway + 0.24 * arm.twist * f * f;
+        const out = ROOT + f * arm.length * (0.9 + 0.05 * Math.sin(stir * 0.5 + n));
+        const pull = stride * carry * free / (speed + 1e-4);
+        o.set(ORIGIN + Math.cos(a) * out + vx * pull, 0, Math.sin(a) * out + vz * pull);
+        return (roll * (0.05 + 0.13 * Math.min(1, speed * 4 + reachy * 0.5)) * free) * (1 - 0.35 * f);
+      };
+      const course = new THREE.Vector3();
+      target(0, prevGoal);
+      for (let s = 0; s < RINGS; s++) {
+        const f = s / (RINGS - 1), radius = armRadius(f), here = arm.spine[s];
+        const lift = target(f, goal);
+        if (!s) centre.set(ORIGIN + ca * ROOT, 0.085, sa * ROOT);
+        else {
+          tan.subVectors(goal, prevGoal);
+          // Tips wind into a loose spiral and unfurl as the arm explores
+          const curl = Math.max(0, (f - 0.56) / 0.44);
+          const wind = arm.twist * curl ** 1.7 * (1.1 + 3.6 * (1 - reachy)) + 0.35 * curl * Math.sin(stir * 1.4 + n * 2 - f * 9);
+          const az = Math.atan2(tan.z, tan.x) + wind;
+          centre.x += Math.cos(az) * step;
+          centre.z += Math.sin(az) * step;
+        }
+        course.copy(goal);
+        let ground = -0.14;
+        if (floor) {
+          toWorld(centre, goal);
+          ground = (floor.groundAt(goal.x, goal.z) - py) / unit + 0.04; // clear the coarser sand mesh
+        }
+        const curlLift = 0.1 * reachy * smoothstep(f, 0.7, 1) ** 2;
+        const contact = 1 - smoothstep(lift + curlLift, 0.004, 0.045);
+        const settle = smoothstep(f, 0, 0.3);
+        const tall = radius * (1 - 0.2 * contact * settle);
+        const y = lerp(0.085, ground + tall * 0.86 + 0.004 + lift + curlLift, settle);
+        goal.set(centre.x, Math.max(y, ground + tall * 0.86), centre.z);
+        // Drag: the tip answers later than the root, more loosely when it is off the ground
+        toWorld(goal, tan);
+        if (!started) arm.held[s].copy(tan);
+        const rate = lerp(40, lerp(5, 9, contact), smoothstep(f, 0.03, 0.75));
+        arm.held[s].lerp(tan, 1 - Math.exp(-dt * rate));
+        toLocal(arm.held[s], here);
+        if (floor) here.y = Math.max(here.y, (floor.groundAt(arm.held[s].x, arm.held[s].z) - py) / unit + tall * 0.8 + 0.04);
+        arm.grip[s] = contact * settle;
+        arm.tall[s] = tall;
+        arm.wide[s] = radius * (1 + 0.16 * contact * settle);
+        prevGoal.copy(course);
+      }
+
+      // Skin the tube
+      for (let s = 0, w = 0; s < RINGS; s++) {
+        const here = arm.spine[s];
+        tan.subVectors(arm.spine[Math.min(RINGS - 1, s + 1)], arm.spine[Math.max(0, s - 1)]).normalize();
+        right.crossVectors(tan, up);
+        if (right.lengthSq() < 1e-6) right.set(-sa, 0, ca);
+        right.normalize();
+        nrm.crossVectors(right, tan).normalize();
+        for (let k = 0; k <= SIDES; k++, w += 3) {
+          const a = (k / SIDES) * TAU, c = Math.cos(a), d = Math.sin(a);
+          const x = -c * arm.wide[s], y = d * arm.tall[s] * (d < 0 ? 0.74 : 1.06);
+          arm.pos[w] = here.x + right.x * x + nrm.x * y;
+          arm.pos[w + 1] = here.y + right.y * x + nrm.y * y;
+          arm.pos[w + 2] = here.z + right.z * x + nrm.z * y;
+          arm.nor[w] = right.x * -c + nrm.x * d;
+          arm.nor[w + 1] = right.y * -c + nrm.y * d;
+          arm.nor[w + 2] = right.z * -c + nrm.z * d;
+        }
+      }
+      arm.geo.attributes.position.needsUpdate = true;
+      arm.geo.attributes.normal.needsUpdate = true;
+
+      // Two rows of cups: flattened and spread while gripping, stretched as they let go
+      for (let c = 0; c < CUPS; c++) {
+        const f = 0.12 + 0.84 * (c / CUPS) ** 0.92, s = f * (RINGS - 1), i = Math.floor(s);
+        const a = arm.spine[i], e = arm.spine[Math.min(RINGS - 1, i + 1)];
+        tan.subVectors(e, a).normalize();
+        right.crossVectors(tan, up).normalize();
+        nrm.crossVectors(right, tan).normalize();
+        basis.makeBasis(tan, goal.copy(nrm).negate(), right);
+        q.setFromRotationMatrix(basis);
+        const grip = arm.grip[i], r = armRadius(f) * 0.36;
+        const peel = 1 - Math.abs(grip * 2 - 1);
+        for (const side of [-1, 1]) {
+          centre.lerpVectors(a, e, s - i)
+            .addScaledVector(right, side * arm.wide[i] * 0.56)
+            .addScaledVector(nrm, -arm.tall[i] * 0.58);
+          scale.set(r * (1 + 0.16 * grip), r * (0.95 - 0.35 * grip + 0.6 * peel), r * (1 + 0.16 * grip));
+          cups.setMatrixAt(cup++, matrix.compose(centre, q, scale));
+        }
+      }
+    });
+    cups.instanceMatrix.needsUpdate = true;
+    started = true;
+  };
+
+  root.userData.armSpines = arms.map((arm) => arm.spine);
+  animate(0, 0.016, false, null);
+  started = false;
+  return { group: root, animate };
+}
