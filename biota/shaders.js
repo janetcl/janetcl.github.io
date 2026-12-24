@@ -3,7 +3,7 @@
 // 2. Physically-inspired Underwater Rendering (inspired by real snorkeling & Avatar: The Way of Water):
 //    - Beer-Lambert spectral depth absorption & Mie forward-scattered sunlight dome
 //    - Real overhead Gerstner-wave Water Surface with Snell's Window & Fresnel total internal reflection
-//    - Seamless feathered Volumetric Crepuscular God-Ray Curtains (zero hard cone edges!)
+//    - Sunbeams live in oceanPass.js
 //    - Multi-octave RGB Chromatic-Dispersion Caustics over sculpted sandy/volcanic reef seabed
 
 export const earthVertex = /* glsl */ `
@@ -265,62 +265,9 @@ void main() {
   float dist = length(vWorldPos.xz - cameraPosition.xz);
   float fade = 1.0 - smoothstep(10.0, 26.0, dist);
 
-  gl_FragColor = vec4(col, fade * 0.82);
+  gl_FragColor = vec4(col, fade * 0.94);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-}
-`;
-
-// ============================================================================
-// 3. Seamless Volumetric Crepuscular God-Ray Curtains (Organic, view-faded!)
-// ============================================================================
-export const rayVertex = /* glsl */ `
-varying vec2 vUv;
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-void main() {
-  vUv = uv;
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorldPos = wp.xyz;
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
-`;
-
-export const rayFragment = /* glsl */ `
-varying vec2 vUv;
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-uniform float uTime;
-uniform float uPhase;
-uniform vec3 uColor;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
-void main() {
-  // Smooth bell-curve horizontal feather + grazing-angle fade so plane edges NEVER appear!
-  float horiz = pow(sin(vUv.x * 3.14159265), 2.8);
-  float vert = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.05, vUv.y);
-  vec3 viewDir = normalize(cameraPosition - vWorldPos);
-  float facing = pow(abs(dot(normalize(vWorldNormal), viewDir)), 0.9);
-
-  // Domain-warped undulating sunbeams dancing organically with the surface waves
-  float warp = noise(vec2(vUv.x * 3.5 + uPhase, vUv.y * 1.4 - uTime * 0.10)) * 0.35;
-  float s1 = noise(vec2((vUv.x + warp * 0.18) * 6.5 + uPhase + uTime * 0.11, vUv.y * 0.7 - uTime * 0.06));
-  float s2 = noise(vec2((vUv.x - warp * 0.14) * 13.0 - uPhase * 0.7 - uTime * 0.15, vUv.y * 1.1 + uTime * 0.05));
-  float ribbons = pow(smoothstep(0.24, 0.86, s1 * 0.62 + s2 * 0.38), 2.0);
-
-  float alpha = horiz * vert * facing * ribbons * 0.42;
-  gl_FragColor = vec4(uColor, alpha);
 }
 `;
 

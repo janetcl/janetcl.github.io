@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=3";
-import { ANIMAL_GRADE } from "./photoFish.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=4";
+import { ANIMAL_GRADE } from "./photoFish.js?v=2";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=5";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -19,7 +19,7 @@ import {
   seabedHeightAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=33";
+} from "./creatures3d.js?v=34";
 import { SPECIES } from "./data.js?v=15";
 
 const BOTTOM_DWELLERS = new Set([
@@ -231,6 +231,12 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       }
     `;
 
+    // Translucent fins cover a share of each pixel's samples. Dither hides the steps between shares.
+    if (mat.alphaToCoverage && !mat.alphaTest) shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <alphatest_fragment>",
+      `if (diffuseColor.a < 0.03) discard;
+      diffuseColor.a += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.25;`
+    );
     if (patch) patch(shader);
     shader.fragmentShader = fragHeader + shader.fragmentShader;
 
@@ -317,7 +323,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     );
   };
   mat.customProgramCacheKey = () =>
-    `biota-uw2-${key}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
+    `biota-uw3-${key}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
 }
 
 // Water shading for sculpted animals. A material can carry its own settings in userData.water.
@@ -538,6 +544,10 @@ export class DiveScene {
   resize(w, h) {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  render(renderer) {
+    this.env.render(renderer, this.camera);
   }
 
   load(site) {

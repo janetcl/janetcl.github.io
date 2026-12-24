@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { ANIMAL_GRADE, loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=1";
+import { ANIMAL_GRADE, loadPhotoAnimal, mountPhotoAnimal } from "./photoFish.js?v=2";
 
 // Stations in the 400 x 225 field plates: longitudinal coordinate, dorsal
 // and ventral contours, half-thickness. Separate rays describe fin margins.
@@ -408,10 +408,8 @@ function makeTemplate(profile, tex) {
     map,
     side: THREE.DoubleSide,
     roughness: 0.6,
-    transparent: true,
-    opacity: 0.86,
     alphaTest: 0.28,
-    depthWrite: false,
+    alphaToCoverage: true,
   });
   const group = new THREE.Group();
   function sheet(nx, ny, location, material) {

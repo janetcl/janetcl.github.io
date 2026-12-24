@@ -53,7 +53,7 @@ export function loadPhotoAnimal(id) {
   return cache.get(id);
 }
 
-const loadSkin = (file) => new THREE.TextureLoader().loadAsync(`skins/${file}?v=1`);
+const loadSkin = (file, v = 1) => new THREE.TextureLoader().loadAsync(`skins/${file}?v=${v}`);
 
 // One horizontal band of a stacked skin, counted from the top.
 function band(texture, index, count, color) {
@@ -157,11 +157,12 @@ async function loadFish(id) {
 
   const map = band(skin, 0, 2, true), alphaMap = band(skin, 1, 2, false);
   const bodyMat = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.0007, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 });
+  // Median fins are cut out and write depth. The sheer pectorals blend, in the fixed order OceanStage sets.
   const finMat = new THREE.MeshStandardMaterial({
-    map, alphaMap, alphaTest: 0.3, transparent: true, opacity: 0.97, roughness: 0.6, envMapIntensity: 0.55, side: THREE.DoubleSide,
+    map, alphaMap, alphaTest: 0.3, alphaToCoverage: true, roughness: 0.6, envMapIntensity: 0.55, side: THREE.DoubleSide,
   });
   const pecMat = new THREE.MeshStandardMaterial({
-    map: rayTexture(), color: spec.fin, transparent: true, opacity: 0.62, roughness: 0.5,
+    map: rayTexture(), color: spec.fin, transparent: true, opacity: 0.45, roughness: 0.5,
     side: THREE.DoubleSide, depthWrite: false,
   });
 
@@ -216,25 +217,32 @@ async function loadFish(id) {
   return { photo: true, spec, bodyMat, finMat, pecMat, parts, pecs };
 }
 
-// Green turtle: carapace, head and flippers inflated from a view directly above.
+// Green turtle: a photograph from directly above, raised by a relief map (tools/turtle_relief.py).
+// Relief channels: height above the centreline, depth below it, carapace mask.
 async function loadTurtle() {
-  const [skin, relief] = await Promise.all([loadSkin("greenTurtle.webp"), loadSkin("greenTurtle-height.png")]);
+  const [skin, relief] = await Promise.all([loadSkin("greenTurtle.webp", 2), loadSkin("greenTurtle-height.png", 2)]);
   const height = skin.image.height / 3;
   const canvas = document.createElement("canvas");
   const w = (canvas.width = relief.image.width), h = (canvas.height = relief.image.height);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(relief.image, 0, 0);
   const data = ctx.getImageData(0, 0, w, h).data;
-  const cell = (i, j) => data[(clamp(j, 0, h - 1) * w + clamp(i, 0, w - 1)) * 4] / 255;
-  const rise = (px, py) => {
+  const cell = (i, j, k) => data[(clamp(j, 0, h - 1) * w + clamp(i, 0, w - 1)) * 4 + k] / 255;
+  const relief3 = (px, py, k) => {
     const x = (px / WIDTH) * w - 0.5, y = (py / height) * h - 0.5, i = Math.floor(x), j = Math.floor(y);
-    return lerp(lerp(cell(i, j), cell(i + 1, j), x - i), lerp(cell(i, j + 1), cell(i + 1, j + 1), x - i), y - j);
+    return lerp(lerp(cell(i, j, k), cell(i + 1, j, k), x - i), lerp(cell(i, j + 1, k), cell(i + 1, j + 1, k), x - i), y - j);
   };
   const MID = 497;
-  const sheet = (thickness, flip) => {
+  // Neck and shoulders leave the body below the rim of the shell. The head lifts back up.
+  const sag = (x, y) => {
+    const dy = Math.abs(y - MID), free = 1 - relief3(x, y, 2);
+    const root = dy < 110 && x > 700 ? 1 - smoothstep(x, 850, 960) : x > 500 ? 1 - smoothstep(dy, 200, 400) : smoothstep(x, 20, 200);
+    return -0.024 * free * root;
+  };
+  const sheet = (channel, flip) => {
     const g = surface(150, 146, (u, v) => {
       const x = lerp(5, WIDTH - 5, u), y = lerp(5, height - 5, v);
-      return [[(x - WIDTH / 2) / UNIT, rise(x, y) * thickness, (y - MID) / UNIT], [x / WIDTH, 1 - y / height]];
+      return [[(x - WIDTH / 2) / UNIT, sag(x, y) + relief3(x, y, channel) * (flip ? -0.2 : 0.2), (y - MID) / UNIT], [x / WIDTH, 1 - y / height]];
     });
     if (flip) {
       const index = g.index.array;
@@ -246,16 +254,16 @@ async function loadTurtle() {
   const alphaMap = band(skin, 2, 3, false);
   const material = (index) => {
     const map = band(skin, index, 3, true);
-    return new THREE.MeshStandardMaterial({ map, alphaMap, alphaTest: 0.5, bumpMap: map, bumpScale: 0.0016, roughness: 0.56, metalness: 0, envMapIntensity: 0.5 });
+    return new THREE.MeshStandardMaterial({ map, alphaMap, alphaTest: 0.5, alphaToCoverage: true, bumpMap: map, bumpScale: 0.0016, roughness: 0.74, metalness: 0, envMapIntensity: 0.5 });
   };
   const topMat = material(0), underMat = material(1);
-  const parts = [], sheets = [[sheet(0.165), topMat], [sheet(-0.1, true), underMat]];
+  const parts = [], sheets = [[sheet(0), topMat], [sheet(1, true), underMat]];
   // Limb vertices only: [index, pivot side, reach beyond the joint, chord offset, fore/hind]
   const limbs = [];
   const p = sheets[0][0].attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) * UNIT + WIDTH / 2, dy = p.getZ(i) * UNIT;
-    const free = 1 - smoothstep(rise(x, dy + MID), 0.12, 0.34);
+    const free = 1 - smoothstep(relief3(x, dy + MID, 2), 0.05, 0.9);
     const fore = x > 590 && x < 880 && Math.abs(dy) > 150, hind = x < 200 && Math.abs(dy) > 75;
     if (!free || !(fore || hind)) continue;
     const reach = fore ? Math.max(0, Math.abs(dy) - 165) : Math.max(0, 165 - x);
@@ -263,7 +271,8 @@ async function loadTurtle() {
   }
   for (const side of [-1, 1]) {
     const eye = eyeball(12 / UNIT, side);
-    eye.position.set((958 - WIDTH / 2) / UNIT, 0.024, (553 - MID + side * 33) / UNIT);
+    const y = 553 + side * 35;
+    eye.position.set((958 - WIDTH / 2) / UNIT, sag(958, y) + relief3(958, y, 0) * 0.2 - 0.002, (y - MID) / UNIT);
     parts.push(eye);
   }
   return { photo: true, turtle: true, topMat, underMat, sheets, limbs, parts };
@@ -325,13 +334,14 @@ function mountTurtle(actor, { topMat, underMat, sheets, limbs }, enhance, group)
   });
   actor.animate = (t) => {
     // Long power stroke, quicker recovery, with the blade feathering a quarter beat behind.
-    const phase = t * 1.35, beat = Math.sin(phase + 0.35 * Math.sin(phase)), feather = Math.cos(phase);
+    const phase = t * 1.35, feather = Math.cos(phase);
+    const stroke = (lag) => Math.sin(phase - lag + 0.35 * Math.sin(phase - lag));
     const paddle = Math.sin(phase * 0.5);
     for (const [out, rest] of moving) {
       for (const [i, side, reach, chord, fore] of limbs) {
         const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i);
         if (fore) {
-          const bend = (0.12 + 0.62 * beat) * (0.75 + reach);
+          const bend = (0.02 + 0.56 * stroke(reach * 3.2)) * (0.7 + reach);
           out.setXYZ(i, x - reach * (0.28 + 0.2 * feather),
             y + Math.sin(bend) * reach + chord * feather * Math.min(1, reach * 5) * 0.4,
             z - side * (1 - Math.cos(bend)) * reach);

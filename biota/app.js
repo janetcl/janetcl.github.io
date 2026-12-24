@@ -16,11 +16,11 @@ import {
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js?v=23";
+} from "./shaders.js?v=24";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=33";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=39";
+import { OceanStage } from "./creatures3d.js?v=34";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=40";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -1460,7 +1460,7 @@ function animate(now) {
     reefMap.render(dt);
   } else if (state.view === "dive") {
     diveScene.update(dt);
-    renderer.render(diveScene.scene, diveScene.camera);
+    diveScene.render(renderer);
 
     // Floating hover tag above whichever swimming fish is under the cursor
     if (diveScene.hovered) {
@@ -1481,7 +1481,7 @@ function animate(now) {
     if (state.useFallback3D) {
       frameModel(fallback3dStage,fallback3dCam,state.journalCollapsed);
       if(!fallback3dStage.paused) fallback3dStage.update(dt);
-      renderer.render(fallback3dStage.scene, fallback3dCam);
+      fallback3dStage.render(renderer, fallback3dCam);
     } else {
       livingStage.update(dt, !state.journalCollapsed);
       renderer.render(livingStage.scene, livingStage.camera);

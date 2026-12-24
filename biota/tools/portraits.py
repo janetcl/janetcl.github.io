@@ -52,6 +52,8 @@ with sync_playwright() as p:
             if(!a.ready)throw Error('actor missing');
             const id=a.sp.id;
             if(seen.has(id))continue;
+            // Coverage writes partial alpha, which a transparent canvas would keep. Blend fins here instead.
+            a.wrapper.traverse(o=>{const m=o.material;if(m?.alphaToCoverage){m.alphaToCoverage=false;m.transparent=true;m.needsUpdate=true}});
             const w=a.wrapper, q=w.quaternion.clone(), pos=w.position.clone(),scale=w.scale.clone();
             scene.add(w); w.position.set(0,0,0);w.scale.setScalar(1/a.length);
             const pitch=({ray:1.22,turtle:.66,octopus:.68})[a.sp.archetype]??.065;
@@ -73,7 +75,7 @@ with sync_playwright() as p:
             if(!seen.has(id))throw Error('failed framing '+id);
             d.actorRoot.add(w);w.position.copy(pos);w.quaternion.copy(q);w.scale.copy(scale);
           }
-          if(i===0){r.setSize(960,540);r.render(d.scene,d.camera);out['sites/'+site.id]=shot()}
+          if(i===0){r.setSize(960,540);d.render(r);out['sites/'+site.id]=shot()}
           return out;
         }""",i)
         for key,data in images.items():

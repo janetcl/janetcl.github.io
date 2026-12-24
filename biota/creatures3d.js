@@ -5,11 +5,10 @@ import {
   oceanDomeFragment,
   waterSurfaceVertex,
   waterSurfaceFragment,
-  rayVertex,
-  rayFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=23";
+} from "./shaders.js?v=24";
+import { renderOcean } from "./oceanPass.js?v=1";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -1097,12 +1096,11 @@ function buildReefFish(sp) {
   );
   const finMat = new THREE.MeshPhysicalMaterial({
     map: tailTex,
-    transparent: true,
+    alphaToCoverage: true,
     opacity: 0.92,
     roughness: 0.24,
     clearcoat: 0.5,
     side: THREE.DoubleSide,
-    depthWrite: false,
   });
 
   const tailGeo = sp.id==="millet"?createTailFinGeo("truncate",v.height*.44,v.length*.22):createTailFinGeo(v.tailStyle, v.height * 0.68, v.length * 0.31);
@@ -1114,12 +1112,11 @@ function buildReefFish(sp) {
   const dorsalTex = makeFinTexture(v.finColor, v.pattern==="regional"?v.baseColor:v.accentColor, v.pattern === "toadfish" ? "edged" : "rays", 0.85);
   const ribbonMat = new THREE.MeshPhysicalMaterial({
     map: dorsalTex,
-    transparent: true,
+    alphaToCoverage: true,
     opacity: 0.88,
     roughness: 0.25,
     clearcoat: 0.45,
     side: THREE.DoubleSide,
-    depthWrite: false,
   });
   const dorsalGeo = createRibbonFinGeo(sp, true);
   const dorsalMesh = new THREE.Mesh(dorsalGeo, ribbonMat);
@@ -1166,7 +1163,7 @@ function buildReefFish(sp) {
   if (v.hasPlumes) {
     const plumeMat = new THREE.MeshPhysicalMaterial({
       map: makeFinTexture("#f7ece0", "#9e2018", "banded", 0.9),
-      transparent: true,
+      alphaToCoverage: true,
       opacity: 0.9,
       side: THREE.DoubleSide,
       roughness: 0.3,
@@ -1217,7 +1214,7 @@ function buildReefFish(sp) {
   const pecMat = new THREE.MeshPhysicalMaterial({
     map: makeFinTexture(v.finColor, v.baseColor, "rays", 0.54),
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.55,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
@@ -2941,31 +2938,8 @@ export class OceanStage {
     this.rimLight.position.set(-4.5, 2.5, 4.5);
     this.scene.add(this.rimLight);
 
-    // 4. Seamless Volumetric Crepuscular God-Ray Curtains (zero hard geometric edges!)
-    this.rays = [];
-    const curtainGeo = new THREE.PlaneGeometry(9.5, 11.5, 1, 1);
-    for (let i = 0; i < 6; i++) {
-      const mat = new THREE.ShaderMaterial({
-        vertexShader: rayVertex,
-        fragmentShader: rayFragment,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: {
-          uTime: { value: 0 },
-          uPhase: { value: i * 1.9 },
-          uColor: { value: new THREE.Color(0xa6f7f5) },
-        },
-      });
-      const sheet = new THREE.Mesh(curtainGeo, mat);
-      const ang = (i / 6) * Math.PI * 2 + 0.35;
-      sheet.position.set(Math.cos(ang) * 3.8, 1.35, Math.sin(ang) * 3.8 - 1.5);
-      sheet.rotation.y = ang + 0.6;
-      sheet.rotation.z = -0.18;
-      this.scene.add(sheet);
-      this.rays.push(mat);
-    }
+    // 4. Sunbeams are marched through the finished frame in oceanPass.js.
+    this.beamColor = new THREE.Color(0xa6f7f5);
 
     // 5. Sculpted Hawaiian Sandy/Volcanic Seabed with RGB Prismatic Caustics (NO plastic spheres!)
     const floorGeo = new THREE.PlaneGeometry(48, 48, 192, 192);
@@ -3001,6 +2975,9 @@ export class OceanStage {
     });
     const floor = new THREE.Mesh(floorGeo, this.seabedMat);
     floor.position.y = -2.85;
+    // Blended things draw in a fixed order: sand, water surface, sheer fins, then motes and bubbles.
+    floor.renderOrder = -2;
+    waterSurface.renderOrder = -1;
     this.scene.add(floor);
 
     // 6. Soft circular sunlit water motes (no square pixels!) & delicate bubbles
@@ -3032,11 +3009,12 @@ export class OceanStage {
         color: 0xd0f0ee,
         size: 0.085,
         transparent: true,
-        opacity: 0.44,
+        opacity: 0.2,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
+    this.plankton.renderOrder = 1;
     this.scene.add(this.plankton);
 
     // Translucent rising bubbles
@@ -3058,7 +3036,7 @@ export class OceanStage {
           vec3 n = normalize(eyeNormal);
           float rim = pow(1. - abs(n.z), 2.);
           float glint = pow(max(dot(n, normalize(vec3(.35,.72,.6))), 0.), 40.);
-          gl_FragColor = vec4(.76,.97,1.,.48 * rim + .8 * glint);
+          gl_FragColor = vec4(.54,.93,1.,.30 * rim + .8 * glint);
         }`,
     });
     for (let i = 0; i < 12; i++) {
@@ -3067,6 +3045,7 @@ export class OceanStage {
       bm.position.set((Math.random() - 0.5) * 10, -2.2 + Math.random() * 6, -4 + Math.random() * 8);
       bm.userData.speed = 0.22 + Math.random() * 0.38;
       bm.userData.wobble = Math.random() * 6.28;
+      bm.renderOrder = 1;
       this.scene.add(bm);
       this.bubbles.push(bm);
     }
@@ -3075,6 +3054,10 @@ export class OceanStage {
     this.specimenMount = new THREE.Group();
     this.specimenMount.position.set(0, 0.06, 0);
     this.scene.add(this.specimenMount);
+  }
+
+  render(renderer, camera) {
+    renderOcean(renderer, this, camera);
   }
 
   triggerPlayfulReaction() {
@@ -3110,7 +3093,7 @@ export class OceanStage {
       this.scene.fog.color.set(0x0e4742);
       this.seabedMat.uniforms.uFogColor.value.set(0x0e4742);
       this.seabedMat.uniforms.uSandColor.value.set(0x99a385);
-      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xbef5cf));
+      this.beamColor.set(0xbef5cf);
     } else if (theme === "night") {
       this.domeMat.uniforms.uTopColor.value.set(0x1b3e6e);
       this.domeMat.uniforms.uMidColor.value.set(0x0a1e3d);
@@ -3120,7 +3103,7 @@ export class OceanStage {
       this.scene.fog.color.set(0x081936);
       this.seabedMat.uniforms.uFogColor.value.set(0x081936);
       this.seabedMat.uniforms.uSandColor.value.set(0x738199);
-      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xb5d6ff));
+      this.beamColor.set(0xb5d6ff);
     } else {
       this.domeMat.uniforms.uTopColor.value.set(0x28b8c4);
       this.domeMat.uniforms.uMidColor.value.set(0x0b5878);
@@ -3130,7 +3113,7 @@ export class OceanStage {
       this.scene.fog.color.set(0x075371);
       this.seabedMat.uniforms.uFogColor.value.set(0x075371);
       this.seabedMat.uniforms.uSandColor.value.set(0xc9bfa2);
-      this.rays.forEach((m) => m.uniforms.uColor.value.set(0xa6f7f5));
+      this.beamColor.set(0xa6f7f5);
     }
   }
 
@@ -3234,7 +3217,6 @@ export class OceanStage {
     this.domeMat.uniforms.uTime.value = this.time;
     this.waterSurfMat.uniforms.uTime.value = this.time;
     this.seabedMat.uniforms.uTime.value = this.time;
-    for (const m of this.rays) m.uniforms.uTime.value = this.time;
 
     // Gentle plankton drift
     this.plankton.rotation.y = this.time * 0.018;
