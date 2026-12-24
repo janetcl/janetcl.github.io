@@ -84,14 +84,13 @@ test('a repeated half is taught as a repeat', () => {
   assert.equal(b('On 1, step right. On 3, lift your left knee. On 5, step left.'), 'step left');
 });
 const lesson = (cue) => new Session({ source: { type: 'file' }, bpm: 100, firstBeat: 0, sections: [{ name: 'A', count: 2 }], eights: [{ name: 'Step right', cue }, { name: 'x', cue: 'Roll your hips.' }] });
-test('feet, then arms, then both, and never a layer with nothing in it', () => {
+test('arms and feet are taught in one step, and can still be isolated on request', () => {
   const s = lesson('On 1, step right, both arms up. On 3, arms crossed.');
+  assert.equal(s.plan.filter((p) => p.phase === 'teach' && p.from === 0).length, 1);
   s.dispatch('goto_eight', { number: 1 });
-  assert.equal(s.step.part, 'feet'); assert.deepEqual(s.callAt(0, 0).calls, ['Step right!']); assert.ok(!s.script().includes('both arms up'));
-  s.dispatch('next'); assert.equal(s.step.part, 'arms'); assert.deepEqual(s.callAt(0, 0).calls, ['Arms up!']);
-  s.dispatch('next'); assert.equal(s.step.part, undefined); assert.deepEqual(s.callAt(0, 0).calls, ['Step right!', 'Arms up!']);
-  s.dispatch('next'); assert.equal(s.step.from, 1); assert.equal(s.step.part, undefined);
-  s.dispatch('back'); assert.equal(s.step.from, 0);
-  const only = lesson('On 1, step right.'); only.dispatch('goto_eight', { number: 1 }); assert.equal(only.step.part, undefined);
+  assert.deepEqual(s.callAt(0, 0).calls, ['Step right!', 'Arms up!']);
+  assert.deepEqual(lesson('On 1, step right, bend your knees, both arms up.').callAt(0, 0).calls, ['Step right!', 'Arms up!', 'Get low!']);
+  s.dispatch('focus', { part: 'feet' }); assert.deepEqual(s.callAt(0, 0).calls, ['Step right!']);
+  s.dispatch('next'); assert.notEqual(s.step.from, undefined); assert.ok(s.step.from !== 0 || s.step.to !== 0);
 });
 test('every move has a short call', () => { for (const p of PHRASES) if (p !== 'groove in place') assert.ok(callFor(p), p); });

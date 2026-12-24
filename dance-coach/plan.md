@@ -6,7 +6,7 @@
 
 Let the app keep time and let the AI only talk. A voice model speaks over a network, so its words land late by a varying amount and cannot count a dancer in. Here a local clock drives the clip, the counts and the lesson order. The voice model answers questions and calls the same commands as the buttons. (Confidence 9/10.)
 
-For a video saved on the device, the coach now works out the moves itself: body tracking (MediaPipe Pose) runs in the browser and `moves.js` turns joint positions into cues on each count. It hears arms and legs on the same count, moves on the "and", steps, crosses, kicks, knee lifts, weight shifts, turns and repeats. Each 8-count is taught feet first, then arms, then together, with the moves called on the beat. It does not know step names, hand shapes, isolations or feel. YouTube videos still teach by counts, because the player does not expose the picture. The next thing to prove is whether a dancer can learn from these cues.
+For a video saved on the device, the coach now works out the moves itself: body tracking (MediaPipe Pose) runs in the browser and `moves.js` turns joint positions into cues on each count. It hears arms and legs on the same count, moves on the "and", steps, crosses, kicks, knee lifts, weight shifts, turns and repeats. Each 8-count is taught whole, with arm and foot moves called together on the beat. It does not know step names, hand shapes, isolations or feel. YouTube videos still teach by counts, because the player does not expose the picture. The next thing to prove is whether a dancer can learn from these cues.
 
 ## Scope
 

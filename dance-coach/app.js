@@ -290,12 +290,12 @@ function begin() {
 }
 
 /** Taught already: its teach step is behind us. */
-const learned = (i) => session.plan.findLastIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
+const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
 
 function paint() {
   const s = session.step;
   $('title').textContent = session.title();
-  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.part ? `${s.part === 'feet' ? 'Feet' : 'Arms'} only` : s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
+  $('state').textContent = session.paused ? 'Paused' : s.mode ? `${s.mode === 'counts' ? 'Counts only' : 'With music'}, ${s.rate * 100}% speed` : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
   $('pause').querySelector('span').textContent = session.paused ? 'Resume' : 'Pause';
   $('pause').querySelector('use').setAttribute('href', session.paused ? '#i-play' : '#i-pause');
   document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
@@ -325,6 +325,8 @@ function sheet(eight) {
 function lightSheet(n) {
   const rows = [...document.querySelectorAll('#sheet li')], at = rows.findLast((li) => +li.dataset.c < n);
   rows.forEach((li) => li.classList.toggle('on', li === at));
+  // Keep the current move in view without moving the page.
+  const box = $('sheet'); if (at) box.scrollTo({ top: at.offsetTop - box.clientHeight / 2 + at.offsetHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 function paintCount(n, on, eight) {
   const st = session.step;
