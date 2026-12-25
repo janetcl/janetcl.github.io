@@ -8,6 +8,7 @@ import { CommandListener, LiveCoach } from './voice.js';
 import { CoachVoice } from './coach-voice.js';
 import { LINES, VOICES, routineLines } from './lines.js';
 import { DEMO } from './demo.js';
+import { setCoach } from './scene.js';
 import { Watcher } from './watch.js';
 import { describe, flip, beatsOf } from './moves.js';
 
@@ -234,7 +235,10 @@ for (const box of ['voicesHome', 'voicesLesson']) {
     return b;
   }));
 }
-const showVoice = () => document.querySelectorAll('[data-voice]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.voice === coach.id));
+const showVoice = () => {
+  document.querySelectorAll('[data-voice]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.voice === coach.id));
+  setCoach(VOICES.find((v) => v.id === coach.id).male);
+};
 showVoice();
 
 /** Record this routine's own lines. The first time costs a large download, so it is asked for. */

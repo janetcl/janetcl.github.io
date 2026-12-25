@@ -28,4 +28,4 @@ export const cueLines = (e, part = 'full') => { const b = beatsOf(e.cue); return
 export const nameLine = (e) => (unnamed(e) ? null : `${e.name}.`);
 /** Lines that exist only because of this routine, in the order they are needed. */
 export const routineLines = (r) => [...new Set(r.eights.flatMap((e) => [nameLine(e), ...(e.cue && !beatsOf(e.cue) ? [e.cue] : [])]).filter(Boolean))];
-export const VOICES = [{ id: 'af_heart', name: 'Heart' }, { id: 'af_bella', name: 'Bella' }, { id: 'am_michael', name: 'Michael' }, { id: 'am_puck', name: 'Puck' }];
+export const VOICES = [{ id: 'af_heart', name: 'Heart' }, { id: 'af_bella', name: 'Bella' }, { id: 'am_michael', name: 'Michael', male: true }, { id: 'am_puck', name: 'Puck', male: true }];
