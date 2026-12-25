@@ -287,6 +287,19 @@
     .slist .sitem { font-size: 15px; padding: 9px 12px; }
   }
   .subnote { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .jmetro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
+  .jmetro .fine { flex-basis: 100%; margin: 0; }
+  #jmGo[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .jmbpm { display: inline-flex; align-items: center; gap: 6px; }
+  .jmbpm input { width: 64px; text-align: center; font: 650 16px var(--round); }
+  .jmdots { display: inline-flex; gap: 6px; }
+  .jmdots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); transition: background .05s; }
+  .jmdots i.on { background: var(--brand); }
+  .jmdots i.on:first-child { background: #f07a2a; }
+  .rhythm { margin: 14px 0; padding: 14px 16px; border-radius: 16px; background: var(--wash); }
+  .rhythm h3 { margin: 0 0 4px; font-size: 17px; }
+  .rhythm p { margin: 0 0 8px; }
+  .rhythm canvas { width: 100%; height: 70px; display: block; }
   .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 8px; }
   .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
   .start:hover { border-color: var(--brand); }
@@ -1116,6 +1129,12 @@
         <button id="rec" class="btn rec"><span class="dot"></span><span class="lbl">Record a take</span></button>
         <span id="recTime" class="fine"></span>
       </div>
+      <div class="jmetro tfree" id="jMetro">
+        <button class="btn small" id="jmGo" aria-pressed="false">♩ Metronome</button>
+        <span class="jmbpm"><button class="btn small ghost" id="jmDown" aria-label="Slower">−</button><input type="number" id="jmBpm" min="40" max="200" value="90" aria-label="Beats per minute"><span>BPM</span><button class="btn small ghost" id="jmUp" aria-label="Faster">+</button></span>
+        <span class="jmdots" id="jmDots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="fine">Record a take and Pip times each note you start against the beat.</span>
+      </div>
     </div>
     </div>
   </section>
@@ -1127,6 +1146,7 @@
 
     <div class="win-banner" id="revWins" hidden></div>
     <div class="timing-bar" id="revTiming" hidden></div>
+    <div class="rhythm" id="revRhythm" hidden><h3 id="rhHead"></h3><p class="fine" id="rhSub"></p><canvas id="rhCanvas" aria-label="Where you started each note, against the beat"></canvas></div>
     <div class="sheet" id="sheet" hidden></div>
     <div id="reviewPlot">
       <nav id="spots" aria-label="Practice spots" hidden></nav>
@@ -1489,7 +1509,7 @@ async function ensureMic() {
   src.connect(hp);
   hp.connect(analyser);
   buf = new Float32Array(analyser.fftSize);
-  if (!looping) { looping = true; requestAnimationFrame(loop); }
+  if (!looping) { looping = true; requestAnimationFrame(loop); startTicker(); }
   return true;
 }
 // Hearing the video: Chrome and Edge can share this tab's sound (including the
@@ -2455,8 +2475,25 @@ const recMime = (window.MediaRecorder && ['audio/webm;codecs=opus', 'audio/mp4',
 // ===================================================================
 // Main loop
 // ===================================================================
+// Browsers pause animation frames in a background tab, so there an audio-thread ticker
+// (an AudioWorklet, which keeps running) drives the same analysis, about 60 times a second.
+const TICK_SRC = "class T extends AudioWorkletProcessor{constructor(){super();this.n=0}process(){if(++this.n>=6){this.n=0;this.port.postMessage(0)}return true}}registerProcessor('pip-tick',T)";
+let ticker = null;
+async function startTicker() {
+  if (ticker || !ctx.audioWorklet) return; ticker = 'starting';
+  try {
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TICK_SRC], { type: 'application/javascript' })));
+    const n = new AudioWorkletNode(ctx, 'pip-tick'), z = ctx.createGain(); z.gain.value = 0;
+    n.connect(z); z.connect(ctx.destination);
+    n.port.onmessage = () => { if (document.hidden && looping) { frame(); if (jm.on) jmPump(); } };
+    ticker = n;
+  } catch (e) { ticker = null; }
+}
 function loop() {
   requestAnimationFrame(loop);
+  if (!document.hidden) frame();
+}
+function frame() {
   analyser.getFloatTimeDomainData(buf);
   const t = ctx.currentTime;
   const r = detect(buf, ctx.sampleRate);
@@ -3176,6 +3213,7 @@ function startRec(meta) {
   if (rec || !stream) return;
   const r = { t0: ctx.currentTime, points: [], chunks: [], chunks2: [], tol: TOL(), meta: meta || { kind: 'tuner' }, lag: meta && meta.timed ? lag() : 0, timer: !meta };
   r.justSing = !meta && view === 'tuner' && !vt && !tunerSong;
+  if (r.justSing && jm.on) r.metro = { t0: jm.t0, sec: 60 / jm.bpm };
   if (window.MediaRecorder) {
     try {
       r.mr = new MediaRecorder(stream, recMime ? { mimeType: recMime } : undefined);
@@ -3208,10 +3246,84 @@ function stopRec() {
   const b = $('#rec'); b.classList.remove('on'); $('.lbl', b).textContent = 'Record a take'; $('#recTime').textContent = '';
   if (r.mr && r.mr.state !== 'inactive') r.mr.stop(); else finishTake(r);
 }
+// ---- Just sing metronome: clicks scheduled a little ahead on the audio clock.
+const jm = { on: false, bpm: LS.get('onpitch.jmBpm', 90), t0: 0, next: 0, n: 0, timer: null };
+function jmSet(on) {
+  jm.on = on; $('#jmGo').setAttribute('aria-pressed', on);
+  clearInterval(jm.timer); jm.timer = null;
+  if (on) {
+    ensureCtx(); jm.t0 = ctx.currentTime + 0.12; if (rec && rec.justSing) rec.metro = { t0: jm.t0, sec: 60 / jm.bpm }; jm.next = jm.t0; jm.n = 0;
+    jm.timer = setInterval(jmPump, 25);
+  } else $$('#jmDots i').forEach(d => d.classList.remove('on'));
+}
+function jmPump() {
+      const sec = 60 / jm.bpm;
+      while (jm.next < ctx.currentTime + 0.12) { click(jm.next, jm.n % 4 === 0, 0.5); jm.next += sec; jm.n++; }
+      const i = Math.floor((ctx.currentTime - outLat() - jm.t0) / sec);
+      $$('#jmDots i').forEach((d, k) => d.classList.toggle('on', i >= 0 && ((i % 4) + 4) % 4 === k && (ctx.currentTime - outLat() - jm.t0) / sec - i < 0.35));
+}
+function jmBpm(v) {
+  v = clamp(Math.round(+v || 90), 40, 200); $('#jmBpm').value = v; LS.set('onpitch.jmBpm', v);
+  if (jm.on) { const sec = 60 / jm.bpm, k = Math.ceil((ctx.currentTime - jm.t0) / sec); jm.t0 = jm.t0 + k * sec; jm.next = jm.t0; jm.n = 0; }
+  jm.bpm = v;
+}
+$('#jmBpm').value = jm.bpm;
+$('#jmGo').addEventListener('click', () => jmSet(!jm.on));
+$('#jmBpm').addEventListener('change', e => jmBpm(e.target.value));
+$('#jmDown').addEventListener('click', () => jmBpm(jm.bpm - 2));
+$('#jmUp').addEventListener('click', () => jmBpm(jm.bpm + 2));
+
+// Where you started each note: after a gap, or where the pitch moved and settled on a new note.
+function onsetsOf(points) {
+  const v = points.filter(p => p.midi != null), out = [];
+  for (let i = 0; i < v.length; i++) {
+    const p = v[i], prev = v[i - 1];
+    if (!prev || p.t - prev.t > 0.09) { if (v[i + 3] && v[i + 3].t - p.t < 0.2) out.push(p.t); continue; }
+    if (out.length && p.t - out[out.length - 1] < 0.18) continue;
+    const before = v.slice(Math.max(0, i - 6), i).map(x => x.midi), after = v.slice(i, i + 6).filter(x => x.t - p.t < 0.15).map(x => x.midi);
+    if (before.length < 4 || after.length < 4) continue;
+    const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    if (Math.abs(med(after) - med(before)) >= 0.75 && Math.abs(p.midi - med(before)) >= 0.5) out.push(p.t);
+  }
+  return out;
+}
+// Time each onset against the nearest half beat.
+function rhythmOf(onsets, grid) {
+  const half = grid.sec / 2;
+  const errs = onsets.map(t => { const k = Math.round((t - grid.t0) / half); return { t, e: t - (grid.t0 + k * half) }; }).filter(x => x.t > grid.t0 - 0.2);
+  if (errs.length < 4) return null;
+  const abs = errs.map(x => Math.abs(x.e)).sort((a, b) => a - b), med = a => a[a.length >> 1];
+  const signed = errs.map(x => x.e).sort((a, b) => a - b);
+  return { errs, bpm: 60 / grid.sec, guessed: !!grid.guessed, t0: grid.t0, sec: grid.sec,
+    typical: med(abs), lean: med(signed), onBeat: errs.filter(x => Math.abs(x.e) <= 0.06).length / errs.length };
+}
+// No metronome: find the steady beat that best fits where you started notes.
+function guessGrid(onsets) {
+  if (onsets.length < 6) return null;
+  let best = null;
+  for (let bpm = 56; bpm <= 160; bpm += 0.5) {
+    const sec = 60 / bpm, half = sec / 2;
+    for (let ph = 0; ph < 16; ph++) {
+      const t0 = onsets[0] + (ph / 16 - 0.5) * half;
+      let sc = 0; for (const t of onsets) { const e = t - t0 - Math.round((t - t0) / half) * half; sc += Math.exp(-(e * e) / (2 * 0.035 * 0.035)); }
+      // Take off what a grid this fine would catch by chance, so a fast grid can't flatter loose timing.
+      sc -= onsets.length * (0.035 * 2.5066 / half) + Math.abs(Math.log2(bpm / 96)) * 0.6;
+      if (!best || sc > best.sc) best = { sc, sec, t0, guessed: true };
+    }
+  }
+  return best;
+}
 function finishTake(r) {
   if (r.duration < 0.5) return;
   const m = r.meta;
   const take = { n: ++nextRun, duration: r.duration, points: r.points, tol: r.tol, meta: m, t0: r.t0 };
+  if (r.justSing) {
+    // Pip hears a note a little after it starts (the analysis window plus a few steady readings).
+    const DET = 0.08, on = onsetsOf(r.points).map(t => t - lag() - DET);
+    const met = jm.on ? { t0: jm.t0, sec: 60 / jm.bpm } : r.metro;
+    const grid = met ? { t0: met.t0 - r.t0, sec: met.sec } : guessGrid(on);
+    take.rhythm = grid ? rhythmOf(on, grid) : null;
+  }
   if (m.kind === 'drill') take.bars = m.sing.map(n => ({ m: n.m, s: n.s - r.t0, e: n.e - r.t0 }));
   if (m.kind === 'song' && m.run.mode === 'along') take.bars = m.run.notes.filter(n => n.m != null).map(n => ({ m: n.m, s: m.run.startT + n.b0 * m.run.beatSec - r.t0, e: m.run.startT + n.b1 * m.run.beatSec - r.t0 }));
   let blob;
@@ -3559,7 +3671,33 @@ function setupPracticeSpots(take) {
     spots.firstElementChild.click();
   }
 }
+function showRhythm(take) {
+  const box = $('#revRhythm'), R = take.rhythm;
+  box.hidden = !R; if (!R) return;
+  const ms = x => Math.round(Math.abs(x) * 1000);
+  const word = R.guessed && R.onBeat < 0.7 ? 'No steady beat' : R.typical <= 0.04 && R.onBeat >= 0.85 ? 'Locked in' : R.typical <= 0.08 && R.onBeat >= 0.65 ? 'Pretty steady' : R.typical <= 0.13 ? 'A little loose' : 'Off the beat';
+  const lean = Math.abs(R.lean) < 0.025 ? 'right on it' : R.lean < 0 ? 'rushing (about ' + ms(R.lean) + ' ms early)' : 'dragging (about ' + ms(R.lean) + ' ms late)';
+  $('#rhHead').textContent = '🥁 Rhythm: ' + word + ' · ' + Math.round(R.onBeat * 100) + '% of notes on the beat';
+  $('#rhSub').textContent = (R.guessed && R.onBeat < 0.7 ? 'Pip couldn\'t find a steady beat in where you started notes (the closest fit was about ' + Math.round(R.bpm) + ' BPM). Turn on the metronome above to practise against a beat. ' : R.guessed ? 'No metronome, so Pip found the steady beat you kept: about ' + Math.round(R.bpm) + ' BPM. ' : 'Against the metronome at ' + Math.round(R.bpm) + ' BPM. ') +
+    'Typically ' + ms(R.typical) + ' ms off, mostly ' + lean + '.' + (R.typical > 0.08 ? (R.guessed ? ' Try again with the metronome on.' : ' Try a slower tempo, and start each note right on the click.') : '');
+  requestAnimationFrame(() => {
+    const c = $('#rhCanvas'), W = c.clientWidth, H = 70, dpr = devicePixelRatio || 1; c.width = W * dpr; c.height = H * dpr;
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const t1 = take.duration, x = t => 8 + (t / t1) * (W - 16), mid = H / 2, sc = (H / 2 - 8) / 0.25;
+    const cs = getComputedStyle(document.documentElement);
+    g.strokeStyle = cs.getPropertyValue('--line') || '#ccc'; g.lineWidth = 1;
+    for (let k = Math.ceil(-R.t0 / R.sec), b = R.t0 + k * R.sec; b < t1; k++, b += R.sec) { g.globalAlpha = k % 4 === 0 ? 0.9 : 0.4; g.beginPath(); g.moveTo(x(b), 6); g.lineTo(x(b), H - 6); g.stroke(); }
+    g.globalAlpha = 1; g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
+    for (const { t, e } of R.errs) {
+      g.fillStyle = Math.abs(e) <= 0.06 ? '#22b26b' : e < 0 ? '#3b82f6' : '#f07a2a';
+      g.beginPath(); g.arc(x(t), mid + clamp(e, -0.25, 0.25) * sc, 4, 0, 7); g.fill();
+    }
+    g.fillStyle = cs.getPropertyValue('--ink-faint') || '#999'; g.font = '11px ' + FONT();
+    g.fillText('early', 4, 12); g.fillText('late', 4, H - 4);
+  });
+}
 function showTake(take, scroll) {
+  showRhythm(take);
   shown = take;
   const a = take.a, m = take.meta, isSong = m.kind === 'song', wait = isSong && m.run.mode === 'wait';
   $('#review').hidden = false;
@@ -6144,6 +6282,7 @@ function mountStage(where) {
   setCount(0, null, null);
 }
 function go(v) {
+  if (v !== 'tuner' && typeof jm !== 'undefined' && jm.on) jmSet(false);
   sideOpen(false);
   if (run) endRun();
   if (drill) endDrill();
