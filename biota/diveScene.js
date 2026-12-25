@@ -1,6 +1,6 @@
-import { population } from "./populations.js?v=5";
+import { population } from "./populations.js?v=6";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=11";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=12";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=11";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=2";
-import { School, lighten } from "./schools.js?v=2";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=3";
+import { School, Shoals, lighten } from "./schools.js?v=3";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { prepareDayOctopus } from "./octopus.js?v=3";
+import { prepareOctopus } from "./octopus.js?v=4";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
@@ -25,9 +25,9 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=41";
+} from "./creatures3d.js?v=42";
 import { oceanWater, sandShading } from "./shaders.js?v=28";
-import { SPECIES } from "./data.js?v=17";
+import { SPECIES } from "./data.js?v=18";
 
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
@@ -597,7 +597,7 @@ export class DiveScene {
         const config = modelConfig(sp);
         const model = loadReefFish(sp.id) || (config ? loadGLB(config.url) : hasRaySkin(sp.id) ? loadRaySkin(sp.id).then(() => null) : Promise.resolve(null));
         if (drawnTogether(sp, count)) model.then((m) => this.schoolOf(sp, m));
-        if (sp.id === "dayOctopus") prepareDayOctopus();
+        if (sp.archetype === "octopus") prepareOctopus();
       }
     }
     return this.env.warm(renderer, this.camera);
@@ -645,13 +645,24 @@ export class DiveScene {
     for (const plan of plans) {
       readyPromises.push(this.spawnSpecies(plan.sp, plan.count, token));
     }
-    return Promise.all(readyPromises);
+    return Promise.all(readyPromises).then((done) => {
+      if (token !== this.loadToken) return done;
+      const usual = new Map(plans.map(({ sp, count }) => [sp.id, count]));
+      const kinds = this.schools.filter(([, fish]) => !fish[0].sandFeeder && !fish[0].nearReef && fish[0].sp.sizeMeters > .1 && fish[0].sp.sizeMeters < 1.5)
+        .map(([school, fish]) => [school, usual.get(fish[0].sp.id)]).sort((p, q) => q[1] - p[1]).slice(0, 7);
+      this.shoals = new Shoals(kinds, { ...place, surface: this.env.surfaceY }, rand);
+      this.shoals.update(this.time);
+      this.actorRoot.add(this.shoals.group);
+      return done;
+    });
   }
 
   clear() {
     for (const a of this.actors) this.actorRoot.remove(a.wrapper);
     for (const [school] of this.schools) this.actorRoot.remove(school.group);
     this.schools = [];
+    if (this.shoals) this.actorRoot.remove(this.shoals.group);
+    this.shoals = null;
     this.actors = [];
     this.mixers = [];
     this.obstacles = [];
@@ -1115,7 +1126,7 @@ export class DiveScene {
 
     if (place.kelp) {
       const plant = (color, key, move, map) => {
-        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side: THREE.DoubleSide, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .22 : .12 });
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side: THREE.DoubleSide, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .05 : .12 });
         enhanceUnderwaterMaterial(m, { key, causticStrength: .3, grimeStrength: .3, patch: move });
         return m;
       };
@@ -1126,7 +1137,7 @@ export class DiveScene {
         if (Math.abs(x - Math.sin(z * .24) * 1.15) < 1.15 || Math.hypot(x, z - 4.4) < 2.7 || spots.some(([u, v]) => Math.hypot(x - u, z - v) < 1.5)) continue;
         spots.push([x, z]);
       }
-      const fronds = plant(0xffffff, "giant-kelp", sway(tall + 2.5, .8), true);
+      const fronds = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true);
       for (let kind = 0; kind < 3; kind++) {
         const mine = spots.filter((_, i) => i % 3 === kind), mesh = new THREE.InstancedMesh(makeKelp(tall + 2.6, kind + 1), fronds, mine.length);
         mine.forEach(([x, z], i) => {
@@ -1141,6 +1152,23 @@ export class DiveScene {
         mesh.frustumCulled = false;
         this.decor.add(mesh);
       }
+      // The forest goes on past the reef, thinner in detail, until the water hides it.
+      const beyond = [];
+      for (let i = 0; beyond.length < 64 && i < 900; i++) {
+        const a = rand(0, 6.283), d = rand(12.8, 21), x = Math.cos(a) * d, z = Math.sin(a) * d;
+        if (!beyond.some(([u, v]) => Math.hypot(x - u, z - v) < 1.9)) beyond.push([x, z]);
+      }
+      const grove = new THREE.InstancedMesh(makeKelp(tall + 2.6, 5, true), fronds, beyond.length);
+      beyond.forEach(([x, z], i) => {
+        at.position.set(x, -2.9, z);
+        at.rotation.set(0, rand(-.5, .5), 0);
+        at.scale.set(1.15, (tall + 2.9) / (tall + 2.6), 1.15);
+        at.updateMatrix();
+        grove.setMatrixAt(i, at.matrix);
+      });
+      grove.frustumCulled = false;
+      grove.userData.noSunShadow = true;
+      this.decor.add(grove);
       // Leafy algae on the rocks below.
       const rocks = this.decor.children.filter((o) => o.material === rockMat && Math.hypot(o.position.x, o.position.z) < 10), v = new THREE.Vector3(), n = new THREE.Vector3();
       for (const [kind, tint] of [0x8a3440, 0x6b4a1e, 0x5d2f3a].entries()) {
@@ -1837,6 +1865,7 @@ export class DiveScene {
       }
     }
     for (const [school, fish] of this.schools) school.place(fish, this.pos, this.time, dt);
+    this.shoals?.update(this.time);
   }
 
   // Mantas feed in backward somersaults through the plankton gathered over the lights.

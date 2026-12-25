@@ -1,6 +1,6 @@
 import {fieldPhotos} from "./photos/catalog.js";
 import {evidence} from "./evidence.js";
-import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=6";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=7";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -10,7 +10,7 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js?v=17";
+} from "./data.js?v=18";
 import {
   earthVertex,
   earthFragment,
@@ -19,8 +19,8 @@ import {
 } from "./shaders.js?v=28";
 import { ReefMapView } from "./mapView.js?v=10";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=41";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=49";
+import { OceanStage } from "./creatures3d.js?v=42";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=50";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -74,7 +74,7 @@ async function getWildPhotoUrl(speciesId) {
   }
 }
 
-async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=41"; }
+async function getBestThumbnailUrl(speciesId) { return "guide/fish/" + speciesId + ".webp?v=42"; }
 
 // ============================================================================
 // Renderer & 4 Visual Views:
@@ -433,7 +433,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="guide/fish/${sp.id}.webp?v=41" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="guide/fish/${sp.id}.webp?v=42" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
@@ -451,7 +451,7 @@ $("#dive-counter").addEventListener("click", () => {
 });
 
 // Rendered by tools/descents.cjs.
-const descentImage = (siteId) => `descents/${siteId}.webp?v=2`;
+const descentImage = (siteId) => `descents/${siteId}.webp?v=3`;
 
 function enterDive(siteId, reloadScene = true) {
   const site = DIVE_SITES.find((s) => s.id === siteId);

@@ -1021,6 +1021,42 @@ export const evidence = {
     4,
     6199,
     217452
+   ],
+   "stripedPerch": [
+    4,
+    167,
+    117555,
+    "inat"
+   ],
+   "pilePerch": [
+    4,
+    92,
+    1316654,
+    "inat"
+   ],
+   "kelpRock": [
+    4,
+    182,
+    64481,
+    "inat"
+   ],
+   "copperRock": [
+    4,
+    92,
+    68597,
+    "inat"
+   ],
+   "vermilionRock": [
+    4,
+    42,
+    64474,
+    "inat"
+   ],
+   "sheephead": [
+    4,
+    7,
+    1439813,
+    "inat"
    ]
   }
  },

@@ -13,11 +13,11 @@ article a{text-align:center;display:block;min-width:0}article img{border-radius:
 <nav><a href="./">← Biota</a><select aria-label="Jump to dive"><option value="">Jump to a dive</option></select></nav>
 <header><h1>Underwater field guide</h1><input type="search" placeholder="Find a species or place" aria-label="Find a species or place"></header>
 <p>Choose a dive to swim, or select an animal to turn it in 3D. Portraits and scenes come from the simulation. Counts show how many animals we place in each dive. Sizes are shown at different scales.</p>
-<p>Nearby and regional refer to OBIS records in approximately 8 km and 70 km squares centered on each dive. Regional records may come from a different habitat. Open an animal to check the source.</p>
+<p>Nearby and regional refer to OBIS and iNaturalist records in approximately 8 km and 70 km squares centered on each dive. Regional records may come from a different habitat. Open an animal to check the source.</p>
 <div id="results" aria-live="polite"></div><main></main>
 <script type="module">
-import {DIVE_SITES as sites,SPECIES} from "./data.js?v=17";
-import {population} from "./populations.js?v=5";
+import {DIVE_SITES as sites,SPECIES} from "./data.js?v=18";
+import {population} from "./populations.js?v=6";
 import {evidence} from "./evidence.js";
 const menu=document.querySelector("select"),input=document.querySelector("input");
 const clean=s=>s.normalize("NFD").replace(/[ʻ’'\u0300-\u036f]/g,"").toLowerCase();
@@ -33,8 +33,8 @@ const fish=all.filter(({sp})=>!["turtle","octopus"].includes(sp.archetype));
 const link="./?dive="+site.id+"&v=50";
 return `<section id="${site.id}"><aside><small>${site.region} · ${site.depth}</small><h2>${site.name}</h2>
 ${fish.reduce((n,f)=>n+f.count,0)} fish · ${fish.length} fish species · ${all.length} total species
-<a href="${link}"><img width="640" height="360" src="guide/sites/${site.id}.webp?v=41" alt="View of ${site.name}"><span class="go">Dive in →</span></a></aside>
-<article>${list.map(({sp,count})=>`<a href="${link}&inspect=${sp.id}" title="${sp.scientific}"><img width="480" height="336" src="guide/fish/${sp.id}.webp?v=41" alt="">${sp.shortName}<small>× ${count} · ${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small></a>`).join("")}</article></section>`;
+<a href="${link}"><img width="640" height="360" src="guide/sites/${site.id}.webp?v=42" alt="View of ${site.name}"><span class="go">Dive in →</span></a></aside>
+<article>${list.map(({sp,count})=>`<a href="${link}&inspect=${sp.id}" title="${sp.scientific}"><img width="480" height="336" src="guide/fish/${sp.id}.webp?v=42" alt="">${sp.shortName}<small>× ${count} · ${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small></a>`).join("")}</article></section>`;
 }).join("");
 document.querySelector("#results").textContent=dives?dives+" dives · "+ids.size+" distinct species":"No matches. Try a common or scientific name.";
 }

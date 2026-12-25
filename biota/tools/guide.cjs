@@ -22,7 +22,7 @@ async function portraits(i) {
   }
   const { scene, cam } = studio;
   await d.load(sites[i]);
-  d.update(0.016);
+  for (let k = 0; k < 120; k++) d.update(0.033); // octopuses settle onto their rocks
   r.setSize(W, H);
   r.setClearColor(0, 0);
   const extent = () => {
@@ -56,7 +56,16 @@ async function portraits(i) {
       const [l, b, h, t] = extent();
       if (h <= l || t <= b) throw Error("empty " + id);
       if (l < 2 || b < 2 || h >= W - 2 || t >= H - 2) { span *= 1.35; continue; }
-      if (pass && Math.max((h - l) / W, (t - b) / H) > 0.84) out[id] = r.domElement.toDataURL("image/webp", 0.92);
+      if (pass && Math.max((h - l) / W, (t - b) / H) > 0.84) {
+        if (id === "eagleRay" || id === "atlanticRay") {
+          // The whip tail is longer than the ray. Let it run out of the frame.
+          const close = span * Math.max(0.62, (t - b) / H / 0.88);
+          cam.position.set(x + (h / W - 0.5) * span - 0.46 * close, y + ((b + t) / 2 / H - 0.5) * span * H / W, 1.7);
+          cam.zoom = 2 / close; cam.updateProjectionMatrix();
+          r.render(scene, cam);
+        }
+        out[id] = r.domElement.toDataURL("image/webp", 0.92);
+      }
       x += ((l + h + 1) / 2 - W / 2) * span / W;
       y += ((t + b + 1) / 2 - H / 2) * span / W;
       span *= Math.max((h - l + 1) / W, (t - b + 1) / H) / 0.907;

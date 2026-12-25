@@ -1,6 +1,6 @@
 import * as THREE from "./three.js";
 
-// A day octopus modelled as one continuous skin. A smooth distance field fuses
+// Octopuses modelled as one continuous skin. A smooth distance field fuses
 // mantle, neck, eye mounds, web and arm roots; eight spline arms grow from it.
 //
 // The motion borrows ideas Pixar has described for its octopus work: a bend that
@@ -14,7 +14,7 @@ const angles = Array.from({ length: ARMS }, (_, i) => ((i + 0.5) / ARMS) * TAU);
 const ORIGIN = 0.07; // arm crown centre, forward of the wrapper origin
 const ROOT = 0.13; // arms start this far out, inside the crown
 const armRadius = (f) => 0.088 * Math.pow(1 - f, 0.86) + 0.0035;
-const armLength = (i) => 1.36 + 0.13 * Math.cos(angles[i]) + 0.07 * Math.sin(i * 4.1);
+const armLength = (i, reach) => (1.36 + 0.13 * Math.cos(angles[i]) + 0.07 * Math.sin(i * 4.1)) * reach;
 
 // --------------------------------------------------------------------------
 // Body: distance field polygonised once with surface nets
@@ -118,7 +118,7 @@ function polygonise() {
 let bodyShape, hide;
 
 // The slow parts, done ahead of the dive that needs them.
-export function prepareDayOctopus() {
+export function prepareOctopus() {
   if (!hide) {
     hide = new THREE.TextureLoader().load("skins/octopus-skin.webp?v=1");
     hide.colorSpace = THREE.SRGBColorSpace;
@@ -131,7 +131,57 @@ export function prepareDayOctopus() {
 // --------------------------------------------------------------------------
 // Skin: photographed hide projected in rest space so it travels with the flesh
 // --------------------------------------------------------------------------
-function skinShader(shader) {
+// How each species wears the same hide. `tint` runs after the day octopus's own
+// colouring; `reach` is arm length and `form` reshapes the resting body.
+const LOOKS = {
+  dayOctopus: { reach: 1, wrinkle: .0105, tint: "" },
+  giantPacificOctopus: {
+    reach: 1.16, wrinkle: .0135, cups: 0xd9a594, iris: ["#d9a86a", "#8c4a28", "#4a1a10", "#220a06"],
+    // a heavy, baggy mantle
+    form(p) { const rear = smoothstep(-p.x, .05, .4); p.x -= rear * .05; p.y += (p.y - .2) * rear * .16; p.z *= 1 + rear * .14; },
+    tint: `
+      float grain = dot(coarse, vec3(.34)) * .62 + dot(fine, vec3(.34)) * .38;
+      // folds run along the mantle and down the arms, darker in the creases
+      float fold = oNoise(vRest * vec3(5., 13., 13.) + 2.), pores = oNoise(vRest * 46.);
+      hideCol = mix(vec3(.14, .016, .008), vec3(.66, .115, .045), smoothstep(.10, .62, grain + (fold - .5) * .28));
+      hideCol = mix(hideCol, vec3(.74, .27, .16), smoothstep(.58, .9, cloud) * .5);
+      hideCol *= .78 + .36 * smoothstep(.25, .7, pores);
+      hideCol = mix(hideCol, vec3(.78, .60, .50), smoothstep(.74, .9, oNoise(vRest * 15. + 6.)) * .28 * smoothstep(0., .6, vRestN.y));
+      hideCol = mix(hideCol, vec3(.66, .36, .30), smoothstep(-.1, -.7, vRestN.y) * .75);`,
+  },
+  blueRingOctopus: {
+    reach: .74, wrinkle: .0075, iris: ["#f0d79a", "#b88a3a", "#5a3a18", "#20140a"],
+    // the mantle tapers to a small point
+    form(p) { const rear = smoothstep(-p.x, .22, .56); p.x -= rear * rear * .13; const w = 1 - .42 * rear * rear; p.z *= w; p.y = .21 + (p.y - .21) * w;
+      const out = Math.hypot(p.x - ORIGIN, p.z), short = out > .2 && p.y < .16 ? (.2 + (out - .2) * .45) / out : 1;
+      p.x = ORIGIN + (p.x - ORIGIN) * short; p.z *= short; },
+    tint: `
+      float grain = dot(coarse, vec3(.34)) * .5 + dot(fine, vec3(.34)) * .5;
+      hideCol = mix(vec3(.32, .15, .05), vec3(.76, .47, .20), smoothstep(.12, .6, grain + (cloud - .5) * .35));
+      hideCol = mix(hideCol, vec3(.74, .62, .42), smoothstep(-.1, -.7, vRestN.y) * .7);
+      vec3 ring = ringAt(vRest * 7.4);
+      float px = foot * 7.4 + .015;
+      float blot = 1. - smoothstep(ring.y + .09 - px, ring.y + .09 + px, ring.x);
+      float line = smoothstep(.05 + px, .012, abs(ring.x - ring.y + .02)) * min(1., .07 / px);
+      float pulse = .72 + .28 * sin(uBioTime * 1.7 + ring.z * 6.);
+      hideCol = mix(hideCol, vec3(.17, .095, .035), blot * .86);
+      hideCol = mix(hideCol, hideCol * 1.6, (1. - smoothstep(ring.y * .3, ring.y * .62, ring.x)) * .5);
+      gBlue = line * pulse;
+      hideCol = mix(hideCol, vec3(.02, .16, .55), line * .9);`,
+    // spots scattered through the flesh: distance, size and phase of the nearest
+    extra: `float gBlue;
+      vec3 ringAt(vec3 p){ vec3 c = floor(p), best = vec3(9., 0., 0.);
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+          vec3 g = c + vec3(float(i), float(j), float(k));
+          vec3 o = .22 + .56 * vec3(oHash(g + .5), oHash(g + 17.3), oHash(g + 41.7));
+          float d = length(p - g - o), size = .30 + .10 * oHash(g + 71.1);
+          if (d - size < best.x - best.y) best = vec3(d, size, oHash(g + 93.9));
+        } return best; }`,
+    glow: "totalEmissiveRadiance += vec3(.0, .035, .15) * gBlue;",
+  },
+};
+
+const skinShader = (look) => (shader) => {
   shader.uniforms.uHide = { value: hide };
   shader.vertexShader = "attribute vec3 aRest; attribute vec3 aRestN; varying vec3 vRest; varying vec3 vRestN;\n" +
     shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = aRest; vRestN = aRestN;");
@@ -144,8 +194,11 @@ function skinShader(shader) {
     vec3 hideAt(vec3 p){ vec3 w = pow(abs(normalize(vRestN)), vec3(4.)); w /= w.x + w.y + w.z;
       return texture2D(uHide, p.zy).rgb * w.x + texture2D(uHide, p.xz).rgb * w.y + texture2D(uHide, p.xy).rgb * w.z; }
     float gHide;
+    float relief(vec3 p, float calm){ return dot(hideAt(p * 2.6), vec3(.45)) + dot(hideAt(p * 6.1 + .37), vec3(.3)) + pow(oNoise(p * 34.), 3.) * .5 * calm; }
+    ${look.extra || ""}
   ` + shader.fragmentShader
     .replace("#include <map_fragment>", `
+      float foot = max(length(dFdx(vRest)), length(dFdy(vRest))); // skin covered by one pixel
       vec3 coarse = hideAt(vRest * 2.6), fine = hideAt(vRest * 6.1 + .37);
       gHide = dot(coarse, vec3(.45)) + dot(fine, vec3(.3));
       vec3 hideCol = coarse * mix(vec3(1.), fine / .42, .5);
@@ -158,28 +211,33 @@ function skinShader(shader) {
       hideCol = mix(hideCol, vec3(.60, .52, .42), spot * .34);
       float under = smoothstep(-.15, -.75, vRestN.y);
       hideCol = mix(hideCol, vec3(.46, .40, .38), under * .7);
+      ${look.tint}
       diffuseColor.rgb *= hideCol;`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { // wrinkles and papillae from the same photograph
         vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
-        float papilla = pow(oNoise(vRest * 34.), 3.) * .5;
-        float hgt = (gHide + papilla) * .0105;
+        vec3 rx = dFdx(vRest), ry = dFdy(vRest);
+        // relief finer than a pixel only sparkles, and depth is measured on the animal's own scale
+        float calm = 1. - smoothstep(.006, .022, foot);
+        float deep = ${look.wrinkle.toFixed(4)} * mix(.4, 1., calm) * min(1., (length(dpx) + length(dpy)) / (length(rx) + length(ry) + 1e-6));
+        float here = relief(vRest, calm);
         vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
         float det = dot(dpx, r1);
-        vec3 g = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
+        vec3 g = sign(det) * ((relief(vRest + rx, calm) - here) * r1 + (relief(vRest + ry, calm) - here) * r2) * deep;
         normal = normalize(abs(det) * normal - g);
-      }`);
-}
+      }`)
+    .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${look.glow || ""}`);
+};
 
-function eyeTexture() {
+function eyeTexture(tones = ["#e0b565", "#a9722f", "#4a2415", "#241009"]) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d");
   const iris = g.createRadialGradient(64, 64, 8, 64, 64, 62);
-  iris.addColorStop(0, "#e0b565");
-  iris.addColorStop(0.5, "#a9722f");
-  iris.addColorStop(0.85, "#4a2415");
-  iris.addColorStop(1, "#241009");
+  iris.addColorStop(0, tones[0]);
+  iris.addColorStop(0.5, tones[1]);
+  iris.addColorStop(0.85, tones[2]);
+  iris.addColorStop(1, tones[3]);
   g.fillStyle = iris;
   g.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 90; i++) {
@@ -195,13 +253,13 @@ function eyeTexture() {
   return t;
 }
 
-export function buildDayOctopus(sp) {
-  prepareDayOctopus();
+export function buildOctopus(sp) {
+  prepareOctopus();
   const root = new THREE.Group();
-  const v = sp.visual;
+  const v = sp.visual, look = LOOKS[sp.id] || LOOKS.dayOctopus;
   const skin = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0, envMapIntensity: 0.7 });
   // Read by enhanceProcedural in diveScene.js, which owns the water shading.
-  skin.userData.water = { key: "octopus-hide", patch: skinShader, causticStrength: 0.26, scaleStrength: 0, isDenticle: false };
+  skin.userData.water = { key: `octopus-hide-${sp.id}`, patch: skinShader(look), causticStrength: 0.26, scaleStrength: 0, isDenticle: false };
 
   const bodyGeo = new THREE.BufferGeometry();
   const rest = new Float32Array(bodyShape.rest);
@@ -210,6 +268,14 @@ export function buildDayOctopus(sp) {
   bodyGeo.setAttribute("aRest", new THREE.BufferAttribute(rest, 3));
   bodyGeo.setAttribute("aRestN", new THREE.Float32BufferAttribute(bodyShape.normal, 3));
   bodyGeo.setIndex(bodyShape.index);
+  const formed = (p) => { look.form?.(p); return p; };
+  if (look.form) {
+    const p = new THREE.Vector3();
+    for (let i = 0; i < rest.length; i += 3) formed(p.fromArray(rest, i)).toArray(rest, i);
+    bodyGeo.attributes.position.array.set(rest);
+    bodyGeo.computeVertexNormals();
+    bodyGeo.attributes.aRestN.array.set(bodyGeo.attributes.normal.array);
+  }
   const body = new THREE.Mesh(bodyGeo, skin);
   body.frustumCulled = false;
   root.add(body);
@@ -219,7 +285,7 @@ export function buildDayOctopus(sp) {
   const eyeGeo = new THREE.SphereGeometry(0.041, 28, 20);
   const ep = eyeGeo.attributes.position;
   for (let i = 0; i < ep.count; i++) eyeGeo.attributes.uv.setXY(i, 0.5 + ep.getX(i) / 0.082, 0.5 + ep.getY(i) / 0.082);
-  const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(look.iris), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(eyeGeo, eyeMat);
     eye.position.set(0.093, 0.349, side * 0.119);
@@ -232,7 +298,7 @@ export function buildDayOctopus(sp) {
   const cups = new THREE.InstancedMesh(
     new THREE.LatheGeometry([[0, 0.25], [0.45, 0.3], [0.7, 0.62], [0.92, 0.7], [1, 0.45], [0.8, 0], [0.5, -0.5]]
       .map(([x, y]) => new THREE.Vector2(x, y)), 12),
-    new THREE.MeshStandardMaterial({ color: v.suckerColor || 0xead8c6, roughness: 0.55, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: look.cups || v.suckerColor || 0xead8c6, roughness: 0.55, side: THREE.DoubleSide }),
     ARMS * CUPS * 2);
   cups.frustumCulled = false;
   root.add(cups);
@@ -242,7 +308,7 @@ export function buildDayOctopus(sp) {
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
     const aRest = new Float32Array(count * 3), aRestN = new Float32Array(count * 3), index = [];
-    const length = armLength(i), ca = Math.cos(angle), sa = Math.sin(angle);
+    const length = armLength(i, look.reach), ca = Math.cos(angle), sa = Math.sin(angle);
     for (let s = 0, q = 0; s < RINGS; s++) for (let k = 0; k <= SIDES; k++, q += 3) {
       const f = s / (RINGS - 1), t = (k / SIDES) * TAU, r = armRadius(f);
       const out = ROOT + f * length, across = Math.cos(t), up = Math.sin(t);
@@ -292,6 +358,7 @@ export function buildDayOctopus(sp) {
     const toLocal = (p, o) => { const x = (p.x - px) / unit, z = (p.z - pz) / unit; return o.set(x * cy - z * sy, (p.y - py) / unit, x * sy + z * cy); };
 
     // How fast the ground slips past, in body units along the body axes
+    if (Math.hypot(px - last.x, py - last.y, pz - last.z) > 0.6 * unit) started = false; // set down somewhere new
     if (!started) last.set(px, py, pz);
     goal.set((px - last.x) / dt / unit, 0, (pz - last.z) / dt / unit).clampLength(0, 0.6);
     last.set(px, py, pz);

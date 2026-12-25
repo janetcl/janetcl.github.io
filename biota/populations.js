@@ -32,6 +32,12 @@ const fish = [
  ["blueRock","Blue rockfish","Sebastes mystinus",.33,"rock","445266","marble","Dark mottling breaks up the blue-grey body in kelp shadows.","Plankton and crustaceans"],
  ["kelpBass","Kelp bass","Paralabrax clathratus",.42,"rock","756b40","marble","Cream blotches on brown camouflage this bass among kelp blades.","Fish and crustaceans"],
  ["sardine","Pacific sardine","Sardinops sagax",.22,"long","aac0c9","silver","Look for a silver school with a row of small dark spots.","Plankton"],
+ ["stripedPerch","Striped surfperch","Embiotoca lateralis",.28,"disc","b9763f","lines","Copper and blue stripes run the length of the body. Surfperch give birth to live young.","Small crustaceans and worms"],
+ ["pilePerch","Pile perch","Phanerodon vacca",.32,"disc","8d949a","silver","A dark bar crosses the middle of a silver body, and the tail is deeply forked.","Mussels, crabs and other hard-shelled animals"],
+ ["kelpRock","Kelp rockfish","Sebastes atrovirens",.3,"rock","a89468","marble","Look for a tan fish hanging motionless among the kelp blades.","Crustaceans and small fish"],
+ ["copperRock","Copper rockfish","Sebastes caurinus",.38,"rock","a5602f","marble","A pale stripe runs along the rear of each side, behind copper blotches.","Crustaceans and small fish"],
+ ["vermilionRock","Vermilion rockfish","Sebastes miniatus",.45,"rock","d2492c","marble","A brick-red rockfish with grey mottling, usually close to the rocks.","Fish, squid and crustaceans"],
+ ["sheephead","California sheephead","Bodianus pulcher",.5,"long","b4564a","saddle","Large males have a black head and tail with a rosy band between. Every sheephead starts life female.","Sea urchins, crabs and molluscs"],
  ["king","King angelfish","Holacanthus passer",.31,"disc","293351","king","A single white bar cuts across the dark flank behind the head.","Sponges and algae"],
  ["yellowtail","Yellowtail surgeonfish","Prionurus laticlavius",.39,"disc","909da2","yellow","A vivid yellow tail contrasts with a grey body and dark band behind the head.","Algae"],
  ["creole","Pacific creolefish","Cephalopholis colonus",.29,"long","b95644","flecks","Reddish schools rise above rocky slopes to catch passing plankton.","Zooplankton"],
@@ -55,7 +61,7 @@ const additions = {
  "sipadan":"barracuda batfish* purple+ redtooth* emperor clownTrigger moorishIdol lionfish",
  "galapagos-darwin":"king* yellowtail+ creole+ porcupine moorishIdol",
  "cozumel-palancar":"blueTang* grunt+ sergeant+ barracuda porcupine yellowtailSnapper*",
- "monterey-bay":"blacksmith+ senorita* opaleye* blueRock* kelpBass sardine+",
+ "monterey-bay":"blacksmith+ senorita* opaleye* blueRock* kelpBass sardine+ stripedPerch* pilePerch* kelpRock* copperRock vermilionRock sheephead",
  "ras-mohammed":"anthias+ redtooth* emperor regalAngel batfish* boxfish threadfin"
 };
 
@@ -114,6 +120,7 @@ const schooling = {
 // Large animals these places are known for seeing together.
 const gatherings = {
   "kona-manta":{mantaRay:3,squirrel:9}, "palau-blue-corner":{giantTrevally:7,barracuda:8,whitetipShark:4}, "sipadan":{barracuda:16,giantTrevally:6,greenTurtle:3,whitetipShark:2},
+  "monterey-bay":{blueRock:14,senorita:10,stripedPerch:8,opaleye:6,pilePerch:5,kelpRock:4,kelpBass:3,garibaldi:2,copperRock:2,vermilionRock:2,sheephead:2},
   "galapagos-darwin":{hammerhead:6,greenTurtle:2}, "great-barrier-reef":{batfish:4}, "maldives-ari":{mantaRay:2,batfish:4}, "ras-mohammed":{batfish:7}, "raja-ampat":{batfish:6}
 };
 
@@ -126,7 +133,7 @@ export function population(site,species) {
     return {sp,count};
   });
   let total=plans.reduce((sum,p)=>sum+p.count,0);
-  while(total>Math.max(90,plans.length)) {
+  while(total>Math.max(site.id==="monterey-bay"?110:90,plans.length)) {
     plans.reduce((a,b)=>a.count>b.count?a:b).count--;
     total--;
   }

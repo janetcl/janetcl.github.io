@@ -1,5 +1,5 @@
 import {evidence} from "./evidence.js";
-import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=17";
+import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=18";
 const el = id => document.getElementById(id);
 const noaa = "https://www.fisheries.noaa.gov/species/green-turtle";
 const clues = {
@@ -82,9 +82,12 @@ const challenges=[
 ["whitetipShark","How can this shark rest on the bottom while still breathing?","Pump water over gills","Store air in its stomach","Breathe through skin","Whitetip reef sharks can actively move water over their gills while stationary."],
 ["giantTrevally sardine barracuda anthias purple snapper grunt yellowtailSnapper","Study the forked tail. Which movement is it especially suited to?","Forward swimming","Pivoting in place","Braking abruptly","A forked tail can generate thrust efficiently. The paired fins help with braking and fine steering."],
 ["squirrel splendidToadfish","Why are relatively large eyes useful in a shaded shelter?","Collect more light","Measure water pressure","Detect electric fields","A wide pupil admits more light, helping the fish see at dusk or beneath ledges."],
-["kelpBass blueRock opaleye blacksmith senorita garibaldi","A stand of giant kelp sways overhead. Where would you look for its base?","On solid rock","Rooted in sand","Floating freely","Kelp holdfasts grip hard surfaces. The blades absorb nutrients directly from seawater."],
+["kelpBass blueRock opaleye blacksmith senorita garibaldi kelpRock","A stand of giant kelp sways overhead. Where would you look for its base?","On solid rock","Rooted in sand","Floating freely","Kelp holdfasts grip hard surfaces. The blades absorb nutrients directly from seawater."],
 ["emperor king regalAngel frenchAngelfish moorishIdol batfish hawaiianSergeant sergeant chromis","Compare the face and side views. Where does a narrow body help?","Between coral heads","Under deep sand","Against a strong current","A deep but thin body fits narrow vertical gaps. The fins help steer around obstacles."],
 ["saddle napoleonWrasse mandarinFish","A fish hovers next to the reef and then backs away. Which paired fins help steer?","Behind the gills","On the midline above","At the tail tip","Pectoral fins on either side can push water in different directions for precise control."],
+["stripedPerch pilePerch","Most fish scatter eggs. How do surfperch begin life?","Born live","In a floating egg","In a nest of sand","Surfperch young develop inside the mother and are born as small, swimming fish."],
+["copperRock vermilionRock","Look at the raised front fin. What are those stiff spines for?","Defense","Tasting the water","Holding eggs","Rockfish spines are sharp and mildly venomous, which makes the fish hard to swallow."],
+["sheephead","The black-headed fish is a large male. How did it begin life?","As a female","With a shell","In fresh water","California sheephead change sex. They mature as females, and some later become males."],
 ["boxfish","If the body is encased in rigid bony plates, what can still move it forward?","Beating fins","Bending the trunk","Pulsing the gill covers","The boxfish uses its fins to maneuver while the armored trunk stays stiff."],
 ["creole","A hunting fish approaches from below. Which background makes a pale belly harder to see?","Bright surface","Dark rock","Kelp shadows","Countershading reduces contrast against bright water above and darker water below."]
 ];
@@ -112,18 +115,24 @@ function question(sp) {
     el("choices").append(button);
   }
 }
+// The corners of the square an OBIS link searches, for the same search on iNaturalist.
+function bounds(url) {
+  const at=decodeURIComponent(url).match(/-?[\d.]+ -?[\d.]+/g).map(p=>p.split(" ").map(Number));
+  const lng=at.map(p=>p[0]), lat=at.map(p=>p[1]);
+  return `swlat=${Math.min(...lat)}&swlng=${Math.min(...lng)}&nelat=${Math.max(...lat)}&nelng=${Math.max(...lng)}`;
+}
 export function inspect(sp,current,open) {
   const site=current?.species.some(e=>e.id===sp.id)?current:SPECIES_LOCATIONS[sp.id][0].site;
   const proof=evidence[site.id];
-  const [km,n,taxon]=proof.records[sp.id];
+  const [km,n,taxon,from]=proof.records[sp.id];
   resetModel();
   el("sp-summary").textContent=clues[sp.id]||sp.summary;
   el("side").onclick=()=>{resetModel();cameraState.pitch=0;};
   el("above").onclick=()=>{resetModel();cameraState.pitch=1.52;};
   el("front").onclick=()=>{resetModel();cameraState.yaw=-1.48;};
   el("evidence").innerHTML=`<b>${site.name} · ${km===4?"Nearby":"Regional"} records</b>
-    <p>OBIS lists ${n.toLocaleString()} record${n===1?"":"s"} for this species in a roughly ${2*km} km square centered on the dive. Records can span many years and do not predict a sighting.</p>
-    <a href="${proof.urls[km]}" target="_blank" rel="noopener">OBIS checklist ↗</a> · <a href="https://www.marinespecies.org/aphia.php?p=taxdetails&id=${taxon}" target="_blank" rel="noopener">WoRMS taxonomy ↗</a>
+    <p>${from?"iNaturalist open data holds":"OBIS lists"} ${n.toLocaleString()} ${from?"verified photograph sighting":"record"}${n===1?"":"s"} of this species in a roughly ${2*km} km square centered on the dive. Records can span many years and do not predict a sighting.</p>
+    ${from?`<a href="https://www.inaturalist.org/observations?${bounds(proof.urls[km])}&taxon_id=${taxon}&quality_grade=research" target="_blank" rel="noopener">iNaturalist sightings ↗</a> · <a href="https://www.inaturalist.org/taxa/${taxon}" target="_blank" rel="noopener">Species page ↗</a>`:`<a href="${proof.urls[km]}" target="_blank" rel="noopener">OBIS checklist ↗</a> · <a href="https://www.marinespecies.org/aphia.php?p=taxdetails&id=${taxon}" target="_blank" rel="noopener">WoRMS taxonomy ↗</a>`}
     ${sp.id==="greenTurtle"?`<p><a href="${noaa}" target="_blank" rel="noopener">NOAA green turtle guide ↗</a></p>`:""}`;
   question(sp,site);
   const next=site.species[(site.species.findIndex(e=>e.id===sp.id)+1)%site.species.length].id;
