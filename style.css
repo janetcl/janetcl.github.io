@@ -423,10 +423,34 @@ body { transition: background-color 300ms ease-out, color 300ms ease-out; }
 /* ---------- Something new (Palette Lens) ---------- */
 .lens { padding-block: var(--section-gap) 0; }
 
-/* ---------- Side projects: one lead project, three shelves of three, then a short list ---------- */
+/* ---------- Side projects: one big screen of worlds, two shelves, then a short list ---------- */
 .side__inner { padding-block: clamp(72px, 8vw, 120px); }
 .side__intro { margin: 14px 0 clamp(36px, 4vw, 56px); }
 
+
+/* The screen: pick a name and its film fills the stage. */
+.side { overflow-x: clip; }
+.worlds { position: relative; margin-inline: calc(50% - 50vw); height: clamp(560px, 54vw, 92vh); background: #04070c; color: #fff; overflow: hidden; }
+.worlds__stage, .worlds__media { position: absolute; inset: 0; }
+.worlds__stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(3, 8, 14, .82), rgba(3, 8, 14, .5) 32%, rgba(3, 8, 14, 0) 58%); }
+.worlds__media { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.worlds__media.is-on { opacity: 1; visibility: visible; transition: opacity .5s; }
+.worlds__media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.worlds__text { position: relative; height: 100%; max-width: var(--max); margin-inline: auto; padding: clamp(32px, 4vw, 60px) var(--gutter); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.worlds__text a, .worlds__text button { pointer-events: auto; }
+.worlds .worlds__title { color: #fff; font-size: clamp(40px, 3.6vw, 48px); line-height: 1; -webkit-text-stroke: .45px currentColor; }
+.worlds__list { width: min(430px, 100%); }
+.worlds__one h4 { margin: 0; }
+.worlds__one button { padding: 6px 0; border: 0; background: none; color: #fff; opacity: .72; font: 600 clamp(28px, 2.7vw, 40px)/1.15 var(--sans); letter-spacing: -.02em; text-align: left; cursor: pointer; transition: opacity .2s; }
+.worlds__one button:hover, .worlds__one.is-on button { opacity: 1; }
+.worlds__more { display: none; padding-bottom: 18px; }
+.worlds__one.is-on .worlds__more { display: block; }
+.worlds__more p { font-size: 18px; line-height: 1.5; }
+.worlds__links { display: flex; gap: 20px; align-items: center; margin-top: 12px; }
+.worlds__links a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 600; font-size: 16px; text-decoration-thickness: 1px; }
+.worlds__links .worlds__go { padding: 0 20px; border-radius: 999px; background: #fff; color: #10141a; text-decoration: none; }
+.worlds__links .worlds__go:hover { background: var(--peach); }
+.worlds :focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 6px; }
 
 .shelf { margin-top: clamp(44px, 5vw, 68px); }
 .shelf__title { font-size: clamp(40px, 3.6vw, 48px); line-height: 1; margin-bottom: 16px; -webkit-text-stroke: .45px currentColor; }
@@ -530,3 +554,14 @@ body { transition: background-color 300ms ease-out, color 300ms ease-out; }
   .polaroid { max-width: 240px; min-width: 0; }
   .polaroid__note { font-size: 28px; }
 }
+
+@media (max-width: 900px) {
+  .worlds { height: auto; }
+  .worlds__stage { position: relative; inset: auto; aspect-ratio: 5 / 4; }
+  .worlds__stage::after { background: linear-gradient(0deg, #04070c, rgba(4, 7, 12, 0) 30%, rgba(4, 7, 12, 0) 65%, rgba(4, 7, 12, .6)); }
+  .worlds__media video { object-position: 66% 50%; }
+  .worlds__text { position: static; height: auto; padding-top: 4px; padding-bottom: 26px; }
+  .worlds .worlds__title { position: absolute; top: 24px; left: var(--gutter); }
+  .worlds__list { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .worlds__media, .worlds__media.is-on { transition: none; } }

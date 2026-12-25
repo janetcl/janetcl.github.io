@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&amp;family=Reenie+Beanie&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 <script>
   try { var t = localStorage.getItem('jl-theme'); if (t && t !== 'teal') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -122,40 +122,53 @@
     <h2 class="section-title">Side projects</h2>
     <p class="side__intro">Things I've made outside work, for my church and for fun.</p>
 
-    <section class="shelf" aria-labelledby="shelf-explore">
-      <h3 class="shelf__title hand" id="shelf-explore">worlds to explore</h3>
-      <ul class="made">
-        <li class="made__card">
-        <a class="made__media made__media--dark" href="/biota/" aria-label="Biota" data-goatcounter-click="click-biota-from-home">
-          <video class="site-video" muted loop playsinline preload="metadata" poster="img/biota.jpg?v=2" width="1200" height="750" aria-label="Biota: a manta ray feeds at night off Kona, clownfish in Raja Ampat, a hammerhead under a whale shark in the Galápagos, a giant octopus in Monterey’s kelp, angelfish in Cozumel, then reef sharks in Palau">
-            <source src="img/biota.mp4" type="video/mp4">
+    <section class="worlds" aria-labelledby="worlds-title">
+      <div class="worlds__stage">
+        <a class="worlds__media is-on" href="/biota/" tabindex="-1" data-world="biota">
+          <video muted loop playsinline preload="none" poster="img/worlds/biota.jpg" width="2560" height="1440" aria-label="Biota: a manta ray feeding at night off Kona, clownfish in Raja Ampat, a whale shark in the Galápagos, a giant octopus in Monterey, angelfish in Cozumel, then reef sharks in Palau">
+            <source src="img/worlds/biota-small.mp4" type="video/mp4" media="(max-width: 900px)">
+            <source src="img/worlds/biota.mp4" type="video/mp4">
           </video>
         </a>
-        <h4 class="made__title"><a href="/biota/">Biota</a> <span class="made__note hand">newest thing!</span></h4>
-        <p class="made__desc">An ocean atlas you can swim in, with 14 real dive sites from Hawaiʻi to the Red Sea.</p>
-        <p class="made__links"><a href="/biota/">Dive in ↗</a><a href="https://github.com/janetcl/janetcl.github.io/tree/master/biota" target="_blank" rel="noopener">Code ↗</a></p>
-        </li>
-        <li class="made__card">
-        <a class="made__media made__media--dark" href="/orrery/" aria-label="Orrery" data-goatcounter-click="click-orrery-from-home">
-          <video class="site-video" muted loop playsinline preload="metadata" poster="img/orrery.jpg" width="1200" height="750" aria-label="Orrery: zooming in on the solar system, flying to Saturn and its icy moon Enceladus, moon shadows crossing Jupiter, Halley’s Comet rounding the Sun, then a black hole thrown in among the planets">
-            <source src="img/orrery.mp4" type="video/mp4">
+        <a class="worlds__media" href="/orrery/" tabindex="-1" data-world="orrery">
+          <video muted loop playsinline preload="none" poster="img/worlds/orrery.jpg" width="2560" height="1440" aria-label="Orrery: the whole solar system from above, Saturn, Jupiter’s moon Io, then three planets around other stars">
+            <source src="img/worlds/orrery-small.mp4" type="video/mp4" media="(max-width: 900px)">
+            <source src="img/worlds/orrery.mp4" type="video/mp4">
           </video>
         </a>
-        <h4 class="made__title"><a href="/orrery/">Orrery</a></h4>
-        <p class="made__desc">The solar system at true scale. Replay eclipses and comets, or throw in a black hole.</p>
-        <p class="made__links"><a href="/orrery/">Explore it ↗</a><a href="https://github.com/janetcl/janetcl.github.io/tree/master/orrery" target="_blank" rel="noopener">Code ↗</a></p>
-        </li>
-        <li class="made__card">
-        <a class="made__media" href="/washingtonroad/" aria-label="Washington Road">
-          <video class="site-video" muted loop playsinline preload="metadata" poster="img/washington-road.jpg?v=2" width="1200" height="750" aria-label="Washington Road: weaving across Lake Carnegie at sunset, past the Fountain of Freedom and through Ai Weiwei’s ring of zodiac heads at night, then stepping in front of a bus at Nassau Hall and getting recruited">
-            <source src="img/washington-road.mp4?v=2" type="video/mp4">
+        <a class="worlds__media" href="/washingtonroad/" tabindex="-1" data-world="washingtonroad">
+          <video muted loop playsinline preload="none" poster="img/worlds/washingtonroad.jpg" width="2560" height="1440" aria-label="Washington Road: crossing by Lake Carnegie at sunset, past the Fountain of Freedom and the zodiac heads at night, then over the train tracks into traffic">
+            <source src="img/worlds/washingtonroad-small.mp4" type="video/mp4" media="(max-width: 900px)">
+            <source src="img/worlds/washingtonroad.mp4" type="video/mp4">
           </video>
         </a>
-        <h4 class="made__title"><a href="/washingtonroad/">Washington Road</a></h4>
-        <p class="made__desc">Cross Princeton from sunset to sunrise, alone or racing friends. Our 2019 class game with Phillip Yoon and Ali Taylor, rebuilt.</p>
-        <p class="made__links"><a href="/washingtonroad/">Play it ↗</a><a href="https://github.com/janetcl/washingtonroad" target="_blank" rel="noopener">Code ↗</a></p>
-        </li>
-      </ul>
+      </div>
+      <div class="worlds__text">
+        <h3 class="worlds__title hand" id="worlds-title">worlds to explore</h3>
+        <div class="worlds__list">
+          <div class="worlds__one is-on" data-world="biota">
+            <h4><button type="button" aria-expanded="true" aria-controls="world-biota">Biota</button></h4>
+            <div class="worlds__more" id="world-biota">
+              <p>Swim 14 real dive sites from Hawaiʻi to the Red Sea, or walk among the last dinosaurs in Montana.</p>
+              <p class="worlds__links"><a class="worlds__go" href="/biota/" data-goatcounter-click="click-biota-from-home">Dive in ↗</a><a href="https://github.com/janetcl/janetcl.github.io/tree/master/biota" target="_blank" rel="noopener">Code ↗</a></p>
+            </div>
+          </div>
+          <div class="worlds__one" data-world="orrery">
+            <h4><button type="button" aria-expanded="false" aria-controls="world-orrery">Orrery</button></h4>
+            <div class="worlds__more" id="world-orrery">
+              <p>The solar system at true scale, and planets around other stars. Replay eclipses, or throw in a black hole.</p>
+              <p class="worlds__links"><a class="worlds__go" href="/orrery/" data-goatcounter-click="click-orrery-from-home">Explore it ↗</a><a href="https://github.com/janetcl/janetcl.github.io/tree/master/orrery" target="_blank" rel="noopener">Code ↗</a></p>
+            </div>
+          </div>
+          <div class="worlds__one" data-world="washingtonroad">
+            <h4><button type="button" aria-expanded="false" aria-controls="world-washingtonroad">Washington Road</button></h4>
+            <div class="worlds__more" id="world-washingtonroad">
+              <p>Cross Princeton from sunset to sunrise, alone or racing friends. Our 2019 class game with Phillip Yoon and Ali Taylor, rebuilt.</p>
+              <p class="worlds__links"><a class="worlds__go" href="/washingtonroad/">Play it ↗</a><a href="https://github.com/janetcl/washingtonroad" target="_blank" rel="noopener">Code ↗</a></p>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="shelf" aria-labelledby="shelf-tools">
@@ -309,6 +322,6 @@
 
 </div>
 
-<script src="site.js?v=11" defer></script>
+<script src="site.js?v=12" defer></script>
 </body>
 </html>
