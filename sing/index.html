@@ -251,14 +251,28 @@
   .slist .sitem span.t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .slist .sitem small { font-variant-numeric: tabular-nums; }
   .slist .sempty { padding: 6px 10px; color: var(--ink-faint); font-size: 14px; }
+  .sfoot { display: none; }
   .srange { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
   .menubtn { order: -1; }
-  @media (max-width: 520px) { header.top .by { display: none; } header.top { flex-wrap: nowrap; } }
+  @media (max-width: 520px) {
+    header.top .by { display: none; } header.top { flex-wrap: nowrap; }
+    .hero h1 { font-size: 34px; }
+    .hero .lede { font-size: 16px; margin-bottom: 10px; }
+    .gamecta__sky { min-height: 120px !important; }
+    .gamecta h2, .gamecta__txt h2 { font-size: 22px; }
+    .gsongs .btn { padding: 8px 12px; font-size: 14px; }
+    .song { padding: 12px 14px; }
+  }
   @media (min-width: 1100px) {
     .side { transform: none; }
     header.top .logo, header.top .by { display: none; }
     body { padding-left: 248px; }
     .menubtn, .sscrim { display: none !important; }
+    header.top { display: none; }
+    main.wrap { padding-top: 28px; }
+    .back, .rangehint, #rangeCta, .starts [data-go="warmup"], .starts [data-just] { display: none !important; }
+    .starts { grid-template-columns: minmax(0, 360px); }
+    .sfoot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; gap: 2px; }
   }
   .rail { display: grid; gap: 14px; margin: 18px 0; }
   .rcard2 { background: var(--white); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
@@ -287,6 +301,8 @@
     .slist .sitem { font-size: 15px; padding: 9px 12px; }
   }
   .subnote { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  #sessionHistory.none { display: none; }
+  .wmore { justify-content: center; border: 0 !important; }
   .jmetro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
   .jmetro .fine { flex-basis: 100%; margin: 0; }
   #jmGo[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
@@ -784,6 +800,7 @@
   <div class="shead"><span>Practice songs</span></div>
   <ul class="slist" id="sideBuilt"></ul>
   <div class="srange" id="sideRange"></div>
+  <div class="sfoot"><button class="sitem" data-s="theme"><span class="si" id="sideThemeIco">🌙</span>Dark mode</button><button class="sitem" data-s="settings"><span class="si">⚙️</span>Settings</button></div>
 </aside>
 <div class="sscrim" id="sideScrim" hidden></div>
 <header class="top wrap">
@@ -974,7 +991,7 @@
         <div class="kbd" id="kbd" aria-label="Piano keyboard: tap a key, or type A S D F G H J K L for the white keys and W E T Y U O P for the black ones. Z and X change octave."></div>
         <button class="btn small oct" id="kHi" title="Higher octave (X)">›<small>higher</small></button>
       </div>
-      <p class="fine" style="margin:4px 0 0;text-align:center">Showing <b id="kRange"></b> · tap a key or type the letter on it · Z and X change octave</p>
+      <p class="fine" style="margin:4px 0 0;text-align:center"><b id="kRange"></b> · Z / X change octave</p>
 
       <div class="step"><i>2</i><h3>Words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
@@ -1020,7 +1037,6 @@
   <section id="v-warmup" class="view" hidden>
     <button class="back" data-go="library">← All songs</button>
     <h2 style="margin-top:8px">Warm-ups</h2>
-    <p class="soft">Pip plays it, you sing it back. Or <button class="linkbtn" data-just>just sing</button>.</p>
     <div class="card bare">
       <div class="lesson" id="lessonBox" hidden>
         <div class="row"><span class="tag">Lesson</span><b class="round" id="lsTitle"></b><span style="flex:1"></span><button class="btn small ghost" id="lsLeave">Leave lesson</button></div>
@@ -1036,7 +1052,7 @@
         <span class="fine" id="warmRangeNote"></span>
       </div>
       <div id="guidedBox">
-        <div class="row" style="margin:0 0 8px;align-items:center;gap:12px"><p class="soft" style="margin:0" id="guidedIntro">Today’s 3-minute routine.</p><button class="btn small ghost" id="guidedShuffle">↻ Different routine</button></div>
+        <div class="row" style="margin:0 0 8px;align-items:center;gap:12px"><p class="soft" style="margin:0" id="guidedIntro" hidden></p><button class="btn small ghost" id="guidedShuffle">↻ Different routine</button></div>
         <div class="routine-steps" id="routineSteps"></div>
         <div class="coach-cue" id="guidedCue"></div>
       </div>
@@ -1069,7 +1085,6 @@
     <button class="back tfree" data-go="library">← All songs</button>
     <h2 style="margin-top:12px" id="tTitle">Just sing</h2>
     <div class="row tsong" id="tSong" style="margin:-6px 0 14px"><span class="fine" id="tSongBy">YouTube · sing along</span><button class="linkbtn" id="tSongPractice" hidden>Practice note by note</button><button class="linkbtn" id="tSongEdit" data-edit="">Edit</button></div>
-    <p class="soft tintro tfree">Sing anything and see your pitch live.</p>
     <details class="tfree card" id="sessionHistory">
       <summary id="historyTitle" style="cursor:pointer;font-weight:650">Past sessions</summary>
       <p class="fine">Just sing saves your recorded takes and pitch reviews in this browser. Clearing site data removes them. Download recordings you want to keep.</p>
@@ -2424,6 +2439,7 @@ async function refreshSessions() {
     const entries = await sessionAction('list');
     if (revision !== sessionRevision) return;
     $('#historyTitle').textContent = 'Past sessions (' + entries.length + ')';
+    $('#sessionHistory').classList.toggle('none', !entries.length);
     const box = $('#sessionList');
     box.replaceChildren();
     entries.sort((a,b) => b.date - a.date).forEach(item => {
@@ -4508,7 +4524,7 @@ function openPractice(id, lines) {
   pr.speed = prefs[s.id] && prefs[s.id].speed ? prefs[s.id].speed : 1;
   lastRun = null;
   $('#pTitle').textContent = s.title;
-  $('#pBy').textContent = (s.builtin ? s.by : 'Your song') + (s.key ? ' · ' + keyName(s.key) : '');
+  $('#pBy').textContent = (s.builtin ? s.by.split(' · ')[0] : 'Your song') + (s.key ? ' · ' + keyName(s.key) : ''); $('#pBy').title = s.builtin ? s.by : '';
   fillKeySelect(s);
   renderSheet('#pSheet', null);
   const link = safeLink(s.link);
@@ -4573,7 +4589,7 @@ function syncPracticeControls() {
   $('#pModeHint').textContent = ytNewKey ? 'New key: Pip plays backing chords in ' + (pr.song.key ? keyName(shiftKey(pr.song.key, pr.tr)) : 'your key') + ' instead of the video.'
     : vid ? 'Sing with the video.'
     : pr.game ? 'Sing each note to fly Pip through its gap.'
-    : pr.mode === 'along' ? 'Pip plays your first note, then counts you in.'
+    : pr.mode === 'along' ? ''
     : 'Pip waits until you hold each note in tune.';
   const sum = [];
   if (pr.part !== 'all') sum.push('Line ' + (+pr.part + 1));
@@ -4677,6 +4693,14 @@ function renderWatch() {
     });
     ul.appendChild(li);
   });
+  const extra = [...ul.children].slice(2);
+  if (extra.length) {
+    extra.forEach(li => { li.hidden = true; });
+    const more = document.createElement('li'); more.className = 'wmore';
+    more.innerHTML = '<button class="linkbtn">Show ' + extra.length + ' more</button>';
+    more.addEventListener('click', () => { extra.forEach(li => { li.hidden = false; }); more.remove(); });
+    ul.appendChild(more);
+  }
 }
 function fillKeySelect(s) {
   const pk = $('#pKey'); pk.innerHTML = '';
@@ -5050,7 +5074,8 @@ function renderRangeBits() {
 function renderFit() {
   const el = $('#pFit'), s = pr.song; if (!el || !s) return;
   const R = myRange(), f = songFit(s);
-  if (!R) { el.hidden = false; el.innerHTML = 'Not sure which key? <button class="linkbtn" data-range>Find your range (30 s)</button>'; return; }
+  if (!R) { el.hidden = false; el.classList.add('rangehint'); el.innerHTML = 'Not sure which key? <button class="linkbtn" data-range>Find your range (30 s)</button>'; return; }
+  el.classList.remove('rangehint');
   if (!f) { el.hidden = true; return; }
   const k = t => s.key ? keyName(shiftKey(s.key, t)) : shiftWords(t);
   const now = 'This key runs ' + label(f.lo + pr.tr) + '–' + label(f.hi + pr.tr) + '; your range is ' + label(R.lo) + '–' + label(R.hi) + '.';
@@ -5659,7 +5684,7 @@ function renderNotes() {
   $('#eTools').hidden = !ed.song.notes.length;
   const box = $('#eNotes'), N = ed.song.notes;
   if (ed.song && $('#ytPanel') && !$('#ytPanel').hidden) syncYtSteps();
-  if (!N.length) { box.innerHTML = '<span class="fine" style="padding:12px">' + (ytId($('#eYt').value) ? 'No notes yet (that\'s fine for singing along). For a staff, add Sheet music or a Tab above, or tap the keyboard below.' : 'No notes yet. Pick where the tune comes from above, or tap the keyboard below.') + '</span>'; return; }
+  if (!N.length) { box.innerHTML = '<span class="fine" style="padding:12px">' + (ytId($('#eYt').value) ? 'No notes yet. That\'s fine for singing along.' : 'No notes yet.') + '</span>'; return; }
   drawScore(box, N, ed.sel);
   const cur = N[ed.sel];
   $('#eSelInfo').textContent = cur ? (cur.m == null ? 'Rest, ' + cur.d + ' beat' + (cur.d === 1 ? '' : 's') : label(cur.m) + ' · ' + cur.d + ' beat' + (cur.d === 1 ? '' : 's') + (hasWord(cur) ? ' · “' + clean(cur.l) + '”' : '')) + ' (note ' + (ed.sel + 1) + ' of ' + N.length + ')' : 'Tap a note on the staff to pick it.';
@@ -6366,6 +6391,8 @@ function renderSide() {
   $('#sideBuilt').innerHTML = BUILTIN.map(item).join('');
   const gaming = view === 'practice' && pr.game;
   $$('.snav .sitem').forEach(b => b.setAttribute('aria-current', ({ home: view === 'library', game: gaming, warm: view === 'warmup', just: view === 'tuner' && !tunerSong })[b.dataset.s] ? 'page' : 'false'));
+  const dk = document.documentElement.dataset.theme === 'dark';
+  $('#sideThemeIco').textContent = dk ? '☀️' : '🌙'; $('#sideThemeIco').parentElement.lastChild.textContent = dk ? 'Light mode' : 'Dark mode';
   const R = myRange();
   $('#sideRange').innerHTML = '<button class="sitem" data-range><span class="si">🎯</span>' + (R ? 'Your range<small>' + label(R.lo) + '–' + label(R.hi) + '</small>' : 'Find your range<small>30 s</small>') + '</button>';
 }
@@ -6404,6 +6431,8 @@ $('#side').addEventListener('click', e => {
   else if (k === 'warm') go('warmup');
   else if (k === 'just') go('tuner');
   else if (k === 'add') openEditor(null);
+  else if (k === 'theme') { $('#themeBtn').click(); setTimeout(renderSide, 0); return; }
+  else if (k === 'settings') { $('#setOpen').click(); return; }
   else if (k === 'game') location.hash = '#/song/' + (pr.song && !(pr.song.yt && !pr.song.notes.some(n => n.m != null)) ? pr.song.id : 'twinkle') + '/game';
   sideOpen(false); window.scrollTo({ top: 0 });
   setTimeout(renderSide, 0);
