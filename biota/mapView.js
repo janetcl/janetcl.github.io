@@ -1,7 +1,9 @@
 // Biota — High-Resolution Interactive Island & Reef Slippy Map
 // Seamless zoom from archipelago view (all Hawaiian islands) straight down to
 // Kahaluʻu Bay's actual lava breakwall, sandy beach & turquoise coral cove!
-// Supports Esri World Imagery (real satellite reef photography) + Carto Voyager (storybook illustrated map).
+// Esri World Imagery (real satellite reef photography) or our own illustrated sea chart.
+
+import { SeaChart } from "./seaChart.js?v=1";
 
 const TILE_SIZE = 256;
 
@@ -15,10 +17,9 @@ const TILE_PROVIDERS = {
   },
   storybook: {
     name: "Illustrated Map",
-    url: (z, x, y) =>
-      `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,
-    maxZoom: 17,
-    bg: "#c8e6e8",
+    chart: "./chart.json?v=1",
+    // Closer in, the drawn coast is coarser than the bays; satellite takes over there.
+    limit: 9,
   },
 };
 
@@ -58,6 +59,8 @@ export class ReefMapView {
     this.container.appendChild(this.pinsLayer);
 
     this.style = "satellite";
+    this.chart = new SeaChart();
+    this.wantZoom = 7.5; // what was asked for, before the chart's limit
     this.active = false;
     this.sites = [];
     this.activeSiteId = null;
@@ -82,6 +85,7 @@ export class ReefMapView {
   }
 
   setSites(sites) {
+    this.drawn = null;
     this.sites = sites;
     this.pinsLayer.innerHTML = "";
     this.pinEls.clear();
@@ -118,6 +122,14 @@ export class ReefMapView {
     if (!TILE_PROVIDERS[styleKey]) return;
     this.style = styleKey;
     this.container.dataset.mapStyle = styleKey;
+    const { chart } = TILE_PROVIDERS[styleKey];
+    if (chart) this.chart.load(new URL(chart, import.meta.url));
+    this.setZoom(this.wantZoom);
+  }
+
+  setZoom(zoom) {
+    this.wantZoom = Math.max(4, Math.min(17, zoom));
+    this.tZoom = Math.min(this.wantZoom, TILE_PROVIDERS[this.style].limit ?? 17);
   }
 
   setVisible(visible) {
@@ -133,7 +145,7 @@ export class ReefMapView {
   flyTo(lat, lon, zoom = 14.5, immediate = false) {
     this.tLat = Math.max(-80, Math.min(80, lat));
     this.tLon = lon;
-    this.tZoom = Math.max(4, Math.min(17, zoom));
+    this.setZoom(zoom);
     if (immediate) {
       this.lat = this.tLat;
       this.lon = this.tLon;
@@ -147,10 +159,11 @@ export class ReefMapView {
       this.onZoomOutToGlobe(this.lat, this.lon);
       return;
     }
-    this.tZoom = Math.max(4, Math.min(17, next));
+    this.setZoom(next);
   }
 
   resize() {
+    this.drawn = null;
     const w = window.innerWidth;
     const h = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -241,56 +254,68 @@ export class ReefMapView {
     const h = this.height;
     const prov = TILE_PROVIDERS[this.style];
 
+    // The chart only changes when the view does; tiles can arrive at any time.
+    const view = [this.lat.toFixed(5), this.lon.toFixed(5), this.zoom.toFixed(4), w, h, this.dpr, this.panelOffsetPx, this.chart.ready].join();
+    if (prov.chart && view === this.drawn) return;
+    this.drawn = prov.chart ? view : null;
+
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
-    ctx.fillStyle = prov.bg;
-    ctx.fillRect(0, 0, w, h);
+    if (prov.bg) {
+      ctx.fillStyle = prov.bg;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Center focal point slightly right when left storybook journal is open
     const focusX = w * 0.5 + this.panelOffsetPx;
     const focusY = h * 0.5;
 
-    const tileZ = Math.max(2, Math.min(prov.maxZoom, Math.round(this.zoom)));
-    const scale = Math.pow(2, this.zoom - tileZ);
-    const scaledTile = TILE_SIZE * scale;
-
     const centerWX = lonToWorldX(this.lon, this.zoom);
     const centerWY = latToWorldY(this.lat, this.zoom);
 
-    const minTX = Math.floor((centerWX - focusX) / scaledTile) - 1;
-    const maxTX = Math.ceil((centerWX + (w - focusX)) / scaledTile) + 1;
-    const minTY = Math.floor((centerWY - focusY) / scaledTile) - 1;
-    const maxTY = Math.ceil((centerWY + (h - focusY)) / scaledTile) + 1;
+    if (prov.chart) {
+      const width = TILE_SIZE * Math.pow(2, this.zoom);
+      this.chart.draw(ctx, { left: focusX - centerWX, top: focusY - centerWY, width, zoom: this.zoom, w, h });
+    } else {
+      const tileZ = Math.max(2, Math.min(prov.maxZoom, Math.round(this.zoom)));
+      const scale = Math.pow(2, this.zoom - tileZ);
+      const scaledTile = TILE_SIZE * scale;
 
-    for (let tx = minTX; tx <= maxTX; tx++) {
-      for (let ty = minTY; ty <= maxTY; ty++) {
-        const dx = Math.floor(focusX + tx * scaledTile - centerWX);
-        const dy = Math.floor(focusY + ty * scaledTile - centerWY);
-        const drawSize = Math.ceil(scaledTile) + 1;
+      const minTX = Math.floor((centerWX - focusX) / scaledTile) - 1;
+      const maxTX = Math.ceil((centerWX + (w - focusX)) / scaledTile) + 1;
+      const minTY = Math.floor((centerWY - focusY) / scaledTile) - 1;
+      const maxTY = Math.ceil((centerWY + (h - focusY)) / scaledTile) + 1;
 
-        const tile = this.getTile(this.style, tileZ, tx, ty);
-        if (tile && tile.loaded) {
-          ctx.drawImage(tile.img, dx, dy, drawSize, drawSize);
-        } else if (tileZ > 2) {
-          // Graceful parent-tile fallback while sharp tiles stream in
-          const pz = tileZ - 1;
-          const ptx = Math.floor(tx / 2);
-          const pty = Math.floor(ty / 2);
-          const pTile = this.getTile(this.style, pz, ptx, pty);
-          if (pTile && pTile.loaded) {
-            const subX = (tx - ptx * 2) * (TILE_SIZE / 2);
-            const subY = (ty - pty * 2) * (TILE_SIZE / 2);
-            ctx.drawImage(
-              pTile.img,
-              subX,
-              subY,
-              TILE_SIZE / 2,
-              TILE_SIZE / 2,
-              dx,
-              dy,
-              drawSize,
-              drawSize
-            );
+      for (let tx = minTX; tx <= maxTX; tx++) {
+        for (let ty = minTY; ty <= maxTY; ty++) {
+          const dx = Math.floor(focusX + tx * scaledTile - centerWX);
+          const dy = Math.floor(focusY + ty * scaledTile - centerWY);
+          const drawSize = Math.ceil(scaledTile) + 1;
+
+          const tile = this.getTile(this.style, tileZ, tx, ty);
+          if (tile && tile.loaded) {
+            ctx.drawImage(tile.img, dx, dy, drawSize, drawSize);
+          } else if (tileZ > 2) {
+            // Graceful parent-tile fallback while sharp tiles stream in
+            const pz = tileZ - 1;
+            const ptx = Math.floor(tx / 2);
+            const pty = Math.floor(ty / 2);
+            const pTile = this.getTile(this.style, pz, ptx, pty);
+            if (pTile && pTile.loaded) {
+              const subX = (tx - ptx * 2) * (TILE_SIZE / 2);
+              const subY = (ty - pty * 2) * (TILE_SIZE / 2);
+              ctx.drawImage(
+                pTile.img,
+                subX,
+                subY,
+                TILE_SIZE / 2,
+                TILE_SIZE / 2,
+                dx,
+                dy,
+                drawSize,
+                drawSize
+              );
+            }
           }
         }
       }
@@ -321,11 +346,8 @@ export class ReefMapView {
 
       // Gently nudge label tag vertically if two nearby bays (e.g., Kahaluʻu & Kona Manta) are close at medium zoom
       let tagOffsetY = 0;
-      for (const prev of placed) {
-        if (Math.abs(sx - prev.x) < 135 && Math.abs(sy + tagOffsetY - prev.y) < 34) {
-          tagOffsetY -= 34;
-        }
-      }
+      const clash = () => placed.find((p) => Math.abs(sx - p.x) < 190 && Math.abs(sy + tagOffsetY - p.y) < 33);
+      for (let hit = clash(); hit; hit = clash()) tagOffsetY = hit.y - 34 - sy;
       placed.push({ x: sx, y: sy + tagOffsetY });
 
       el.style.visibility = "visible";

@@ -17,7 +17,7 @@ import {
   atmosphereVertex,
   atmosphereFragment,
 } from "./shaders.js?v=28";
-import { ReefMapView } from "./mapView.js?v=10";
+import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
 import { OceanStage } from "./creatures3d.js?v=42";
 import { DiveScene, showSpecimen } from "./diveScene.js?v=50";
