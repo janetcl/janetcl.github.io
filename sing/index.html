@@ -286,6 +286,7 @@
     .sitem { font-size: 15.5px; padding: 10px 12px; }
     .slist .sitem { font-size: 15px; padding: 9px 12px; }
   }
+  .subnote { text-transform: none; letter-spacing: 0; font-weight: 500; }
   .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 8px; }
   .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
   .start:hover { border-color: var(--brand); }
@@ -1169,6 +1170,7 @@
 
   <section class="about">
     <p>🎧 Headphones work best. Everything stays in this browser.</p>
+    <p class="fine">Piano: <a href="https://archive.org/details/SalamanderGrandPianoV3" rel="noopener">Salamander Grand Piano</a> by Alexander Holm, <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener">CC BY 3.0</a>.</p>
   </section>
 </main>
 
@@ -1456,6 +1458,7 @@ function ensureCtx() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     out = ctx.createGain(); out.gain.value = 0.6; out.connect(ctx.destination);
+    loadPiano();
   }
   if (ctx.state !== 'running') ctx.resume();
   return ctx;
@@ -2128,17 +2131,75 @@ function detect(b, sr, thr = 0.15, g = gate(), fmin = 70) {
   return { rms, hz: sr / better };
 }
 
+// A small piano: two slightly detuned strings with a piano-like overtone mix, a hammer
+// knock, brightness that fades after the strike, and a decay that is longer for low notes.
+let pianoWave = null, hammerBuf = null;
+function pianoParts() {
+  if (!pianoWave) {
+    const amps = [0, 1, .62, .38, .27, .2, .12, .09, .07, .045, .03, .02, .014, .009, .006, .004];
+    const re = new Float32Array(amps.length), im = new Float32Array(amps.length);
+    amps.forEach((v, i) => { im[i] = v; });
+    pianoWave = ctx.createPeriodicWave(re, im);
+    const n = Math.floor(ctx.sampleRate * 0.03); hammerBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = hammerBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  }
+  return pianoWave;
+}
+function playSynth(m, when, dur, vol = 0.45) {
+  const hz = toHz(m), wave = pianoParts();
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), mix2 = ctx.createGain();
+  o1.setPeriodicWave(wave); o2.setPeriodicWave(wave);
+  o1.frequency.value = hz; o2.frequency.value = hz; o1.detune.value = -1.8; o2.detune.value = 2.2;
+  mix2.gain.value = 0.6;
+  const v = vol * 1.1, end = when + dur;
+  // Brightness: open at the strike, mellowing as the note rings.
+  f.type = 'lowpass'; f.Q.value = 0.5;
+  f.frequency.setValueAtTime(Math.min(10000, hz * 12 + 1200), when);
+  f.frequency.setTargetAtTime(Math.max(700, hz * 3), when + 0.01, 0.35);
+  // Strike, a quick fall, then a long ring that is longer for lower notes; dampers at the end.
+  const ring = clamp(2.6 - (m - 60) * 0.05, 0.9, 4);
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(v, when + 0.005);
+  g.gain.setTargetAtTime(v * 0.42, when + 0.006, 0.09);
+  g.gain.setTargetAtTime(0.0001, when + 0.25, ring);
+  g.gain.setTargetAtTime(0.0001, Math.max(when + 0.06, end), 0.07);
+  o1.connect(f); o2.connect(mix2); mix2.connect(f); f.connect(g); g.connect(out);
+  const stopAt = Math.max(when + 0.1, end) + 0.45;
+  o1.start(when); o2.start(when); o1.stop(stopAt); o2.stop(stopAt);
+  // Hammer knock: a very short, soft, pitched-up noise.
+  const h = ctx.createBufferSource(), hf = ctx.createBiquadFilter(), hg = ctx.createGain();
+  h.buffer = hammerBuf; hf.type = 'bandpass'; hf.frequency.value = Math.min(5000, hz * 4 + 1500); hf.Q.value = 0.8;
+  hg.gain.value = vol * 0.18; h.connect(hf); hf.connect(hg); hg.connect(out); h.start(when);
+  return { stop() { [o1, o2, h].forEach(n => { try { n.stop(); } catch (e) {} }); } };
+}
+// Sampled grand piano (Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0), one
+// sample every minor third from A1 to C7, each shifted at most a half step and a half.
+const PIANO_AT = []; for (let m = 33; m <= 96; m += 3) PIANO_AT.push(m);
+const PIANO_NM = ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'];
+const pianoBufs = {}; let pianoLoading = null;
+function loadPiano() {
+  if (pianoLoading || !ctx) return pianoLoading || Promise.resolve();
+  pianoLoading = Promise.all(PIANO_AT.map(m => {
+    return fetch('piano/' + PIANO_NM[m % 12] + (Math.floor(m / 12) - 1) + '.mp3')
+      .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+      .then(buf => { pianoBufs[m] = buf; }).catch(() => {});
+  }));
+  return pianoLoading;
+}
 function playTone(m, when, dur, vol = 0.45) {
-  const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = toHz(m);
-  f.type = 'lowpass'; f.frequency.value = 2400;
-  g.gain.setValueAtTime(0, when);
-  g.gain.linearRampToValueAtTime(vol, when + 0.02);
-  g.gain.setValueAtTime(vol, Math.max(when + 0.03, when + dur - 0.07));
-  g.gain.linearRampToValueAtTime(0, when + dur);
-  o.connect(f); f.connect(g); g.connect(out);
-  o.start(when); o.stop(when + dur + 0.02);
-  return o;
+  let best = null, bd = 99;
+  for (const k of PIANO_AT) if (pianoBufs[k] && Math.abs(k - m) < bd) { bd = Math.abs(k - m); best = k; }
+  if (best == null || bd > 2) return playSynth(m, when, dur, vol);
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = pianoBufs[best]; src.playbackRate.value = Math.pow(2, (m - best) / 12);
+  const v = vol * 4.2, off = Math.max(when + 0.05, when + dur);
+  g.gain.setValueAtTime(v, when);
+  g.gain.setValueAtTime(v, off);
+  g.gain.setTargetAtTime(0.0001, off, 0.08);
+  src.connect(g); g.connect(out);
+  src.start(when, 0.012); src.stop(off + 0.6);
+  return src;
 }
 function click(when, accent, vol = 0.55, midi = null) {
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -4056,6 +4117,7 @@ function drillHint() {
 }
 async function startDrill() {
   if (!(await ensureMic())) return;
+  await Promise.race([loadPiano(), new Promise(r => setTimeout(r, 1500))]);
   const L = lesson;
   const guided = !L && warmMode === 'guided';
   const p = (L || guided) ? null : PATTERNS[$('#drillPattern').value], tonic = +$('#drillTonic').value;
@@ -4063,21 +4125,32 @@ async function startDrill() {
   const guide = !L && !guided && $('#drillGuide').checked;
   let t = ctx.currentTime + 0.25;
   const nodes = [], listen = [], sing = [], rounds = [];
-  let prevRoot = null;
+  let prevRoot = null, prevShape = null;
 
   const addRound = (part, beat, meta) => {
+    // The same pattern moved to a new key is not demonstrated again: the chords give the new key.
+    const shape = meta.root != null ? part.map(st => (st.m - meta.root) + ':' + st.b + ':' + st.syl).join('|') : null;
+    let moved = false;
     if (rounds.length) {
       if (prevRoot != null && meta.root != null && meta.root !== prevRoot) {
         t += 0.3;
         rounds[rounds.length - 1].nextRoot = meta.root;
         nodes.push(...playModulation(meta.root, !!(meta.key && meta.key[0] === 'm'), t));
-        t += 1.25;
+        t += 1.25; moved = true;
       } else {
         t += 0.45;
       }
     }
-    const rd = Object.assign({ s: t, items: [] }, meta);
-    for (const st of part) {
+    const skipDemo = moved && shape != null && shape === prevShape;
+    prevShape = shape;
+    const rd = Object.assign({ s: t, items: [], demo: !skipDemo, beat }, meta);
+    if (skipDemo) {
+      // After the "bam bam": the same count-in as the first key, four piano taps on the new first note.
+      rd.listenEnd = t;
+      for (let i = 0; i < 4; i++) nodes.push(playTone(part[0].m, t + i * beat, beat * 0.55, i === 0 ? 0.42 : 0.3));
+      rd.singStart = t + 4 * beat; t = rd.singStart;
+      part.forEach(st => rd.items.push({ m: st.m, syl: st.syl, ls: rd.listenEnd, le: rd.listenEnd }));
+    } else for (const st of part) {
       const nd = st.b * beat;
       listen.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
       rd.items.push({ m: st.m, syl: st.syl, ls: t, le: t + nd });
@@ -4085,8 +4158,12 @@ async function startDrill() {
       t += nd;
     }
     // A short release after the demo, followed directly by the response.
-    rd.listenEnd = t;
-    rd.singStart = t + 0.22; t = rd.singStart;
+    if (rd.demo) {
+      // Count in after the demo: a beat to breathe, then four piano taps on your first note, then you sing.
+      rd.listenEnd = t; t += beat;
+      for (let i = 0; i < 4; i++) nodes.push(playTone(part[0].m, t + i * beat, beat * 0.55, i === 0 ? 0.42 : 0.3));
+      rd.singStart = t + 4 * beat; t = rd.singStart;
+    }
     part.forEach((st, idx) => {
       const nd = st.b * beat;
       sing.push({ m: st.m, s: t, e: t + nd, syl: st.syl, focus: st.focus });
@@ -4177,8 +4254,12 @@ function stepDrill(t) {
     renderDrillLivePrompt(rd, 'listen', li);
     quietUntil = Math.max(quietUntil, t + 0.15);
   } else if (th < rd.singStart) {
-    d.msg = 'Your turn…' + of;
+    const left = Math.ceil((rd.singStart - th) / (rd.beat || d.beat) - 0.05);
+    d.msg = 'Get ready… ' + (left > 0 && left <= 4 ? left : '') + of;
     renderDrillLivePrompt(rd, 'count', -1);
+    const cue = left > 0 && left <= 4 ? 'Your note: ' + label(rd.items[0].m) + ' · sing in ' + left + '…' : 'Breathe…';
+    if ($('#lyNext').textContent !== cue) $('#lyNext').textContent = cue;
+    quietUntil = Math.max(quietUntil, t + 0.15);
   } else if (th < rd.e) {
     const si = rd.items.findIndex(x => th >= x.ss && th < x.se);
     const n = si >= 0 ? rd.items[si] : null;
@@ -4861,6 +4942,33 @@ $('#tFit').addEventListener('click', e => {
   const sel = $('#tShift'); sel.value = b.dataset.vfit; sel.dispatchEvent(new Event('change'));
 });
 
+// Songs Pip can't ship (they're copyrighted): one tap finds a karaoke video on YouTube and
+// opens the editor ready for its link. Words come from LRCLIB at run time; nothing is stored here.
+const MUSICALS = [
+  { t: 'All I\'ve Ever Known', show: 'Hadestown' },
+  { t: 'Defying Gravity', show: 'Wicked' },
+  { t: 'Let It Go', show: 'Frozen' },
+  { t: 'Breathe', show: 'In the Heights' },
+  { t: 'Man I Need', show: 'Olivia Dean' },
+];
+const musTitle = m => m.t + ' (' + m.show + ')';
+function musicalsHTML() {
+  const have = new Set(userSongs.map(s => (s.title || '').toLowerCase()));
+  const left = MUSICALS.map((m, i) => [m, i]).filter(([m]) => !have.has(musTitle(m).toLowerCase()));
+  if (!left.length) return '';
+  return '<li class="sub">Popular songs <span class="subnote">· sing along with a video</span></li>' + left.map(([m, i]) =>
+    '<li class="song"><div class="song__main"><b>' + esc(m.t) + '</b><span class="fine">' + esc(m.show) + ' · YouTube</span></div>' +
+    '<div class="song__acts"><button class="btn primary" data-musical="' + i + '">▶ Find on YouTube</button></div></li>').join('');
+}
+function openMusical(i) {
+  const m = MUSICALS[i]; if (!m) return;
+  window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(m.t + ' ' + m.show + ' karaoke'), '_blank', 'noopener');
+  openEditor(null);
+  $('#eTitle').value = musTitle(m);
+  pickSource('yt', true); $('#ytPanel').hidden = false;
+  setTimeout(() => $('#eYt').focus(), 50);
+  toast('Pick a video on YouTube, copy its link, and paste it here.');
+}
 function renderLibrary() {
   const card = s => {
     const r = rangeOf(s.notes), n = linesOf(s.notes).length, h = histStore[s.id];
@@ -4874,12 +4982,13 @@ function renderLibrary() {
   };
   $('#songList').innerHTML =
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
-    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
+    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('') + musicalsHTML();
 }
 $('#v-library .starts [data-add]').addEventListener('click', () => openEditor(null));
 $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.practice) openPractice(b.dataset.practice);
+  else if (b.dataset.musical) openMusical(+b.dataset.musical);
   else if (b.dataset.edit) openEditor(b.dataset.edit);
   else if (b.dataset.del) { if (deleteSong(b.dataset.del)) renderLibrary(); }
   else if (b.hasAttribute('data-add')) openEditor(null);
