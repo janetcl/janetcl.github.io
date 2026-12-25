@@ -7,6 +7,10 @@ const rooms = new WeakMap(); // canvas -> { key, room, figure }
 const LIGHT = ['196,34,58', '214,72,92']; // verse, chorus
 const surface = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
+let man = false;
+/** The dancer matches the coach's voice. */
+export const setCoach = (male) => { man = Boolean(male); };
+
 export function drawScene(canvas, t, part = 'full') {
   const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2.5, window.devicePixelRatio || 1);
   if (!w || !h) return;
@@ -89,13 +93,26 @@ function dancer(c, cx, floor, U, pose, past, part) {
   };
   const R = Math.PI / 180;
   const arm = (side, [u, f]) => {
-    const sx = nx + side * U * 0.25, y = sy + U * 0.07, ex = sx + side * Math.sin(u * R) * U * 0.46, ey = y + Math.cos(u * R) * U * 0.46;
+    const sx = nx + side * U * (man ? 0.3 : 0.25), y = sy + U * 0.07, ex = sx + side * Math.sin(u * R) * U * 0.46, ey = y + Math.cos(u * R) * U * 0.46;
     return [[sx, y], [ex, ey], [ex + side * Math.sin(f * R) * U * 0.44, ey + Math.cos(f * R) * U * 0.44]];
   };
-  // Ponytail trails the hips by a tenth of a second.
-  const hyx = nx, head = sy - U * 0.33, lag = (past[2] - hip) * U * 1.3, hair = lit('none', ['#0a0506', '#171012', '#3a2e31']);
-  const tail = [...Array(9).keys()].map((i) => { const k = i / 8, q = 1 - k; return [q * q * (hyx + U * 0.06) + 2 * q * k * (hyx + U * 0.4 + lag * 0.4) + k * k * (hyx + U * 0.27 + lag * 1.2), q * q * (head - U * 0.2) + 2 * q * k * (head - U * 0.3) + k * k * (head + U * 0.2 - Math.abs(lag) * 0.4)]; });
-  limb(tail, U * 0.15, U * 0.05, [hair[0], hair[1], hair[1]]);
+  // A curly puff, tied up high. It trails the hips by a tenth of a second.
+  const hyx = nx, head = sy - U * 0.33, lag = (past[2] - hip) * U, squash = Math.max(-0.05, Math.min(0.05, (past[5] - low) * 0.5));
+  const hair = lit('none', ['#0d0708', '#241719', '#46312f']);
+  if (!man) {
+  const px = hyx + lag * 0.3, py = head - U * (0.335 + squash);
+  const curls = (color, reach, size, ox, oy, from = 0, to = 14) => {
+    c.fillStyle = color;
+    for (let i = from; i < to; i++) { const a = (i / 14) * Math.PI * 2, k = 1 + 0.07 * Math.sin(i * 2.4); c.beginPath(); c.arc(px + ox + Math.cos(a) * U * reach * 1.12 * k, py + oy + Math.sin(a) * U * reach * k, U * size, 0, 7); c.fill(); }
+  };
+  curls(hair[0], 0.17, 0.068, 0, 0);
+  c.beginPath(); c.ellipse(px, py, U * 0.2, U * 0.18, 0, 0, 7); c.fill();
+  curls(hair[1], 0.125, 0.062, -U * 0.02, -U * 0.02);
+  c.beginPath(); c.ellipse(px - U * 0.02, py - U * 0.02, U * 0.14, U * 0.13, 0, 0, 7); c.fill();
+  // A few curls catch the light.
+  c.strokeStyle = hair[2]; c.lineWidth = U * 0.013; c.lineCap = 'round';
+  for (const [x, y, r, a] of [[-0.13, -0.07, 0.04, 3.3], [-0.05, -0.13, 0.042, 3.9], [0.05, -0.1, 0.038, 4.1], [-0.07, -0.02, 0.036, 3.4], [0.03, 0, 0.036, 3.7], [0.12, -0.03, 0.034, 4.2], [-0.15, 0.04, 0.032, 3.1]]) { c.beginPath(); c.arc(px + x * U, py + y * U, r * U, a, a + 1.9); c.stroke(); }
+  }
 
   for (const [side, fx] of [[-1, lf], [1, rf]]) {
     const p = leg(hx + side * U * 0.12, cx + fx * U), a = p[2], tone = lit('feet', PANTS), shoe = lit('feet', SHOE), dir = Math.sign(fx) || side;
@@ -104,24 +121,37 @@ function dancer(c, cx, floor, U, pose, past, part) {
     limb(p, U * 0.27, U * 0.19, tone);
   }
   // Torso: shoulders to waist, midriff, then waistband.
-  const skin = lit('none', SKIN), top = lit('none', TOP), wy = hy - U * 0.27;
+  const skin = lit('none', SKIN), top = lit('none', TOP), wy = hy - U * (man ? 0.06 : 0.27), sw = man ? 0.33 : 0.27, ww = man ? 0.225 : 0.19;
   limb([[(nx + hx) / 2, wy - U * 0.1], [hx, hy - U * 0.2]], U * 0.31, U * 0.33, skin);
-  const body = (color, k, ox) => { c.fillStyle = color; c.beginPath(); c.moveTo(nx - U * 0.27 * k + ox, sy + U * 0.03); c.quadraticCurveTo(nx + ox, sy - U * 0.07, nx + U * 0.27 * k + ox, sy + U * 0.03); c.quadraticCurveTo(nx + U * 0.27 * k + ox, sy + U * 0.3, (nx + hx) / 2 + U * 0.19 * k + ox, wy); c.quadraticCurveTo((nx + hx) / 2 + ox, wy + U * 0.05, (nx + hx) / 2 - U * 0.19 * k + ox, wy); c.quadraticCurveTo(nx - U * 0.27 * k + ox, sy + U * 0.3, nx - U * 0.27 * k + ox, sy + U * 0.03); c.fill(); };
-  body(top[0], 1, 0); body(top[1], 0.84, -U * 0.035);
+  const body = (color, k, ox) => { c.fillStyle = color; c.beginPath(); c.moveTo(nx - U * sw * k + ox, sy + U * 0.03); c.quadraticCurveTo(nx + ox, sy - U * 0.07, nx + U * sw * k + ox, sy + U * 0.03); c.quadraticCurveTo(nx + U * sw * k + ox, sy + U * 0.3, (nx + hx) / 2 + U * ww * k + ox, wy); c.quadraticCurveTo((nx + hx) / 2 + ox, wy + U * 0.05, (nx + hx) / 2 - U * ww * k + ox, wy); c.quadraticCurveTo(nx - U * sw * k + ox, sy + U * 0.3, nx - U * sw * k + ox, sy + U * 0.03); c.fill(); };
+  const shirt = () => { body(top[0], 1, 0); body(top[1], 0.84, -U * 0.035); };
+  if (!man) shirt();
   const [pd, pm, pe] = lit('feet', PANTS);
   const hips = (color, k, ox) => { c.fillStyle = color; c.beginPath(); c.moveTo(hx - U * 0.175 * k + ox, hy - U * 0.17); c.lineTo(hx + U * 0.175 * k + ox, hy - U * 0.17); c.quadraticCurveTo(hx + U * 0.29 * k + ox, hy - U * 0.02, hx + U * 0.2 * k + ox, hy + U * 0.08); c.quadraticCurveTo(hx + ox, hy + U * 0.17, hx - U * 0.2 * k + ox, hy + U * 0.08); c.quadraticCurveTo(hx - U * 0.29 * k + ox, hy - U * 0.02, hx - U * 0.175 * k + ox, hy - U * 0.17); c.fill(); };
   hips(pd, 1, 0); hips(pm, 0.84, -U * 0.025);
   c.fillStyle = pe; c.beginPath(); c.roundRect(hx - U * 0.18, hy - U * 0.195, U * 0.36, U * 0.055, U * 0.02); c.fill();
+  if (man) shirt(); // worn over the waistband
 
-  limb([[nx, sy + U * 0.02], [nx, sy - U * 0.13]], U * 0.15, U * 0.14, skin);
+  limb([[nx, sy + U * 0.02], [nx, sy - U * 0.13]], U * (man ? 0.19 : 0.15), U * (man ? 0.18 : 0.14), skin);
   const oval = (color, x, y, rx, ry) => { c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); };
   oval(skin[0], nx, head, U * 0.175, U * 0.215); oval(skin[1], nx - U * 0.018, head - U * 0.005, U * 0.152, U * 0.198);
-  c.fillStyle = hair[1]; c.beginPath(); c.ellipse(nx, head - U * 0.05, U * 0.19, U * 0.185, 0, Math.PI * 0.97, Math.PI * 2.03); c.quadraticCurveTo(nx + U * 0.06, head - U * 0.13, nx - U * 0.03, head - U * 0.125); c.quadraticCurveTo(nx - U * 0.14, head - U * 0.11, nx - U * 0.19, head - U * 0.02); c.fill();
-  c.strokeStyle = hair[2]; c.lineWidth = U * 0.022; c.lineCap = 'round'; c.beginPath(); c.arc(nx, head - U * 0.05, U * 0.145, Math.PI * 1.15, Math.PI * 1.5); c.stroke();
+  // Hair swept up off the face to the tie, with ears showing.
+  oval(skin[0], nx - U * 0.17, head + U * 0.03, U * 0.026, U * 0.045); oval(skin[0], nx + U * 0.17, head + U * 0.03, U * 0.026, U * 0.045);
+  if (man) {
+    // Short curls on top, faded at the sides.
+    c.fillStyle = hair[0]; c.beginPath(); c.ellipse(nx, head - U * 0.04, U * 0.18, U * 0.19, 0, Math.PI, 0); c.quadraticCurveTo(nx + U * 0.155, head - U * 0.1, nx + U * 0.12, head - U * 0.125); c.lineTo(nx - U * 0.13, head - U * 0.125); c.quadraticCurveTo(nx - U * 0.16, head - U * 0.1, nx - U * 0.18, head - U * 0.04); c.fill();
+    c.fillStyle = hair[1]; for (let k = 0; k < 9; k++) { const a = Math.PI * (1.12 + 0.095 * k); c.beginPath(); c.arc(nx + Math.cos(a) * U * 0.135, head - U * 0.105 + Math.sin(a) * U * 0.115, U * 0.052, 0, 7); c.fill(); }
+    c.beginPath(); c.ellipse(nx, head - U * 0.155, U * 0.13, U * 0.075, 0, 0, 7); c.fill();
+    c.strokeStyle = hair[2]; c.lineWidth = U * 0.012; for (const [x, y] of [[-0.09, -0.17], [-0.03, -0.205], [0.035, -0.18], [0.09, -0.2]]) { c.beginPath(); c.arc(nx + x * U, head + y * U, U * 0.03, 3.5, 5.3); c.stroke(); }
+  } else {
+  c.fillStyle = hair[1]; c.beginPath(); c.moveTo(nx - U * 0.176, head - U * 0.0); c.bezierCurveTo(nx - U * 0.19, head - U * 0.17, nx - U * 0.1, head - U * 0.235, nx, head - U * 0.235); c.bezierCurveTo(nx + U * 0.1, head - U * 0.235, nx + U * 0.19, head - U * 0.17, nx + U * 0.176, head); c.bezierCurveTo(nx + U * 0.15, head - U * 0.1, nx + U * 0.08, head - U * 0.135, nx, head - U * 0.135); c.bezierCurveTo(nx - U * 0.08, head - U * 0.135, nx - U * 0.15, head - U * 0.1, nx - U * 0.176, head); c.fill();
+  c.strokeStyle = TOP[1]; if (part !== 'full') c.strokeStyle = DIM[2];
+  c.lineWidth = U * 0.032; c.beginPath(); c.moveTo(nx - U * 0.085, head - U * 0.212); c.quadraticCurveTo(nx, head - U * 0.238, nx + U * 0.085, head - U * 0.212); c.stroke();
+  }
   for (const [s, a] of [[-1, la], [1, ra]]) {
     const p = arm(s, a), sk = lit('arms', SKIN), sl = lit('arms', TOP);
-    limb(p, U * 0.145, U * 0.095, sk);
-    limb([p[0], [p[0][0] + (p[1][0] - p[0][0]) * 0.5, p[0][1] + (p[1][1] - p[0][1]) * 0.5]], U * 0.19, U * 0.18, sl);
+    limb(p, U * (man ? 0.17 : 0.145), U * (man ? 0.11 : 0.095), sk);
+    limb([p[0], [p[0][0] + (p[1][0] - p[0][0]) * 0.5, p[0][1] + (p[1][1] - p[0][1]) * 0.5]], U * (man ? 0.22 : 0.19), U * (man ? 0.21 : 0.18), sl);
     const an = Math.atan2(p[2][1] - p[1][1], p[2][0] - p[1][0]);
     limb([p[2], [p[2][0] + Math.cos(an) * U * 0.08, p[2][1] + Math.sin(an) * U * 0.08]], U * 0.125, U * 0.095, sk);
   }
