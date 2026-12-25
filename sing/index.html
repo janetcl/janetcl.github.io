@@ -286,6 +286,7 @@
     .sitem { font-size: 15.5px; padding: 10px 12px; }
     .slist .sitem { font-size: 15px; padding: 9px 12px; }
   }
+  .subnote { text-transform: none; letter-spacing: 0; font-weight: 500; }
   .starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 8px; }
   .start { text-align: left; border: 1.5px solid var(--line); background: var(--white); border-radius: 18px; padding: 16px 18px; cursor: pointer; box-shadow: var(--lift); transition: border-color .15s, transform .1s; color: inherit; }
   .start:hover { border-color: var(--brand); }
@@ -4941,6 +4942,33 @@ $('#tFit').addEventListener('click', e => {
   const sel = $('#tShift'); sel.value = b.dataset.vfit; sel.dispatchEvent(new Event('change'));
 });
 
+// Songs Pip can't ship (they're copyrighted): one tap finds a karaoke video on YouTube and
+// opens the editor ready for its link. Words come from LRCLIB at run time; nothing is stored here.
+const MUSICALS = [
+  { t: 'All I\'ve Ever Known', show: 'Hadestown' },
+  { t: 'Defying Gravity', show: 'Wicked' },
+  { t: 'Let It Go', show: 'Frozen' },
+  { t: 'Breathe', show: 'In the Heights' },
+  { t: 'Man I Need', show: 'Olivia Dean' },
+];
+const musTitle = m => m.t + ' (' + m.show + ')';
+function musicalsHTML() {
+  const have = new Set(userSongs.map(s => (s.title || '').toLowerCase()));
+  const left = MUSICALS.map((m, i) => [m, i]).filter(([m]) => !have.has(musTitle(m).toLowerCase()));
+  if (!left.length) return '';
+  return '<li class="sub">Popular songs <span class="subnote">· sing along with a video</span></li>' + left.map(([m, i]) =>
+    '<li class="song"><div class="song__main"><b>' + esc(m.t) + '</b><span class="fine">' + esc(m.show) + ' · YouTube</span></div>' +
+    '<div class="song__acts"><button class="btn primary" data-musical="' + i + '">▶ Find on YouTube</button></div></li>').join('');
+}
+function openMusical(i) {
+  const m = MUSICALS[i]; if (!m) return;
+  window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(m.t + ' ' + m.show + ' karaoke'), '_blank', 'noopener');
+  openEditor(null);
+  $('#eTitle').value = musTitle(m);
+  pickSource('yt', true); $('#ytPanel').hidden = false;
+  setTimeout(() => $('#eYt').focus(), 50);
+  toast('Pick a video on YouTube, copy its link, and paste it here.');
+}
 function renderLibrary() {
   const card = s => {
     const r = rangeOf(s.notes), n = linesOf(s.notes).length, h = histStore[s.id];
@@ -4954,12 +4982,13 @@ function renderLibrary() {
   };
   $('#songList').innerHTML =
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
-    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
+    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('') + musicalsHTML();
 }
 $('#v-library .starts [data-add]').addEventListener('click', () => openEditor(null));
 $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.practice) openPractice(b.dataset.practice);
+  else if (b.dataset.musical) openMusical(+b.dataset.musical);
   else if (b.dataset.edit) openEditor(b.dataset.edit);
   else if (b.dataset.del) { if (deleteSong(b.dataset.del)) renderLibrary(); }
   else if (b.hasAttribute('data-add')) openEditor(null);
