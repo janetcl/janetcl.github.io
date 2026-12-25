@@ -375,6 +375,30 @@ nav button {
   transform: rotate(var(--a));
 }
 
+.ring.alien {
+  border-color: #7be8cfb0;
+  border-style: dashed;
+}
+#labels .alien {
+  color: #a4e2c9;
+}
+#guess {
+  border-left: 2px solid #7be8cf80;
+  padding-left: 13px;
+}
+#guess b {
+  display: block;
+  color: #a4e2c9;
+  font-weight: 500;
+  font-size: 13px;
+}
+#far-worlds {
+  color: #a4e2c9;
+}
+#far-worlds i {
+  background: radial-gradient(circle at 34% 32%, #d9fff4, #36c8a8 40%, #3a1f6b 75%, #04060c 105%);
+}
+
 /* right side */
 #modes,
 #sky-modes {
@@ -853,6 +877,7 @@ p {
 }
 #clouds,
 #compare,
+#life,
 #send-pulse {
   border: 1px solid #efc99085;
   color: var(--gold);
@@ -1238,7 +1263,8 @@ form button:first-of-type {
   #list i.point {
     margin: 5px;
   }
-  #surprise {
+  #surprise,
+  #far-worlds {
     order: -1;
     margin: 0;
   }
@@ -1388,6 +1414,16 @@ form button:first-of-type {
   }
   dialog {
     padding: 20px 16px;
+  }
+}
+@media (max-width: 420px) {
+  nav button {
+    font-size: 12px;
+    padding: 8px 7px;
+  }
+  #moments-open {
+    font-size: 12px;
+    padding: 8px 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
