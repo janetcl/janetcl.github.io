@@ -21,6 +21,7 @@ import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
 import { OceanStage } from "./creatures3d.js?v=42";
 import { DiveScene, showSpecimen } from "./diveScene.js?v=50";
+import { LANDS, LAND_SPECIES } from "./land/lands.js?v=1";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -227,7 +228,8 @@ function createGlobePin(item, colorHex, isPreview = false) {
   labelEl.style.setProperty("--c", colorHex);
   labelEl.innerHTML = `<i></i><span>${item.name}</span>`;
   labelEl.onclick = () => {
-    if (isPreview) {
+    if (isLand(item.id)) enterDive(item.id);
+    else if (isPreview) {
       flyGlobeTo(item.lat, item.lon, 3.6);
       showToast(`${item.name} (${item.region}) — planned for ${state.biome} mode`);
     } else {
@@ -342,6 +344,8 @@ function crossfade(fn) {
 }
 
 function hideDiveUI() {
+  $("#land-note").hidden = true;
+  document.body.classList.remove("on-land");
   $("#dive-bar").hidden = true;
   $("#dive-log").hidden = true;
   $("#dive-controls-hint").hidden = true;
@@ -418,6 +422,12 @@ function switchToRegionMap(lat, lon, zoom = 7.4, keepSitePanel = false) {
 // ============================================================================
 // Interactive Underwater Bay Dive Mode ("Go Scuba Diving Here"!)
 // ============================================================================
+// Whichever scene you are in. LandScene answers to the same calls as DiveScene.
+let place = diveScene, landScene = null;
+const isLand = (id) => LANDS.some((l) => l.id === id);
+const siteById = (id) => DIVE_SITES.find((s) => s.id === id) || LANDS.find((l) => l.id === id);
+const speciesById = (id) => SPECIES[id] || LAND_SPECIES[id];
+
 function renderDiveLog(site) {
   const spotted = getSpottedSet(site.id);
   const total = site.species.length;
@@ -426,18 +436,18 @@ function renderDiveLog(site) {
   const listEl = $("#dive-log-list");
   listEl.innerHTML = "";
   for (const entry of site.species) {
-    const sp = SPECIES[entry.id];
+    const sp = speciesById(entry.id);
     if (!sp) continue;
     const isSpotted = spotted.has(sp.id);
     const btn = document.createElement("button");
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="guide/fish/${sp.id}.webp?v=42" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
-      <em>×${diveScene.actors.filter(a=>a.sp.id===sp.id).length}</em>
+      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=1` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <em>×${place.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
-      diveScene.focusSpecies(sp.id);
+      place.focusSpecies(sp.id);
       showToast(`Looking toward ${sp.shortName}`);
     };
     listEl.appendChild(btn);
@@ -454,11 +464,15 @@ $("#dive-counter").addEventListener("click", () => {
 const descentImage = (siteId) => `descents/${siteId}.webp?v=3`;
 
 function enterDive(siteId, reloadScene = true) {
-  const site = DIVE_SITES.find((s) => s.id === siteId);
+  const site = siteById(siteId);
   if (!site) return;
 
+  const land = isLand(site.id);
+  closeLandNote();
   const loader = $("#dive-loader");
-  const needsLoad = reloadScene || diveScene.site?.id !== site.id;
+  $("#dive-loader-verb").textContent = land ? "Walking into" : "Descending into";
+  loader.classList.toggle("on-land", land);
+  const needsLoad = (reloadScene && !land) || (land ? landScene?.site?.id : diveScene.site?.id) !== site.id;
 
   if (needsLoad) {
     $("#dive-loader-title").textContent = site.name;
@@ -478,9 +492,21 @@ function enterDive(siteId, reloadScene = true) {
   clearTimeout(preparing);
   // Shaders compile alongside the downloads. The second pass covers the animals and reef.
   const warm = () => diveScene.env.warm(renderer, diveScene.camera);
-  const prepPromise = needsLoad ? Promise.all([diveScene.load(site), warm()]).then(warm) : Promise.resolve();
+  const walkIn = async () => {
+    if (!landScene) {
+      const { LandScene } = await import("./land/landScene.js?v=1");
+      landScene = new LandScene();
+      landScene.resize(window.innerWidth, window.innerHeight);
+    }
+    await landScene.load(site, renderer);
+  };
+  const prepPromise = land ? walkIn() : needsLoad ? Promise.all([diveScene.load(site), warm()]).then(warm) : Promise.resolve();
 
   prepPromise.then(() => {
+    place = land ? landScene : diveScene;
+    // The soundscape is an ocean, so it stays at sea
+    if (land && $("#sound").classList.contains("active")) $("#sound").click();
+    document.body.classList.toggle("on-land", land);
     state.view = "dive";
     state.activeSiteId = site.id;
     state.activeSpeciesId = null;
@@ -505,6 +531,9 @@ function enterDive(siteId, reloadScene = true) {
     $("#dive-log").hidden = true;
     $("#dive-counter").setAttribute("aria-expanded", "false");
     $("#dive-controls-hint").hidden = false;
+    $("#dive-controls-hint").textContent = land ? "drag to look · scroll or WASD to walk · click any animal" : "drag to look · scroll or WASD to swim · click any fish";
+    $("#dive-surface").textContent = land ? "← Leave" : "← Surface";
+    $(".log-guide").hidden = land;
     renderDiveLog(site);
 
     const elapsed = performance.now() - startTime;
@@ -517,22 +546,48 @@ function enterDive(siteId, reloadScene = true) {
     };
     // Lift the veil only after the first frames have been drawn.
     setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(reveal)), minHold);
+  }).catch((e) => {
+    if (!land) throw e;
+    console.error(e);
+    landScene = null;
+    veil.classList.remove("show");
+    loader.hidden = true;
+    showToast("That place didn’t load. Check your connection and try again.");
   });
 }
 
 function markSpotted(siteId, speciesId, silent = false) {
-  const site = DIVE_SITES.find((s) => s.id === siteId);
+  const site = siteById(siteId);
   if (!site) return;
   const set = getSpottedSet(siteId);
   if (set.has(speciesId)) return;
   set.add(speciesId);
   if (state.view === "dive") renderDiveLog(site);
   if (!silent) {
-    const sp = SPECIES[speciesId];
-    if (sp) showToast(`Spotted ${sp.shortName} (${set.size}/${site.species.length})`);
-    soundscape.playSplash();
+    const sp = speciesById(speciesId);
+    if (sp && !isLand(siteId)) showToast(`Spotted ${sp.shortName} (${set.size}/${site.species.length})`);
+    if (!isLand(siteId)) soundscape.playSplash();
   }
 }
+
+// A short note on a land animal, opened by clicking it
+function openLandNote(sp) {
+  const set = getSpottedSet(state.activeSiteId), total = siteById(state.activeSiteId).species.length;
+  $("#land-note-name").textContent = sp.name;
+  $("#land-note-scientific").textContent = sp.scientific;
+  $("#land-note-scientific").hidden = sp.scientific === sp.name;
+  $("#land-note-size").textContent = `${sp.size} · ${sp.share}`;
+  $("#land-note-text").textContent = sp.note;
+  $("#land-note-guess").textContent = sp.guess;
+  $("#land-note-source").textContent = sp.source[0] + " ↗";
+  $("#land-note-source").href = sp.source[1];
+  $("#land-note-count").textContent = `Spotted ${set.size} of ${total}`;
+  $("#land-note").hidden = false;
+}
+function closeLandNote() {
+  $("#land-note").hidden = true;
+}
+$("#land-note-close").onclick = closeLandNote;
 
 // ============================================================================
 // Species Global Migration Trails on 3D Earth
@@ -912,8 +967,20 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
 
 // ============================================================================
 // Biome Switcher
+const BIOMES = {
+  dinosaurs: {
+    label: "Hell Creek",
+    accent: "#e0a45c",
+    tagline: "Montana, 66 million years ago",
+    description:
+      "A warm, wet river plain, not long before the asteroid. Walk among Triceratops, Ankylosaurus and T. rex, all known from the same layers of rock.",
+    sites: LANDS,
+  },
+  ...UPCOMING_BIOMES,
+};
 // ============================================================================
 function setBiome(biomeKey, animateGlobe = true) {
+  document.body.classList.remove("biome-open");
   state.biome = biomeKey;
   $$("#biome-nav button").forEach((b) => b.classList.toggle("active", b.dataset.biome === biomeKey));
 
@@ -934,8 +1001,9 @@ function setBiome(biomeKey, animateGlobe = true) {
     $("#biome-card").hidden = true;
     if (animateGlobe) switchToGlobe(20.2, -156.6, 4.7);
   } else {
-    const b = UPCOMING_BIOMES[biomeKey];
-    earthMat.uniforms.uBiomeTint.value = biomeKey === "safari" ? 1 : biomeKey === "rainforest" ? 2 : 3;
+    const b = BIOMES[biomeKey];
+    document.body.classList.add("biome-open");
+    earthMat.uniforms.uBiomeTint.value = biomeKey === "safari" || biomeKey === "dinosaurs" ? 1 : biomeKey === "rainforest" ? 2 : 3;
     atmoMat.uniforms.uColor.value.set(b.accent);
 
     pinObjects.forEach((p) => {
@@ -961,8 +1029,13 @@ function setBiome(biomeKey, animateGlobe = true) {
     b.sites.forEach((ps) => {
       const btn = document.createElement("button");
       btn.className = "biome-preview-item";
-      btn.innerHTML = `<strong>${ps.name} · ${ps.region}</strong><span>Planned wildlife: ${ps.preview.join(", ")}</span>`;
+      btn.innerHTML = `<strong>${ps.name} · ${ps.region}</strong><span>Planned wildlife: ${(ps.preview || []).join(", ")}</span>`;
       btn.onclick = () => flyGlobeTo(ps.lat, ps.lon, 3.6);
+      if (isLand(ps.id)) {
+        btn.className = "dive-cta";
+        btn.innerHTML = `<span class="dive-cta-row"><span class="dive-cta-title">Walk into ${ps.name}</span></span><span class="dive-cta-sub">${ps.species.length} animals to find</span>`;
+        btn.onclick = () => enterDive(ps.id);
+      }
       sitesBox.appendChild(btn);
     });
   }
@@ -1126,11 +1199,11 @@ canvas.addEventListener("pointermove", (e) => {
       if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
       lastX = e.clientX;
       lastY = e.clientY;
-      diveScene.look(dx, dy);
+      place.look(dx, dy);
       return;
     }
-    const actor = diveScene.pick(pointerNDC);
-    diveScene.setHovered(actor);
+    const actor = place.pick(pointerNDC);
+    place.setHovered(actor);
     canvas.classList.toggle("over", !!actor);
     return;
   }
@@ -1155,11 +1228,16 @@ canvas.addEventListener("pointerup", (e) => {
   if (dragMoved) return;
 
   if (state.view === "dive") {
-    const actor = diveScene.pick(pointerNDC);
+    const actor = place.pick(pointerNDC);
     if (actor && state.activeSiteId) {
       markSpotted(state.activeSiteId, actor.sp.id, false);
+      if (isLand(state.activeSiteId)) {
+        place.turnTo = actor;
+        openLandNote(actor.sp);
+        return;
+      }
       openSpecimen(actor.sp.id, state.activeSiteId, "dive");
-    }
+    } else if (isLand(state.activeSiteId)) closeLandNote();
     return;
   }
 
@@ -1170,6 +1248,7 @@ canvas.addEventListener("pointerup", (e) => {
     if (hits.length > 0) {
       const { site, previewSite } = hits[0].object.userData;
       if (site) openSite(site.id);
+      else if (isLand(previewSite?.id)) enterDive(previewSite.id);
       else if (previewSite) {
         flyGlobeTo(previewSite.lat, previewSite.lon, 3.6);
         showToast(`${previewSite.name} — planned for ${state.biome} mode`);
@@ -1183,7 +1262,7 @@ canvas.addEventListener(
   (e) => {
     e.preventDefault();
     if (state.view === "dive") {
-      diveScene.swim(-Math.sign(e.deltaY) * 1.15);
+      place.swim(-Math.sign(e.deltaY) * 1.15);
     } else if (state.view === "globe") {
       const factor = 1 + Math.sign(e.deltaY) * 0.12;
       const nextDist = state.tDist * factor;
@@ -1205,17 +1284,18 @@ canvas.addEventListener(
 
 window.addEventListener("keydown", (e) => {
   if (document.activeElement === searchInput) return;
-  if (state.view === "dive") diveScene.setKey(e.code, true);
+  if (state.view === "dive") place.setKey(e.code, true);
   if (e.key === "Escape") {
     searchResults.hidden = true;
     if (state.view === "specimen") $("#specimen-back").click();
+    else if (!$("#land-note").hidden) closeLandNote();
     else if (state.view === "dive") $("#dive-surface").click();
     else if (state.activeSiteId) $("#site-back").click();
   }
 });
 
 window.addEventListener("keyup", (e) => {
-  diveScene.setKey(e.code, false);
+  place.setKey(e.code, false);
 });
 
 // ============================================================================
@@ -1284,6 +1364,7 @@ $("#btn-dive-in").onclick = () => {
 };
 
 $("#dive-surface").onclick = () => {
+  if (isLand(state.activeSiteId)) return setBiome("dinosaurs", true);
   if (state.activeSiteId) openSite(state.activeSiteId);
   else switchToGlobe(20.2, -156.6, 4.7);
 };
@@ -1330,7 +1411,7 @@ $("#btn-range").onclick = () => {
 $("#range-clear").onclick = clearRangeMap;
 
 $("#btn-plus").onclick = () => {
-  if (state.view === "dive") diveScene.swim(1.6);
+  if (state.view === "dive") place.swim(1.6);
   else if (state.view === "map") reefMap.zoomBy(1.2);
   else if (state.view === "specimen") (state.useFallback3D ? zoomModel : factor=>livingStage.zoomBy(factor))(1.18);
   else {
@@ -1341,14 +1422,14 @@ $("#btn-plus").onclick = () => {
 };
 
 $("#btn-minus").onclick = () => {
-  if (state.view === "dive") diveScene.swim(-1.6);
+  if (state.view === "dive") place.swim(-1.6);
   else if (state.view === "map") reefMap.zoomBy(-1.2);
   else if (state.view === "specimen") (state.useFallback3D ? zoomModel : factor=>livingStage.zoomBy(factor))(0.84);
   else state.tDist = clamp(state.tDist * 1.25, 3.1, 8.2);
 };
 
 $("#btn-home").onclick = () => {
-  if (state.view === "dive") diveScene.resetView();
+  if (state.view === "dive") place.resetView();
   else if (state.view === "specimen") {resetModel(); livingStage.resetView();}
   else if (state.view === "map" && state.activeSiteId) openSite(state.activeSiteId);
   else {
@@ -1380,6 +1461,7 @@ function onResize() {
   fallback3dCam.aspect = w / h;
   fallback3dCam.updateProjectionMatrix();
   diveScene.resize(w, h);
+  landScene?.resize(w, h);
   livingStage.resize(w, h);
   reefMap.resize();
   updateMapPanelOffset();
@@ -1500,15 +1582,15 @@ function animate(now) {
   } else if (state.view === "map") {
     reefMap.render(dt);
   } else if (state.view === "dive") {
-    diveScene.update(dt);
-    diveScene.render(renderer);
+    place.update(dt);
+    place.render(renderer);
 
     // Floating hover tag above whichever swimming fish is under the cursor
-    if (diveScene.hovered) {
-      const spPos = diveScene.screenPosition(diveScene.hovered, window.innerWidth, window.innerHeight, projVec);
+    if (place.hovered) {
+      const spPos = place.screenPosition(place.hovered, window.innerWidth, window.innerHeight, projVec);
       if (spPos) {
         diveHoverTag.hidden = false;
-        diveHoverTag.innerHTML = `<strong>${diveScene.hovered.sp.shortName}</strong><span>Click to inspect</span>`;
+        diveHoverTag.innerHTML = `<strong>${place.hovered.sp.shortName}</strong><span>Click to inspect</span>`;
         diveHoverTag.style.left = `${spPos.x.toFixed(1)}px`;
         diveHoverTag.style.top = `${spPos.y.toFixed(1)}px`;
       } else {
@@ -1537,4 +1619,8 @@ const requestedDive = new URLSearchParams(location.search).get("dive");
 const requestedAnimal = new URLSearchParams(location.search).get("inspect");
 if (requestedAnimal && DIVE_SITES.some(s=>s.id===requestedDive && s.species.some(e=>e.id===requestedAnimal))) {
   openSpecimen(requestedAnimal,requestedDive,"dive");
+} else if (isLand(requestedDive)) {
+  setBiome("dinosaurs", false);
+  enterDive(requestedDive);
 } else if (requestedDive) enterDive(requestedDive);
+else if (new URLSearchParams(location.search).has("dinosaurs")) setBiome("dinosaurs", false);
