@@ -3,6 +3,7 @@ import { bodies, stars, moments } from "./bodies.js";
 import { AU, DAY, GM, rad, tau, eq, ecl, orbitOf, spinOf, fromState } from "./orbits.js";
 import { Sandbox } from "./sandbox.js";
 import * as S from "./shaders.js";
+import { aliens } from "./aliens.js";
 import { constellations } from "./constellations.js";
 import { sound } from "./sound.js";
 import { buildProbe, probeEnv } from "./probe.js";
@@ -216,6 +217,100 @@ scene.add(beam, beam.target, rimBeam, rimBeam.target, fillBeam);
 bodies.forEach(build);
 const distantStar = { name: "star", group: "star", radius: AU, color: "#ffd895" };
 build(distantStar);
+
+/* ---------- alien worlds: real planets, imagined surfaces ---------- */
+let alive = true;
+const farSun = () => {
+  const b = { name: "star", group: "star", radius: AU, color: "#ffffff" };
+  build(b);
+  b.group3.visible = false;
+  return b;
+};
+const alienSuns = [farSun(), farSun()];
+const alien = (() => {
+  const v3 = () => ({ value: new V() }), f = (x) => ({ value: x }), group = new T.Group();
+  const u = { sun: v3(), sun2: v3(), a: v3(), b: v3(), c: v3(), life: v3(), light1: v3(), light2: v3(), style: f(1), seed: f(0), alive: f(1), cities: f(0), tick: f(0), second: f(0) };
+  const globe = new T.Mesh(balls[2], new T.ShaderMaterial({ vertexShader: S.bodyVertex, fragmentShader: S.alienFragment, uniforms: u }));
+  const au = { center: v3(), sun: u.sun, tint: v3(), R: f(1), H: f(0.02), power: f(1), shade: f(1) };
+  const shell = new T.Mesh(balls[1], new T.ShaderMaterial({ vertexShader: S.airVertex, fragmentShader: S.airFragment, uniforms: au, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+  shell.renderOrder = 3;
+  const moons = [0, 1].map(() => {
+    const mu = { ...Object.fromEntries(Object.entries(u).map(([k, x]) => [k, { value: x.value?.clone ? x.value.clone() : x.value }])), sun: u.sun };
+    const m = new T.Mesh(balls[1], new T.ShaderMaterial({ vertexShader: S.bodyVertex, fragmentShader: S.alienFragment, uniforms: mu }));
+    m.u = mu;
+    group.add(m);
+    return m;
+  });
+  group.add(globe, shell);
+  group.visible = false;
+  scene.add(group);
+  return { group, globe, shell, moons, u, au };
+})();
+const vec = (out, color) => { const c = raw(color); return out.set(c.r, c.g, c.b); };
+const alienView = [0.7, 0.12], alienFar = 60; // suns are drawn 60 planet radii out, at the size they would look
+function drawAlien(w, scale, tick) {
+  const { group, globe, shell, moons, u, au } = alien;
+  group.visible = !!w;
+  alienSuns.forEach((s, i) => (s.group3.visible = !!w && i < w.suns.length));
+  if (!w) return;
+  group.scale.setScalar(scale);
+  // On a tall screen, bring suns that belong in the picture closer to the planet
+  const [turn, height] = W < H && w.light[0] > 2.5 ? [lerp(w.light[0], Math.PI, 0.56), w.light[1] - 0.05] : w.light;
+  const toSun = camDir(alienView[0] + turn, alienView[1] + height);
+  // Two suns circle each other every 41 days, far enough apart to see
+  const side = new V().crossVectors(up, toSun).normalize(), swing = ((time / DAY) % 41) / 41 * tau + 0.9;
+  const spots = w.suns.map((_, i) => {
+    const off = w.suns.length < 2 ? 0 : i ? 0.17 : -0.05;
+    return toSun.clone().multiplyScalar(w.a + off * Math.sin(swing)).addScaledVector(side, off * Math.cos(swing));
+  });
+  w.suns.forEach(([radius, color], i) => {
+    const s = alienSuns[i], far = spots[i].length(), size = (alienFar * radius * 0.00465) / far;
+    s.group3.position.copy(spots[i]).normalize().multiplyScalar(alienFar * scale);
+    s.group3.scale.setScalar(size * scale);
+    s.globe.geometry = balls[1];
+    s.u.tick.value = tick;
+    s.u.tint.value.copy(raw(color));
+    s.halo.material.color.set(color);
+    s.flare.material.color.set(color);
+    // Keep a small sun's glare visible and a huge one's in check
+    s.flare.scale.setScalar(clamp(14 / size, 5, 60));
+    s.flare.material.opacity = 0.4;
+  });
+  u.sun.value.copy(spots[0]).normalize();
+  u.sun2.value.copy(spots[1] || spots[0]).normalize();
+  u.second.value = spots[1] ? 1 : 0;
+  vec(u.light1.value, w.suns[0][1]).lerp(new V(1, 1, 1), 0.62);
+  vec(u.light2.value, (w.suns[1] || w.suns[0])[1]);
+  w.colors.forEach((c, i) => vec(u["abc"[i]].value, c));
+  vec(u.life.value, w.life || "#000");
+  u.style.value = w.style;
+  u.seed.value = w.seed;
+  u.cities.value = w.cities || 0;
+  u.tick.value = calm ? 0 : tick;
+  u.alive.value = clamp(u.alive.value + (alive ? 0.03 : -0.03), 0, 1);
+  // Worlds this close to a sun keep one face to it; the others turn
+  globe.rotation.y = w.a > 0.2 && !calm ? tick * 0.012 : 0;
+  const [tint, thick, power] = w.air;
+  vec(au.tint.value, tint);
+  au.H.value = thick;
+  au.R.value = scale;
+  au.power.value = power;
+  shell.scale.setScalar(1 + thick * 6.2);
+  moons.forEach((m, i) => {
+    const k = w.neighbours?.[i];
+    m.visible = !!k;
+    if (!k) return;
+    m.position.copy(camDir(alienView[0] + k[1], alienView[1] + k[2])).multiplyScalar(alienFar);
+    m.scale.setScalar(k[0] * alienFar);
+    vec(m.u.b.value, k[3]);
+    vec(m.u.a.value, k[3]).multiplyScalar(0.6);
+    vec(m.u.c.value, "#e8edf2");
+    m.u.light1.value.copy(u.light1.value);
+    m.u.style.value = 2;
+    m.u.seed.value = 21 + i * 4;
+    m.u.alive.value = 0;
+  });
+}
 
 /* ---------- orbit ribbons ---------- */
 const KX = [0, ...planets.map((p) => p.a), 68],
@@ -466,6 +561,13 @@ for (const [id, ra, dec, mag, bv] of catalog) {
   rgb.push(...raw(bv > 1.4 ? "#ffb070" : bv > 0.9 ? "#ffd2a0" : bv > 0.5 ? "#fff0dc" : bv > 0.1 ? "#eef3ff" : "#b4d2ff").toArray());
   bright.push(mag);
 }
+for (const w of aliens) {
+  const [ra, dec] = w.at.map((x) => x * rad);
+  const s = [0, w.name, "Alien world", w.ly, 0, w.suns[0][1], w.known];
+  s.world = w;
+  s.dir = eq({ x: Math.cos(dec) * Math.cos(ra), y: Math.cos(dec) * Math.sin(ra), z: Math.sin(dec) });
+  stars.push(s);
+}
 const points = new T.BufferGeometry();
 for (const [k, a, n] of [["position", coords, 3], ["color", rgb, 3], ["mag", bright, 1]]) points.setAttribute(k, new T.Float32BufferAttribute(a, n));
 const sm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { power: { value: 1 }, px: { value: 1 }, tick: { value: 0 } }, vertexShader: S.starVertex, fragmentShader: S.starFragment });
@@ -701,7 +803,8 @@ const starLabels = stars.map((s, i) => {
   // On screen: go there. At the edge: turn the sky until it comes into view.
   l.onclick = () => turnTo(i, !l.classList.contains("far"));
   l.ring = document.createElement("div");
-  l.ring.className = "ring";
+  l.ring.className = s.world ? "ring alien" : "ring";
+  if (s.world) l.classList.add("alien");
   l.ring.hidden = true;
   labels.append(l.ring);
   return l;
@@ -788,6 +891,7 @@ function skyMarks(shown) {
       shown.push(h);
       return;
     }
+    if (s.world) return; // no arrows for alien worlds: the list turns the sky to them
     // Follow the direction to the star until it meets the edge
     const cx = (l + r) / 2, cy = (t + b) / 2, n = Math.hypot(dx, dy) || 1,
       k = Math.min((r - l) / 2 / Math.max(Math.abs(dx / n), 1e-6), (b - t) / 2 / Math.max(Math.abs(dy / n), 1e-6));
@@ -807,6 +911,7 @@ function skyMarks(shown) {
     setLabelVisible(p.el, true);
   });
 }
+let worldsFirst = true;
 function menu() {
   list.replaceChildren();
   if (skyMode) {
@@ -821,6 +926,10 @@ function menu() {
       b.onclick = () => selectConstellation(i);
       cd.append(b);
     });
+    cd.open = mobile || !worldsFirst;
+    const ad = document.createElement("details");
+    ad.open = mobile || worldsFirst;
+    ad.innerHTML = "<summary>Alien worlds</summary>";
     const sd = document.createElement("details");
     sd.open = mobile;
     sd.innerHTML = "<summary>Bright stars</summary>";
@@ -828,9 +937,10 @@ function menu() {
       const b = document.createElement("button");
       b.innerHTML = `<i class="point" style="--c:${s[5]}"></i>${s[1]}`;
       b.onclick = () => turnTo(i, true);
-      sd.append(b);
+      (s.world ? ad : sd).append(b);
+      if (s.world) b.firstChild.style = `--c:${s.world.life || s.world.colors[s.world.style === 4 ? 2 : 0]}`, (b.firstChild.className = "");
     });
-    for (const d of [cd, sd]) {
+    for (const d of [ad, cd, sd]) {
       d.ontoggle = () => {
         if (d.open && !mobile) list.querySelectorAll("details").forEach((o) => o !== d && (o.open = false));
       };
@@ -858,7 +968,16 @@ function menu() {
   s.id = "surprise";
   s.innerHTML = "<i></i>Surprise me";
   s.onclick = surprise;
-  list.append(s);
+  const far = document.createElement("button");
+  far.id = "far-worlds";
+  far.innerHTML = "<i></i>Alien worlds";
+  far.onclick = () => {
+    worldsFirst = true;
+    switchMap(true);
+    const near = stars.findIndex((x) => x.world);
+    turnTo(near, true);
+  };
+  list.append(s, far);
 }
 let recent = [];
 function surprise() {
@@ -872,7 +991,7 @@ function address() {
   history.replaceState(null, "", location.pathname + q);
 }
 function tips(text) {
-  $("#tip").textContent = text || (closeUp() ? "Drag to look around   ·   Scroll or pinch to zoom   ·   Esc to go back" : skyMode ? mobile ? "Tap an arrow to turn toward a star" : "Select a circled star to visit it   ·   Arrows point to the others   ·   Drag to look around" : "Drag to orbit   ·   Scroll to zoom   ·   Select a world to fly there");
+  $("#tip").textContent = text || (closeUp() ? "Drag to look around   ·   Scroll or pinch to zoom   ·   Esc to go back" : skyMode ? mobile ? "Tap an arrow to turn toward a star" : "Select a circled star to visit it   ·   Arrows point to more   ·   Drag to look around" : "Drag to orbit   ·   Scroll to zoom   ·   Select a world to fly there");
 }
 function chrome() {
   const close = closeUp();
@@ -1036,13 +1155,31 @@ function visitStar(i) {
   starFocus = i;
   if (i >= 0) {
     const s = stars[i];
-    describe(s[1], s[2], s[6], "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + s[0]);
+    const w = s.world;
+    describe(s[1], s[2], s[6], w ? "https://exoplanetarchive.ipac.caltech.edu/overview/" + w.link : "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+" + s[0]);
     $("#back").textContent = "←  All stars";
     $("#moons").replaceChildren();
+    if (w) {
+      $("#guess span").textContent = w.guess;
+      $("#life").hidden = !w.life;
+      // Hop straight to the other worlds
+      const h = document.createElement("h3");
+      h.textContent = "More alien worlds";
+      $("#moons").append(h);
+      stars.forEach((o, k) => {
+        if (!o.world || k === i) return;
+        const b = document.createElement("button");
+        b.innerHTML = `<i style="--c:${o.world.life || o.world.colors[o.world.style === 4 ? 2 : 0]}"></i>${o[1]}`;
+        b.onclick = () => visitStar(k);
+        $("#moons").append(b);
+      });
+    }
     $("#clouds").hidden = $("#compare").hidden = $("#send-pulse").hidden = $("#compare-note").hidden = $("#photo").hidden = true;
     $("#more").hidden = false;
     sound.chime(0.82, 0.11);
   }
+  $("#guess").hidden = !stars[i]?.world;
+  if (!stars[i]?.world) $("#life").hidden = true;
   chrome();
   home();
   // Back in the sky, face the star you just left
@@ -1086,6 +1223,10 @@ function switchMap(isSky) {
 on("#system", () => switchMap(false));
 on("#sky", () => switchMap(true));
 on("#back", goBack);
+on("#life", () => {
+  alive = !alive;
+  $("#life").textContent = alive ? "Hide the imagined life" : "Imagine life here";
+});
 on("#about", () => $("#info").showModal());
 on("#clouds", () => {
   focus.parting = !focus.parting;
@@ -1473,7 +1614,7 @@ function magnify(k) {
     fov = clamp(fov / k, 12, 96);
     return;
   }
-  const floor = skyMode ? 2.6 : focus ? focus.R * (focus.group === "craft" ? 3.4 : focus.rings === "saturn" ? 1.7 : 1.45) : sun.R * 2;
+  const floor = skyMode ? (stars[starFocus].world ? 1.35 : 2.6) : focus ? focus.R * (focus.group === "craft" ? 3.4 : focus.rings === "saturn" ? 1.7 : 1.45) : sun.R * 2;
   if (flight) {
     eye.T.copy((focus || hub()).view);
     flight = null;
@@ -1679,8 +1820,8 @@ const speedOf = (v) => fmt((v.length() * AU) / 86400, 2) + " km/s";
 function info() {
   let rows;
   if (skyMode) {
-    const s = stars[starFocus];
-    rows = [["Distance", "≈ " + fmt(s[3]) + " light-years"], ["Temperature", "≈ " + fmt(s[4]) + " K"], ["Catalog", "HIP " + s[0]]];
+    const s = stars[starFocus], w = s.world;
+    rows = w ? [["Distance", "≈ " + fmt(w.ly) + " light-years"], [w.size.includes("mass") ? "Mass" : "Size", w.size], ["Its year", w.year], ["Temperature", w.temp]] : [["Distance", "≈ " + fmt(s[3]) + " light-years"], ["Temperature", "≈ " + fmt(s[4]) + " K"], ["Catalog", "HIP " + s[0]]];
   } else {
     const b = focus, o = b.orbit3;
     if (b === sun) rows = [["Mean diameter", km(b.radius * 2)], ["Surface temperature", "≈ 5,772 K"], ["Age", "4.6 billion years"]];
@@ -2243,7 +2384,9 @@ function frame(now) {
     wellMesh.visible = dropRing.visible = slingshotLine.visible = false;
   }
   const star = distantStar;
-  star.group3.visible = skyMode && starFocus >= 0;
+  const world = skyMode && starFocus >= 0 ? stars[starFocus].world : null;
+  drawAlien(world, scale, tick);
+  star.group3.visible = skyMode && starFocus >= 0 && !world;
   if (star.group3.visible) {
     const s = scale;
     star.globe.geometry = balls[2];

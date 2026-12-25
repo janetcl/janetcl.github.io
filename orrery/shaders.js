@@ -320,3 +320,67 @@ float trail=smoothstep(.62,1.,r)*pow(r,5.)*.42;
 float a=(lead+trail)*opacity;
 gl_FragColor=vec4(color*(1.+lead*.5),a);
 }`);
+
+// Imagined worlds around other stars (see aliens.js for what each style means)
+export const alienFragment = frag(`
+varying vec3 vN,vW,vL;varying vec2 vUv;
+uniform vec3 sun,sun2,a,b,c,life,light1,light2;uniform float style,seed,alive,cities,tick,second;
+${noise}
+float ridge(vec3 p){return 1.-abs(2.*fbm(p)-1.);}
+float dots(vec3 p,float s,float few){vec3 q=p*s,i=floor(q);float k=hash(i+seed);
+vec3 o=.5+.5*(vec3(hash(i+3.1),hash(i+7.7),hash(i+5.3))-.5);return step(few,k)*exp(-pow(length(fract(q)-o)*5.,2.))*(.4+.6*hash(i+1.9));}
+void main(){
+#include <logdepthbuf_fragment>
+vec3 n=normalize(vN),v=normalize(cameraPosition-vW),p=normalize(vL);
+float g=dot(n,sun),g2=dot(n,sun2)*second,night=1.-smoothstep(-.16,.08,g);
+vec3 q=p+seed*vec3(1.,2.7,-3.9)+vec3(3.,31.,67.),col,glowing=vec3(0.);float spec=0.,cover=0.,bump=0.;
+if(style<3.5){ // seas, land and ice
+float h=fbm(q*1.9)+.32*(fbm(q*6.3)-.5)+.1*(fbm(q*24.)-.5);
+float sea=style<1.5?.5:style<2.5?.52:2.;
+float land=smoothstep(sea-.006,sea+.012,h);
+vec3 water=mix(a,a*1.75+.015,pow(smoothstep(sea-.09,sea,h),3.)*step(style,2.5));
+if(style>2.5)water=mix(a,b,smoothstep(.35,.72,fbm(q*2.4+fbm(q*3.)*1.6)));
+vec3 soil=mix(b*.65,b*1.35,fbm(q*8.))*(.75+.6*(h-sea)*4.);
+float place=style<1.5?exp(-pow((g-.1)/.24,2.)):smoothstep(.95,.5,abs(p.y)+.3*(fbm(q*3.)-.5));
+float grown=alive*land*place*smoothstep(.36,.56,fbm(q.yzx*4.7+.8*fbm(q*9.)+3.));
+soil=mix(soil,life*(.55+.7*fbm(q*22.)),grown*.92);
+col=mix(water,soil,land);
+float cold=style<1.5?smoothstep(-.02,-.3,g+.3*(fbm(q*5.)-.5)):style<2.5?smoothstep(.74,.84,abs(p.y)+.22*(fbm(q*5.)-.5)):0.;
+col=mix(col,c*(.8+.3*fbm(q*15.)),cold);
+spec=(1.-land)*(1.-cold);
+bump=land*(fbm(q*11.)-.5);
+vec3 w=q+vec3(tick*.0025,0.,0.);
+cover=smoothstep(.53,.78,fbm(w*2.6+1.7*fbm(w*vec3(2.,3.6,2.)+4.)))*(style<1.5?.75:.9);
+if(style<1.5)cover=max(cover,.8*smoothstep(.93,1.,g+.09*fbm(w*9.)));
+if(style>2.5){float s=ridge(q*2.3+1.1*fbm(q*4.+tick*.004));glowing=life*alive*smoothstep(.42,.62,fbm(q*1.6+5.))*(pow(s,16.)*.35+pow(s,48.)*.8+.9*dots(p,70.,.7)*smoothstep(.55,.9,s));glowing*=.8+.2*sin(tick*.6+q.x*9.);}
+else{glowing=life*grown*(style<1.5?.34:.07)*(.4+pow(fbm(q*30.),2.)*2.4);
+if(cities>0.){float coast=exp(-pow((h-sea-.018)/.03,2.)),town=smoothstep(.42,.62,fbm(q*5.+9.));
+glowing+=vec3(1.,.72,.36)*alive*land*(1.-cold)*town*(coast+.18)*(dots(p,75.,.45)*2.+dots(p,150.,.4)*1.5+.1*coast);}}
+glowing*=1.-.8*cover;
+}else if(style<4.5){ // molten
+float day=smoothstep(-.35,.75,g+.25*(fbm(q*3.)-.5));
+float r=ridge(q*2.6+.7*fbm(q*5.)),f=ridge(q*8.+2.);
+float melt=smoothstep(mix(.95,.6,day),1.,r)+.5*smoothstep(mix(1.,.8,day),1.,f);
+col=mix(a,b,fbm(q*9.))*(.7+.7*fbm(q*22.));
+glowing=mix(c*.8,vec3(1.,.78,.4),clamp(melt*day,0.,1.))*melt*(.35+1.15*day);
+bump=fbm(q*14.)-.5;
+}else{ // giants
+float t=tick*.004,lat=p.y+.035*(fbm(q*vec3(3.,7.,3.)+t)-.5);
+float s=fbm(vec3(lat*11.,seed,0.)),fine=fbm(vec3(p.x*2.6+t,lat*26.,p.z*2.6)+1.4*fbm(q*vec3(4.,12.,4.)-t));
+col=mix(b,a,smoothstep(.3,.62,s+.35*(fine-.5)));col=mix(col,c,smoothstep(.55,.82,fine+.25*(s-.5))*.7);
+if(style<5.5)glowing=life*alive*(dots(p+vec3(t*.1,0.,0.),22.,.72)*2.2+dots(p-vec3(t*.1,0.,0.),46.,.66)*1.5)*smoothstep(.4,.6,fbm(q*3.+t))*(.6+.4*sin(tick+q.y*30.));
+else{ // iron rain on the evening side
+col=mix(b*.6,col,smoothstep(-.3,.3,g));
+float edge=exp(-pow((g+.14)/.13,2.)),streak=pow(vnoise(vec3(p.x*70.,p.y*9.+tick*.12,p.z*70.)+seed),3.);
+glowing=vec3(1.,.42,.16)*edge*(.10+1.5*streak);glowing+=vec3(1.,.3,.12)*.5*smoothstep(.75,1.,g);}
+}
+float d=max(g+bump*.35*smoothstep(0.,.3,g),0.),lit=pow(d,.72)*smoothstep(-.05,.12,g);
+float lit2=pow(max(g2,0.),.8);
+vec3 sunlight=light1*lit*1.25+light2*lit2*.22;
+col=col*(sunlight+vec3(.022,.026,.036)+second*vec3(.10,.075,.07)*(.35+.65*smoothstep(-1.,.2,g)));
+float s1=pow(max(dot(reflect(-sun,n),v),0.),70.);
+col+=light1*spec*s1*.5*step(0.,g);
+col=mix(col,vec3(1.)*(sunlight*.95+.01),cover*.86);
+col+=glowing*(style>3.5&&style<4.5?1.:style>5.5?1.:night);
+gl_FragColor=vec4(col,1.);
+}`);
