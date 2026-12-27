@@ -306,6 +306,8 @@
   .chordsum { display: grid; gap: 6px; }
   .bestbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--good, #2fae6b) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good, #2fae6b) 40%, transparent); }
   .bestbar #bestWhat { color: var(--ink-soft); }
+  .habit { margin: 12px 0 4px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--flat) 10%, transparent); border: 1px solid color-mix(in srgb, var(--flat) 30%, transparent); }
+  .habit #slSub { color: var(--ink-soft); }
   .chordbox { margin-top: 4px; }
   .chordbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
   #chMetro[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
@@ -1191,6 +1193,7 @@
     <h2 id="takeTitle" style="margin-top:16px"></h2>
 
     <div class="win-banner" id="revWins" hidden></div>
+    <div class="habit" id="revSlide" hidden><span>🛝 <b id="slHead"></b> <span id="slSub"></span></span></div>
     <div class="bestbar" id="revBest" hidden><span>⭐ <b>Best moment</b> <span id="bestWhat"></span></span><button class="btn small" id="bestPlay">▶ Hear it</button></div>
     <div class="timing-bar" id="revTiming" hidden></div>
     <div class="rhythm" id="revRhythm" hidden><h3 id="rhHead"></h3><p class="fine" id="rhSub"></p><canvas id="rhCanvas" aria-label="Where you started each note, against the beat"></canvas></div>
@@ -2946,11 +2949,11 @@ function roundRect(g, x, y, w, h, r) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
-function drawLine(g, pts, xp, yOf, maxGap, tol) {
-  g.lineWidth = 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
+function drawLine(g, pts, xp, yOf, maxGap, tol, lw = 3.5) {
+  g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round';
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i];
-    if (a.midi == null || b.midi == null || b.t - a.t > maxGap) continue;
+    if (a.midi == null || b.midi == null || b.t - a.t > maxGap || Math.abs(b.midi - a.midi) > 2.5) continue;
     g.strokeStyle = b.cents == null ? COL.faint : colFor(b.cents, tol);
     g.beginPath(); g.moveTo(xp(a), yOf(a.midi)); g.lineTo(xp(b), yOf(b.midi)); g.stroke();
   }
@@ -3419,25 +3422,31 @@ function judge(v, tol, skip = 0) {
   }
   const rate = zc / 2 / Math.max(0.1, dur - settle);
   const vibrato = dur >= 0.7 && sd >= 10 && sd <= 70 && rate >= 4 && rate <= 8.5;
+  const near = Math.max(tol, 25), land = v.find(p => Math.abs(p.cents - med) <= near);
+  const att = land ? land.t - t0 : dur;
   const issues = [];
   if (Math.abs(med) >= 80) issues.push({ k: 'wrong', c: Math.round(med) });
   else {
     if (Math.abs(med) > tol) issues.push({ k: med < 0 ? 'flat' : 'sharp', c: Math.round(Math.abs(med)) });
-    if (onset < med - 35 && onset < -tol) issues.push({ k: 'scoop', c: Math.round(med - onset) });
-    else if (onset > med + 35 && onset > tol) issues.push({ k: 'high', c: Math.round(onset - med) });
+    if (onset < med - 35 && onset < -tol && att >= 0.15) issues.push({ k: 'scoop', c: Math.round(med - onset), t: att });
+    else if (onset > med + 35 && onset > tol && att >= 0.15) issues.push({ k: 'high', c: Math.round(onset - med), t: att });
     const dl = Math.max(tol, 15);
     if (drift <= -dl) issues.push({ k: 'sank', c: Math.round(-drift) });
     else if (drift >= dl) issues.push({ k: 'rose', c: Math.round(drift) });
     if (!vibrato && sd > Math.max(18, tol)) issues.push({ k: 'unsteady', c: Math.round(sd) });
   }
   const inT = v.filter(p => Math.abs(p.cents) <= tol).length / v.length;
-  return { med, sd, inT, vibrato, issues };
+  return { med, sd, inT, vibrato, issues, att };
 }
 
 function analyze(take) {
   const tol = take.tol, P = take.points;
   const voiced = P.filter(p => p.cents != null);
-  const inTune = voiced.filter(p => Math.abs(p.cents) <= tol).length;
+  markGlitches(P);
+  let rs = 0, pt = -9, ptg = null;
+  for (const p of voiced) { if (p.t - pt > 0.15 || p.target !== ptg) rs = p.t; p.grace = p.t - rs < 0.12; pt = p.t; ptg = p.target; }
+  const scored = voiced.filter(p => !p.grace && !p.glitch);
+  const inTune = scored.filter(p => Math.abs(p.cents) <= tol).length;
   const segs = []; let cur = null;
   for (const p of P) {
     if (p.cents == null) { if (cur && p.t - cur.last > 0.15) { segs.push(cur); cur = null; } continue; }
@@ -3468,9 +3477,25 @@ function analyze(take) {
     }
     notes.sort((a, b) => a.t0 - b.t0);
   }
-  return summarize(notes, voiced, inTune);
+  return summarize(notes, scored.length >= 10 ? scored : voiced, scored.length >= 10 ? inTune : voiced.filter(p => Math.abs(p.cents) <= tol).length);
 }
 const TIP_ONLY = ['scoop', 'high'];
+// A frame that leaps away from both neighbours and back is the pitch tracker slipping
+// (an octave jump, a consonant), not something the singer did.
+function markGlitches(P) {
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i]; p.glitch = false; if (p.midi == null) continue;
+    const nb = [];
+    for (let j = i - 3; j <= i + 3; j++) if (j !== i && P[j] && P[j].midi != null && Math.abs(P[j].t - p.t) < 0.12) nb.push(P[j].midi);
+    if (nb.length >= 2) { const m = median(nb); if (Math.abs(p.midi - m) > 1.5 && nb.filter(x => Math.abs(x - m) < 1).length >= nb.length * 0.6) p.glitch = true; }
+  }
+}
+// How many notes slid in from below (or above) for longer than a normal glide.
+function slidesOf(a) {
+  const sung = a.notes.filter(n => !n.missed && n.med != null);
+  const up = sung.filter(n => n.issues.some(i => i.k === 'scoop')), down = sung.filter(n => n.issues.some(i => i.k === 'high'));
+  return { n: sung.length, up: up.length, down: down.length };
+}
 function summarize(notes, voiced, inTune) {
   const clipped = voiced.map(p => clamp(p.cents, -60, 60));
   const steady = notes.filter(n => !n.missed && !n.vibrato && n.sd != null).map(n => n.sd);
@@ -3679,14 +3704,14 @@ function practiceSpots(take) {
 }
 function bestSpan(take) {
   const ns = take.a.notes;
-  const ok = n => !n.missed && n.med != null && !n.issues.some(i => !TIP_ONLY.includes(i.k));
+  const ok = n => !n.missed && n.med != null && !n.issues.length;
   let best = null, run = [];
   const close = () => {
     if (!run.length) return;
     const start = run[0].t0, end = run[run.length - 1].t1, dur = end - start;
     const off = mean(run.map(n => Math.abs(n.med)));
     const score = dur * (1 - Math.min(off, 40) / 80);
-    if ((run.length >= 2 || dur >= 1.5) && dur >= 1 && (!best || score > best.score)) best = { start, end, n: run.length, off: Math.round(off), score };
+    if ((run.length >= 2 || dur >= 0.8) && dur >= 0.8 && (!best || score > best.score)) best = { start, end, n: run.length, off: Math.round(off), score };
     run = [];
   };
   for (const n of ns) {
@@ -3937,6 +3962,10 @@ function showTake(take, scroll) {
   const mine = takes.filter(t => (!t.sessionId || t === take) && t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
   $('#takes').innerHTML = mine.length > 1 ? mine.map(t => '<button class="btn small" data-n="' + t.n + '" aria-pressed="' + (t === take) + '">Run ' + t.n + (t.meta.kind === 'song' && t.meta.run.mode === 'wait' ? '' : ' · ' + Math.round(t.a.pct * 100) + '%') + '</button>').join('') : '';
   setupPracticeSpots(take); showBest(take);
+  { const sl = slidesOf(take.a), k = sl.up + sl.down, show = !wait && sl.n >= 4 && k / sl.n >= 0.2;
+    $('#revSlide').hidden = !show;
+    if (show) { $('#slHead').textContent = 'Sliding into ' + k + ' of ' + sl.n + ' notes'; $('#slSub').textContent = sl.up >= sl.down ? 'mostly from below. Think of the note before you sing it, and start right on it.' : 'mostly from above. Aim a touch lower and land on it.'; }
+    else if (sl.n >= 4 && k === 0) { $('#revSlide').hidden = false; $('#slHead').textContent = 'Clean starts'; $('#slSub').textContent = 'every note began right on pitch.'; } }
   drawTake();
   if (scroll) {
     if (document.activeElement && /^(pGo|drillGo|rec)$/.test(document.activeElement.id)) document.activeElement.blur();
@@ -3965,7 +3994,18 @@ function drawTake() {
   }
   const bars = t.bars || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
   for (const b of bars) drawBar(g, xOf(b.s), xOf(b.e), b.m, yOf, t.tol);
-  drawLine(g, t.points, p => xOf(p.t), yOf, 0.12, t.tol);
+  markGlitches(t.points);
+  const clean = t.points.map(p => p.glitch ? Object.assign({}, p, { midi: null }) : p);
+  g.globalAlpha = 0.35; drawLine(g, clean, p => xOf(p.t), yOf, 0.12, t.tol, 1.6); g.globalAlpha = 1;
+  g.lineCap = 'round';
+  for (const n of t.a.notes) {
+    if (n.missed || n.med == null) continue;
+    const s0 = n.t0 + Math.min(n.att || 0, (n.t1 - n.t0) * 0.6), y = yOf(n.target + n.med / 100);
+    const slid = n.issues.find(i => i.k === 'scoop' || i.k === 'high');
+    if (slid) { g.strokeStyle = COL.faint; g.lineWidth = 3; g.beginPath(); g.moveTo(xOf(n.t0), yOf(n.target + (n.med + (slid.k === 'scoop' ? -slid.c : slid.c)) / 100)); g.lineTo(xOf(s0), y); g.stroke(); }
+    g.strokeStyle = colFor(n.med, t.tol); g.lineWidth = 5;
+    g.beginPath(); g.moveTo(xOf(s0), y); g.lineTo(Math.max(xOf(s0) + 2, xOf(n.t1)), y); g.stroke();
+  }
   g.font = '600 13px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const n of t.a.notes) {
     if (!n.num || !$('#noteFold').open) continue;
