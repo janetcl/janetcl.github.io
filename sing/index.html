@@ -303,8 +303,12 @@
   .subnote { text-transform: none; letter-spacing: 0; font-weight: 500; }
   #sessionHistory.none { display: none; }
   .wmore { justify-content: center; border: 0 !important; }
+  .chordsum { display: grid; gap: 6px; }
+  .bestbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--good, #2fae6b) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good, #2fae6b) 40%, transparent); }
+  .bestbar #bestWhat { color: var(--ink-soft); }
   .chordbox { margin-top: 4px; }
   .chordbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+  #chMetro[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
   .chordbar b { min-width: 92px; text-align: center; font: 650 17px var(--round); }
   .chordsheet { margin: 0; padding: 16px 18px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; max-height: 70vh; overflow-y: auto; color: var(--ink); }
   .chordsheet .cl { color: var(--brand); font-weight: 700; }
@@ -961,12 +965,11 @@
             <span class="fine">Play the video, pause just before the first word, then press the button.</span>
             <div class="row" style="margin-top:6px"><button class="btn small" id="eYtNow">Singing starts here</button><label class="inline">at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label></div></li>
           <li id="ys3"><b>Add the notes (optional)</b>
-            <span class="fine">For a staff and note-by-note scoring, add <b>Sheet music</b> (MusicXML or MIDI) or a <b>Tab</b> above. Without notes you still sing with the video and the words, and Pip shows your own notes.</span>
+            <span class="fine" id="ys3t">For note-by-note scoring, add Sheet music or a Tab above.</span>
             <span hidden><button id="eYtLearn"></button><button id="eYtAud"></button></span></li>
           <li id="ys4"><b>Save</b>
-            <span class="fine">Then press ▶ Sing on the song. With notes added, it opens in Practice, where you can change the key under Options.</span></li>
+            <span class="fine">Then press ▶ Sing on the song.</span></li>
         </ol>
-        <p class="fine" style="margin:10px 0 0">In a hurry? Paste the link and save. You can add the start time and notes later with Edit.</p>
       </div>
       <div class="panel" id="tabPanel" hidden>
         <textarea id="tabText" rows="9" placeholder="Paste guitar tab&#10;e|-----------------|&#10;B|--1-1-8-8-10-10-8|&#10;&#10;or a chord sheet (chords above the words)"></textarea>
@@ -978,6 +981,12 @@
       </div>
       <div class="msg" id="eMsg"></div>
 
+      <div class="panel chordsum" id="eChordsBox" hidden>
+        <span>🎸 <b>Chord sheet added</b> <span class="fine" id="eChordsInfo"></span></span>
+        <span class="fine">It has the words, so there's nothing else to add.</span>
+        <div class="row"><button class="btn small" id="eChordsEdit">Edit chords</button><button class="btn small ghost" id="eChordsDel">Remove</button><button class="btn small ghost" id="eChordsNotes">Tap in a melody too</button></div>
+      </div>
+      <div id="eNotesSec">
       <div class="nrow score" id="eNotes"></div>
       <p class="fine" id="eSelInfo" style="margin:6px 2px 0"></p>
       <div class="etools" id="eTools">
@@ -1001,6 +1010,8 @@
         <button class="btn small oct" id="kHi" title="Higher octave (X)">›<small>higher</small></button>
       </div>
       <p class="fine" style="margin:4px 0 0;text-align:center"><b id="kRange"></b> · Z / X change octave</p>
+      </div>
+      <div id="eWordsSec">
 
       <div class="step"><i>2</i><h3>Words <span class="fine">optional</span></h3></div>
       <textarea id="eWords" rows="5" placeholder="A-ma-zing grace, how sweet the sound&#10;that saved a wretch like me"></textarea>
@@ -1011,10 +1022,11 @@
         <pre id="findSample" class="fine" style="margin:0 0 10px;white-space:pre-wrap;font-family:inherit"></pre>
         <div class="row"><button class="btn primary small" id="findUse">Use these words</button><button class="btn small" id="findCancel">Cancel</button></div>
       </div>
+      </div>
 
-      <div class="step"><i>3</i><h3>Tempo</h3></div>
+      <div class="step"><i id="eTempoNum">3</i><h3>Tempo</h3></div>
       <div class="row">
-        <label class="inline"><input type="number" id="eBpm" min="30" max="240" step="1" style="width:90px"> beats per minute</label>
+        <button class="btn small" id="eBpmDn" aria-label="Slower">−</button><label class="inline"><input type="number" id="eBpm" min="30" max="240" step="1" inputmode="numeric" style="width:76px;text-align:center"> BPM</label><button class="btn small" id="eBpmUp" aria-label="Faster">+</button>
         
         <button class="btn small" id="eTap">Tap the beat</button>
         <button class="btn small ghost" id="ePlayAll">▶ Play</button>
@@ -1113,6 +1125,7 @@
         <b id="chKey"></b>
         <button class="btn small" id="chUp" aria-label="Up a half step">+</button>
         <button class="linkbtn" id="chReset" hidden>Original key</button>
+        <button class="btn small" id="chMetro" aria-pressed="false">♩ <span id="chBpm"></span> BPM</button>
         <span class="fine" id="chHint">Tap a chord to hear it.</span></div>
       <pre class="chordsheet" id="chSheet"></pre>
     </div>
@@ -1178,6 +1191,7 @@
     <h2 id="takeTitle" style="margin-top:16px"></h2>
 
     <div class="win-banner" id="revWins" hidden></div>
+    <div class="bestbar" id="revBest" hidden><span>⭐ <b>Best moment</b> <span id="bestWhat"></span></span><button class="btn small" id="bestPlay">▶ Hear it</button></div>
     <div class="timing-bar" id="revTiming" hidden></div>
     <div class="rhythm" id="revRhythm" hidden><h3 id="rhHead"></h3><p class="fine" id="rhSub"></p><canvas id="rhCanvas" aria-label="Where you started each note, against the beat"></canvas></div>
     <div class="sheet" id="sheet" hidden></div>
@@ -3663,6 +3677,38 @@ function practiceSpots(take) {
   }
   return groups.filter(g => g.rank).sort((a,b) => b.rank - a.rank).slice(0,3);
 }
+function bestSpan(take) {
+  const ns = take.a.notes;
+  const ok = n => !n.missed && n.med != null && !n.issues.some(i => !TIP_ONLY.includes(i.k));
+  let best = null, run = [];
+  const close = () => {
+    if (!run.length) return;
+    const start = run[0].t0, end = run[run.length - 1].t1, dur = end - start;
+    const off = mean(run.map(n => Math.abs(n.med)));
+    const score = dur * (1 - Math.min(off, 40) / 80);
+    if ((run.length >= 2 || dur >= 1.5) && dur >= 1 && (!best || score > best.score)) best = { start, end, n: run.length, off: Math.round(off), score };
+    run = [];
+  };
+  for (const n of ns) {
+    if (ok(n) && (!run.length || n.t0 - run[run.length - 1].t1 <= 1.2)) run.push(n);
+    else { close(); if (ok(n)) run.push(n); }
+  }
+  close();
+  return best;
+}
+function showBest(take) {
+  const box = $('#revBest'), wait = take.meta.kind === 'song' && take.meta.run.mode === 'wait';
+  const b = wait || !take.a.voicedCount ? null : bestSpan(take);
+  box.hidden = !b; if (!b) return;
+  $('#bestWhat').textContent = fmtT(b.start) + '–' + fmtT(b.end) + ' · ' + b.n + ' note' + (b.n > 1 ? 's' : '') + ' in tune';
+  $('#bestPlay').hidden = !take.url;
+  $('#bestPlay').onclick = () => {
+    reviewSpan = { start: b.start, end: b.end, best: true }; $('#spotBalance').hidden = true;
+    for (const x of $('#spots').children) x.setAttribute('aria-pressed', 'false');
+    $('#revSays').textContent = 'This is how it sounds when it\'s right. Listen, then match it.';
+    drawTake(); playRange(Math.max(0, b.start - 0.2), Math.min(take.duration, b.end + 0.2));
+  };
+}
 function setupPracticeSpots(take) {
   const simple = ['tuner','drill'].includes(take.meta.kind);
   const groups = simple ? practiceSpots(take) : [];
@@ -3890,7 +3936,7 @@ function showTake(take, scroll) {
   $('#playTime').textContent = fmtT(0) + ' / ' + fmtT(take.duration);
   const mine = takes.filter(t => (!t.sessionId || t === take) && t.meta.kind === m.kind && (!isSong || t.meta.run.song === m.run.song));
   $('#takes').innerHTML = mine.length > 1 ? mine.map(t => '<button class="btn small" data-n="' + t.n + '" aria-pressed="' + (t === take) + '">Run ' + t.n + (t.meta.kind === 'song' && t.meta.run.mode === 'wait' ? '' : ' · ' + Math.round(t.a.pct * 100) + '%') + '</button>').join('') : '';
-  setupPracticeSpots(take);
+  setupPracticeSpots(take); showBest(take);
   drawTake();
   if (scroll) {
     if (document.activeElement && /^(pGo|drillGo|rec)$/.test(document.activeElement.id)) document.activeElement.blur();
@@ -3914,8 +3960,8 @@ function drawTake() {
   drawLanes(g, W, H, lo, hi, yOf);
   if (reviewSpan) {
     const x = xOf(reviewSpan.start), w = xOf(reviewSpan.end) - x;
-    g.fillStyle = 'rgba(255,179,79,.17)'; g.fillRect(x,0,w,H);
-    g.fillStyle = '#FFAD68'; g.fillRect(x,0,w,4);
+    g.fillStyle = reviewSpan.best ? 'rgba(47,174,107,.16)' : 'rgba(255,179,79,.17)'; g.fillRect(x,0,w,H);
+    g.fillStyle = reviewSpan.best ? '#2FAE6B' : '#FFAD68'; g.fillRect(x,0,w,4);
   }
   const bars = t.bars || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
   for (const b of bars) drawBar(g, xOf(b.s), xOf(b.e), b.m, yOf, t.tol);
@@ -5181,6 +5227,7 @@ function renderChords() {
   const kpc = (+key.slice(1) + tr + 120) % 12, kn = (flats ? FLAT_N : SHARP_N)[kpc].replace('b', '♭').replace('#', '♯');
   $('#chKey').textContent = kn + (key[0] === 'm' ? ' minor' : ' major') + (tr ? ' (' + (tr > 0 ? '+' : '−') + Math.abs(tr) + ')' : '');
   $('#chReset').hidden = !tr;
+  $('#chBpm').textContent = s.bpm || 90; $('#chMetro').setAttribute('aria-pressed', jm.on);
   const out = [];
   for (const raw of s.chords.split('\n')) {
     const line = raw.replace(/\t/g, '    ');
@@ -5206,6 +5253,7 @@ function chordShift(d) {
   renderChords();
 }
 $('#chDown').addEventListener('click', () => chordShift(-1));
+$('#chMetro').addEventListener('click', () => { if (!tunerSong) return; if (!jm.on) jm.bpm = clamp(tunerSong.bpm || 90, 40, 200); jmSet(!jm.on); $('#chMetro').setAttribute('aria-pressed', jm.on); });
 $('#chUp').addEventListener('click', () => chordShift(1));
 $('#chReset').addEventListener('click', () => chordShift(0));
 $('#chSheet').addEventListener('click', e => {
@@ -5687,14 +5735,15 @@ function openEditor(id) {
   pendingWords = null; $('#findPreview').hidden = true;
   $('#partPick').hidden = true; $('#tabPanel').hidden = true;
   renderSheet('#eSheet', null, true);
-  ed.chords = ed.song.chords || '';
+  ed.chords = ed.song.chords || ''; ed.forceNotes = false;
+  $('#eYt')._id = '';
   $('#eYt').value = ed.song.yt ? 'https://youtu.be/' + ed.song.yt : '';
   $('#eYtStart').value = fmtT(ed.song.ytStart || 0);
   $('#ytPanel').hidden = !ed.song.yt;
   if (ed.song.yt) mountYT($('#eVideo'), ed.song.yt, ed.song.ytStart || 0); else unmountYT($('#eVideo'));
   go('edit'); setRoute(s ? '#/edit/' + s.id : '#/new'); document.title = (s ? 'Edit ' + s.title : 'Add a song') + ' · Pip';
   if (s && s.sheet) IDB.get(s.id).then(rec => { if (ed.song && ed.song.id === s.id && !ed.sheetChanged) { ed.sheet = rec; renderSheet('#eSheet', rec, true); } }).catch(() => {});
-  renderNotes(); renderKbd();
+  renderNotes(); renderKbd(); syncChordMode();
 }
 function wordsOf(notes) {
   let out = '', line = '';
@@ -6330,9 +6379,14 @@ $('#tYtForm').addEventListener('submit', e => {
   toast('Copy the video\'s link from YouTube and paste it here.');
 });
 $('#ytGo').addEventListener('click', () => { const open = pickSource('yt'); $('#ytPanel').hidden = !open; if (open) $('#eYt').focus(); });
+// Load the preview as soon as a whole link is pasted, not when the box loses focus:
+// that happens on the tap of Save, and the preview pushing Save down swallowed the tap.
+$('#eYt').addEventListener('input', () => { const id = ytId($('#eYt').value); if (id && id !== $('#eYt')._id) $('#eYt').dispatchEvent(new Event('change')); });
 $('#eYt').addEventListener('change', () => {
   const u = $('#eYt').value, id = ytId(u);
   if (u.trim() && !id) { emsg('That doesn\'t look like a YouTube video link.'); return; }
+  if (id && id === $('#eYt')._id) return;
+  $('#eYt')._id = id;
   const t = ytT(u); if (t != null) $('#eYtStart').value = fmtT(t);
   mountYT($('#eVideo'), id, parseT($('#eYtStart').value));
   renderNotes();
@@ -6374,7 +6428,7 @@ $('#tabUse').addEventListener('click', () => {
   }
   const cs = parseChordSheet(text);
   if (!cs.words.length && !cs.chordCount) { emsg('Pip couldn\'t find tab lines or chords in that text.'); return; }
-  if (cs.chordCount) ed.chords = text.replace(/\r/g, '').trim();
+  if (cs.chordCount) { ed.chords = text.replace(/\r/g, '').trim(); if (!$('#eBpm').value) $('#eBpm').value = 90; }
   if (cs.words.length && !cs.chordCount) $('#eWords').value = cs.words.join('\n');
   if (cs.key) { $('#eKey').value = cs.key; renderKbd(); }
   $('#tabPanel').hidden = true;
@@ -6382,7 +6436,24 @@ $('#tabUse').addEventListener('click', () => {
   emsg(cs.chordCount ? 'Chord sheet added (' + (cs.key ? keyName(cs.key) : 'key unclear') + '). Save to see it with transpose. Add the YouTube video too if you like.' : 'Words read. Add the song\'s YouTube video to sing along.');
   const q = ($('#eTitle').value.trim() || cs.words[0] || '') + ' karaoke';
   $('#eYtFind').hidden = false; $('#eYtFind').dataset.q = q;
+  syncChordMode();
 });
+function syncChordMode() {
+  const on = !!ed.chords && !ed.song.notes.some(n => n.m != null) && !ed.forceNotes;
+  $('#eChordsBox').hidden = !ed.chords;
+  $('#eNotesSec').hidden = on; $('#eWordsSec').hidden = !!ed.chords;
+  $('#eTempoNum').textContent = ed.chords ? '2' : '3';
+  $('#eChordsNotes').hidden = !on;
+  if (ed.chords) {
+    const cs = parseChordSheet(ed.chords);
+    $('#eChordsInfo').textContent = '· ' + cs.words.length + ' lines' + (cs.key ? ' · ' + keyName(cs.key) : '');
+  }
+  $('#ys3').hidden = !!ed.chords;
+}
+['Dn', 'Up'].forEach((k, i) => $('#eBpm' + k).addEventListener('click', () => { $('#eBpm').value = clamp((+$('#eBpm').value || 90) + (i ? 2 : -2), 30, 240); }));
+$('#eChordsEdit').addEventListener('click', () => { pickSource('tab', true); $('#tabPanel').hidden = false; $('#tabText').value = ed.chords; $('#tabText').focus(); });
+$('#eChordsDel').addEventListener('click', () => { ed.chords = ''; syncChordMode(); emsg('Chord sheet removed.'); });
+$('#eChordsNotes').addEventListener('click', () => { ed.forceNotes = true; syncChordMode(); $('#eNotesSec').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
 $('#eYtFind').addEventListener('click', e => { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(e.currentTarget.dataset.q || $('#eTitle').value + ' karaoke'), '_blank', 'noopener'); toast('Copy the video\'s link and paste it above.'); });
 $('#eSheet').addEventListener('click', e => { if (e.target.closest('[data-rm]')) { ed.sheet = null; ed.sheetChanged = true; renderSheet('#eSheet', null, true); } });
 
