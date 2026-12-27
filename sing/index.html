@@ -303,6 +303,15 @@
   .subnote { text-transform: none; letter-spacing: 0; font-weight: 500; }
   #sessionHistory.none { display: none; }
   .wmore { justify-content: center; border: 0 !important; }
+  .chordbox { margin-top: 4px; }
+  .chordbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
+  .chordbar b { min-width: 92px; text-align: center; font: 650 17px var(--round); }
+  .chordsheet { margin: 0; padding: 16px 18px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; max-height: 70vh; overflow-y: auto; color: var(--ink); }
+  .chordsheet .cl { color: var(--brand); font-weight: 700; }
+  .chordsheet .cl button { all: unset; cursor: pointer; border-radius: 4px; }
+  .chordsheet .cl button:hover, .chordsheet .cl button:focus-visible { background: var(--wash); }
+  .chordsheet .sec { color: var(--ink-faint); font-weight: 700; }
+  @media (max-width: 520px) { .chordsheet { font-size: 13px; padding: 12px; } }
   .jmetro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; }
   .jmetro .fine { flex-basis: 100%; margin: 0; }
   #jmGo[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
@@ -1098,6 +1107,15 @@
     <div class="tgrid"><div class="tleft">
     <div class="videobox" id="tVideo" hidden></div>
     <div class="row" id="tHearRow" style="margin-top:12px" hidden><button class="btn primary" id="tStart">▶ Start singing</button><span class="fine" id="tHearHint"></span><button class="btn small" id="tHear" hidden>🎧 Let Pip hear the video</button></div>
+    <div class="chordbox" id="tChords" hidden>
+      <div class="chordbar"><span class="qlbl">Transpose</span>
+        <button class="btn small" id="chDown" aria-label="Down a half step">−</button>
+        <b id="chKey"></b>
+        <button class="btn small" id="chUp" aria-label="Up a half step">+</button>
+        <button class="linkbtn" id="chReset" hidden>Original key</button>
+        <span class="fine" id="chHint">Tap a chord to hear it.</span></div>
+      <pre class="chordsheet" id="chSheet"></pre>
+    </div>
     <div class="along" id="tAlong" hidden>
       <p class="fine notesnote tsong" id="tNotesNote">Want the notes on a staff and note-by-note scoring? <button class="linkbtn" id="tAddNotes">Add sheet music or a tab</button> (MusicXML, MIDI, a guitar tab or chords).</p>
       <div class="topts">
@@ -4463,18 +4481,19 @@ let tunerSong = null;
 function openSong(id) {
   const s = songById(id);
   if (!s) return go('library');
-  if (!s.yt || s.notes.some(n => n.m != null)) return openPractice(id, true);
+  if (!(s.yt || s.chords) || s.notes.some(n => n.m != null)) return openPractice(id, true);
   const r0 = routing; routing = true; go('tuner'); routing = r0;
   tunerSong = s;
   $('#v-tuner').classList.add('songmode');
   $('#recVidLbl').hidden = !(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   $$('nav.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === 'songs' ? 'page' : 'false'));
   $('#tTitle').textContent = s.title;
-  $('#tSongBy').textContent = (s.builtin ? s.by + ' · ' : '') + 'YouTube · sing along';
+  $('#tSongBy').textContent = (s.builtin ? s.by + ' · ' : '') + (s.yt ? 'YouTube · sing along' : 'Chord sheet');
   $('#tSongPractice').hidden = !s.notes.some(n => n.m != null);
   $('#tSongEdit').hidden = !!s.builtin; $('#tSongEdit').dataset.edit = s.id;
   $('#tStart').textContent = '▶ Start singing'; delete $('#tStart').dataset.asked;
-  tunerVideo(s.yt, s.ytStart || 0, s.title);
+  if (s.yt) tunerVideo(s.yt, s.ytStart || 0, s.title);
+  renderChords();
   setRoute('#/song/' + s.id); document.title = s.title + ' · Pip';
 }
 $('#tAddNotes').addEventListener('click', () => { if (tunerSong) { openEditor(tunerSong.id); emsg('Add the notes with Sheet music (MusicXML or MIDI) or Tab or chords above, then Save.'); } });
@@ -4517,7 +4536,7 @@ setInterval(() => {
 function openPractice(id, lines) {
   const s = songById(id);
   if (!s) return go('library');
-  if (s.yt && !s.notes.some(n => n.m != null)) return openSong(id);
+  if ((s.yt || s.chords) && !s.notes.some(n => n.m != null)) return openSong(id);
   if (!s.notes.some(n => n.m != null)) return s.yt ? openSong(id) : openEditor(id);
   const fit = songFit(s);
   pr.song = s; pr.part = 'all'; pr.game = false; if (pr.mode === 'game') pr.mode = 'along'; pr.tr = prefs[s.id] && 'tr' in prefs[s.id] ? prefs[s.id].tr : fit ? fit.t : 0;
@@ -5132,16 +5151,80 @@ function openMusical(i) {
   setTimeout(() => $('#eYt').focus(), 50);
   toast('Pick a video on YouTube, copy its link, and paste it here.');
 }
+// ---- Chord sheets: shown chords-over-words as pasted, transposable, each chord playable.
+const SHARP_N = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT_N = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const pcOfName = (l, acc) => (PCN[l] + (/[#♯]/.test(acc) ? 1 : /[b♭]/.test(acc) ? -1 : 0) + 12) % 12;
+const CH_TOK = /^\(?([A-G])([#b♯♭]?)([^/\s)]*)(?:\/([A-G])([#b♯♭]?))?\)?$/;
+const isChordTok = x => CHORD_RE.test(x) || /^[|\-–x/%.]+$/i.test(x) || /^n\.?c\.?$/i.test(x);
+const isChordLine = t => { const k = t.trim().split(/\s+/).filter(Boolean); return k.length > 0 && k.every(isChordTok) && k.some(x => CHORD_RE.test(x)); };
+function chordKeyOf(s) { const cs = parseChordSheet(s.chords); return cs.key || s.key || 'M0'; }
+function useFlats(key, tr) { const minor = key[0] === 'm', pc = (+key.slice(1) + tr + 120) % 12, maj = minor ? (pc + 3) % 12 : pc; return [5, 10, 3, 8, 1, 6].includes(maj); }
+function trChord(tok, tr, flats) {
+  const m = CH_TOK.exec(tok); if (!m || !CHORD_RE.test(tok) || !tr) return tok;
+  const N = flats ? FLAT_N : SHARP_N, root = N[(pcOfName(m[1], m[2]) + tr + 120) % 12];
+  return (tok[0] === '(' ? '(' : '') + root + m[3] + (m[4] ? '/' + N[(pcOfName(m[4], m[5]) + tr + 120) % 12] : '') + (tok.endsWith(')') ? ')' : '');
+}
+function chordNotes(tok) {
+  const m = CH_TOK.exec(tok); if (!m) return null;
+  const r = pcOfName(m[1], m[2]), q = m[3] || '';
+  const third = /^sus2/.test(q) ? 2 : /^sus/.test(q) ? 5 : /^(m(?!aj)|min|dim|°)/.test(q) ? 3 : 4;
+  const fifth = /dim|°|b5/.test(q) ? 6 : /aug|\+|#5/.test(q) ? 8 : 7;
+  const root = 48 + r, out = [root - 12, root, root + third, root + fifth];
+  if (/maj7|M7/.test(q)) out.push(root + 11); else if (/7/.test(q)) out.push(root + 10);
+  if (m[4]) out[0] = 36 + pcOfName(m[4], m[5]);
+  return out;
+}
+function renderChords() {
+  const box = $('#tChords'), s = tunerSong;
+  box.hidden = !(s && s.chords); if (box.hidden) return;
+  const tr = s.chordTr || 0, key = chordKeyOf(s), flats = useFlats(key, tr);
+  const kpc = (+key.slice(1) + tr + 120) % 12, kn = (flats ? FLAT_N : SHARP_N)[kpc].replace('b', '♭').replace('#', '♯');
+  $('#chKey').textContent = kn + (key[0] === 'm' ? ' minor' : ' major') + (tr ? ' (' + (tr > 0 ? '+' : '−') + Math.abs(tr) + ')' : '');
+  $('#chReset').hidden = !tr;
+  const out = [];
+  for (const raw of s.chords.split('\n')) {
+    const line = raw.replace(/\t/g, '    ');
+    if (isChordLine(line)) {
+      // Keep each chord where it stood above the words; a longer name nudges the next one along.
+      let html = '', col = 0;
+      for (const m of line.matchAll(/\S+/g)) {
+        const at = Math.max(m.index, col), name = CHORD_RE.test(m[0]) ? trChord(m[0], tr, flats) : m[0];
+        html += ' '.repeat(at - col) + (CHORD_RE.test(m[0]) ? '<button data-ch="' + esc(name) + '" title="Hear ' + esc(name) + '">' + esc(name) + '</button>' : esc(name));
+        col = at + name.length + (at + name.length === col ? 0 : 0);
+      }
+      out.push('<span class="cl">' + html + '</span>');
+    } else if (/^\s*\[[^\]]*\]\s*$/.test(line)) out.push('<span class="sec">' + esc(line.trim()) + '</span>');
+    else if (/^\s*(tuning|key|capo)\b/i.test(line) || /^\s*x\s*$/i.test(line)) continue;
+    else out.push(esc(line));
+  }
+  $('#chSheet').innerHTML = out.join('\n');
+}
+function chordShift(d) {
+  const s = tunerSong; if (!s) return;
+  s.chordTr = d === 0 ? 0 : clamp((s.chordTr || 0) + d, -11, 11);
+  if (!s.builtin) LS.set('onpitch.songs', userSongs);
+  renderChords();
+}
+$('#chDown').addEventListener('click', () => chordShift(-1));
+$('#chUp').addEventListener('click', () => chordShift(1));
+$('#chReset').addEventListener('click', () => chordShift(0));
+$('#chSheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-ch]'); if (!b) return;
+  const ns = chordNotes(b.dataset.ch); if (!ns) return;
+  ensureCtx(); const t = ctx.currentTime + 0.03;
+  ns.forEach((m, i) => playTone(m, t + i * 0.025, 1.4, i === 0 ? 0.3 : 0.22));
+  quietUntil = Math.max(quietUntil, t + 1.5);
+});
 function renderLibrary() {
   const card = s => {
     const r = rangeOf(s.notes), n = linesOf(s.notes).length, h = histStore[s.id];
     const best = h && h.runs.length ? Math.max(...h.runs.map(r => r.pct || 0)) : null, last = best ? best : null;
     return '<li class="song"><div class="song__main"><b>' + esc(s.title) + '</b><span class="fine">' +
-      (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + '</span>' +
+      (r ? label(r.lo.m) + '–' + label(r.hi.m) + ' · ' + n + ' line' + (n !== 1 ? 's' : '') : s.yt ? 'YouTube · sing along' + (s.chords ? ' · chords' : '') : s.chords ? 'Chord sheet' : 'No notes yet') + (s.yt && r ? ' · YouTube' : '') + '</span>' +
       (() => { const f = songFit(s); if (!f) return ''; const where = f.t === 0 ? '' : s.key ? ' in ' + keyName(shiftKey(s.key, f.t)) : ' ' + shiftWords(f.t); return '<span class="badge ' + (f.over > 1 ? 'stretch' : 'fit') + '">' + (f.over > 1 ? 'A stretch for your range' : f.t === 0 ? 'Fits your voice' : 'Fits you' + where) + '</span>'; })() +
       (last != null ? ' <span class="badge" style="margin-top:6px;display:inline-block">Best run ' + last + '% on pitch</span>' : '') +
       '</div><div class="song__acts">' + (s.builtin ? '' : '<button class="btn small ghost del" data-del="' + s.id + '" aria-label="Delete ' + esc(s.title) + '" title="Delete"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button><button class="btn small" data-edit="' + s.id + '">Edit</button>') +
-      '<button class="btn primary" data-practice="' + s.id + '">' + (s.yt && !s.notes.some(n => n.m != null) ? '▶ Sing' : 'Practice') + '</button></div></li>';
+      '<button class="btn primary" data-practice="' + s.id + '">' + ((s.yt || s.chords) && !s.notes.some(n => n.m != null) ? '▶ Sing' : 'Practice') + '</button></div></li>';
   };
   $('#songList').innerHTML =
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
@@ -5563,7 +5646,7 @@ function unmountYT(box) { if (box._pl) { try { box._pl.destroy(); } catch (e) {}
 // ===================================================================
 // Songs: editor
 // ===================================================================
-const ed = { song: null, sel: -1, len: 1, base: 60, undo: [], orig: '', sheet: null, sheetChanged: false, imp: null };
+const ed = { song: null, sel: -1, len: 1, base: 60, undo: [], orig: '', sheet: null, sheetChanged: false, imp: null, chords: '' };
 const emsg = t => { $('#eMsg').textContent = t; };
 function fillTime() {
   const M = meterOf(ed.song), et = $('#eTime'); et.innerHTML = '';
@@ -5604,6 +5687,7 @@ function openEditor(id) {
   pendingWords = null; $('#findPreview').hidden = true;
   $('#partPick').hidden = true; $('#tabPanel').hidden = true;
   renderSheet('#eSheet', null, true);
+  ed.chords = ed.song.chords || '';
   $('#eYt').value = ed.song.yt ? 'https://youtu.be/' + ed.song.yt : '';
   $('#eYtStart').value = fmtT(ed.song.ytStart || 0);
   $('#ytPanel').hidden = !ed.song.yt;
@@ -6034,7 +6118,8 @@ $('#eSave').addEventListener('click', () => {
   const s = ed.song;
   const yt = ytId($('#eYt').value);
   if ($('#eYt').value.trim() && !yt) { toast('That YouTube link doesn\'t look right. Check it and try again.'); return; }
-  if (!s.notes.some(n => n.m != null) && !yt) { toast('Add the tune first: upload, paste a tab, add a YouTube link, or tap notes in.'); return; }
+  if (!s.notes.some(n => n.m != null) && !yt && !ed.chords) { toast('Add the tune first: upload, paste a tab or chord sheet, add a YouTube link, or tap notes in.'); return; }
+  if (ed.chords) s.chords = ed.chords; else delete s.chords;
   s.title = $('#eTitle').value.trim() || 'My song';
   s.bpm = clamp(+$('#eBpm').value || 90, 30, 240);
   if (s.notes.length) s.notes[s.notes.length - 1].br = true;
@@ -6053,7 +6138,7 @@ $('#eSave').addEventListener('click', () => {
   }
   LS.set('onpitch.songs', userSongs);
   toast('Saved “' + s.title + '”');
-  openPractice(s.id);
+  openSong(s.id);
 });
 function deleteSong(id) {
   const s = userSongs.find(x => x.id === id);
@@ -6289,11 +6374,12 @@ $('#tabUse').addEventListener('click', () => {
   }
   const cs = parseChordSheet(text);
   if (!cs.words.length && !cs.chordCount) { emsg('Pip couldn\'t find tab lines or chords in that text.'); return; }
-  if (cs.words.length) $('#eWords').value = cs.words.join('\n');
+  if (cs.chordCount) ed.chords = text.replace(/\r/g, '').trim();
+  if (cs.words.length && !cs.chordCount) $('#eWords').value = cs.words.join('\n');
   if (cs.key) { $('#eKey').value = cs.key; renderKbd(); }
   $('#tabPanel').hidden = true;
   pickSource('yt', true); $('#ytPanel').hidden = false;
-  emsg('Words and key read (' + (cs.key ? keyName(cs.key) : 'key unclear') + '). Chords have no melody, so add the song\'s YouTube video to sing along.');
+  emsg(cs.chordCount ? 'Chord sheet added (' + (cs.key ? keyName(cs.key) : 'key unclear') + '). Save to see it with transpose. Add the YouTube video too if you like.' : 'Words read. Add the song\'s YouTube video to sing along.');
   const q = ($('#eTitle').value.trim() || cs.words[0] || '') + ' karaoke';
   $('#eYtFind').hidden = false; $('#eYtFind').dataset.q = q;
 });
