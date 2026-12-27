@@ -944,7 +944,7 @@
 
       <div class="step"><i>1</i><h3>Where's the tune from?</h3></div>
       <div class="tiles">
-        <button class="tile" id="eUpload"><b>Sheet music</b><span>MusicXML or MIDI for the notes · PDF or photo to show</span></button>
+        <button class="tile" id="eUpload"><b>Sheet music</b><span>File or photo</span></button>
         <button class="tile" id="audGo" hidden><b>A recording</b><span>MP3, M4A or WAV</span></button>
         <button class="tile" id="tabGo"><b>Tab or chords</b><span>Paste the text</span></button>
         <button class="tile" id="ytGo"><b>YouTube</b><span>Sing along with a video</span></button>
@@ -1181,7 +1181,6 @@
         <button class="btn small" id="jmGo" aria-pressed="false">♩ Metronome</button>
         <span class="jmbpm"><button class="btn small ghost" id="jmDown" aria-label="Slower">−</button><input type="number" id="jmBpm" min="40" max="200" value="90" aria-label="Beats per minute"><span>BPM</span><button class="btn small ghost" id="jmUp" aria-label="Faster">+</button></span>
         <span class="jmdots" id="jmDots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="fine">Record a take and Pip times each note you start against the beat.</span>
       </div>
     </div>
     </div>
@@ -2246,17 +2245,22 @@ function playSynth(m, when, dur, vol = 0.45) {
 // sample every minor third from A1 to C7, each shifted at most a half step and a half.
 const PIANO_AT = []; for (let m = 33; m <= 96; m += 3) PIANO_AT.push(m);
 const PIANO_NM = ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'];
-const pianoBufs = {}; let pianoLoading = null;
+const pianoBufs = {}; let pianoLoading = null, pianoBytes = null, pianoReady = false;
+function fetchPiano() {
+  if (!pianoBytes) pianoBytes = PIANO_AT.map(m => fetch('piano/' + PIANO_NM[m % 12] + (Math.floor(m / 12) - 1) + '.mp3')
+    .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).catch(() => null));
+  return pianoBytes;
+}
 function loadPiano() {
   if (pianoLoading || !ctx) return pianoLoading || Promise.resolve();
-  pianoLoading = Promise.all(PIANO_AT.map(m => {
-    return fetch('piano/' + PIANO_NM[m % 12] + (Math.floor(m / 12) - 1) + '.mp3')
-      .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
-      .then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
-      .then(buf => { pianoBufs[m] = buf; }).catch(() => {});
-  }));
+  pianoLoading = Promise.all(fetchPiano().map((pb, i) => pb.then(b => b && new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+    .then(buf => { if (buf) pianoBufs[PIANO_AT[i]] = buf; }).catch(() => {})))
+    .then(() => { pianoReady = true; });
   return pianoLoading;
 }
+// Wait for the piano, but never more than a couple of seconds.
+const pianoWait = (ms = 2500) => pianoReady ? Promise.resolve() : Promise.race([ensureCtx() && loadPiano(), new Promise(r => setTimeout(r, ms))]);
+addEventListener('load', () => setTimeout(fetchPiano, 400));
 function playTone(m, when, dur, vol = 0.45) {
   let best = null, bd = 99;
   for (const k of PIANO_AT) if (pianoBufs[k] && Math.abs(k - m) < bd) { bd = Math.abs(k - m); best = k; }
@@ -2286,6 +2290,15 @@ function click(when, accent, vol = 0.55, midi = null) {
     o.start(when); o.stop(when + dur + 0.02);
     return o;
   }
+  // A soft woodblock: a short knock of filtered noise with a little body, not a sine beep.
+  pianoParts();
+  if (hammerBuf) {
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    n.buffer = hammerBuf; f.type = 'bandpass'; f.frequency.value = accent ? 2100 : 1500; f.Q.value = 6;
+    g.gain.setValueAtTime(vol * 2.2, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.045);
+    n.connect(f); f.connect(g); g.connect(out); n.start(when); n.stop(when + 0.06);
+    return n;
+  }
   o.frequency.value = accent ? 1600 : 1150;
   g.gain.setValueAtTime(vol, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.05);
   o.connect(g); g.connect(out); o.start(when); o.stop(when + 0.06);
@@ -2305,9 +2318,10 @@ function hearPair(a, b) {
 }
 // Play a list of notes; returns a stopper.
 let playing = null;
-function stopPlaying() { if (playing) { playing.nodes.forEach(n => { try { n.stop(); } catch (e) {} }); clearTimeout(playing.timer); const cb = playing.done; playing = null; quietUntil = 0; if (cb) cb(); } }
+function stopPlaying() { playNotes.tk = null; if (playing) { playing.nodes.forEach(n => { try { n.stop(); } catch (e) {} }); clearTimeout(playing.timer); const cb = playing.done; playing = null; quietUntil = 0; if (cb) cb(); } }
 function playNotes(notes, bpm, done) {
   ensureCtx(); stopPlaying();
+  if (!pianoReady && !playNotes.waited) { playNotes.waited = true; const tk = playNotes.tk = {}; pianoWait().then(() => { if (playNotes.tk === tk) playNotes(notes, bpm, done); }); return; }
   const bs = 60 / bpm; let t = ctx.currentTime + 0.08; const nodes = [];
   for (const n of notes) { if (n.m != null) nodes.push(playTone(n.m, t, n.d * bs * 0.92, 0.4)); t += n.d * bs; }
   quietUntil = t + 0.1;
@@ -2460,7 +2474,7 @@ async function saveSession(take, blob) {
   try {
     await sessionAction('save', id, item, {id,date,duration,points,tol,ext,blob});
     take.sessionId = id; take.savedDate = date;
-    if (shown === take) $('#takeTitle').textContent = 'Just sing · ' + new Date(date).toLocaleString();
+    if (shown === take) $('#takeTitle').textContent = 'Just sing · ' + new Date(date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     sessionNotice(blob ? 'Saved on this device.' : 'Pitch review saved without audio.');
     refreshSessions();
   } catch {
@@ -3763,7 +3777,7 @@ function setupPracticeSpots(take) {
       for (const b of spots.children) b.setAttribute('aria-pressed', String(b === button));
       reviewSpan = g;
       $('#spotBalance').hidden = !g.balance;
-      $('#spotBalance').textContent = (g.balance || '') + (take.meta.kind === 'tuner' ? ' · Tuner targets can be inferred from your voice.' : ' · Scored samples only.');
+      $('#spotBalance').textContent = g.balance || '';
       $('#revSays').textContent = tip[1];
       replay.onclick = () => playRange(Math.max(0,g.start-.2),Math.min(take.duration,g.end+.2));
       drawTake();
@@ -3783,8 +3797,7 @@ function showRhythm(take) {
   const word = R.guessed && R.onBeat < 0.7 ? 'No steady beat' : R.typical <= 0.04 && R.onBeat >= 0.85 ? 'Locked in' : R.typical <= 0.08 && R.onBeat >= 0.65 ? 'Pretty steady' : R.typical <= 0.13 ? 'A little loose' : 'Off the beat';
   const lean = Math.abs(R.lean) < 0.025 ? 'right on it' : R.lean < 0 ? 'rushing (about ' + ms(R.lean) + ' ms early)' : 'dragging (about ' + ms(R.lean) + ' ms late)';
   $('#rhHead').textContent = '🥁 Rhythm: ' + word + ' · ' + Math.round(R.onBeat * 100) + '% of notes on the beat';
-  $('#rhSub').textContent = (R.guessed && R.onBeat < 0.7 ? 'Pip couldn\'t find a steady beat in where you started notes (the closest fit was about ' + Math.round(R.bpm) + ' BPM). Turn on the metronome above to practise against a beat. ' : R.guessed ? 'No metronome, so Pip found the steady beat you kept: about ' + Math.round(R.bpm) + ' BPM. ' : 'Against the metronome at ' + Math.round(R.bpm) + ' BPM. ') +
-    'Typically ' + ms(R.typical) + ' ms off, mostly ' + lean + '.' + (R.typical > 0.08 ? (R.guessed ? ' Try again with the metronome on.' : ' Try a slower tempo, and start each note right on the click.') : '');
+  $('#rhSub').textContent = (R.guessed && R.onBeat < 0.7 ? 'Try it with the metronome on.' : (R.guessed ? 'About ' : 'Metronome ') + Math.round(R.bpm) + ' BPM · ' + ms(R.typical) + ' ms off, mostly ' + lean);
   requestAnimationFrame(() => {
     const c = $('#rhCanvas'), W = c.clientWidth, H = 70, dpr = devicePixelRatio || 1; c.width = W * dpr; c.height = H * dpr;
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -3809,7 +3822,7 @@ function showTake(take, scroll) {
   const kindName = m.lesson ? 'lesson' : m.guided ? 'guided warm-up' : { tuner: 'tuner', drill: 'warm-up' }[m.kind];
   $('#takeTitle').textContent = 'Run ' + take.n + ' · ' + (isSong ? m.run.song.title + (m.run.partName ? ' · ' + m.run.partName : '') + (wait ? ' · note by note' : '') : kindName);
 
-  if (take.savedDate) $('#takeTitle').textContent = 'Just sing · ' + new Date(take.savedDate).toLocaleString();
+  if (take.savedDate) $('#takeTitle').textContent = 'Just sing · ' + new Date(take.savedDate).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const pct = Math.round(a.pct * 100);
   const biasTxt = a.bias == null ? '–' : Math.abs(a.bias) < 5 ? 'Centered' : Math.round(Math.abs(a.bias)) + '¢ ' + (a.bias < 0 ? 'flat' : 'sharp');
   let stats, says, mood;
@@ -3964,8 +3977,8 @@ function showTake(take, scroll) {
   setupPracticeSpots(take); showBest(take);
   { const sl = slidesOf(take.a), k = sl.up + sl.down, show = !wait && sl.n >= 4 && k / sl.n >= 0.2;
     $('#revSlide').hidden = !show;
-    if (show) { $('#slHead').textContent = 'Sliding into ' + k + ' of ' + sl.n + ' notes'; $('#slSub').textContent = sl.up >= sl.down ? 'mostly from below. Think of the note before you sing it, and start right on it.' : 'mostly from above. Aim a touch lower and land on it.'; }
-    else if (sl.n >= 4 && k === 0) { $('#revSlide').hidden = false; $('#slHead').textContent = 'Clean starts'; $('#slSub').textContent = 'every note began right on pitch.'; } }
+    if (show) { $('#slHead').textContent = 'Slid into ' + k + ' of ' + sl.n + ' notes'; $('#slSub').textContent = sl.up >= sl.down ? 'from below' : 'from above'; }
+    else if (sl.n >= 4 && k === 0) { $('#revSlide').hidden = false; $('#slHead').textContent = 'Clean starts'; $('#slSub').textContent = ''; } }
   drawTake();
   if (scroll) {
     if (document.activeElement && /^(pGo|drillGo|rec)$/.test(document.activeElement.id)) document.activeElement.blur();
@@ -4198,7 +4211,7 @@ function renderGuided(activeIdx = -1, activeNote = null) {
     return '<div class="rstep' + cls + '"><b>' + esc(st.name) + '</b><span class="rsay">' + esc(st.say) + '</span><span>' + esc(st.sub) + ' · ' + keys + '</span></div>';
   }).join('');
   const cur = stages[activeIdx >= 0 ? activeIdx : 0];
-  $('#guidedCue').innerHTML = '<b>Coach tip:</b> <span>' + esc(cur.cue) + (activeNote ? ' (' + activeNote + ')' : '') + '</span>';
+  $('#guidedCue').innerHTML = '<span>' + esc(cur.cue.split(/(?<=\.)\s/)[0]) + (activeNote ? ' (' + activeNote + ')' : '') + '</span>';
 }
 $$('.hero > [data-pip]').forEach(el => el.addEventListener('click', () => {
   const moods = ['happy', 'streak', 'levelup', 'good'];
@@ -4339,7 +4352,7 @@ function renderCoach(take) {
     const L = planLesson(take);
     if (L) {
       take.plan = L;
-      html = '<span data-pip="idle"></span><div class="tx"><span class="tag">Pip\'s lesson</span><b>' + esc(L.title) + '</b><p>' + esc(L.why) + ' A two-minute exercise on just those notes.</p></div>' +
+      html = '<span data-pip="idle"></span><div class="tx"><span class="tag">Pip\'s lesson</span><b>' + esc(L.title) + '</b><p>' + esc(L.why) + '</p></div>' +
         '<div class="acts"><button class="btn primary" data-c="start">Start lesson</button></div>';
     }
   }
@@ -4363,7 +4376,7 @@ function drillHint() {
     (p.syl ? 'Fixed sound: “' + p.syl + '”' : 'You\'ll sing: ' + p.deg.map(d => sylOf(d, mode, p)).join(' ') + (mode === 'hum' ? ' (hum or lip trill)' : '')) +
     ' · Range ' + label(botNote) + '–' + label(topNote);
   const cueEl = $('#drillCue');
-  if (cueEl) cueEl.innerHTML = '<b>Coach tip:</b> <span>' + esc(p.cue + (!p.syl && SYL_HINT[mode] ? ' ' + SYL_HINT[mode] : '')) + '</span>';
+  if (cueEl) cueEl.innerHTML = '<span>' + esc(p.cue.split(/(?<=\.)\s/)[0]) + '</span>';
   const warnEl = $('#drillRangeWarn');
   const R = myRange();
   if (warnEl && R) {
@@ -4738,9 +4751,9 @@ function renderWatch() {
   // 2. Range
   const r = rangeOf(notes), myR = myRange();
   const hiNote = r.hi.m + tr;
-  const topCue = myR && hiNote >= myR.hi - 2 ? ' Near the top of your range — keep the vowel tall and light.' : '';
+  const topCue = myR && hiNote >= myR.hi - 2 ? ' · near your top' : '';
   list.push({ ic: '↕', b: 'Range: ' + label(r.lo.m + tr) + ' to ' + label(hiNote),
-    sub: 'Highest on ' + noteWord(notes, notes.indexOf(r.hi), tr) + ', lowest on ' + noteWord(notes, notes.indexOf(r.lo), tr) + '.' + topCue,
+    sub: 'Top note: ' + noteWord(notes, notes.indexOf(r.hi), tr) + topCue,
     play: () => hearPair(r.lo.m + tr, hiNote) });
   // 3. Big jumps
   const jumps = []; const seen = new Set();
@@ -4751,7 +4764,7 @@ function renderWatch() {
   jumps.sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 2).forEach(j => {
     const dir = j.d > 0 ? 'up' : 'down';
     list.push({ ic: j.d > 0 ? '⤴' : '⤵', b: 'Leap ' + dir + (/^[aeiou]/i.test(intervalName(j.d)) ? ' an ' : ' a ') + intervalName(j.d),
-      sub: noteWord(notes, j.a.i, tr) + ' → ' + noteWord(notes, j.b.i, tr) + (j.times > 1 ? ' · ' + j.times + ' times' : ''),
+      sub: noteWord(notes, j.a.i, tr) + ' → ' + noteWord(notes, j.b.i, tr) + (j.times > 1 ? ' · ' + j.times + '×' : ''),
       play: () => hearPair(j.a.m + tr, j.b.m + tr), line: lineIdx(j.b.i),
       drill: () => startLesson(makeWatchLesson('wrong', 'Drill the ' + intervalName(j.d) + ' leap', 'Jumping ' + dir + ' from ' + label(j.a.m + tr) + ' to ' + label(j.b.m + tr) + '.', 'Listen to both notes, hear the target in your head before leaving the first note, and land cleanly without scooping.', [{ m: j.b.m + tr, prev: j.a.m + tr, prevSyl: sylAt(notes, j.a.i) || 'la', syl: sylAt(notes, j.b.i) || 'la', b: 2, i: j.b.i }], 66)) });
   });
@@ -4835,6 +4848,7 @@ async function startRun() {
   stopPlaying();
   if (!stream) $('#micLoad').hidden = false;
   const micOk = await ensureMic();
+  if (micOk) await pianoWait();
   $('#micLoad').hidden = true;
   if (!micOk) return;
   const s = pr.song, notes = runNotes();
@@ -4875,7 +4889,7 @@ async function startRun() {
     const c0 = t + 2.0, firstAt = c0 + (bars * M.bar + barPos(R.startBeat, M)) * beatSec;
     R.clicks = []; R.countLabels = [];
     for (let i = 0; c0 + i * M.pulse * beatSec < firstAt - 0.02; i++) { R.clicks.push(c0 + i * M.pulse * beatSec); R.countLabels.push(i % per + 1); }
-    R.clicks.forEach((c, i) => nodes.push(click(c, i % per === 0, 0.5, first.m)));
+    R.clicks.forEach((c, i) => nodes.push(playTone(first.m, c, 0.2, i % per === 0 ? 0.34 : 0.26)));
     R.startT = firstAt - notes[0].b0 * beatSec;
     if (settings.backing) nodes.push(...scheduleBacking(R, M, key));
     R.end = R.startT + notes[notes.length - 1].b1 * beatSec;
