@@ -947,7 +947,7 @@
       <div class="panel" id="ytPanel" hidden>
         <ol class="ysteps">
           <li id="ys1"><b>Paste the video's link</b>
-            <input type="text" id="eYt" placeholder="youtube.com/watch?v=… (the song, or a karaoke version)" style="width:100%;margin-top:6px"></li>
+            <input type="text" id="eYt" placeholder="youtube.com/watch?v=… (the song, or a karaoke version)" style="width:100%;margin-top:6px"><button class="btn small" id="eYtFind" hidden style="margin-top:8px">🔎 Find it on YouTube</button></li>
           <li id="ys2"><b>Find where the singing starts</b>
             <span class="fine">Play the video, pause just before the first word, then press the button.</span>
             <div class="row" style="margin-top:6px"><button class="btn small" id="eYtNow">Singing starts here</button><label class="inline">at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label></div></li>
@@ -5462,9 +5462,10 @@ function parseChordSheet(text) {
     const km = /^key\s*(?:of)?\s*[:\-]?\s*([A-G])([#b♯♭]?)\s*(m(?:in(?:or)?)?|maj(?:or)?)?\b/i.exec(t);
     if (km) { const pc = (PCN[km[1].toUpperCase()] + (/[#♯]/.test(km[2]) ? 1 : /[b♭]/.test(km[2]) ? -1 : 0) + 12) % 12; stated = (km[3] && /^m(in|$)/i.test(km[3]) && !/^maj/i.test(km[3]) ? 'm' : 'M') + pc; continue; }
     if (/^\[[^\]]*\]$/.test(t) || /^\{.*\}$/.test(t) || /^(verse|chorus|bridge|intro|outro|pre-?chorus|tag|interlude|instrumental|ending|refrain)\b.*:?$/i.test(t) && t.length < 30) continue;
-    if (/^(capo|tuning|chords?|tempo|bpm)\b/i.test(t)) continue;
+    const hk = /\bkey\s*:\s*([A-G])([#b♯♭]?)(m(?!aj))?/i.exec(t);
+    if (/^(capo|tuning|chords?|tempo|bpm)\b/i.test(t)) { if (hk && !stated) stated = (hk[3] ? 'm' : 'M') + ((PCN[hk[1].toUpperCase()] + (/[#♯]/.test(hk[2]) ? 1 : /[b♭]/.test(hk[2]) ? -1 : 0) + 12) % 12); continue; }
     const toks = t.split(/\s+/);
-    if (toks.every(x => CHORD_RE.test(x) || /^[|\-–x/%.]+$/.test(x))) { toks.forEach(addChord); continue; }
+    if (toks.every(x => CHORD_RE.test(x) || /^[|\-–x/%.]+$/i.test(x) || /^n\.?c\.?$/i.test(x))) { toks.forEach(addChord); continue; }
     const inline = [...t.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]);
     inline.forEach(addChord);
     const w = t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
@@ -6291,8 +6292,12 @@ $('#tabUse').addEventListener('click', () => {
   if (cs.words.length) $('#eWords').value = cs.words.join('\n');
   if (cs.key) { $('#eKey').value = cs.key; renderKbd(); }
   $('#tabPanel').hidden = true;
-  emsg('Chord sheet read' + (cs.key ? ': ' + keyName(cs.key) : '') + (cs.words.length ? ', words added below' : '') + '. Chord sheets have no melody, so add the tune by uploading, letting Pip listen, or tapping it in.');
+  pickSource('yt', true); $('#ytPanel').hidden = false;
+  emsg('Words and key read (' + (cs.key ? keyName(cs.key) : 'key unclear') + '). Chords have no melody, so add the song\'s YouTube video to sing along.');
+  const q = ($('#eTitle').value.trim() || cs.words[0] || '') + ' karaoke';
+  $('#eYtFind').hidden = false; $('#eYtFind').dataset.q = q;
 });
+$('#eYtFind').addEventListener('click', e => { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(e.currentTarget.dataset.q || $('#eTitle').value + ' karaoke'), '_blank', 'noopener'); toast('Copy the video\'s link and paste it above.'); });
 $('#eSheet').addEventListener('click', e => { if (e.target.closest('[data-rm]')) { ed.sheet = null; ed.sheetChanged = true; renderSheet('#eSheet', null, true); } });
 
 // ===================================================================
