@@ -16,9 +16,9 @@ article a{text-align:center;display:block;min-width:0}article img{border-radius:
 <p>Nearby and regional refer to OBIS and iNaturalist records in approximately 8 km and 70 km squares centered on each dive. Regional records may come from a different habitat. Open an animal to check the source.</p>
 <div id="results" aria-live="polite"></div><main></main>
 <script type="module">
-import {DIVE_SITES as sites,SPECIES} from "./data.js?v=18";
-import {population} from "./populations.js?v=6";
-import {evidence} from "./evidence.js";
+import {DIVE_SITES as sites,SPECIES} from "./data.js?v=19";
+import {population} from "./populations.js?v=7";
+import {evidence} from "./evidence.js?v=2";
 const menu=document.querySelector("select"),input=document.querySelector("input");
 const clean=s=>s.normalize("NFD").replace(/[ʻ’'\u0300-\u036f]/g,"").toLowerCase();
 for(const site of sites)menu.add(new Option(site.name,site.id));
@@ -29,11 +29,11 @@ document.querySelector("main").innerHTML=sites.map(site=>{
 const all=population(site,SPECIES),list=all.filter(({sp})=>clean([site.name,site.region,site.subregion,sp.shortName,sp.scientific,sp.localName].join(" ")).includes(q));
 if(!list.length)return "";
 dives++;list.forEach(({sp})=>ids.add(sp.id));
-const fish=all.filter(({sp})=>!["turtle","octopus"].includes(sp.archetype));
-const link="./?dive="+site.id+"&v=50";
+const fish=all.filter(({sp})=>!["turtle","octopus","otter"].includes(sp.archetype));
+const link="./?dive="+site.id+"&v=55";
 return `<section id="${site.id}"><aside><small>${site.region} · ${site.depth}</small><h2>${site.name}</h2>
 ${fish.reduce((n,f)=>n+f.count,0)} fish · ${fish.length} fish species · ${all.length} total species
-<a href="${link}"><img width="640" height="360" src="guide/sites/${site.id}.webp?v=42" alt="View of ${site.name}"><span class="go">Dive in →</span></a></aside>
+<a href="${link}"><img width="640" height="360" src="guide/sites/${site.id}.webp?v=43" alt="View of ${site.name}"><span class="go">Dive in →</span></a></aside>
 <article>${list.map(({sp,count})=>`<a href="${link}&inspect=${sp.id}" title="${sp.scientific}"><img width="480" height="336" src="guide/fish/${sp.id}.webp?v=42" alt="">${sp.shortName}<small>× ${count} · ${evidence[site.id].records[sp.id][0]===4?"Nearby":"Regional"}</small></a>`).join("")}</article></section>`;
 }).join("");
 document.querySelector("#results").textContent=dives?dives+" dives · "+ids.size+" distinct species":"No matches. Try a common or scientific name.";

@@ -84,7 +84,7 @@ async function view(i) {
   d.resize(W, H);
   await d.load(sites[i]);
   await new Promise((done) => setTimeout(done, 1200));
-  const star = { "kona-manta": "mantaRay" }[sites[i].id]; // what people dive there to see
+  const star = { "kona-manta": "mantaRay", "monterey-bay": "seaOtter" }[sites[i].id]; // what people dive there to see
   let best = -Infinity, picture;
   for (let k = 0; k < 1200; k++) {
     d.update(0.033);

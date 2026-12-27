@@ -982,6 +982,11 @@ export const evidence = {
    "35": "https://api.obis.org/v3/checklist?geometry=POLYGON%28%28-122.28685%2036.30268%2C-121.50115%2036.30268%2C-121.50115%2036.93332%2C-122.28685%2036.93332%2C-122.28685%2036.30268%29%29&size=10000"
   },
   "records": {
+   "seaOtter": [
+    4,
+    533,
+    242601
+   ],
    "giantPacificOctopus": [
     4,
     3,

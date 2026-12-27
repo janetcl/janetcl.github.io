@@ -173,3 +173,31 @@
     if (f) { body.innerHTML = '<p class="clip__wait">Loading…</p>'; loaded = false; }
   });
 })();
+
+// The worlds screen: a name swaps in its film. Only the film on show is ever fetched or played.
+(function () {
+  var screen = document.querySelector('.worlds');
+  if (!screen) return;
+  var all = Array.prototype.slice.call(screen.querySelectorAll('[data-world]')), seen = !('IntersectionObserver' in window), still = false;
+  try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  function run() {
+    Array.prototype.forEach.call(screen.querySelectorAll('.worlds__media'), function (m) {
+      var v = m.querySelector('video');
+      if (!still && seen && m.classList.contains('is-on')) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+      else v.pause();
+    });
+  }
+  function show(id) {
+    all.forEach(function (el) {
+      var on = el.getAttribute('data-world') === id, b = el.querySelector('button');
+      el.classList.toggle('is-on', on);
+      if (b) b.setAttribute('aria-expanded', String(on));
+    });
+    run();
+  }
+  Array.prototype.forEach.call(screen.querySelectorAll('.worlds__one button'), function (b) {
+    b.addEventListener('click', function () { show(b.closest('[data-world]').getAttribute('data-world')); });
+  });
+  if (!seen) new IntersectionObserver(function (e) { seen = e[0].isIntersecting; run(); }, { threshold: 0.25 }).observe(screen);
+  else run();
+})();
