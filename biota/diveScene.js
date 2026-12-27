@@ -1,4 +1,4 @@
-import { population } from "./populations.js?v=6";
+import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
 import { loadReefFish, mountReefFish } from "./reefFish.js?v=12";
 // Biota — True 3D Underwater Dive Scene
@@ -11,9 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=12";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=3";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=4";
 import { School, Shoals, lighten } from "./schools.js?v=3";
 import { rockTops } from "./sandDrifts.js?v=3";
+import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=1";
 import { prepareOctopus } from "./octopus.js?v=4";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
@@ -25,9 +26,9 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=42";
+} from "./creatures3d.js?v=43";
 import { oceanWater, sandShading } from "./shaders.js?v=28";
-import { SPECIES } from "./data.js?v=18";
+import { SPECIES } from "./data.js?v=19";
 
 const BOTTOM_DWELLERS = new Set([
   "dayOctopus",
@@ -416,7 +417,8 @@ const ORBITS = {
   "palau-blue-corner": { giantTrevally: [4.8, -2.8, 2.3, -.3, 2.2] },
   "galapagos-darwin": { hammerhead: [6.2, -5, 3.6, -1.6, 4] },
 };
-const drawnTogether = (sp, count) => !BOTTOM_DWELLERS.has(sp.id) &&
+const drawnTogether = (sp, count) =>
+  sp.archetype !== "otter" && !BOTTOM_DWELLERS.has(sp.id) &&
   (count > 1 || (sp.sizeMeters < 0.9 && !["octopus", "turtle", "ray"].includes(sp.archetype)));
 
 const modelConfig = (sp) => sp.id === "indianLion" ? SPECIES_GLB.lionfish
@@ -598,6 +600,7 @@ export class DiveScene {
         const model = loadReefFish(sp.id) || (config ? loadGLB(config.url) : hasRaySkin(sp.id) ? loadRaySkin(sp.id).then(() => null) : Promise.resolve(null));
         if (drawnTogether(sp, count)) model.then((m) => this.schoolOf(sp, m));
         if (sp.archetype === "octopus") prepareOctopus();
+        if (sp.archetype === "otter") loadOtter(loadGLB);
       }
     }
     return this.env.warm(renderer, this.camera);
@@ -658,7 +661,11 @@ export class DiveScene {
   }
 
   clear() {
-    for (const a of this.actors) this.actorRoot.remove(a.wrapper);
+    this.otterFloor = this.rocks = null;
+    for (const a of this.actors) {
+      this.actorRoot.remove(a.wrapper);
+      if (a.dive?.bubbles) this.actorRoot.remove(a.dive.bubbles.mesh);
+    }
     for (const [school] of this.schools) this.actorRoot.remove(school.group);
     this.schools = [];
     if (this.shoals) this.actorRoot.remove(this.shoals.group);
@@ -1170,7 +1177,7 @@ export class DiveScene {
       grove.userData.noSunShadow = true;
       this.decor.add(grove);
       // Leafy algae on the rocks below.
-      const rocks = this.decor.children.filter((o) => o.material === rockMat && Math.hypot(o.position.x, o.position.z) < 10), v = new THREE.Vector3(), n = new THREE.Vector3();
+      const rocks = this.rocks = this.decor.children.filter((o) => o.material === rockMat && Math.hypot(o.position.x, o.position.z) < 10), v = new THREE.Vector3(), n = new THREE.Vector3();
       for (const [kind, tint] of [0x8a3440, 0x6b4a1e, 0x5d2f3a].entries()) {
         const mesh = new THREE.InstancedMesh(makeTuft(kind * 3 + 1), plant(tint, "tuft", sway(1, .16)), Math.round(place.understory / 3));
         for (let i = 0; i < mesh.count; i++) {
@@ -1305,7 +1312,7 @@ export class DiveScene {
     const sandFeeder=sp.id==="goatfish";
     const nearReef=["fourspot","longnoseButterfly","threadfin","puffer","saddle"].includes(sp.id);
     if (sp.id === "goatfish" || sp.id === "puffer") speed = 0.22;
-    const modelPromise = reefFish || (glbCfg ? loadGLB(glbCfg.url) : hasRaySkin(sp.id) ? loadRaySkin(sp.id).then(() => null) : Promise.resolve(null));
+    const modelPromise = sp.archetype === "otter" ? loadOtter(loadGLB) : reefFish || (glbCfg ? loadGLB(glbCfg.url) : hasRaySkin(sp.id) ? loadRaySkin(sp.id).then(() => null) : Promise.resolve(null));
     const school = [], together = drawnTogether(sp, count);
     // Big schools split up and use more of the reef.
     const band = Math.ceil(count / Math.ceil(count / (sp.sizeMeters < 0.13 || sp.id === "sardine" ? 24 : 12)));
@@ -1373,6 +1380,7 @@ export class DiveScene {
         actor.vel.set(Math.cos(actor.yaw),0,-Math.sin(actor.yaw)).multiplyScalar(actor.speed);
       }
       if (place.lamp && sp.id === "mantaRay") actor.loop = { around: 0.75 + i * 2.094, turn: i * 2.3, r: rand(1.35, 1.6), rate: rand(.5, .58) };
+      if (sp.archetype === "otter") startOtter(actor, i, { surface: this.env.surfaceY });
       school.push(actor);
 
       const hit = new THREE.Mesh(
@@ -1392,7 +1400,10 @@ export class DiveScene {
       if (together) continue;
       modelPromise.then((model) => {
         if (token !== this.loadToken) return;
-        if (reefFish && model) mountReefFish(actor, model, enhanceUnderwaterMaterial);
+        if (sp.archetype === "otter") {
+          mountOtter(actor, model, enhanceUnderwaterMaterial);
+          actor.ready = true;
+        } else if (reefFish && model) mountReefFish(actor, model, enhanceUnderwaterMaterial);
         else if (model) this.attachGLB(actor, model, glbCfg);
         else this.attachProcedural(actor);
         actor.body = measureBody(actor);
@@ -1798,6 +1809,11 @@ export class DiveScene {
         this.crawl(a, dt);
         continue;
       }
+      if (a.dive) {
+        this.otterFloor ||= otterFloor(this.rocks || [], seabedHeightAt, rockTops, this.perch);
+        swimOtter(a, dt, { surface: this.env.surfaceY, floorAt: this.otterFloor, time: this.time, actors: this.actors, diver: this.pos, root: this.actorRoot, enhance: enhanceUnderwaterMaterial });
+        continue;
+      }
       if (a.loop) {
         this.feed(a, dt);
         continue;
@@ -1845,7 +1861,7 @@ export class DiveScene {
     const ease = 1 - Math.exp(-dt * 4.5);
     for (const a of this.actors) {
       const p = a.wrapper.position;
-      if (a.sp.archetype !== "octopus" && !a.loop) {
+      if (a.sp.archetype !== "octopus" && !a.loop && !a.dive) {
         const floorY = seabedHeightAt(p.x, p.z);
         p.y = a.isBottom
           ? a.sp.id === "splendidToadfish" ? floorY + 0.09 * (a.procScale || 1) // rests its belly on the sand
@@ -1856,7 +1872,7 @@ export class DiveScene {
         a.pitch += (a.climb * 0.8 - a.dip * 0.36 - a.pitch) * ease;
         a.wrapper.rotation.set(a.bank, a.yaw, a.pitch, "YZX");
       }
-      if (a.animate) {
+      if (a.animate && !a.dive) {
         const floorCtx =
           a.sp.archetype === "octopus"
             ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: this.perch ? (x, z) => this.groundAt(x, z) : seabedHeightAt }
@@ -1912,18 +1928,20 @@ const CLEAR = { absorb: 0, haze: 0.12 };
 export function showSpecimen(stage, sp, site) {
   stage.loadSpecies(sp, site);
   const original = stage.activeCreature;
-  const reef=loadReefFish(sp.id);
+  const otter=sp.archetype==="otter";
+  const reef=!otter && loadReefFish(sp.id);
   const cfg=sp.id==="indianLion"?SPECIES_GLB.lionfish:sp.model?{url:"models/species/"+sp.model+".glb",pbr:"velvet"}:SPECIES_GLB[sp.id];
-  if(!reef && !cfg) {
+  if(!reef && !cfg && !otter) {
     if(sp.archetype==="octopus") enhanceProcedural(original.group, sp, CLEAR);
     return;
   }
   const mixers=[];
-  (reef || loadGLB(cfg.url)).then(template=>{
+  (otter ? loadOtter(loadGLB) : reef || loadGLB(cfg.url)).then(template=>{
     if(!template || stage.activeCreature!==original)return;
     const clock={value:0};
     const actor={wrapper:new THREE.Group(),length:1.65,speed:.48,phase:0,clock,sp};
-    if(reef) mountReefFish(actor,template,(material,options)=>enhanceUnderwaterMaterial(material,{...options,clock,...CLEAR}));
+    if(otter) mountOtter(actor,template,enhanceUnderwaterMaterial,{clock,...CLEAR});
+    else if(reef) mountReefFish(actor,template,(material,options)=>enhanceUnderwaterMaterial(material,{...options,clock,...CLEAR}));
     else DiveScene.prototype.attachGLB.call({mixers},actor,template,cfg);
     stage.specimenMount.remove(original.group);
     stage.specimenMount.add(actor.wrapper);

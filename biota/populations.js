@@ -120,7 +120,7 @@ const schooling = {
 // Large animals these places are known for seeing together.
 const gatherings = {
   "kona-manta":{mantaRay:3,squirrel:9}, "palau-blue-corner":{giantTrevally:7,barracuda:8,whitetipShark:4}, "sipadan":{barracuda:16,giantTrevally:6,greenTurtle:3,whitetipShark:2},
-  "monterey-bay":{blueRock:14,senorita:10,stripedPerch:8,opaleye:6,pilePerch:5,kelpRock:4,kelpBass:3,garibaldi:2,copperRock:2,vermilionRock:2,sheephead:2},
+  "monterey-bay":{seaOtter:3,blueRock:14,senorita:10,stripedPerch:8,opaleye:6,pilePerch:5,kelpRock:4,kelpBass:3,garibaldi:2,copperRock:2,vermilionRock:2,sheephead:2},
   "galapagos-darwin":{hammerhead:6,greenTurtle:2}, "great-barrier-reef":{batfish:4}, "maldives-ari":{mantaRay:2,batfish:4}, "ras-mohammed":{batfish:7}, "raja-ampat":{batfish:6}
 };
 

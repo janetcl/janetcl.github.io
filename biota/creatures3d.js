@@ -2471,6 +2471,8 @@ export function buildCreature(sp) {
   switch (sp.archetype) {
     case "octopus":
       return buildOctopus(sp);
+    case "otter": // loaded from a file; see otter.js
+      return { group: new THREE.Group(), animate() {} };
     case "turtle":
       return buildTurtle(sp);
     case "ray":

@@ -1,5 +1,5 @@
-import {evidence} from "./evidence.js";
-import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=18";
+import {evidence} from "./evidence.js?v=2";
+import {SPECIES, SPECIES_LOCATIONS} from "./data.js?v=19";
 const el = id => document.getElementById(id);
 const noaa = "https://www.fisheries.noaa.gov/species/green-turtle";
 const clues = {
@@ -15,6 +15,7 @@ const clues = {
  greenTurtle:"Turn the turtle overhead. The mosaic on its upper shell is made of plates called scutes. Now look for the long front flippers and smaller rear pair.",
  millet:"Find the dark patch where the tail meets the body. Zoom in to see the tiny spots lined up like millet seeds. This Hawaiian butterflyfish often feeds on drifting plankton.",
  dayOctopus:"Watch the mantle fill and contract as water moves across the gills. Turn the model over to see how the arms bend around two rows of suckers.",
+ seaOtter:"Turn the otter to see its hind feet. They are webbed like flippers and do most of the work underwater. The paws are small, for finding and holding food.",
  giantPacificOctopus:"Rotate underneath the arms to see how the suckers are arranged.",
  blueRingOctopus:"Look for the blue rings. They can become much brighter when this venomous octopus is disturbed. Never handle one.",
  mantaRay:"Look for the two rolled fins beside the mouth. These cephalic fins guide plankton-rich water inward.",
@@ -64,6 +65,7 @@ export function frameModel(stage,cam,collapsed) {
 }
 // A cue to examine, a prediction and the mechanism behind it.
 const challenges=[
+["seaOtter","Bubbles stream from a diving otter. Where does the air come from?","Its thick fur","Its gills","Its ears","The fur traps a layer of air that keeps cold water off the skin. Sea otters have no blubber, so that layer matters."],
 ["greenTurtle","Why must this turtle come to the surface?","To breathe air","To drink rain","To warm its shell","Sea turtles have lungs. Even a resting turtle must surface for air."],
 ["dayOctopus blueRingOctopus giantPacificOctopus","An arm reaches into a dark crack. What can a sucker do besides grip?","Taste by touch","Detect light like an eye","Pump water to the gills","Chemical receptors in the suckers let an octopus sample what it touches."],
 ["yellowTang blueTang regalTang yellowtail achillesTang convictTang","A rival approaches. Which part carries the surgeonfish’s defensive blade?","Tail base","Gill cover","Lower jaw","One or more sharp spines near the tail can cut a rival during a sideways swipe."],

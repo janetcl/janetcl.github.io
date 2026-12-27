@@ -1,4 +1,4 @@
-import { populate } from "./populations.js?v=6";
+import { populate } from "./populations.js?v=7";
 // Biota — Marine Biodiversity & Global Dive Atlas Dataset
 // Curated ecological, regional rarity, and culinary data across Hawaiʻi & world dive sites,
 // plus biome previews for upcoming Safari, Rainforest, and Antarctica expedition modes.
@@ -949,6 +949,35 @@ export const SPECIES = {
     },
   },
 
+  seaOtter: {
+    id: "seaOtter",
+    name: "Southern Sea Otter",
+    shortName: "Southern Sea Otter",
+    localName: "Keeper of the Kelp",
+    scientific: "Enhydra lutris nereis",
+    group: "Marine Mammal",
+    archetype: "otter",
+    summary:
+      "The smallest marine mammals in North America. They live at the surface, resting and eating on their backs, and dive to the bottom to hunt. By eating sea urchins, which graze on kelp, they help keep forests like this one standing.",
+    diet: "Sea urchins, crabs, clams, mussels, abalone & snails",
+    lifespan: "10–20 years",
+    temp: "50–60 °F (10–16 °C)",
+    depth: "Mostly under 80 ft (25 m), up to 300 ft (90 m)",
+    size: "About 4 ft (1.2 m) · females 46 lbs, males 64 lbs",
+    sizeMeters: 1.25,
+    activity: "Rests at the surface · Dives to feed, day and night",
+    iucn: "Endangered · Threatened under the U.S. Endangered Species Act",
+    spottingTip: "Look up for a dark shape lying on its back at the surface, then wait for the dive. A stream of silver bubbles gives it away.",
+    edible: {
+      status: "protected",
+      verdict: "STRICTLY PROTECTED — Illegal to harm, touch, or eat.",
+      taste: "Never on the menu. The fur trade hunted sea otters almost to extinction.",
+      preparation: "Protected by the U.S. Endangered Species Act and Marine Mammal Protection Act.",
+      note: "Stay at least five kayak lengths away on the water, and never wake a resting otter.",
+    },
+    visual: { scale: 1 },
+  },
+
   giantPacificOctopus: {
     id: "giantPacificOctopus",
     name: "Giant Pacific Octopus",
@@ -1425,6 +1454,7 @@ export const DIVE_SITES = [
     comparisonNote:
       "Trading warm turquoise reefs for crisp 54 °F emerald kelp cathedrals—proof that cold oceans harbor jaw-dropping color and giant cephalopod intelligence.",
     species: [
+      { id: "seaOtter", rarity: "common", note: "Rests on its back at the surface, then dives past you to hunt along the bottom." },
       { id: "giantPacificOctopus", rarity: "uncommon", note: "Check rocky crevices at Breakwater & Point Lobos for crimson arms and huge white suckers." },
       { id: "garibaldi", rarity: "uncommon", note: "Blazing tangerine bursts standing out against emerald giant kelp." },
     ],
@@ -1573,6 +1603,7 @@ export const SPECIES_MEDIA = {
   hammerhead:          { art: "art/hammerhead.jpg",        wiki: "Scalloped_hammerhead" },
   whaleShark:          { art: "art/whaleShark.jpg",        wiki: "Whale_shark" },
   garibaldi:           { art: "art/garibaldi.jpg",         wiki: "Garibaldi_(fish)" },
+  seaOtter:            { art: null,                        wiki: "Sea_otter" },
   giantPacificOctopus: { art: null,                        wiki: "Giant_Pacific_octopus" },
   frenchAngelfish:     { art: null,                        wiki: "French_angelfish" },
   splendidToadfish:    { art: null,                        wiki: "Splendid_toadfish" },

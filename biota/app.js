@@ -1,6 +1,6 @@
 import {fieldPhotos} from "./photos/catalog.js";
-import {evidence} from "./evidence.js";
-import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=7";
+import {evidence} from "./evidence.js?v=2";
+import {inspect,turnModel,resetModel,zoomModel,frameModel} from "./inspect.js?v=8";
 import * as THREE from "./three.js";
 import {
   DIVE_SITES,
@@ -10,7 +10,7 @@ import {
   RARITY_META,
   EDIBLE_META,
   UPCOMING_BIOMES,
-} from "./data.js?v=18";
+} from "./data.js?v=19";
 import {
   earthVertex,
   earthFragment,
@@ -19,8 +19,8 @@ import {
 } from "./shaders.js?v=28";
 import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=42";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=50";
+import { OceanStage } from "./creatures3d.js?v=43";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=51";
 import { LANDS, LAND_SPECIES } from "./land/lands.js?v=1";
 import { soundscape } from "./sound.js?v=10";
 
@@ -531,7 +531,7 @@ function enterDive(siteId, reloadScene = true) {
     $("#dive-log").hidden = true;
     $("#dive-counter").setAttribute("aria-expanded", "false");
     $("#dive-controls-hint").hidden = false;
-    $("#dive-controls-hint").textContent = land ? "drag to look · scroll or WASD to walk · click any animal" : "drag to look · scroll or WASD to swim · click any fish";
+    $("#dive-controls-hint").textContent = land ? "drag to look · scroll or WASD to walk · click any animal" : "drag to look · scroll or WASD to swim · click any animal";
     $("#dive-surface").textContent = land ? "← Leave" : "← Surface";
     $(".log-guide").hidden = land;
     renderDiveLog(site);
@@ -943,7 +943,7 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
       ["Diet",sp.id==="greenTurtle"?"Adults mostly graze algae and seagrass.":sp.diet],
       ["Max size",sp.size],
       ["Behavior",sp.activity],
-      ["In the wild",sp.id==="greenTurtle"?"Give turtles space to surface. Never feed, touch or chase them.":null]
+      ["In the wild",sp.id==="greenTurtle"?"Give turtles space to surface. Never feed, touch or chase them.":sp.id==="seaOtter"?sp.edible.note:null]
     ];
     $("#sp-stats").innerHTML=rows.filter(([,v])=>v).map(([k,v])=>
       `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join("");
