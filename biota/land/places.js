@@ -14,8 +14,9 @@ const riverC = (z) => 9 + Math.sin(z * 0.03 + 0.5) * 8;
 export const PLACES = {
   // Broadleaf river forest. About nine in ten fossil leaves here are from flowering plants.
   "hell-creek": {
-    sun: new V3(-0.82, 0.4, -0.3).normalize(), sunColor: "#ffd3a0", sunPower: 4.6, fill: ["#bcd2ea", "#7a7050", 2.2], exposure: 0.96,
-    haze: "#d8d3bd", fog: 0.0082, sky: { low: "#9fc0dc", high: "#3f78b8", glow: "#ffcf92", cover: 0.55 }, floor: "#5b5f36",
+    sun: new V3(-0.82, 0.4, -0.3).normalize(), sunColor: "#ffd3a0", sunPower: 4.6, fill: ["#b4cdea", "#6b5e3c", 1.35], exposure: 1.5,
+    film: { mist: 0.015, mistColor: "#ffdba4", shade: "#76859c", rich: 1.2, contrast: 0.75 },
+    haze: "#aebbc2", fog: 0.0048, sky: { low: "#9fc0dc", high: "#3f78b8", glow: "#ffcf92", cover: 0.55 }, floor: "#5b5f36",
     water: { level: -0.62, color: "#3d4a3c", opacity: 0.84 }, river: riverA,
     ground: valley({ river: riverA, half: 4.5, bank: 9, deep: 1.7, roll: 1.2, hills: 8 }),
     earth: { litter: ".74,.62,.46", moss: ".66,.8,.42", mud: "1.05,.86,.64", green: ".3", bare: ".55", shore: ".05" },
@@ -23,12 +24,12 @@ export const PLACES = {
     plants({ scatter, open, gap }) {
       const wood = (x, z) => open(x, z) > 33, edge = (x, z) => open(x, z) > 25, bank = (x, z) => gap(x, z) > 9 && gap(x, z) < 15 && Math.hypot(x + 7, z - 25) > 12;
       return [
-        ["beech", scatter(24 * few, 27, 64, [15, 24], wood, 5.5), { bend: 0.012, tint: [0.86, 0.94, 0.46], trunk: 0.02 }],
-        ["elm", [...scatter(20 * few, 26, 66, [17, 27], wood, 5.5), ...scatter(4, 20, 50, [14, 18], bank, 12)], { bend: 0.012, tint: [0.72, 0.86, 0.42], trunk: 0.02 }],
-        ["oak", [[-24, 2, 13, 1.1], [31, 14, 12, 4], ...scatter(8 * few, 30, 62, [12, 17], wood, 12)], { bend: 0.008, tint: [0.78, 0.88, 0.45], trunk: 0.07 }],
-        ["maple", scatter(9 * few, 24, 58, [9, 16], edge, 8), { bend: 0.014, tint: [0.66, 0.78, 0.36], trunk: 0.025 }],
-        ["spruce", scatter(9 * few, 32, 66, [22, 30], wood, 9), { bend: 0.01, tint: [0.95, 1.12, 0.76], trunk: 0.02 }],
-        ["hazel", scatter(26 * few, 20, 56, [2.2, 4.8], edge, 3.4), { bend: 0.03, tint: [1.2, 1.35, 0.72], solid: false }],
+        ["beech", [[-25, 13, 19, 1], ...scatter(24 * few, 27, 64, [15, 24], wood, 5.5)], { bend: 0.012, tint: [0.62, 0.6, 0.27], trunk: 0.02 }],
+        ["elm", [...scatter(20 * few, 26, 66, [17, 27], wood, 5.5), ...scatter(4, 20, 50, [14, 18], bank, 12)], { bend: 0.012, tint: [0.5, 0.54, 0.25], trunk: 0.02 }],
+        ["oak", [[-24, 2, 13, 1.1], [31, 14, 12, 4], ...scatter(8 * few, 30, 62, [12, 17], wood, 12)], { bend: 0.008, tint: [0.6, 0.6, 0.28], trunk: 0.07 }],
+        ["maple", scatter(9 * few, 24, 58, [9, 16], edge, 8), { bend: 0.014, tint: [0.44, 0.47, 0.18], trunk: 0.025 }],
+        ["spruce", scatter(9 * few, 32, 66, [22, 30], wood, 9), { bend: 0.01, tint: [0.8, 0.88, 0.58], trunk: 0.02 }],
+        ["hazel", scatter(26 * few, 20, 56, [2.2, 4.8], edge, 3.4), { bend: 0.03, tint: [0.5, 0.62, 0.26], solid: false }],
         ["groundpalm", scatter(30 * near, 20, 50, [0.9, 1.7], edge, 2.2), { bend: 0.05, tint: [1.15, 1.25, 0.9], solid: false }],
         ["fern2", scatter(90 * near, 15, 50, [0.5, 1.0], edge), { bend: 0.06, tint: [0.8, 0.95, 0.6], solid: false, shadow: !small }],
         ["log", [[-11.5, 11, 0.7, 0.6], [6.5, -13, 0.85, 2.1], [-22, -20, 1, 4]], { bend: 0, solid: false }],
@@ -37,11 +38,11 @@ export const PLACES = {
       ];
     },
     carpets: [
-      { kind: "herb", count: 15000, tile: 38, blades: 5, tall: [0.16, 0.5], wide: 0.26, colors: ["#5d7a2c", "#93a548"], grow: "float n=fbm(w*.13+3.);return smoothstep(.3,.5,n)*smoothstep(-.35,-.05,y);" },
-      { kind: "frond", count: 7000, tile: 52, blades: 6, tall: [0.35, 0.95], wide: 0.17, colors: ["#4f7030", "#87993f"], grow: "float n=fbm(w*.09+21.);return smoothstep(.42,.58,n)*smoothstep(-.3,0.,y);" },
+      { kind: "herb", count: 15000, tile: 38, blades: 5, tall: [0.16, 0.5], wide: 0.26, colors: ["#46602a", "#7d8a40"], grow: "float n=fbm(w*.13+3.);return smoothstep(.3,.5,n)*smoothstep(-.35,-.05,y);" },
+      { kind: "frond", count: 7000, tile: 52, blades: 6, tall: [0.35, 0.95], wide: 0.17, colors: ["#41602c", "#78853c"], grow: "float n=fbm(w*.09+21.);return smoothstep(.42,.58,n)*smoothstep(-.3,0.,y);" },
       { kind: "blade", count: 5000, tile: 60, blades: 7, tall: [0.5, 1.2], wide: 0.014, arch: 0.35, colors: ["#6f8540", "#a3a862"], grow: "return smoothstep(-.85,-.6,y)*(1.-smoothstep(-.42,-.2,y))*smoothstep(.36,.55,vn(w*.16));" },
     ],
-    far: { trees: ["beech", "elm", "spruce"], light: [1.35, 1.35, 1.5], tint: [0.8, 0.9, 0.5], spots: [[250, 16, 25], [260, 18, 28], [50, 24, 32]], open: 0 },
+    far: { trees: ["beech", "elm", "spruce"], light: [1.35, 1.35, 1.5], tint: [0.5, 0.52, 0.28], spots: [[250, 16, 25], [260, 18, 28], [50, 24, 32]], open: 0 },
   },
 
   // A dry, seasonal plain. No grass and no flowers yet, so ferns cover the open ground.

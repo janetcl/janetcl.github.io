@@ -486,7 +486,7 @@ $("#dive-counter").addEventListener("click", () => {
 });
 
 // Rendered by tools/descents.cjs.
-const descentImage = (siteId) => `descents/${siteId}.webp?v=4`;
+const descentImage = (siteId) => `descents/${siteId}.webp?v=5`;
 
 function enterDive(siteId, reloadScene = true) {
   const site = siteById(siteId);
@@ -519,7 +519,7 @@ function enterDive(siteId, reloadScene = true) {
   const warm = () => diveScene.env.warm(renderer, diveScene.camera);
   const walkIn = async () => {
     if (!landScene) {
-      const { LandScene } = await import("./land/landScene.js?v=2");
+      const { LandScene } = await import("./land/landScene.js?v=3");
       landScene = new LandScene();
       landScene.resize(window.innerWidth, window.innerHeight);
     }

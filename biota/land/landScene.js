@@ -6,7 +6,8 @@ import { clone as cloneSkinned } from "../SkeletonUtils.js";
 import { autoRig, Walker } from "./gait.js?v=2";
 import { LAND_SPECIES } from "./lands.js?v=2";
 import { NOISE, V3, WORLD, airy, clamp, hash, noise, small, smooth, tau, texture, wind, wrap } from "./common.js?v=1";
-import { PLACES } from "./places.js?v=1";
+import { PLACES } from "./places.js?v=2";
+import { renderFilm } from "./film.js?v=1";
 import { carpet } from "./carpet.js?v=1";
 import { hide } from "./coats.js?v=1";
 
@@ -642,7 +643,12 @@ export class LandScene {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMappingExposure = P.exposure;
-    renderer.render(this.scene, this.camera);
+    // Places with a film look get the full finish, where the graphics card can hold linear light
+    if (P.film && renderer.extensions.has("EXT_color_buffer_float")) renderFilm(renderer, this.scene, this.camera, this.sun, { ...P.film, sun: P.sun }, P.water.level, this.time);
+    else {
+      if (P.film) renderer.toneMappingExposure *= 0.75;
+      renderer.render(this.scene, this.camera);
+    }
     [renderer.shadowMap.enabled, renderer.shadowMap.type, renderer.toneMappingExposure] = was;
   }
 
