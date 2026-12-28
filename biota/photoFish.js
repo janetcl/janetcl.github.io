@@ -259,8 +259,58 @@ const glowThrough = (shader, tail = [-9, 0]) => {
   shader.fragmentShader = "uniform vec2 uTailRoot;\n" + shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS > 0
-    for (int i = 0; i < NUM_DIR_LIGHTS; i++) reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * directionalLights[i].color * max(0.0, -dot(normal, directionalLights[i].direction)) * 0.45 * max(1.0 - smoothstep(uTailRoot.x - 0.12, uTailRoot.x, vBioLocalPos.x), smoothstep(0.04, 0.11, abs(vBioLocalPos.y - uTailRoot.y)));
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) reflectedLight.directDiffuse += pow(material.diffuseColor, vec3(1.35)) * RECIPROCAL_PI * directionalLights[i].color * max(0.0, -dot(normal, directionalLights[i].direction)) * 0.8 * max(1.0 - smoothstep(uTailRoot.x - 0.12, uTailRoot.x, vBioLocalPos.x), smoothstep(0.04, 0.11, abs(vBioLocalPos.y - uTailRoot.y)));
     #endif`);
+};
+
+// Fins are clear skin stretched between jointed rays that split towards the edge. aRay: across the rays,
+// counted in rays, and how far out from the body.
+const finRays = (shader, clear) => {
+  shader.vertexShader = "attribute vec2 aRay;\nvarying vec2 vRay;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRay = aRay;");
+  shader.uniforms.uSheer = { value: clear };
+  shader.fragmentShader = "varying vec2 vRay;\nuniform float uSheer;\n" + shader.fragmentShader
+    .replace("#include <alphatest_fragment>", `
+    float rayWide = fwidth(vRay.x), raySeen = 1.0 - smoothstep(0.16, 0.5, rayWide), rayRoot = 1.0 - smoothstep(0.0, 0.055, vRay.y);
+    float rayBend = vRay.x + 0.1 * sin(vRay.y * 31.0 + floor(vRay.x) * 1.7);
+    // No two rays are equally stout.
+    float rayBold = 0.72 + 0.28 * sin(vRay.x * 2.3 + 1.3 * sin(vRay.x * 0.71));
+    float rayFork = smoothstep(0.045, 0.13, vRay.y);
+    float rayOne = 0.5 + 0.5 * cos(6.2832 * rayBend), rayTwo = 0.5 + 0.5 * cos(12.5664 * rayBend);
+    float ray = mix(0.5, mix(rayOne * rayOne, 0.25 * rayOne + 0.75 * rayTwo, rayFork), raySeen * rayBold);
+    float rayJoint = smoothstep(0.36, 0.5, abs(fract(vRay.y * 70.0 + 0.12 * sin(vRay.x * 2.1)) - 0.5)) * raySeen * (1.0 - smoothstep(0.08, 0.3, fwidth(vRay.y) * 70.0)) * ray;
+    if (diffuseColor.a < 0.08) discard;
+    diffuseColor.a = smoothstep(0.12, 0.6, diffuseColor.a) * mix(mix(1.0 - uSheer * smoothstep(0.02, 0.3, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))), 0.98, ray), 1.0, rayRoot);
+    diffuseColor.rgb *= mix(0.84, 1.04, ray) * (1.0 - 0.08 * rayJoint);`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    {
+      // The slope across a ray is known exactly, so crests stay smooth
+      float a = 6.2832 * rayBend, rise = mix(-6.2832 * rayOne * sin(a), -0.7854 * sin(a) - 4.7124 * sin(2.0 * a), rayFork);
+      rise *= 0.0013 * rayBold * (1.0 - smoothstep(0.08, 0.3, rayWide)) * (1.0 - 0.6 * rayRoot) * modelRay.x;
+      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+      float det = dot(sx, r1) * faceDirection;
+      normal = normalize(abs(det) * normal - sign(det) * rise * (dFdx(vRay.x) * r1 + dFdy(vRay.x) * r2));
+    }`);
+  // Relief keeps its proportions on large and small animals.
+  shader.vertexShader = "varying vec3 modelRay;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nmodelRay = vec3(length(modelMatrix[0].xyz), 0.0, 0.0);");
+  shader.fragmentShader = "varying vec3 modelRay;\n" + shader.fragmentShader;
+};
+
+// Wet skin: a clear coat broken up by the scales, a belly turned from the light, and the shade of the side fins.
+const wetSkin = (shader, shade) => {
+  shader.uniforms.uShade = { value: shade };
+  shader.fragmentShader = "uniform vec4 uShade[2];\n" + shader.fragmentShader
+    .replace("#include <clearcoat_normal_fragment_maps>", "#include <clearcoat_normal_fragment_maps>\nclearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.7));")
+    .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    float underFin = 1.0;
+    for (int i = 0; i < 2; i++) if (uShade[i].w > 0.0) {
+      vec2 d = vBioLocalPos.xy - uShade[i].xy, along = vec2(cos(uShade[i].z), sin(uShade[i].z));
+      vec2 q = vec2(dot(d, along) / uShade[i].w - 0.42, dot(d, vec2(-along.y, along.x)) / uShade[i].w);
+      underFin *= 1.0 - 0.52 * exp(-dot(q * vec2(2.3, 3.4), q * vec2(2.3, 3.4)));
+    }
+    float skyward = normalize(vBioWorldNormal).y;
+    reflectedLight.indirectDiffuse *= mix(0.56, 1.24, smoothstep(-0.85, 0.7, skyward)) * underFin;
+    reflectedLight.directDiffuse *= mix(1.0, underFin, 0.7);
+    reflectedLight.indirectSpecular *= underFin * mix(0.35, 1.0, smoothstep(-0.7, 0.4, skyward));`);
 };
 
 const cornea = new THREE.MeshPhysicalMaterial({
@@ -315,13 +365,64 @@ function cutFan(image, height, { root, cut }) {
   // Lie of the fin in the photograph, from its hinge to its middle.
   const lie = Math.atan2(root[1] - ys.reduce((p, q) => p + q) / ys.length, xs.reduce((p, q) => p + q) / xs.length - root[0]);
   const ax = Math.cos(lie), ay = Math.sin(lie);
-  const geometry = (side, widen) => surface(18, 18, (u, v) => {
+  const geometry = (side, widen) => {
+    const rays = [], g = surface(18, 18, (u, v) => {
     const px = (x0 + u * w - root[0]) / UNIT, py = (root[1] - y0 - v * h) / UNIT;
     const along = px * ax + py * ay, over = (py * ax - px * ay) * widen, x = along * ax - over * ay, y = along * ay + over * ax;
     const r = Math.hypot(x, y), across = r && Math.asin(clamp(over / r, -1, 1));
+    rays.push((across / widen) * 15, r);
     return [[x, y, side * (0.55 * r * r - 0.16 * r * across * across)], [u, 1 - v]];
+    });
+    g.setAttribute("aRay", new THREE.Float32BufferAttribute(rays, 2));
+    return g;
+  };
+  return { geometry, lie, material: new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.0035, alphaMap: paint(alpha, false), transparent: true, forceSinglePass: true, roughness: 0.38, envMapIntensity: 0.6, side: THREE.DoubleSide }) };
+}
+
+// Which way the rays run in each unpaired fin, read from the photograph: every stretch of fin votes with the
+// streaks in it, against the usual backward sweep where the picture is unclear.
+function layRays(image, height, rows, fins) {
+  const c = sheet(WIDTH / 2, height / 2), g = c.getContext("2d", { willReadFrequently: true }), W = c.width, H = c.height;
+  g.drawImage(image, 0, 0, WIDTH, height, 0, 0, W, H);
+  const photo = g.getImageData(0, 0, W, H).data;
+  g.drawImage(image, 0, height, WIDTH, height, 0, 0, W, H);
+  const shape = g.getImageData(0, 0, W, H).data, light = (x, y) => photo[(y * W + x) * 4 + 1], solid = (x, y) => shape[(y * W + x) * 4] > 200;
+  const first = rows[0][0], last = rows.at(-1)[0], STEP = 48, n = Math.ceil(WIDTH / STEP) + 1;
+  const vote = [0, 1].map(() => Array.from({ length: n }, () => [0, 0, 0]));
+  for (let y = 3; y < H - 3; y += 2) for (let x = Math.ceil(first / 2); x < W - 3; x += 2) {
+    const [top, base] = stationAt(rows, Math.min(last, x * 2)), above = y * 2 < top - 8;
+    if (!above && y * 2 < base + 8) continue;
+    if (!(solid(x, y) && solid(x - 3, y) && solid(x + 3, y) && solid(x, y - 3) && solid(x, y + 3))) continue;
+    const gx = light(x + 1, y) - light(x - 1, y), gy = light(x, y + 1) - light(x, y - 1), v = vote[above ? 0 : 1][Math.round((x * 2) / STEP)];
+    v[0] += gx * gx - gy * gy; v[1] += 2 * gx * gy; v[2] += gx * gx + gy * gy;
+  }
+  // Backward lean of the rays, as pixels astern for each pixel outward
+  const lean = vote.map((side, k) => {
+    const raw = side.map(([a, b, sum]) => {
+      const sure = sum ? Math.hypot(a, b) / sum : 0, across = Math.atan2(b, a) / 2; // direction of strongest change
+      const slope = Math.tan(across) * (k ? 1 : -1);
+      return [clamp(Number.isFinite(slope) ? slope : 0.7, 0.3, 1.5), Math.min(1, sum / 4e4) * sure ** 2 + 1e-3];
+    });
+    return raw.map((_, i) => {
+      let t = 0.7 * 0.12, w = 0.12;
+      for (let j = 0; j < n; j++) { const q = raw[j][1] * Math.exp(-(((i - j) / 3) ** 2)); t += raw[j][0] * q; w += q; }
+      return t / w;
+    });
   });
-  return { geometry, lie, material: new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.002, alphaMap: paint(alpha, false), alphaTest: 0.35, alphaToCoverage: true, roughness: 0.45, envMapIntensity: 0.6, side: THREE.DoubleSide }) };
+  const leanAt = (k, x) => { const f = clamp(x / STEP, 0, n - 1.001), i = Math.floor(f); return lerp(lean[k][i], lean[k][i + 1], f - i); };
+  const [t0, b0] = stationAt(rows, first), hub = [first + (b0 - t0) * 0.75, (t0 + b0) / 2], uv = fins.attributes.uv, out = [];
+  for (let i = 0; i < uv.count; i++) {
+    const x = uv.getX(i) * WIDTH, y = (1 - uv.getY(i)) * height;
+    if (x < first) {
+      out.push((Math.atan2(y - hub[1], hub[0] - x) * 210) / 15, Math.max(0, first - x) / UNIT);
+      continue;
+    }
+    const [top, base] = stationAt(rows, Math.min(last, x)), k = y < (top + base) / 2 ? 0 : 1, high = Math.max(0, k ? y - base : top - y);
+    let s = x;
+    for (let j = 0; j < 4; j++) s = x + high * leanAt(k, s);
+    out.push(s / 15, high / UNIT);
+  }
+  return out;
 }
 
 async function loadFish(id) {
@@ -358,7 +459,7 @@ async function loadFish(id) {
       let up = 0, down = 0;
       while (solid(x, top - up - 1)) up++;
       while (solid(x, base + down + 1)) down++;
-      run.push([top, base, up, down]);
+      run.push([top, base, up, x < spec.eye[0] - 30 ? down : 0]);
     }
     // Keep a rim only where it grows into a fin.
     const isFin = [2, 3].map((k) => {
@@ -377,6 +478,8 @@ async function loadFish(id) {
       if (!isFin[1][i]) g.fillRect(from + i, base - 5, 1, down + 7);
     });
     g.fillRect(to - 3, 0, WIDTH, height);
+    // No fin grows under the chin.
+    for (let x = Math.max(from, Math.round(spec.eye[0] - 48)); x <= to; x++) g.fillRect(x, run[x - from][1] - 5, 1, height);
     for (const [x0, x1, way] of spec.trim || []) for (let x = Math.max(from, x0); x < Math.min(to, x1); x++) {
       const [top, base] = run[x - from];
       g.fillRect(x, way < 0 ? 0 : base - 5, 1, way < 0 ? top + 5 : height);
@@ -387,13 +490,15 @@ async function loadFish(id) {
     }
     alphaMap = paint(c, false);
   }
-  const bodyMat = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: spec.wings ? 0.0007 : 0.0013, roughness: spec.wings ? 0.5 : 0.4, metalness: 0, envMapIntensity: spec.wings ? 0.5 : 0.75 });
+  const bodyMat = spec.wings ? new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.0007, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 })
+    : new THREE.MeshPhysicalMaterial({ map, bumpMap: map, bumpScale: 0.0013, roughness: 0.56, metalness: 0, envMapIntensity: 0.8, clearcoat: 0.42, clearcoatRoughness: 0.28 });
   // Median fins are cut out and write depth. The sheer pectorals blend, in the fixed order OceanStage sets.
   const finMat = new THREE.MeshStandardMaterial({
-    map, bumpMap: map, bumpScale: 0.0016, alphaMap, alphaTest: 0.3, alphaToCoverage: true, roughness: 0.6, envMapIntensity: 0.55, side: THREE.DoubleSide,
+    map, bumpMap: map, alphaMap, side: THREE.DoubleSide,
+    ...(spec.wings ? { bumpScale: 0.0016, alphaTest: 0.3, alphaToCoverage: true, roughness: 0.6, envMapIntensity: 0.55 } : { bumpScale: 0.0032, transparent: true, forceSinglePass: true, roughness: 0.42, envMapIntensity: 0.6 }),
   });
   const pecMat = spec.wings ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, envMapIntensity: 0.4 }) : new THREE.MeshStandardMaterial({
-    map: rayTexture(), color: spec.fin, transparent: true, opacity: 0.45, roughness: 0.5,
+    map: rayTexture(), color: spec.fin, transparent: true, opacity: 0.62, roughness: 0.42,
     side: THREE.DoubleSide, depthWrite: false,
   });
 
@@ -474,6 +579,8 @@ async function loadFish(id) {
     return [point(x, y, reach * 0.07 * Math.sin(x * 0.045 + y * 0.012)), [x / WIDTH, 1 - y / height]];
   });
 
+  if (!spec.wings) fins.setAttribute("aRay", new THREE.Float32BufferAttribute(layRays(skin.image, height, rows, fins), 2));
+
   const parts = [[body, bodyMat], [fins, finMat]].map(([g, m]) => new THREE.Mesh(g, m));
   const pecs = [], eyeMat = eyeMaterial(skin.image, spec.eye), fan = spec.fan && cutFan(skin.image, height, spec.fan);
   for (const side of [-1, 1]) {
@@ -501,10 +608,12 @@ async function loadFish(id) {
     }
 
     const [px, py, reach] = spec.pec;
-    const web = spec.wings ? blade(spec, side) : surface(10, 12, (u, v) => {
+    const rays = [], web = spec.wings ? blade(spec, side) : surface(10, 12, (u, v) => {
       const a = (v - 0.62) * 1.25, r = (u * reach * (0.82 + 0.18 * Math.sin(v * Math.PI))) / UNIT;
+      rays.push(v * 13, r);
       return [[-Math.cos(a) * r, -Math.sin(a) * r - ((v - 0.5) * 16) / UNIT, side * 0.012 * Math.sin(u * 2.4)], [u, v]];
     });
+    if (!spec.wings) web.setAttribute("aRay", new THREE.Float32BufferAttribute(rays, 2));
     const pec = new THREE.Mesh(web, pecMat);
     pec.position.fromArray(point(px, py, side * (flankAt(px, py) + 1)));
     pec.userData.pectoral = side;
@@ -608,13 +717,18 @@ function mountFish(actor, { spec, bodyMat, finMat, pecMat, eyeMat, fan, tailRoot
     shader.vertexShader = "attribute float aGill;\n" + shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\ntransformed.z += aGill * 0.0065 * (0.5 + 0.5 * sin(uBioTime * 2.3 + 0.4 * sin(uBioTime * 0.7)));");
   });
-  enhance(body, { key: breathe ? "photo-skin-gill" : "photo-skin", patch: breathe, swim, scaleStrength: spec.wings ? 0.045 : 0, scaleFreq: 54,
+  const shade = [0, 1].map(() => new THREE.Vector4());
+  if (spec.pairs) for (const [i, p] of pecs.filter((q) => q.userData.pectoral > 0).entries()) shade[i].set(p.position.x, p.position.y, spec.pairs[i][4], 0.19 * p.scale.x);
+  else if (!spec.wings) shade[0].set(pecs[0].position.x, pecs[0].position.y, -2.95, (spec.pec[2] / UNIT) * 0.9);
+  const wet = spec.wings ? null : (shader) => { breathe?.(shader); wetSkin(shader, shade); };
+  enhance(body, { key: breathe ? "photo-skin-gill" : "photo-skin", patch: wet, swim, scaleStrength: spec.wings ? 0.045 : 0, scaleFreq: 54,
     scales: spec.wings ? null : { depth: spec.rows > 36 ? 0.26 : lerp(0.3, 0.48, smoothstep(spec.rows || 24, 9, 24)), glint: spec.sheen ?? 1 },
     causticStrength: 0.2, grimeStrength: 0 });
   enhance(eye, { key: "photo-eye", causticStrength: 0, grimeStrength: 0 });
-  enhance(fin, { key: "photo-fin", patch: (shader) => glowThrough(shader, tailRoot), swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
-  enhance(pec, { key: "photo-pec", patch: (shader) => glowThrough(shader), causticStrength: 0.08, grimeStrength: 0 });
+  enhance(fin, { key: spec.wings ? "photo-fin-stiff" : "photo-fin", patch: (shader) => { if (!spec.wings) finRays(shader, 0.4); glowThrough(shader, tailRoot); }, swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
+  enhance(pec, { key: spec.wings ? "photo-pec-stiff" : "photo-pec", patch: (shader) => { if (!spec.wings) finRays(shader, 0.5); glowThrough(shader); }, causticStrength: 0.08, grimeStrength: 0 });
   if (web) enhance(web, { key: "photo-fan", causticStrength: 0.1, grimeStrength: 0, patch(shader) {
+    finRays(shader, 0.5);
     glowThrough(shader);
     // The membrane trails behind the rays that drive it.
     shader.uniforms.uRow = { value: rate * 1.35 };

@@ -7,7 +7,7 @@ import { autoRig, Walker } from "./gait.js?v=2";
 import { LAND_SPECIES } from "./lands.js?v=2";
 import { NOISE, V3, WORLD, airy, clamp, hash, noise, small, smooth, tau, texture, wind, wrap } from "./common.js?v=1";
 import { PLACES } from "./places.js?v=2";
-import { renderFilm } from "./film.js?v=1";
+import { renderFilm } from "./film.js?v=2";
 import { carpet } from "./carpet.js?v=1";
 import { hide } from "./coats.js?v=1";
 

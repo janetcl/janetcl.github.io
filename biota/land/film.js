@@ -11,7 +11,9 @@ vec3 at(vec2 uv){vec4 p=uUnproject*vec4(vec3(uv,texture2D(uDepth,uv).r)*2.-1.,1.
 const lightFragment = `varying vec2 vUv;${POINT}
 #include <packing>
 uniform sampler2D uSunMap;uniform mat4 uSunMatrix,uCamera,uProject;uniform vec3 uSun,uSunView;uniform vec2 uPixel;uniform float uMist,uFloor;
-float dither(vec2 p){return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715))));}
+float sunAt(vec3 w,float slack){vec4 s=uSunMatrix*vec4(w,1.);return s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.?step(s.z-slack,unpackRGBAToDepth(texture2D(uSunMap,s.xy))):1.;}
+// Sixteen even steps in a repeating 4 by 4 tile, which the last pass averages away exactly
+float dither(vec2 p){ivec2 q=ivec2(p)&3;int x=q.x^q.y;return (float((x&1)*8+(q.y&1)*4+(x>>1)*2+(q.y>>1))+.5)/16.;}
 void main(){
  vec3 p=at(vUv);float far=length(p),d=dither(gl_FragCoord.xy);
  float open=1.,lit=1.;
@@ -29,18 +31,20 @@ void main(){
   open=clamp(1.-1.5*sum/float(TAPS),0.,1.);
   // A short walk toward the sun catches the shade of feet, fronds and twigs that the big shadow map misses
   float len=.1+.012*far+.5*d*.2,thick=.12+.02*far;
-  if(dot(n,uSunView)>0.)for(int i=1;i<=STEPS;i++){
+  // Skin already in shade must not be darkened twice; level ground keeps a little, so feet stay planted
+  float faces=smoothstep(.08,.4,dot(n,uSunView));
+  if(faces>0.)faces*=max(sunAt((uCamera*vec4(p+n*.06,1.)).xyz,.0006),.5*smoothstep(.9,.98,(uCamera*vec4(n,0.)).y));
+  if(faces>0.)for(int i=1;i<=STEPS;i++){
    vec3 q=p+n*.015*(1.+far*.12)+uSunView*(len*3.2)*(float(i)-d)/float(STEPS);vec4 s=uProject*vec4(q,1.);vec2 uv=s.xy/s.w*.5+.5;
    if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)break;
-   float gap=at(uv).z-q.z;if(gap>.006*(1.+far*.2)&&gap<thick){lit=0.;break;}
+   float gap=at(uv).z-q.z;if(gap>.006*(1.+far*.2)&&gap<thick){lit=1.-faces*(1.-smoothstep(.45,1.,(float(i)-d)/float(STEPS)));break;}
   }
  }
  // Mist, brighter where the sun reaches it
  vec3 from=(uCamera*vec4(0.,0.,0.,1.)).xyz,ray=normalize((uCamera*vec4(p,0.)).xyz);float run=min(far,MARCH),stepped=run/float(MIST),glow=0.;
  for(int i=0;i<MIST;i++){
-  vec3 w=from+ray*(float(i)+d)*stepped;vec4 s=uSunMatrix*vec4(w,1.);float seen=1.;
-  if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.)seen=step(s.z-.001,unpackRGBAToDepth(texture2D(uSunMap,s.xy)));
-  glow+=seen*exp(-max(w.y-uFloor,0.)*.13);
+  vec3 w=from+ray*(float(i)+d)*stepped;
+  glow+=sunAt(w,.001)*exp(-max(w.y-uFloor,0.)*.13);
  }
  float mu=dot(ray,uSun);
  glow*=stepped*uMist*(.035+.5*(1.-.62)/pow(1.+.38-1.23*mu,1.5));

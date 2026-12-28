@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=15";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=16";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=47";
+} from "./creatures3d.js?v=48";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { SPECIES } from "./data.js?v=19";
 
