@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=13";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=14";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -11,7 +11,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=13";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=5";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=6";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=2";
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=45";
+} from "./creatures3d.js?v=46";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { SPECIES } from "./data.js?v=19";
 
@@ -44,6 +44,8 @@ const PROCEDURAL_LENGTH = { reefFish: 1.35, octopus: 1.7, turtle: 1.7, ray: 2.4,
 // High-Detail CC0/CC-BY 3D Marine Species Models (~20,000–32,000 triangles each, WebP photorealistic textures)
 // from codepawl/world-fish-glb & DigitalLife3D/Objaverse-clean, animated with real-time GPU swim deformation
 // (or built-in skeletal 'Swim Cycle' clips) + 3D overlapping scales + projected caustics + backlit SSS!
+// Scales from head to tail on the scanned and sculpted fish. Puffers, boxfish and mandarinfish have none.
+const SCALE_ROWS = { lionfish: 62, indianLion: 62, threadfin: 34, snapper: 52, barracuda: 74, batfish: 50, emperor: 60, regalAngel: 52, redtooth: 34, clownTrigger: 32 };
 const SPECIES_GLB = {
   yellowTang:          { url: "models/species/zebrasoma_flavescens.glb",     rotY: 0, pbr: "iridescent", tint: 0xfff7ca },
   moorishIdol:         { url: "models/species/zanclus_cornutus.glb",         rotY: 0, pbr: "iridescent" },
@@ -75,6 +77,45 @@ let WATER; // uniforms of the dive's OceanStage
 // 4. Organic reef biofilm/sediment grime + coral-base sand blending
 // 5. The shared water column (oceanWater in shaders.js)
 // 6. Optional GPU sinusoidal swimming / octopus breathing deformation
+// Scales overlap like roof tiles: each round plate lies over the ones behind it. Its free edge
+// stands up, shades the next plate, and every plate is tilted a little differently, so they glint in turn.
+const scaleShader = /* glsl */ `
+varying vec3 vScale, vScaleTail, vScaleDown;
+uniform vec4 uScales;
+void layScales(inout vec3 n, inout vec3 color, inout float rough) {
+  vec2 q = vScale.xy;
+  float grain = max(length(dFdx(q)), length(dFdy(q)));
+  float seen = vScale.z * (1.0 - smoothstep(0.2, 0.62, grain));
+  if (seen < 0.01) return;
+  // Columns stand half a scale apart. The foremost plate that reaches this point is on top.
+  float first = ceil((q.x - 0.5) * 2.0), column = first;
+  vec2 d = vec2(0.3, 0.0), c = q;
+  for (int k = 0; k < 3; k++) {
+    float i = first + float(k), off = 0.5 * mod(i, 2.0);
+    vec2 at = vec2(0.5 * i, floor(q.y - off + 0.5) + off);
+    if (dot(q - at, q - at) < 0.25) { d = q - at; c = at; column = i; break; }
+  }
+  // Distance behind the free edges of the plates lying over this one.
+  float off = 0.5 * mod(column - 1.0, 2.0);
+  float gap = min(length(q - vec2(0.5 * column - 0.5, floor(q.y - off + 0.5) + off)), length(q - c + vec2(1.0, 0.0))) - 0.5;
+  float shadow = 1.0 - smoothstep(0.0, 0.16, max(gap, 0.0));
+  float rim = 1.0 - smoothstep(0.0, 0.11, 0.5 - length(d));
+  vec2 luck = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
+
+  vec2 slope = vec2(0.42, -0.5 * d.y) - normalize(d + 1e-4) * rim * 1.5;
+  // Fine growth ridges fan out to the edge.
+  float fan = atan(d.y, d.x + 0.55);
+  slope.y += 0.16 * cos(fan * 46.0) * smoothstep(0.1, 0.4, length(d)) * (1.0 - smoothstep(0.03, 0.11, grain));
+  slope += (luck - 0.5) * 0.34 * uScales.y;
+
+  vec3 tail = normalize(vScaleTail - n * dot(vScaleTail, n) + 1e-5), side = cross(n, tail);
+  if (dot(side, vScaleDown) < 0.0) side = -side;
+  n = normalize(n - (tail * slope.x + side * slope.y) * uScales.x * seen);
+  color *= 1.0 + seen * ((luck.x - 0.5) * 0.2 - 0.5 * shadow * min(1.0, uScales.x * 1.6) + 0.16 * rim);
+  rough = mix(rough, clamp(rough - 0.12 * uScales.y + 0.2 * shadow, 0.16, 1.0), seen);
+}
+`;
+
 function enhanceUnderwaterMaterial(mat, opts = {}) {
   const {
     key = "base",
@@ -87,6 +128,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     swim = null,
     absorb = null, // the specimen viewer overrides the water with its own
     haze = null,
+    scales = null, // overlapping scales: { depth, glint }, laid by an aScale attribute or, given { across, thick }, along the model's own axes
     patch = null, // extra shader work that runs before the water is applied
   } = opts;
 
@@ -105,7 +147,16 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     shader.uniforms.uGrimeStrength = { value: grimeStrength };
     if (settle) Object.assign(shader.uniforms, SAND, { uSettle: { value: settle.height }, uOnRock: { value: settle.onRock ? 1 : 0 } });
 
+    if (scales) {
+      shader.uniforms.uScales = { value: new THREE.Vector4(scales.depth, scales.glint ?? 1, scales.across || 0, scales.thick || 1) };
+      shader.uniforms.uScaleSpan = { value: new THREE.Vector2(scales.from || 0, scales.span || 1) };
+    }
+
     let vertHeader = `
+      ${scales ? `${scales.across ? "" : "attribute vec3 aScale;"}
+      uniform vec4 uScales;
+      uniform vec2 uScaleSpan;
+      varying vec3 vScale, vScaleTail, vScaleDown;` : ""}
       uniform float uBioTime;
       varying vec3 vBioWorldPos;
       varying vec3 vBioWorldNormal;
@@ -175,6 +226,18 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       #endif
       vBioWorldNormal = normalize(mat3(modelMatrix) * bioNormal);
       vBioLocalPos = position;
+      ${scales ? `
+      ${scales.across ? `// Skip the thin fins, and thin out over the face.
+      float back = (uScaleSpan.x - position.x) / uScaleSpan.y;
+      vScale = vec3(vec2(-position.x, -position.y) * uScales.z, smoothstep(0.5, 1.4, abs(position.z) / uScales.w) * mix(0.25, 1.0, smoothstep(0.2, 0.32, back)));` : "vScale = aScale;"}
+      vScaleTail = vec3(-1.0, 0.0, 0.0);
+      vScaleDown = vec3(0.0, -1.0, 0.0);
+      #ifdef USE_INSTANCING
+        vScaleTail = mat3(instanceMatrix) * vScaleTail;
+        vScaleDown = mat3(instanceMatrix) * vScaleDown;
+      #endif
+      vScaleTail = normalMatrix * vScaleTail;
+      vScaleDown = normalMatrix * vScaleDown;` : ""}
       ${swim && !swim.isRay && !swim.isOcto ? "vBioBodyMask = smoothstep(0.18, 0.34, clamp((uMaxX - position.x) / uSpanX, 0.0, 1.0));" : "vBioBodyMask = 1.0;"}`
     );
 
@@ -186,6 +249,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
       varying vec3 vBioWorldNormal;
       varying vec3 vBioLocalPos;
       varying float vBioBodyMask;
+      ${scales ? scaleShader : ""}
 
       float bioHash3(vec3 p) {
         p = fract(p * 0.3183099 + 0.1);
@@ -253,7 +317,8 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
         vec3 sc = bioScaleNormal(vBioLocalPos, uScaleFreq, uIsDenticle);
         float resolved = 1.0 - smoothstep(.28, .85, length(fwidth(vBioLocalPos.xy) * uScaleFreq));
         normal = normalize(normal + resolved * vec3(sc.x, sc.y, 0.0) * (uScaleStrength * vBioBodyMask));
-      }`
+      }
+      ${scales ? "layScales(normal, diffuseColor.rgb, roughnessFactor);" : ""}`
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -318,7 +383,7 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
     );
   };
   mat.customProgramCacheKey = () =>
-    `biota-uw4-${key}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
+    `biota-uw5-${key}-${scales ? (scales.across ? "plated" : "scaled") : ""}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
 }
 
 // Water shading for sculpted animals. A material can carry its own settings in userData.water.
@@ -706,9 +771,9 @@ export class DiveScene {
     rockMat.normalScale.setScalar(.9);
     rockMat.color.setHex(stone).lerp(new THREE.Color(0xc6cdc8),.5).multiplyScalar(3.1);
     rockMat.vertexColors=true;
-    enhanceUnderwaterMaterial(rockMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38,settle:{height:1}});
+    enhanceUnderwaterMaterial(rockMat,{key:place.crust?"living-rock":"reef-rock",patch:place.crust&&livingRock,grimeStrength:place.crust?0:.67,causticStrength:.38,settle:{height:1}});
     const stoneMat=rockMat.clone();
-    enhanceUnderwaterMaterial(stoneMat,{key:"reef-rock",grimeStrength:.67,causticStrength:.38,settle:{height:.35}});
+    enhanceUnderwaterMaterial(stoneMat,{key:place.crust?"living-rock":"reef-rock",patch:place.crust&&livingRock,grimeStrength:place.crust?0:.67,causticStrength:.38,settle:{height:.35}});
     const makeBasaltBase = (rad,seed) => {
       if (!place.rounded) return makeBlock(rad, seed, place.crust);
       // Indexed rings share normals. Keep erosion in normalized coordinates so
@@ -1505,6 +1570,7 @@ export class DiveScene {
               isRay: !!cfg.isRay,
             };
     const scaleFreq = clamp(28.0 / Math.max(rawSize.x, 0.25), 14.0, 52.0);
+    const rows = SCALE_ROWS[actor.sp.id];
     const octoTex = pbr === "octopus" ? makeOctopusSkinTextures(actor.sp.visual) : null;
 
     model.traverse((child) => {
@@ -1572,10 +1638,17 @@ export class DiveScene {
           const spanX = max.x - min.x;
           localSwim = { ...swimParams, maxX: max.x, spanX, amp: spanX * 0.082 };
         }
+        let plated = null;
+        if (rows) {
+          child.geometry.computeBoundingBox();
+          const { min, max } = child.geometry.boundingBox, span = max.x - min.x;
+          plated = { depth: 0.55, across: rows / span, thick: span * 0.014, from: max.x, span };
+        }
         enhanceUnderwaterMaterial(m, {
           clock: actor.clock,
           key: `fish-${pbr}`,
-          scaleStrength: !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : actor.sp.id==="puffer" ? .047 : actor.sp.id==="threadfin" ? .105 : actor.sp.id==="snapper" ? .16 : pbr === "velvet" ? 0.26 : 0.36,
+          scales: plated,
+          scaleStrength: plated || !isFishScale ? 0.0 : pbr === "satin" ? 0.26 : actor.sp.id==="puffer" ? .047 : actor.sp.id==="threadfin" ? .105 : actor.sp.id==="snapper" ? .16 : pbr === "velvet" ? 0.26 : 0.36,
           scaleFreq: child.geometry.attributes._fin ? 20 : scaleFreq,
           isDenticle: pbr === "octopus" ? "octopus" : pbr === "satin",
           causticStrength: pbr === "octopus" ? 0.36 : 0.42,
