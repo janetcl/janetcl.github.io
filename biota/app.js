@@ -19,8 +19,8 @@ import {
 } from "./shaders.js?v=29";
 import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=46";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=54";
+import { OceanStage } from "./creatures3d.js?v=47";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=55";
 import { LANDS, LAND_SPECIES } from "./land/lands.js?v=2";
 import { soundscape } from "./sound.js?v=10";
 

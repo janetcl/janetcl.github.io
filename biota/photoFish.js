@@ -70,11 +70,11 @@ const fish = {
     body: [[135,260,338],[200,262,343],[260,180,390],[330,95,440],[420,55,480],[540,35,498],[660,32,497],[760,45,480],[840,85,440],[900,135,390],[940,200,350],[975,250,310],[1005,280,288]] },
   moorishIdol: { rows: 42, girth: 50, eye: [878, 158, 11], pec: [835, 235, 95], fin: 0xe8f0f2, tail: [4.2, 0.05],
     body: [[430,195,245],[470,190,270],[520,150,345],[600,90,400],[680,70,420],[760,80,415],[820,100,395],[870,140,360],[905,190,310],[930,222,282],[965,240,272],[1003,246,256]] },
-  napoleonWrasse: { rows: 11, girth: 82, eye: [907, 163, 10], pec: [745, 320, 150], fin: 0x6f8a6c, tail: [3, 0.05],
+  napoleonWrasse: { rows: 13, girth: 82, eye: [907, 163, 10], pec: [745, 320, 150], fin: 0x6f8a6c, tail: [3, 0.05],
     body: [[225,192,368],[300,190,365],[350,150,378],[400,105,402],[450,75,425],[500,50,440],[560,28,450],[640,15,452],[700,22,450],[760,48,445],[820,90,440],[870,130,425],[910,165,400],[950,205,375],[985,238,345],[1010,262,315]] },
   opaleye: { rows: 20, girth: 78, eye: [897, 292, 16], pec: [735, 360, 150], fin: 0xa89460, tail: [4, 0.05],
     body: [[130,292,440],[180,285,412],[230,255,405],[300,198,420],[360,168,440],[430,146,460],[500,133,468],[580,123,474],[660,118,476],[735,120,474],[800,148,458],[850,180,446],[900,215,434],[950,265,424],[985,312,416],[1006,350,402]] },
-  parrotfish: { rows: 9, girth: 98, eye: [886, 166, 8], pec: [755, 245, 130], fin: 0xd79a92, tail: [3.7, 0.05],
+  parrotfish: { rows: 11, girth: 98, eye: [886, 166, 8], pec: [755, 245, 130], fin: 0xd79a92, tail: [3.7, 0.05],
     body: [[210,170,275],[270,165,290],[340,125,300],[430,75,312],[540,38,318],[650,28,320],[750,38,315],[840,75,298],[910,115,275],[960,150,250],[995,180,230],[1006,205,215]] },
   pilePerch: { rows: 22, girth: 66, eye: [930, 222, 17], pec: [790, 235, 160], fin: 0x8f949c, tail: [4.4, 0.055],
     body: [[230,155,245],[290,152,243],[340,140,250],[400,100,285],[450,65,310],[500,42,325],[580,22,335],[660,18,338],[740,28,332],[800,48,318],[860,85,305],[910,125,290],[950,165,272],[985,200,255],[1010,218,240]] },
@@ -609,7 +609,7 @@ function mountFish(actor, { spec, bodyMat, finMat, pecMat, eyeMat, fan, tailRoot
       "#include <begin_vertex>\ntransformed.z += aGill * 0.0065 * (0.5 + 0.5 * sin(uBioTime * 2.3 + 0.4 * sin(uBioTime * 0.7)));");
   });
   enhance(body, { key: breathe ? "photo-skin-gill" : "photo-skin", patch: breathe, swim, scaleStrength: spec.wings ? 0.045 : 0, scaleFreq: 54,
-    scales: spec.wings ? null : { depth: spec.rows > 36 ? 0.3 : 0.62, glint: spec.sheen ?? 1 },
+    scales: spec.wings ? null : { depth: spec.rows > 36 ? 0.26 : lerp(0.3, 0.48, smoothstep(spec.rows || 24, 9, 24)), glint: spec.sheen ?? 1 },
     causticStrength: 0.2, grimeStrength: 0 });
   enhance(eye, { key: "photo-eye", causticStrength: 0, grimeStrength: 0 });
   enhance(fin, { key: "photo-fin", patch: (shader) => glowThrough(shader, tailRoot), swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });

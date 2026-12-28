@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=14";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=15";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=46";
+} from "./creatures3d.js?v=47";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { SPECIES } from "./data.js?v=19";
 
@@ -98,21 +98,24 @@ void layScales(inout vec3 n, inout vec3 color, inout float rough) {
   // Distance behind the free edges of the plates lying over this one.
   float off = 0.5 * mod(column - 1.0, 2.0);
   float gap = min(length(q - vec2(0.5 * column - 0.5, floor(q.y - off + 0.5) + off)), length(q - c + vec2(1.0, 0.0))) - 0.5;
-  float shadow = 1.0 - smoothstep(0.0, 0.16, max(gap, 0.0));
-  float rim = 1.0 - smoothstep(0.0, 0.11, 0.5 - length(d));
+  float shadow = 1.0 - smoothstep(0.0, 0.3, max(gap, 0.0));
+  float rim = 1.0 - smoothstep(0.0, 0.2, 0.5 - length(d));
+  // Skin and slime bury the plates more in some places than in others.
+  vec2 worn = sin(q * vec2(0.83, 0.61) + 1.7 * sin(q.yx * vec2(0.37, 0.49)));
+  seen *= 0.68 + 0.32 * worn.x * worn.y;
   vec2 luck = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
 
-  vec2 slope = vec2(0.42, -0.5 * d.y) - normalize(d + 1e-4) * rim * 1.5;
+  vec2 slope = vec2(0.3, -0.35 * d.y) - normalize(d + 1e-4) * rim * rim * 0.95;
   // Fine growth ridges fan out to the edge.
   float fan = atan(d.y, d.x + 0.55);
-  slope.y += 0.16 * cos(fan * 46.0) * smoothstep(0.1, 0.4, length(d)) * (1.0 - smoothstep(0.03, 0.11, grain));
-  slope += (luck - 0.5) * 0.34 * uScales.y;
+  slope.y += 0.05 * cos(fan * 46.0) * smoothstep(0.1, 0.4, length(d)) * (1.0 - smoothstep(0.03, 0.11, grain));
+  slope += (luck - 0.5) * 0.24 * uScales.y;
 
   vec3 tail = normalize(vScaleTail - n * dot(vScaleTail, n) + 1e-5), side = cross(n, tail);
   if (dot(side, vScaleDown) < 0.0) side = -side;
   n = normalize(n - (tail * slope.x + side * slope.y) * uScales.x * seen);
-  color *= 1.0 + seen * ((luck.x - 0.5) * 0.2 - 0.5 * shadow * min(1.0, uScales.x * 1.6) + 0.16 * rim);
-  rough = mix(rough, clamp(rough - 0.12 * uScales.y + 0.2 * shadow, 0.16, 1.0), seen);
+  color *= 1.0 + seen * ((luck.x - 0.5) * 0.09 - 0.42 * shadow * uScales.x + 0.05 * rim);
+  rough = mix(rough, clamp(rough - 0.06 * uScales.y + 0.1 * shadow, 0.16, 1.0), seen);
 }
 `;
 
@@ -1642,7 +1645,7 @@ export class DiveScene {
         if (rows) {
           child.geometry.computeBoundingBox();
           const { min, max } = child.geometry.boundingBox, span = max.x - min.x;
-          plated = { depth: 0.55, across: rows / span, thick: span * 0.014, from: max.x, span };
+          plated = { depth: 0.42, across: rows / span, thick: span * 0.014, from: max.x, span };
         }
         enhanceUnderwaterMaterial(m, {
           clock: actor.clock,
