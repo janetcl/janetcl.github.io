@@ -3,7 +3,7 @@
 // Feet are placed by solving the leg, so a planted foot stays put however fast the animal goes.
 import * as THREE from "../three.js";
 
-const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
+const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const turn = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
 const angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -105,6 +105,11 @@ export class Walker {
       const set = l.set || {};
       return { ...l, j, H, K, A, F, rest: [set.x ?? F[0], set.y ?? F[1]], flat: set.turn || 0, l1: Math.hypot(K[0] - H[0], K[1] - H[1]), l2: Math.hypot(A[0] - K[0], A[1] - K[1]), a1: angle(H, K), a2: angle(K, A), bend: l.bend || Math.sign((K[0] - H[0]) * (A[1] - H[1]) - (K[1] - H[1]) * (A[0] - H[0])) || 1, home: (set.x ?? F[0]) + (l.home || 0) };
     });
+    // On four legs the forefoot lands a quarter step after the hind foot on its own side, as in elephants
+    for (const l of this.legs) l.z = l.j[3].at.z;
+    if (this.legs.length === 4) for (const l of this.legs.slice(2)) l.phase = Math.sign(l.z) === Math.sign(this.legs[0].z) ? 0.75 : 0.25;
+    this.half = Math.max(...this.legs.map((l) => Math.hypot(l.home, l.z)));
+    this.shift = Math.abs(this.legs[0].z) * (this.legs.length === 2 ? 0.3 : 0.12);
     this.tail = (spec.tail || []).map(take);
     this.neck = (spec.neck || []).map(take);
     this.head = spec.head && take(spec.head);
@@ -112,53 +117,86 @@ export class Walker {
     this.breath = (spec.chest || []).map(take);
   }
 
-  pose(b, z, y = 0) {
+  pose(b, z, y = 0, x = 0) {
     const q = this.q || (this.q = [new THREE.Quaternion(), new THREE.Quaternion()]);
     q[0].setFromAxisAngle(Z, z);
     if (y) q[0].premultiply(q[1].setFromAxisAngle(Y, y));
+    if (x) q[0].premultiply(q[1].setFromAxisAngle(X, x));
     b.bone.quaternion.copy(b.Qi).multiply(q[0]).multiply(b.Q).multiply(b.rest);
   }
-
-  // moved: meters covered since the last frame; bend: how hard it is turning, -1 to 1
-  update(dt, moved, bend = 0) {
-    const s = this.spec, going = moved / Math.max(dt, 1e-4);
+  // body: { speed, spin } in m/s and rad/s; ground(x, z): height there; bend: how hard it is turning, -1 to 1.
+  // The animal's wrapper must already stand where the body is. Feet hold the spot they landed on and step to where
+  // the body is going to be, so walking, turning, stopping and slopes all come from the same rule.
+  update(dt, { speed, spin }, ground, bend = 0) {
+    const s = this.spec, wrapper = this.frame.parent, size = wrapper.scale.x, at = wrapper.position, yaw = wrapper.rotation.y, walk = s.speed * size;
     this.time += dt;
-    this.amount += (Math.min(1, going / (s.speed * 0.45)) - this.amount) * (1 - Math.exp(-dt * 4));
-    const run = s.run ? smooth((going - s.speed * 1.4) / (s.run - s.speed * 1.4)) : 0;
+    const pace = Math.hypot(speed, spin * this.half * size);
+    this.amount += (Math.min(1, pace / (walk * 0.45)) - this.amount) * (1 - Math.exp(-dt * 4));
+    const run = s.run ? smooth((speed / size - s.speed * 1.4) / (s.run - s.speed * 1.4)) : 0;
     this.running = (this.running || 0) + (run - (this.running || 0)) * (1 - Math.exp(-dt * 5));
-    const stride = s.stride * (1 + this.running * (s.reach || 1)), duty = s.duty - this.running * 0.24;
-    this.phase = (this.phase + moved / stride) % 1;
-    const p = this.phase, m = this.amount, two = s.legs.length === 2, beat = Math.cos(p * Math.PI * 4);
-    const bob = m * s.bob * beat - m * s.bob * 1.3 + Math.sin(this.time * 1.3) * s.bob * 0.12;
+    // Slower steps are shorter as well as less frequent
+    const stride = s.stride * size * Math.min(1.25, Math.max(0.5, Math.sqrt(pace / walk))) * (1 + this.running * (s.reach || 1)), duty = s.duty - this.running * 0.24, idle = pace < walk * 0.06;
+    const usual = s.stride / s.speed, T = Math.min(usual * 1.7, stride / Math.max(pace, 1e-3)), swing = (1 - duty) * T;
+    if (!idle || this.astray) this.phase = (this.phase + dt / (idle ? usual * 1.2 : T)) % 1;
+    const p = this.phase, m = this.amount, beat = Math.cos((p - duty / 2) * Math.PI * 4) * (1 - 2 * this.running);
+    // Walking vaults over a stiff leg, so the body is highest mid-step. Running sinks there instead.
+    this.sag = this.sag || 0;
+    const lead = Math.sign(this.legs[0].z), bob = m * s.bob * beat - m * s.bob * 1.3 + Math.sin(this.time * 1.3) * s.bob * 0.12 - this.sag;
     this.frame.position.y = bob;
-    this.frame.rotation.x = m * (s.roll || 0.02) * Math.sin(p * Math.PI * 2);
-
+    this.frame.position.z = lead * m * this.shift * Math.cos((p - duty / 2) * Math.PI * 2);
+    this.frame.rotation.x = -lead * m * (s.roll || 0.02) * Math.cos((p - duty / 2) * Math.PI * 2);
+    wrapper.updateMatrix();
+    this.frame.updateMatrix();
+    const inv = (this.inv || (this.inv = new THREE.Matrix4())).multiplyMatrices(wrapper.matrix, this.frame.matrix).invert(), spot = this.spot || (this.spot = new THREE.Vector3());
+    const reach = (l, x, z, ang) => { const nx = (l.rest[0] + (l.home - l.rest[0]) * m) * size, nz = l.z * size, c = Math.cos(ang), d = Math.sin(ang); return [x + c * nx + d * nz, z - d * nx + c * nz]; };
+    let need = 0;
+    this.astray = false;
     for (const l of this.legs) {
-      const u = (p + l.phase) % 1, span = stride * duty;
-      let x, y = 0, toe = 0, heel = 0;
-      if (u < duty) {
-        x = span * (0.5 - u / duty);
-        heel = -smooth((u / duty - 0.68) / 0.32) * 0.5;
-      } else {
-        const k = (u - duty) / (1 - duty);
-        x = span * (smooth(k) - 0.5);
-        y = Math.sin(Math.PI * Math.min(1, k * 1.08)) * s.step * (1 + this.running * 0.6);
-        toe = -Math.sin(Math.PI * Math.min(1, k * 1.25)) * (l.curl ?? 0.8);
-        heel = -(1 - smooth(k * 1.6)) * 0.5 - Math.sin(Math.PI * k) * 0.35 + smooth((k - 0.7) / 0.3) * 0.1;
+      const u = (p + l.phase) % 1, here = reach(l, at.x, at.z, yaw);
+      if (!l.at) l.at = [here[0], ground(...here), here[1]];
+      if (u < duty) l.gone = false;
+      if (l.k === null || l.k === undefined) {
+        const off = Math.hypot(l.at[0] - here[0], l.at[2] - here[1]);
+        if (off > s.stride * size * 0.1) this.astray = true;
+        if (off > (s.stride * size * (1 + this.running * (s.reach || 1))) * 1.1) { l.at = [here[0], ground(...here), here[1]]; } // carried off, by a shove or a cut
+        else if ((u >= duty && !l.gone && (!idle || off > s.stride * size * 0.06)) || off > stride * 0.72) {
+          l.k = 0;
+          l.gone = true;
+          l.from = [...l.at];
+          l.heel0 = l.now || 0;
+        }
       }
-      const F = [l.rest[0] + (l.home - l.rest[0] + x) * m, l.rest[1] + (y + Math.max(0, -heel) * s.step * 0.16) * m - bob], d3 = l.flat + heel * (l.heel ?? 0.8) * m;
-      const off = turn([l.A[0] - l.F[0], l.A[1] - l.F[1]], d3), A = [F[0] + off[0], F[1] + off[1]];
-      const dx = A[0] - l.H[0], dy = A[1] - l.H[1], far = (l.l1 + l.l2) * 0.998, D = Math.min(far, Math.max(Math.abs(l.l1 - l.l2) * 1.05, Math.hypot(dx, dy))), base = Math.atan2(dy, dx);
-      const at = Math.acos(Math.min(1, Math.max(-1, (l.l1 * l.l1 + D * D - l.l2 * l.l2) / (2 * l.l1 * D))));
-      const a1 = base - l.bend * at, K = [l.H[0] + Math.cos(a1) * l.l1, l.H[1] + Math.sin(a1) * l.l1];
+      let toe = 0, heel = 0, raise = 0;
+      if (l.k !== null && l.k !== undefined) {
+        l.k = Math.min(1, l.k + dt / Math.max(0.12, swing));
+        const k = l.k, ahead = idle ? 0 : Math.min((1 - k) * swing + (duty * T) / 2, (stride * 0.9) / Math.max(pace, 1e-3)), mid = yaw + (spin * ahead) / 2, to = reach(l, at.x + Math.cos(mid) * speed * ahead, at.z - Math.sin(mid) * speed * ahead, yaw + spin * ahead), e = smooth(k), g = ground(...to), size1 = Math.min(1, Math.hypot(to[0] - l.from[0], to[1] - l.from[2]) / (stride * 0.45));
+        raise = Math.sin(Math.PI * Math.min(1, k * 1.08)) * s.step * size * (1 + this.running * 0.6) * (0.35 + 0.65 * size1);
+        l.at = [l.from[0] + (to[0] - l.from[0]) * e, l.from[1] + (g - l.from[1]) * e + raise, l.from[2] + (to[1] - l.from[2]) * e];
+        toe = -Math.sin(Math.PI * Math.min(1, k * 1.25)) * (l.curl ?? 0.8) * (0.4 + 0.6 * size1);
+        heel = l.heel0 * (1 - smooth(k * 1.6)) + (-Math.sin(Math.PI * k) * 0.35 + smooth((k - 0.7) / 0.3) * 0.1 * (1 - smooth((k - 0.9) / 0.1))) * size1;
+        if (k >= 1) { l.at[1] = g; l.k = null; }
+      }
+      spot.set(l.at[0], l.at[1], l.at[2]).applyMatrix4(inv);
+      if (l.k === null || l.k === undefined) heel = -smooth(((l.rest[0] + (l.home - l.rest[0]) * m - spot.x) / ((stride / size) * duty) - 0.18) / 0.32) * 0.5 * m;
+      l.now = heel;
+      const F = [spot.x, spot.y + l.rest[1] + Math.max(0, -heel) * s.step * 0.16], d3 = l.flat + heel * (l.heel ?? 0.8);
+      const off = turn([l.A[0] - l.F[0], l.A[1] - l.F[1]], d3), dx = F[0] + off[0] - l.H[0], down = Math.max(0.05, l.H[1] - F[1] - off[1]), dz = spot.z - l.j[0].at.z, dz0 = l.z - l.j[0].at.z, down0 = l.H[1] - l.F[1];
+      // Swing the whole leg out or in at the hip, then solve it in its own plane
+      const roll = Math.atan2(dz, down) - Math.atan2(dz0, down0), dy = -Math.sqrt(Math.max(0.0025, down * down + dz * dz - dz0 * dz0));
+      const far = (l.l1 + l.l2) * 0.995;
+      if (!raise && Math.abs(dx) < far) need = Math.max(need, -dy - Math.sqrt(far * far - dx * dx));
+      const D = Math.min(far, Math.max(Math.abs(l.l1 - l.l2) * 1.05, Math.hypot(dx, dy))), base = Math.atan2(dy, dx);
+      const bent = Math.acos(Math.min(1, Math.max(-1, (l.l1 * l.l1 + D * D - l.l2 * l.l2) / (2 * l.l1 * D))));
+      const a1 = base - l.bend * bent, K = [l.H[0] + Math.cos(a1) * l.l1, l.H[1] + Math.sin(a1) * l.l1];
       const a2 = angle(K, [l.H[0] + Math.cos(base) * D, l.H[1] + Math.sin(base) * D]);
       const d1 = wrap(a1 - l.a1), d2 = wrap(a2 - l.a2);
-      this.pose(l.j[0], d1);
+      this.pose(l.j[0], d1, 0, -Math.max(-0.5, Math.min(0.5, roll)));
       this.pose(l.j[1], wrap(d2 - d1));
       this.pose(l.j[2], wrap(d3 - d2));
-      this.pose(l.j[3], l.flat + toe * m - d3);
+      this.pose(l.j[3], l.flat + toe - d3);
     }
-
+    // Crouch a little when a foot stands lower than the leg can reach
+    this.sag = Math.max(0, Math.min(this.legs[0].l1 * 0.35, this.sag + Math.max(-dt * 0.15, Math.min(dt * 1.2, need > 0.002 ? need : -this.sag * dt * 0.8))));
     const sway = Math.sin(p * Math.PI * 2), slow = Math.sin(this.time * 0.7);
     this.tail.forEach((b, i) => {
       const k = i / this.tail.length;

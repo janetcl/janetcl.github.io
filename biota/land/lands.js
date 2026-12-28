@@ -15,6 +15,9 @@ function skeleton(spine, limbs) {
 }
 const biped = (l, r, more = {}) => [{ bones: l, phase: 0, ...more }, { bones: r, phase: 0.5, ...more }];
 
+const wing = (side) => ["", "001", "002", "003", "004", "005"].map((n) => "Bone001_" + side + n);
+const wings = { wings: [wing("L"), wing("R")], neck: ["Bone002", "Bone003", "Bone004"], jaw: "Bone006", legs: ["Bone_L002", "Bone_R002"] };
+
 export const LAND_SPECIES = {
   tyrannosaurus: {
     id: "tyrannosaurus", name: "Tyrannosaurus rex", shortName: "T. rex", scientific: "Tyrannosaurus rex", color: "#8a5a3c",
@@ -124,7 +127,7 @@ export const LAND_SPECIES = {
   },
   infernodrakon: {
     id: "infernodrakon", name: "Infernodrakon", shortName: "Infernodrakon", scientific: "Infernodrakon hastacollis", color: "#a5505a",
-    model: "quetzalcoatlus", yaw: N, length: 4.1, span: true, count: 3, radius: 1, flies: true, clip: [0.3, 0.72],
+    model: "quetzalcoatlus", yaw: N, length: 4.1, span: true, count: 3, radius: 1, flies: true, ...wings,
     size: "3 to 4 m across the wings", share: "One neck bone, so far",
     note: "A flying reptile, not a dinosaur. Its single neck bone was filed under Quetzalcoatlus until 2025, when it got its own name.",
     source: ["Thomas and others, 2025", "https://www.sci.news/paleontology/infernodrakon-hastacollis-13755.html"],
@@ -239,7 +242,7 @@ export const LAND_SPECIES = {
   },
   alanqa: {
     id: "alanqa", name: "Alanqa", shortName: "Alanqa", scientific: "Alanqa saharica", color: "#a5505a",
-    model: "quetzalcoatlus", yaw: N, length: 4, span: true, count: 4, radius: 1, flies: true, clip: [0.3, 0.72],
+    model: "quetzalcoatlus", yaw: N, length: 4, span: true, count: 4, radius: 1, flies: true, ...wings,
     size: "3 to 4 m across the wings", share: "A few pieces of jaw",
     note: "A flying reptile. One large neck bone suggests a few reached 6 m across.",
     source: ["Ibrahim and others, 2010", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2877115"],

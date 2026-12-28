@@ -1,7 +1,7 @@
 // The sea otter: a skeleton for a still sculpture, its poses, and its day of dives.
 // Otters breathe air, so each one rests on its back at the surface, dives, hunts along the bottom, and comes up again.
 import * as THREE from "./three.js";
-import { autoRig } from "./land/gait.js?v=2";
+import { autoRig } from "./land/gait.js?v=3";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RAD = Math.PI / 180;

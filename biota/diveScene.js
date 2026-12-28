@@ -14,7 +14,7 @@ import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimmi
 import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=7";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=2";
+import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=3";
 import { prepareOctopus } from "./octopus.js?v=4";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";

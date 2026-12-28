@@ -3,8 +3,10 @@ import * as THREE from "../three.js";
 import { GLTFLoader } from "../GLTFLoader.js";
 import { MeshoptDecoder } from "../meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "../SkeletonUtils.js";
-import { autoRig, Walker } from "./gait.js?v=2";
-import { LAND_SPECIES } from "./lands.js?v=2";
+import { autoRig, Walker } from "./gait.js?v=3";
+import { measure, footprint, keepApart, findWay } from "./body.js?v=1";
+import { Flier } from "./flight.js?v=1";
+import { LAND_SPECIES } from "./lands.js?v=3";
 import { NOISE, V3, WORLD, airy, clamp, hash, noise, small, smooth, tau, texture, wind, wrap } from "./common.js?v=1";
 import { PLACES } from "./places.js?v=2";
 import { renderFilm } from "./film.js?v=2";
@@ -255,7 +257,7 @@ async function animalSource(sp) {
   if (src.animations[0] && (sp.clipRest || sp.flies)) {
     const mixer = new THREE.AnimationMixer(src.scene);
     mixer.clipAction(src.animations[0]).play();
-    mixer.setTime(sp.flies ? src.animations[0].duration * 0.5 : 0);
+    mixer.setTime(sp.flies ? src.animations[0].duration * 0.6 : 0);
   }
   const bounds = () => {
     inner.updateMatrixWorld(true);
@@ -293,6 +295,7 @@ async function animalSource(sp) {
     for (const o of meshes) root.add(autoRig(new THREE.Mesh(unpack(o.geometry).applyMatrix4(o.matrixWorld), o.material), rig, (sp.cut || 0) * inner.scale.x));
     src.root = root;
   }
+  if (!sp.flies) src.body = measure(src.root, sp.length);
   return src;
 }
 
@@ -319,9 +322,10 @@ class Animal {
     // Several meshes can each carry a copy of the skeleton, so each gets its own walker.
     const roots = sp.rig ? [...this.model.children] : [this.model];
     if (!sp.flies) this.walkers = roots.map(() => new Walker(this.frame, sp));
+    this.body = src.body;
     if (sp.rig && roots.length > 1) this.share(roots);
     this.wrapper.scale.setScalar(this.size);
-    if (sp.flies || sp.display) {
+    if (sp.display) {
       this.mixer = new THREE.AnimationMixer(this.model);
       this.clip = src.animations[0];
       this.action = this.mixer.clipAction(this.clip);
@@ -333,8 +337,8 @@ class Animal {
     this.state = "idle";
     this.pos = this.wrapper.position;
     if (sp.flies) {
-      this.orbit = { r: 26 + i * 13, h: 15 + i * 5, a: a + i * 2, w: (0.075 - i * 0.012) * (i % 2 ? -1 : 1), x: -6 + i * 7, z: -12 - i * 6 };
-      this.t = hash(i, 2) * 6;
+      this.flier = new Flier(this.frame, sp, i);
+      this.pos.copy(this.flier.pos);
     } else {
       const d = i ? (sp.herd || 5) * (0.55 + 0.4 * hash(i, 8)) : 0;
       this.pos.set(sp.home[0] + Math.cos(i * 2.4) * d, 0, sp.home[1] + Math.sin(i * 2.4) * d);
@@ -436,6 +440,11 @@ export class LandScene {
       return Array.from({ length: small && sp.count > 3 ? sp.count - 1 : sp.count }, (_, i) => new Animal(sp, src, i, this.scene));
     }));
     this.actors = made.flat();
+    this.walking = this.actors.filter((a) => !a.sp.flies);
+    this.fliers = this.actors.filter((a) => a.sp.flies).map((a) => a.flier);
+    // Nobody starts on top of anyone else
+    for (let i = 0; i < 60 && keepApart(this.walking, this.trunks, 6) > 0.01; i++);
+    for (const a of this.walking) a.goal.copy(a.pos);
     for (let i = 0; i < 40; i++) this.update(1 / 20);
     renderer.compile(this.scene, this.camera);
   }
@@ -480,7 +489,7 @@ export class LandScene {
     const p = this.pos;
     p.addScaledVector(this.speed, dt);
     const push = (x, z, r) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r && d > 1e-3) { p.x = x + (dx / d) * r; p.z = z + (dz / d) * r; } };
-    for (const a of this.actors) if (!a.sp.flies) for (const o of [-0.28, 0, 0.28]) push(a.pos.x + Math.cos(a.yaw) * o * a.sp.length, a.pos.z - Math.sin(a.yaw) * o * a.sp.length, a.sp.radius * 0.72 + 0.7);
+    for (const a of this.walking) for (const [x, z, r] of a.room || (a.room = footprint(a))) push(x, z, r + 0.7);
     for (const o of this.trunks) push(o[0], o[1], o[2] + 0.4);
     const d = Math.hypot(p.x, p.z);
     if (d > 52) { p.x *= 52 / d; p.z *= 52 / d; }
@@ -518,8 +527,8 @@ export class LandScene {
       for (let k = 0; k < 12; k++) {
         const base = a === lead || !sp.herd ? sp.home : [lead.goal.x, lead.goal.z], far = a === lead || !sp.herd ? sp.range : sp.herd, t = r() * tau, d = Math.sqrt(r()) * far;
         a.goal.set(base[0] + Math.cos(t) * d, 0, base[1] + Math.sin(t) * d);
-        const g = groundAt(a.goal.x, a.goal.z) - P.water.level;
-        if ((sp.wades ? g < 0.1 && g > -sp.wades : g > 0.17) && a.goal.distanceTo(p) > sp.length * 0.9) break;
+        const g = groundAt(a.goal.x, a.goal.z) - P.water.level, free = (o) => o === a || Math.hypot((o.goal || o.pos).x - a.goal.x, (o.goal || o.pos).z - a.goal.z) > (o.sp.length + sp.length) * 0.42;
+        if ((sp.wades ? g < 0.1 && g > -sp.wades : g > 0.17) && a.goal.distanceTo(p) > sp.length * 0.9 && Math.hypot(a.goal.x, a.goal.z) < 48 && this.walking.every(free) && this.trunks.every((t) => Math.hypot(t[0] - a.goal.x, t[1] - a.goal.z) > sp.length * 0.4 + t[2])) break;
       }
       a.state = "walk";
       a.wait = 40;
@@ -528,39 +537,36 @@ export class LandScene {
     let want = 0, dir = Math.atan2(-dz, dx);
     if (a.state === "walk" || a.state === "run") {
       want = a.state === "run" ? sp.run || sp.speed : sp.speed;
-      if (left < sp.length * 0.35 + 0.5 || a.wait < 0) {
+      if (left < sp.length * 0.45 + 0.5 || a.wait < 0) {
         a.state = "idle";
         a.wait = 5 + Math.random() * 12;
         want = 0;
       }
     }
-    // Steer around everyone else, the trees and the water
-    let sx = Math.cos(dir), sz = -Math.sin(dir);
-    const dodge = (x, z, r, k) => { const ex = p.x - x, ez = p.z - z, d = Math.hypot(ex, ez) || 1, g = clamp((r - d) / (r * 0.6), 0, 1); sx += ((ex + ez * 0.5) / d) * g * k; sz += ((ez - ex * 0.5) / d) * g * k; return d < r * 0.62; };
-    let blocked = false;
-    for (const o of this.actors) if (o !== a && !o.sp.flies && dodge(o.pos.x, o.pos.z, (sp.radius + o.sp.radius) * 1.5 + 0.8, 2.2) && o.sp.radius >= sp.radius) blocked = true;
-    for (const o of this.trunks) dodge(o[0], o[1], sp.radius + o[2] + 0.8, 2);
-    dodge(this.pos.x, this.pos.z, sp.radius + 2.2, 1.6);
-    const ahead = groundAt(p.x + sx * sp.length * 0.6, p.z + sz * sp.length * 0.6);
-    if (ahead < P.water.level - (sp.wades || -0.07) && a.state !== "idle") { a.goal.set(sp.home[0], 0, sp.home[1]); sx -= 1.5; }
-    dir = Math.atan2(-sz, sx);
-    const err = want ? wrap(dir - a.yaw) : 0, most = (a.state === "run" ? 2.2 : 0.62) * Math.min(1, 6 / sp.length) * (0.35 + 0.65 * Math.min(1, a.speed / (sp.speed || 1)));
+    // Big animals turn in wide arcs. From a standstill they step round slowly.
+    const run = a.state === "run", quick = Math.min(1, 6 / sp.length), most = (run ? 2 : 0.5) * quick * (0.3 + 0.7 * Math.min(1, a.speed / sp.speed));
+    let ease = 1;
+    if (want) {
+      a.look = (a.look || 0) - dt;
+      if (a.look < 0 || !a.way) {
+        a.look = run ? 0.12 : 0.3 + hash(a.i, sp.length) * 0.1;
+        a.way = findWay(a, dir, want, (run ? 2 : 0.5) * quick, this.walking, this.trunks, this.pos, (x, z) => { const g = groundAt(x, z) - P.water.level; return g < -(sp.wades || -0.07) || Math.hypot(x, z) > 60; });
+      }
+      dir = a.way.dir;
+      ease = a.way.ease;
+      // Hemmed in: give up on this spot, look elsewhere
+      a.stuck = ease < 0.3 && a.speed < sp.speed * 0.25 ? (a.stuck || 0) + dt : 0;
+      if (a.stuck > 3) { a.state = "idle"; a.wait = 0.5 + Math.random() * 3; a.stuck = 0; a.course = undefined; want = 0; }
+    } else a.way = null;
+    const err = want ? wrap(dir - a.yaw) : 0;
     a.spin = (a.spin || 0) + (clamp(err * 1.4, -most, most) - (a.spin || 0)) * (1 - Math.exp(-dt * 2.6));
     a.yaw += a.spin * dt;
-    want *= blocked && Math.abs(err) < 1.2 ? 0.35 : 1;
-    want *= 1 - 0.55 * Math.min(1, Math.abs(err) / 1.6);
-    a.speed += (want - a.speed) * (1 - Math.exp(-dt * (a.state === "run" ? 2.4 : 1.5)));
+    want *= ease * (1 - 0.55 * Math.min(1, Math.abs(err) / 1.6));
+    a.speed += (want - a.speed) * (1 - Math.exp(-dt * (run ? 2.4 : 1.5)));
     if (a.speed < 0.02) a.speed = 0;
     const go = a.speed * dt;
     p.x += Math.cos(a.yaw) * go;
     p.z -= Math.sin(a.yaw) * go;
-
-    // Last word on bodies: never closer than this
-    for (const o of this.actors) {
-      if (o === a || o.sp.flies || o.sp.radius < sp.radius) continue;
-      const ex = p.x - o.pos.x, ez = p.z - o.pos.z, d = Math.hypot(ex, ez) || 0.01, r = (sp.radius + o.sp.radius) * 0.72;
-      if (d < r) { const k = Math.min(r - d, dt * 1.5) / d; p.x += ex * k; p.z += ez * k; }
-    }
 
     const w = a.walkers[0], calm = a.state === "idle" && a.speed < 0.15;
     const eats = sp.graze > 0.15 && calm && Math.sin(this.time * 0.35 + a.i * 2.1) > -0.2;
@@ -575,7 +581,6 @@ export class LandScene {
       w.jaw = Math.sqrt(Math.max(0, t));
       w.lift = t * 0.22;
     }
-    w.update(dt, go / a.size, clamp((a.spin || 0) * 1.6, -1, 1));
   }
 
   settle(a) {
@@ -596,26 +601,23 @@ export class LandScene {
     this.sky.material.uniforms.time.value = this.time;
     for (const a of this.actors) {
       if (a.sp.flies) {
-        const o = a.orbit;
-        o.a += o.w * dt;
-        const x = o.x + Math.cos(o.a) * o.r, z = o.z + Math.sin(o.a) * o.r, d = Math.sign(o.w);
-        // Flap for a while, then hold the wings out and glide
-        const beat = smooth(-0.2, 0.35, Math.sin(this.time * 0.42 + a.i * 2)), [t0, t1] = a.sp.clip, L = a.clip.duration * (t1 - t0);
-        a.t += dt * (0.12 + beat * 0.95);
-        const k = Math.abs((((a.t / L) % 2) + 2) % 2 - 1);
-        a.action.play();
-        a.mixer.setTime(a.clip.duration * (t0 + (t1 - t0) * (0.5 - 0.5 * Math.cos(k * Math.PI)) * (0.35 + 0.65 * beat)));
-        a.pos.set(x, o.h + Math.sin(this.time * 0.3 + a.i) * 1.6 + beat * 0.4, z);
-        a.yaw = Math.atan2(-Math.cos(o.a) * d, -Math.sin(o.a) * d);
-        a.wrapper.rotation.set(-d * 0.34, a.yaw, 0.04 + beat * 0.06, "YZX");
+        a.flier.fly(dt, this.fliers);
+        a.pos.copy(a.flier.pos);
+        a.yaw = a.flier.yaw;
+        a.flier.tilt(a.wrapper.rotation);
         continue;
       }
+      if (a.state !== "display") this.think(a, dt);
+    }
+    keepApart(this.walking, this.trunks);
+    for (const a of this.walking) {
+      this.settle(a);
       if (a.state === "display") {
         a.shown += dt;
         const w = a.walkers[0], T = a.clip.duration;
         a.speed = 0;
         w.graze = w.look = 0;
-        w.update(dt, 0, 0);
+        w.update(dt, { speed: 0, spin: 0 }, groundAt);
         const was = w.capture(), k = smooth(0, 0.35, a.shown) * (1 - smooth(T - 0.4, T, a.shown));
         if (a.shown > 0 && a.shown < T) {
           a.action.play();
@@ -627,8 +629,7 @@ export class LandScene {
           a.state = "idle";
           a.wait = 3 + Math.random() * 5;
         }
-      } else this.think(a, dt);
-      this.settle(a);
+      } else a.walkers[0].update(dt, { speed: a.speed, spin: a.spin || 0 }, groundAt, clamp((a.spin || 0) * 1.6 * Math.max(1, a.sp.length / 9), -1, 1));
     }
     this.walkCamera(dt);
     // The shadow box follows, moved in whole texels so edges don't crawl

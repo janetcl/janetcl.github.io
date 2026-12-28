@@ -21,7 +21,7 @@ import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
 import { OceanStage } from "./creatures3d.js?v=49";
 import { DiveScene, showSpecimen } from "./diveScene.js?v=58";
-import { LANDS, LAND_SPECIES } from "./land/lands.js?v=2";
+import { LANDS, LAND_SPECIES } from "./land/lands.js?v=3";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -519,7 +519,7 @@ function enterDive(siteId, reloadScene = true) {
   const warm = () => diveScene.env.warm(renderer, diveScene.camera);
   const walkIn = async () => {
     if (!landScene) {
-      const { LandScene } = await import("./land/landScene.js?v=4");
+      const { LandScene } = await import("./land/landScene.js?v=5");
       landScene = new LandScene();
       landScene.resize(window.innerWidth, window.innerHeight);
     }
