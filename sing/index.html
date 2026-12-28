@@ -304,9 +304,18 @@
   #sessionHistory.none { display: none; }
   .wmore { justify-content: center; border: 0 !important; }
   .chordsum { display: grid; gap: 6px; }
-  .selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 40px; margin-top: 6px; }
-  .selbar #selT { font-variant-numeric: tabular-nums; margin-right: 4px; }
-  #selLoop[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .selbar { display: flex; align-items: center; min-height: 44px; margin-top: 8px; }
+  .seltools { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--wash); border: 1px solid var(--line); }
+  .seltools:not(:has(> :not([hidden]))) { display: none; }
+  #selT { font: 600 14px var(--round); font-variant-numeric: tabular-nums; color: var(--ink); padding: 0 10px 0 12px; white-space: nowrap; }
+  .ib { all: unset; box-sizing: border-box; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: var(--ink-soft); cursor: pointer; transition: background .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+  .ib[hidden] { display: none; }
+  .ib svg { width: 20px; height: 20px; }
+  .ib:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+  .ib:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  #selPlay { color: var(--brand); }
+  #selLoop[aria-pressed="true"] { color: var(--brand); background: color-mix(in srgb, var(--brand) 16%, transparent); }
+  @media (max-width: 520px) { .ib { width: 44px; height: 44px; } #selT { font-size: 13px; padding: 0 6px 0 10px; } .selbar #selHint { font-size: 13px; } }
   #takeCanvas { cursor: crosshair; touch-action: pan-y; }
   #spots .btn .go { margin-left: auto; opacity: .7; }
   .bestbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--good, #2fae6b) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good, #2fae6b) 40%, transparent); }
@@ -1206,12 +1215,14 @@
       <nav id="spots" aria-label="Practice spots" hidden></nav>
       <div style="min-width:0"><canvas id="takeCanvas" aria-label="Pitch of this take. Tap to play from there, drag to pick a section."></canvas>
       <div class="selbar" id="selBar"><span class="fine" id="selHint">Tap to jump · drag to pick a section</span>
-        <b id="selT" hidden></b>
-        <button class="btn small" id="selPlay" hidden>▶ Play</button>
-        <button class="btn small" id="selLoop" hidden aria-pressed="false">🔁 Loop</button>
-        <button class="btn small" id="selZoom" hidden>🔍 Zoom in</button>
-        <button class="btn small ghost" id="selClear" hidden aria-label="Clear selection">✕</button>
-        <button class="btn small ghost" id="zoomOut" hidden>Zoom out</button></div>
+        <div class="seltools">
+          <span id="selT" hidden></span>
+          <button class="ib" id="selPlay" hidden aria-label="Play section" title="Play section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+          <button class="ib" id="selLoop" hidden aria-pressed="false" aria-label="Loop section" title="Loop"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5l3 3-3 3"/><path d="M4 11.5v-1a5 5 0 0 1 5-5h11"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 12.5v1a5 5 0 0 1-5 5H4"/></svg></button>
+          <button class="ib" id="selZoom" hidden aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg></button>
+          <button class="ib" id="zoomOut" hidden aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/></svg></button>
+          <button class="ib" id="selClear" hidden aria-label="Clear selection" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div></div>
       <p id="spotBalance" class="fine" aria-live="polite" hidden></p>
       <button class="btn small" id="spotPlay" hidden>▶ Replay phrase</button></div>
     </div>
@@ -4111,7 +4122,7 @@ function setSel(a, b, live) {
   for (const x of $('#spots').children) x.setAttribute('aria-pressed', 'false');
   $('#spotBalance').hidden = true;
   if (!live) selUI();
-  $('#selT').hidden = false; $('#selT').textContent = fmtT(a) + ' – ' + fmtT(b);
+  $('#selT').hidden = false; $('#selT').textContent = fmtT(a) + '–' + fmtT(b);
   $('#selHint').hidden = true;
   drawTake();
 }
@@ -4122,6 +4133,7 @@ function selUI() {
   $('#selZoom').hidden = !has || (tview && Math.abs(tview.a - (tsel.start - 0.4)) < 0.05);
   $('#zoomOut').hidden = !tview;
   $('#selT').hidden = !has; $('#selHint').hidden = has || !!tview;
+  if (has) $('#selT').textContent = fmtT(tsel.start) + '–' + fmtT(tsel.end);
   $('#selLoop').setAttribute('aria-pressed', tloop);
 }
 function clearSel() { tsel = null; tloop = false; reviewSpan = null; stopAt = null; selUI(); drawTake(); }
