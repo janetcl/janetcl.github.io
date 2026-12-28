@@ -9,11 +9,12 @@ import * as THREE from "./three.js";
 
 const { lerp, clamp, smoothstep } = THREE.MathUtils;
 const TAU = Math.PI * 2;
-const ARMS = 8, RINGS = 60, SIDES = 16, CUPS = 30;
+const ARMS = 8, RINGS = 60, SIDES = 20, CUPS = 30;
+const WEB_ROWS = 11, WEB_COLS = 12, WEB = 0.34; // the web runs a third of the way down each arm
 const angles = Array.from({ length: ARMS }, (_, i) => ((i + 0.5) / ARMS) * TAU);
 const ORIGIN = 0.07; // arm crown centre, forward of the wrapper origin
 const ROOT = 0.13; // arms start this far out, inside the crown
-const armRadius = (f) => 0.088 * Math.pow(1 - f, 0.86) + 0.0035;
+const armRadius = (f) => 0.104 * Math.pow(1 - f, 1.18) + 0.0035;
 const armLength = (i, reach) => (1.36 + 0.13 * Math.cos(angles[i]) + 0.07 * Math.sin(i * 4.1)) * reach;
 
 // --------------------------------------------------------------------------
@@ -56,6 +57,32 @@ function field(x, y, z) {
   d = blend(d, arms, 0.09);
   // siphon
   return blend(d, capsule(x, y, z, [-0.08, 0.17, 0.12], [0.0, 0.13, 0.225], 0.045, 0.026), 0.04);
+}
+
+// The same noise the skin shader uses, so folds in the flesh line up with their colour.
+const fract = (a) => a - Math.floor(a);
+const hash = (x, y, z) => { x = fract(x * .3183099 + .1) * 17; y = fract(y * .3183099 + .1) * 17; z = fract(z * .3183099 + .1) * 17; return fract(x * y * z * (x + y + z)); };
+function noise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), e = (t) => t * t * (3 - 2 * t), u = e(x - i), v = e(y - j), w = e(z - k);
+  const row = (b, c) => lerp(hash(i, j + b, k + c), hash(i + 1, j + b, k + c), u);
+  return lerp(lerp(row(0, 0), row(1, 0), v), lerp(row(0, 1), row(1, 1), v), w);
+}
+// How far the skin stands out at a resting point: loose folds on the mantle, wrinkles, raised papillae.
+function relief(x, y, z, up, depth) {
+  const mantle = smoothstep(-x, -0.02, 0.2) * smoothstep(y, 0.12, 0.24);
+  const fold = noise(x * 5 + 2, y * 13 + 2, z * 13 + 2) - .5, wrinkle = noise(x * 21 + 4, y * 21 + 4, z * 21 + 4) - .5;
+  const papilla = smoothstep(noise(x * 15 + 6, y * 15 + 6, z * 15 + 6), .7, .9) * smoothstep(up, -.1, .5);
+  return depth * (fold * lerp(.018, .04, mantle) + wrinkle * .016 + papilla * .011);
+}
+// Smooth normals for a grid of points, `cols` to a row. A ring closes on itself.
+function gridNormals(pos, nor, rows, cols, ring) {
+  for (let s = 0, w = 0; s < rows; s++) for (let k = 0; k < cols; k++, w += 3) {
+    const a = 3 * (Math.max(0, s - 1) * cols + k), b = 3 * (Math.min(rows - 1, s + 1) * cols + k);
+    const c = 3 * (s * cols + (k ? k - 1 : ring ? cols - 2 : 0)), d = 3 * (s * cols + (k < cols - 1 ? k + 1 : ring ? 1 : k));
+    const sx = pos[b] - pos[a], sy = pos[b + 1] - pos[a + 1], sz = pos[b + 2] - pos[a + 2], kx = pos[d] - pos[c], ky = pos[d + 1] - pos[c + 1], kz = pos[d + 2] - pos[c + 2];
+    const x = ky * sz - kz * sy, y = kz * sx - kx * sz, z = kx * sy - ky * sx, l = Math.hypot(x, y, z) || 1;
+    nor[w] = x / l; nor[w + 1] = y / l; nor[w + 2] = z / l;
+  }
 }
 
 const FAR = 0.06;
@@ -104,15 +131,19 @@ function polygonise() {
       else index.push(A, C, B, A, D, C);
     }
   }
-  const normal = [];
+  const normal = [], shade = [];
   const e = 0.006;
   for (let i = 0; i < rest.length; i += 3) {
     const [x, y, z] = [rest[i], rest[i + 1], rest[i + 2]];
     const g = [field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)];
     const l = Math.hypot(...g) || 1;
     normal.push(g[0] / l, g[1] / l, g[2] / l);
+    // Creases see less of the light: how much nearer the flesh is than it would be over open skin
+    let open = 1;
+    for (const [far, much] of [[.03, .5], [.075, .45], [.15, .4]]) open -= much * clamp(1 - field(x + g[0] / l * far, y + g[1] / l * far, z + g[2] / l * far) / far, 0, 1);
+    shade.push(clamp(open, .22, 1) * lerp(.45, 1, smoothstep(y, -.01, .12)));
   }
-  return { rest, normal, index };
+  return { rest, normal, shade, index };
 }
 
 let bodyShape, hide;
@@ -134,9 +165,9 @@ export function prepareOctopus() {
 // How each species wears the same hide. `tint` runs after the day octopus's own
 // colouring; `reach` is arm length and `form` reshapes the resting body.
 const LOOKS = {
-  dayOctopus: { reach: 1, wrinkle: .0105, tint: "" },
+  dayOctopus: { reach: 1, wrinkle: .008, depth: .9, tint: "" },
   giantPacificOctopus: {
-    reach: 1.16, wrinkle: .0135, cups: 0xd9a594, iris: ["#d9a86a", "#8c4a28", "#4a1a10", "#220a06"],
+    reach: 1.16, wrinkle: .006, depth: 1.1, cups: 0xa8705f, iris: ["#d9a86a", "#8c4a28", "#4a1a10", "#220a06"],
     // a heavy, baggy mantle
     form(p) { const rear = smoothstep(-p.x, .05, .4); p.x -= rear * .05; p.y += (p.y - .2) * rear * .16; p.z *= 1 + rear * .14; },
     tint: `
@@ -146,11 +177,11 @@ const LOOKS = {
       hideCol = mix(vec3(.14, .016, .008), vec3(.66, .115, .045), smoothstep(.10, .62, grain + (fold - .5) * .28));
       hideCol = mix(hideCol, vec3(.74, .27, .16), smoothstep(.58, .9, cloud) * .5);
       hideCol *= .78 + .36 * smoothstep(.25, .7, pores);
-      hideCol = mix(hideCol, vec3(.78, .60, .50), smoothstep(.74, .9, oNoise(vRest * 15. + 6.)) * .28 * smoothstep(0., .6, vRestN.y));
+      hideCol = mix(hideCol, vec3(.72, .33, .20), smoothstep(.7, .92, oNoise(vRest * 15. + 6.)) * .3 * smoothstep(0., .6, vRestN.y));
       hideCol = mix(hideCol, vec3(.66, .36, .30), smoothstep(-.1, -.7, vRestN.y) * .75);`,
   },
   blueRingOctopus: {
-    reach: .74, wrinkle: .0075, iris: ["#f0d79a", "#b88a3a", "#5a3a18", "#20140a"],
+    reach: .74, wrinkle: .006, depth: .5, iris: ["#f0d79a", "#b88a3a", "#5a3a18", "#20140a"],
     // the mantle tapers to a small point
     form(p) { const rear = smoothstep(-p.x, .22, .56); p.x -= rear * rear * .13; const w = 1 - .42 * rear * rear; p.z *= w; p.y = .21 + (p.y - .21) * w;
       const out = Math.hypot(p.x - ORIGIN, p.z), short = out > .2 && p.y < .16 ? (.2 + (out - .2) * .45) / out : 1;
@@ -183,10 +214,10 @@ const LOOKS = {
 
 const skinShader = (look) => (shader) => {
   shader.uniforms.uHide = { value: hide };
-  shader.vertexShader = "attribute vec3 aRest; attribute vec3 aRestN; varying vec3 vRest; varying vec3 vRestN;\n" +
-    shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = aRest; vRestN = aRestN;");
+  shader.vertexShader = "attribute float aShade; varying float vShade; attribute vec3 aRest; attribute vec3 aRestN; varying vec3 vRest; varying vec3 vRestN;\n" +
+    shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vRest = aRest; vRestN = aRestN; vShade = aShade;");
   shader.fragmentShader = `
-    uniform sampler2D uHide; varying vec3 vRest; varying vec3 vRestN;
+    uniform sampler2D uHide; varying float vShade; varying vec3 vRest; varying vec3 vRestN;
     float oHash(vec3 p){ p = fract(p * .3183099 + .1) * 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float oNoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
       return mix(mix(mix(oHash(i), oHash(i + vec3(1,0,0)), f.x), mix(oHash(i + vec3(0,1,0)), oHash(i + vec3(1,1,0)), f.x), f.y),
@@ -194,7 +225,7 @@ const skinShader = (look) => (shader) => {
     vec3 hideAt(vec3 p){ vec3 w = pow(abs(normalize(vRestN)), vec3(4.)); w /= w.x + w.y + w.z;
       return texture2D(uHide, p.zy).rgb * w.x + texture2D(uHide, p.xz).rgb * w.y + texture2D(uHide, p.xy).rgb * w.z; }
     float gHide;
-    float relief(vec3 p, float calm){ return dot(hideAt(p * 2.6), vec3(.45)) + dot(hideAt(p * 6.1 + .37), vec3(.3)) + pow(oNoise(p * 34.), 3.) * .5 * calm; }
+    float relief(vec3 p, float calm){ float patchy = .45 + 1.1 * smoothstep(.3, .75, oNoise(p * 7. + 11.)); return patchy * (dot(hideAt(p * 2.6), vec3(.45)) + dot(hideAt(p * 6.1 + .37), vec3(.3)) + pow(oNoise(p * 34.), 3.) * .5 * calm); }
     ${look.extra || ""}
   ` + shader.fragmentShader
     .replace("#include <map_fragment>", `
@@ -212,7 +243,16 @@ const skinShader = (look) => (shader) => {
       float under = smoothstep(-.15, -.75, vRestN.y);
       hideCol = mix(hideCol, vec3(.46, .40, .38), under * .7);
       ${look.tint}
-      diffuseColor.rgb *= hideCol;`)
+      // deep creases go dark and warm, not grey
+      diffuseColor.rgb *= hideCol * pow(vec3(vShade), vec3(.85, 1.15, 1.15));`)
+    .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+      roughnessFactor = mix(.46, .7, smoothstep(.3, .7, oNoise(vRest * 19. + 1.)));`)
+    .replace("#include <opaque_fragment>", `{ // light that enters the flesh leaves again near its edges
+        float rim = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+        outgoingLight *= 1. - .3 * rim;
+        outgoingLight += diffuseColor.rgb * vec3(1.25, .8, .7) * .5 * pow(rim, 4.) * vShade;
+      }
+      #include <opaque_fragment>`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { // wrinkles and papillae from the same photograph
         vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
@@ -263,6 +303,7 @@ export function buildOctopus(sp) {
 
   const bodyGeo = new THREE.BufferGeometry();
   const rest = new Float32Array(bodyShape.rest);
+  let flex = rest;
   bodyGeo.setAttribute("position", new THREE.BufferAttribute(rest.slice(), 3));
   bodyGeo.setAttribute("normal", new THREE.Float32BufferAttribute(bodyShape.normal, 3));
   bodyGeo.setAttribute("aRest", new THREE.BufferAttribute(rest, 3));
@@ -276,15 +317,27 @@ export function buildOctopus(sp) {
     bodyGeo.computeVertexNormals();
     bodyGeo.attributes.aRestN.array.set(bodyGeo.attributes.normal.array);
   }
+  bodyGeo.setAttribute("aShade", new THREE.Float32BufferAttribute(bodyShape.shade, 1));
+  { // folds and papillae stand out from the resting shape; the colour keeps to the smooth one
+    const n = bodyGeo.attributes.normal, out = new Float32Array(rest.length);
+    for (let i = 0; i < rest.length; i += 3) {
+      const near = Math.hypot(rest[i] - .09, rest[i + 1] - .35, Math.abs(rest[i + 2]) - .115); // smooth round the eyes
+      const d = relief(rest[i], rest[i + 1], rest[i + 2], n.array[i + 1], look.depth) * smoothstep(near, .04, .1);
+      for (let k = 0; k < 3; k++) out[i + k] = rest[i + k] + n.array[i + k] * d;
+    }
+    flex = out;
+    bodyGeo.attributes.position.array.set(out);
+    bodyGeo.computeVertexNormals();
+  }
   const body = new THREE.Mesh(bodyGeo, skin);
   body.frustumCulled = false;
   root.add(body);
   const bodyPos = bodyGeo.attributes.position;
 
   const eyes = [];
-  const eyeGeo = new THREE.SphereGeometry(0.041, 28, 20);
+  const eyeGeo = new THREE.SphereGeometry(0.044, 28, 20);
   const ep = eyeGeo.attributes.position;
-  for (let i = 0; i < ep.count; i++) eyeGeo.attributes.uv.setXY(i, 0.5 + ep.getX(i) / 0.082, 0.5 + ep.getY(i) / 0.082);
+  for (let i = 0; i < ep.count; i++) eyeGeo.attributes.uv.setXY(i, 0.5 + ep.getX(i) / 0.088, 0.5 + ep.getY(i) / 0.088);
   const eyeMat = new THREE.MeshPhysicalMaterial({ map: eyeTexture(look.iris), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
   for (const side of [-1, 1]) {
     const eye = new THREE.Mesh(eyeGeo, eyeMat);
@@ -298,7 +351,7 @@ export function buildOctopus(sp) {
   const cups = new THREE.InstancedMesh(
     new THREE.LatheGeometry([[0, 0.25], [0.45, 0.3], [0.7, 0.62], [0.92, 0.7], [1, 0.45], [0.8, 0], [0.5, -0.5]]
       .map(([x, y]) => new THREE.Vector2(x, y)), 12),
-    new THREE.MeshStandardMaterial({ color: look.cups || v.suckerColor || 0xead8c6, roughness: 0.55, side: THREE.DoubleSide }),
+    new THREE.MeshStandardMaterial({ color: look.cups || 0x9c7a6a, roughness: 0.55, side: THREE.DoubleSide }),
     ARMS * CUPS * 2);
   cups.frustumCulled = false;
   root.add(cups);
@@ -307,7 +360,7 @@ export function buildOctopus(sp) {
     const count = RINGS * (SIDES + 1);
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
-    const aRest = new Float32Array(count * 3), aRestN = new Float32Array(count * 3), index = [];
+    const aRest = new Float32Array(count * 3), aRestN = new Float32Array(count * 3), shade = new Float32Array(count), stand = new Float32Array(count), index = [];
     const length = armLength(i, look.reach), ca = Math.cos(angle), sa = Math.sin(angle);
     for (let s = 0, q = 0; s < RINGS; s++) for (let k = 0; k <= SIDES; k++, q += 3) {
       const f = s / (RINGS - 1), t = (k / SIDES) * TAU, r = armRadius(f);
@@ -315,6 +368,9 @@ export function buildOctopus(sp) {
       // unrolled arm laid along its own bearing: continuous with the body's rest space
       aRest.set([ORIGIN + ca * out - sa * across * r, 0.06 + up * r, sa * out + ca * across * r], q);
       aRestN.set([-sa * across, up, ca * across], q);
+      shade[q / 3] = lerp(.36, 1, smoothstep(up, -.75, .45)) * lerp(.72, 1, smoothstep(f, .02, .2));
+      const seam = 3 * s * (SIDES + 1); // the last point of a ring is the first again
+      stand[q / 3] = k === SIDES ? stand[seam / 3] : relief(aRest[q], aRest[q + 1], aRest[q + 2], up, look.depth) * Math.min(1, r / .05) * smoothstep(up, -.6, .1);
       if (s < RINGS - 1 && k < SIDES) {
         const a = s * (SIDES + 1) + k, b = a + SIDES + 1;
         index.push(a, a + 1, b, a + 1, b + 1, b);
@@ -324,12 +380,13 @@ export function buildOctopus(sp) {
     geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     geo.setAttribute("aRest", new THREE.BufferAttribute(aRest, 3));
     geo.setAttribute("aRestN", new THREE.BufferAttribute(aRestN, 3));
+    geo.setAttribute("aShade", new THREE.BufferAttribute(shade, 1));
     geo.setIndex(index);
     const mesh = new THREE.Mesh(geo, skin);
     mesh.frustumCulled = false;
     root.add(mesh);
     return {
-      angle, length, geo, pos, nor,
+      angle, length, geo, pos, nor, stand,
       // neighbours never step together
       offset: ((i * 3) % ARMS) / ARMS,
       twist: i % 2 ? 1 : -1,
@@ -337,6 +394,29 @@ export function buildOctopus(sp) {
       held: Array.from({ length: RINGS }, () => new THREE.Vector3()), // world-space, for drag
       grip: new Float32Array(RINGS), wide: new Float32Array(RINGS), tall: new Float32Array(RINGS),
     };
+  });
+
+  // ---- web: skin stretched between neighbouring arms, with a top, a thick rim and an underside ----
+  const webs = arms.map((arm, i) => {
+    const mate = arms[(i + 1) % ARMS], rows = WEB_ROWS * 2 + 3, cols = WEB_COLS + 1, count = rows * cols;
+    const geo = new THREE.BufferGeometry(), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), cells = [], index = [];
+    const aRest = new Float32Array(count * 3), aRestN = new Float32Array(count * 3), shade = new Float32Array(count);
+    for (let q = 0, w = 0; q < rows; q++) for (let k = 0; k < cols; k++, w++) {
+      const face = q <= WEB_ROWS ? 1 : q === WEB_ROWS + 1 ? 0 : -1, along = Math.min(q, rows - 1 - q, WEB_ROWS) / WEB_ROWS, u = k / WEB_COLS;
+      const slack = Math.sin(u * Math.PI), f = along * WEB * (1 - .5 * slack ** .75) + (face ? 0 : .004);
+      const out = (l) => ROOT + f * l, x = lerp(Math.cos(arm.angle) * out(arm.length), Math.cos(mate.angle) * out(mate.length), u), z = lerp(Math.sin(arm.angle) * out(arm.length), Math.sin(mate.angle) * out(mate.length), u);
+      cells.push({ f, u, slack, along, face, fold: noise(x * 11 + 40, i * 3.3, z * 11) - .5 });
+      aRest.set([ORIGIN + x, .06 + face * .01, z], w * 3);
+      aRestN.set([0, face || .3, 0], w * 3);
+      shade[w] = face < 0 ? .3 : lerp(.55, .95, along) * lerp(.7, 1, slack);
+      if (q < rows - 1 && k < cols - 1) index.push(w, w + 1, w + cols, w + 1, w + cols + 1, w + cols);
+    }
+    for (const [name, data, n] of [["position", pos, 3], ["normal", nor, 3], ["aRest", aRest, 3], ["aRestN", aRestN, 3], ["aShade", shade, 1]]) geo.setAttribute(name, new THREE.BufferAttribute(data, n));
+    geo.setIndex(index);
+    const mesh = new THREE.Mesh(geo, skin);
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return { arm, mate, geo, pos, nor, cells, rows, cols };
   });
 
   const size = 0.86 * (v.scale || 1);
@@ -387,7 +467,7 @@ export function buildOctopus(sp) {
         z * (1 + swell) + sag.z * lean + 0.012 * lean * Math.sin(t * 0.8 + 1));
     };
     for (let i = 0; i < bodyPos.count; i++) {
-      flesh(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2], goal);
+      flesh(flex[i * 3], flex[i * 3 + 1], flex[i * 3 + 2], goal);
       bodyPos.setXYZ(i, goal.x, goal.y, goal.z);
     }
     bodyPos.needsUpdate = true;
@@ -467,17 +547,17 @@ export function buildOctopus(sp) {
         if (right.lengthSq() < 1e-6) right.set(-sa, 0, ca);
         right.normalize();
         nrm.crossVectors(right, tan).normalize();
+        // muscle bunches and slackens in slow waves toward the tip
+        const along = s / (RINGS - 1), flexed = .075 * Math.sin(along * 26 - stir * 1.1 + n * 1.9) * smoothstep(along, .08, .25);
         for (let k = 0; k <= SIDES; k++, w += 3) {
           const a = (k / SIDES) * TAU, c = Math.cos(a), d = Math.sin(a);
-          const x = -c * arm.wide[s], y = d * arm.tall[s] * (d < 0 ? 0.74 : 1.06);
+          const st = arm.stand[w / 3] + flexed * arm.tall[s], x = -c * (arm.wide[s] + st), y = d * (arm.tall[s] * (d < 0 ? 0.74 : 1.06) + (d > 0 ? st : 0));
           arm.pos[w] = here.x + right.x * x + nrm.x * y;
           arm.pos[w + 1] = here.y + right.y * x + nrm.y * y;
           arm.pos[w + 2] = here.z + right.z * x + nrm.z * y;
-          arm.nor[w] = right.x * -c + nrm.x * d;
-          arm.nor[w + 1] = right.y * -c + nrm.y * d;
-          arm.nor[w + 2] = right.z * -c + nrm.z * d;
         }
       }
+      gridNormals(arm.pos, arm.nor, RINGS, SIDES + 1, true);
       arm.geo.attributes.position.needsUpdate = true;
       arm.geo.attributes.normal.needsUpdate = true;
 
@@ -494,14 +574,29 @@ export function buildOctopus(sp) {
         const peel = 1 - Math.abs(grip * 2 - 1);
         for (const side of [-1, 1]) {
           centre.lerpVectors(a, e, s - i)
-            .addScaledVector(right, side * arm.wide[i] * 0.56)
-            .addScaledVector(nrm, -arm.tall[i] * 0.58);
+            .addScaledVector(right, side * arm.wide[i] * 0.44)
+            .addScaledVector(nrm, -arm.tall[i] * 0.6);
           scale.set(r * (1 + 0.16 * grip), r * (0.95 - 0.35 * grip + 0.6 * peel), r * (1 + 0.16 * grip));
           cups.setMatrixAt(cup++, matrix.compose(centre, q, scale));
         }
       }
     });
     cups.instanceMatrix.needsUpdate = true;
+
+    const along = (arm, f, o) => { const s = f * (RINGS - 1), i = Math.min(RINGS - 2, Math.floor(s)); return o.lerpVectors(arm.spine[i], arm.spine[i + 1], s - i); };
+    webs.forEach((web, n) => {
+      web.cells.forEach((c, i) => {
+        along(web.arm, c.f, tan); along(web.mate, c.f, right);
+        goal.lerpVectors(tan, right, c.u);
+        // hangs between the arms, and lifts a little with each breath
+        goal.y += c.slack * c.along * (-.035 + .02 * fill + .05 * c.fold + .008 * Math.sin(stir * .9 + n * 2 + c.u * 5)) + .012 * Math.sin(c.u * 19 + n) * c.along * c.slack;
+        if (floor) { toWorld(goal, centre); goal.y = Math.max(goal.y, (floor.groundAt(centre.x, centre.z) - py) / unit + .06); }
+        goal.y += c.face * lerp(.02, .009, c.along);
+        web.pos[i * 3] = goal.x; web.pos[i * 3 + 1] = goal.y; web.pos[i * 3 + 2] = goal.z;
+      });
+      gridNormals(web.pos, web.nor, web.rows, web.cols, false);
+      web.geo.attributes.position.needsUpdate = web.geo.attributes.normal.needsUpdate = true;
+    });
     started = true;
   };
 

@@ -15,7 +15,7 @@ import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
-import { prepareOctopus } from "./octopus.js?v=4";
+import { prepareOctopus } from "./octopus.js?v=5";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=52";
+} from "./creatures3d.js?v=53";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
