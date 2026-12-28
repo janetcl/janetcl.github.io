@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=16";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -26,8 +26,10 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=48";
+} from "./creatures3d.js?v=49";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
+import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
+import { takeApart } from "./modelFish.js?v=1";
 import { SPECIES } from "./data.js?v=19";
 
 const BOTTOM_DWELLERS = new Set([
@@ -387,6 +389,38 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
   };
   mat.customProgramCacheKey = () =>
     `biota-uw5-${key}-${scales ? (scales.across ? "plated" : "scaled") : ""}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
+}
+
+// Skin, eyes and fins of a ready-made fish, finished like the ones made from photographs.
+function dressModelFish(mesh, actor, swimParams, rows, cfg) {
+  const { skin, eyes, fins, tail, shade } = takeApart(mesh.geometry, mesh.material.map.image), map = mesh.material.map, id = actor.sp.id;
+  const swim = swimParams && { ...swimParams, maxX: 1, spanX: 2, amp: 0.164 }, clock = actor.clock, row = (swimParams?.freq || 3) * 1.35;
+  const wet = new THREE.MeshPhysicalMaterial({ map, roughness: 0.56, envMapIntensity: 0.8, clearcoat: 0.42, clearcoatRoughness: 0.28 });
+  if (cfg.tint) wet.color.setHex(cfg.tint);
+  const shades = [new THREE.Vector4(...(shade || [0, 0, 0, 0])), new THREE.Vector4()];
+  enhanceUnderwaterMaterial(wet, {
+    clock, key: "model-skin", swim, causticStrength: 0.24, grimeStrength: 0, scaleStrength: rows ? 0 : id === "puffer" ? 0.047 : 0.09, scaleFreq: 20,
+    scales: rows && { depth: 0.42, across: rows / 2, thick: 0.028, from: 1, span: 2 }, patch: (shader) => wetSkin(shader, shades),
+  });
+  const lens = new THREE.MeshPhysicalMaterial({ map, roughness: 0.3, envMapIntensity: 0.8, clearcoat: 1, clearcoatRoughness: 0.05 });
+  enhanceUnderwaterMaterial(lens, { clock, key: "model-eye", swim, causticStrength: 0, grimeStrength: 0 });
+  const web = new THREE.MeshStandardMaterial({ map, transparent: true, forceSinglePass: true, roughness: 0.42, envMapIntensity: 0.6, side: THREE.DoubleSide });
+  enhanceUnderwaterMaterial(web, {
+    clock, key: "model-fin", swim: swim && { ...swim, finWave: 0.01 }, causticStrength: 0.12, grimeStrength: 0,
+    patch(shader) {
+      finRays(shader, 0.4, 2);
+      glowThrough(shader, tail);
+      // Side fins beat about their hinges, the skin between the rays trailing behind.
+      shader.uniforms.uRow = { value: row };
+      shader.vertexShader = "attribute float aSwing;\nuniform float uRow;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        transformed.z += aSwing * (0.05 + 0.055 * sin(uBioTime * uRow - 1.3 * abs(aSwing) + sign(aSwing) * 0.35));`);
+    },
+  });
+  mesh.geometry = skin;
+  mesh.material = wet;
+  const eye = new THREE.Mesh(eyes, lens);
+  eye.userData.noSunShadow = true;
+  mesh.add(eye, new THREE.Mesh(fins, web));
 }
 
 // Water shading for sculpted animals. A material can carry its own settings in userData.water.
@@ -1574,9 +1608,14 @@ export class DiveScene {
             };
     const scaleFreq = clamp(28.0 / Math.max(rawSize.x, 0.25), 14.0, 52.0);
     const rows = SCALE_ROWS[actor.sp.id];
+    const modelFish = [];
     const octoTex = pbr === "octopus" ? makeOctopusSkinTextures(actor.sp.visual) : null;
 
     model.traverse((child) => {
+      if (child.isMesh && child.geometry.attributes._fin && child.material.map && !cfg.isRay && pbr !== "satin") {
+        modelFish.push(child);
+        return;
+      }
       if (child.isMesh && child.material) {
         const m = child.material.clone();
         if (pbr === "octopus") {
@@ -1661,6 +1700,8 @@ export class DiveScene {
         child.material = m;
       }
     });
+
+    for (const mesh of modelFish) dressModelFish(mesh, actor, swimParams, rows, cfg);
 
     // Play any built-in skeletal swim clip if present
     if (gltf.animations && gltf.animations.length > 0) {

@@ -253,7 +253,7 @@ function eyeMaterial(skin, [x, y, pupil]) {
 }
 
 // Thin membranes glow when the sun is behind them.
-const glowThrough = (shader, tail = [-9, 0]) => {
+export const glowThrough = (shader, tail = [-9, 0]) => {
   // Not where the tail meets the thick body.
   shader.uniforms.uTailRoot = { value: tail };
   shader.fragmentShader = "uniform vec2 uTailRoot;\n" + shader.fragmentShader;
@@ -265,7 +265,7 @@ const glowThrough = (shader, tail = [-9, 0]) => {
 
 // Fins are clear skin stretched between jointed rays that split towards the edge. aRay: across the rays,
 // counted in rays, and how far out from the body.
-const finRays = (shader, clear) => {
+export const finRays = (shader, clear, long = 1) => {
   shader.vertexShader = "attribute vec2 aRay;\nvarying vec2 vRay;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRay = aRay;");
   shader.uniforms.uSheer = { value: clear };
   shader.fragmentShader = "varying vec2 vRay;\nuniform float uSheer;\n" + shader.fragmentShader
@@ -291,12 +291,12 @@ const finRays = (shader, clear) => {
       normal = normalize(abs(det) * normal - sign(det) * rise * (dFdx(vRay.x) * r1 + dFdy(vRay.x) * r2));
     }`);
   // Relief keeps its proportions on large and small animals.
-  shader.vertexShader = "varying vec3 modelRay;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nmodelRay = vec3(length(modelMatrix[0].xyz), 0.0, 0.0);");
+  shader.vertexShader = "varying vec3 modelRay;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nmodelRay = vec3(length(modelMatrix[0].xyz) * " + long.toFixed(1) + ", 0.0, 0.0);\n#ifdef USE_INSTANCING\nmodelRay.x *= length(instanceMatrix[0].xyz);\n#endif");
   shader.fragmentShader = "varying vec3 modelRay;\n" + shader.fragmentShader;
 };
 
 // Wet skin: a clear coat broken up by the scales, a belly turned from the light, and the shade of the side fins.
-const wetSkin = (shader, shade) => {
+export const wetSkin = (shader, shade) => {
   shader.uniforms.uShade = { value: shade };
   shader.fragmentShader = "uniform vec4 uShade[2];\n" + shader.fragmentShader
     .replace("#include <clearcoat_normal_fragment_maps>", "#include <clearcoat_normal_fragment_maps>\nclearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.7));")
