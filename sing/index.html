@@ -304,6 +304,11 @@
   #sessionHistory.none { display: none; }
   .wmore { justify-content: center; border: 0 !important; }
   .chordsum { display: grid; gap: 6px; }
+  .selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 40px; margin-top: 6px; }
+  .selbar #selT { font-variant-numeric: tabular-nums; margin-right: 4px; }
+  #selLoop[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  #takeCanvas { cursor: crosshair; touch-action: pan-y; }
+  #spots .btn .go { margin-left: auto; opacity: .7; }
   .bestbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--good, #2fae6b) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good, #2fae6b) 40%, transparent); }
   .bestbar #bestWhat { color: var(--ink-soft); }
   .habit { margin: 12px 0 4px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--flat) 10%, transparent); border: 1px solid color-mix(in srgb, var(--flat) 30%, transparent); }
@@ -1199,16 +1204,24 @@
     <div class="sheet" id="sheet" hidden></div>
     <div id="reviewPlot">
       <nav id="spots" aria-label="Practice spots" hidden></nav>
-      <div style="min-width:0"><canvas id="takeCanvas" aria-label="Pitch of this take. Click to play from that point."></canvas>
+      <div style="min-width:0"><canvas id="takeCanvas" aria-label="Pitch of this take. Tap to play from there, drag to pick a section."></canvas>
+      <div class="selbar" id="selBar"><span class="fine" id="selHint">Tap to jump · drag to pick a section</span>
+        <b id="selT" hidden></b>
+        <button class="btn small" id="selPlay" hidden>▶ Play</button>
+        <button class="btn small" id="selLoop" hidden aria-pressed="false">🔁 Loop</button>
+        <button class="btn small" id="selZoom" hidden>🔍 Zoom in</button>
+        <button class="btn small ghost" id="selClear" hidden aria-label="Clear selection">✕</button>
+        <button class="btn small ghost" id="zoomOut" hidden>Zoom out</button></div>
       <p id="spotBalance" class="fine" aria-live="polite" hidden></p>
       <button class="btn small" id="spotPlay" hidden>▶ Replay phrase</button></div>
     </div>
     <div class="player">
       <button id="play" class="btn small" title="Play / Pause (Space)">▶ Play</button>
       <span id="playTime" class="time">0:00.0</span>
+      <div class="seg" id="srcSeg" hidden><button data-src="me" aria-pressed="true">Just me</button><button data-src="mix" aria-pressed="false">Me + track</button></div>
       
       <a id="download" download>Download audio</a>
-      <div id="mixBox" hidden style="margin-top:10px"><p class="fine" style="margin:0 0 4px"><b>You with the video</b></p><audio id="mixAudio" controls preload="metadata" style="width:100%;max-width:420px"></audio> <a id="mixDl" download>Download</a></div>
+      <div id="mixBox" hidden style="display:none"><p class="fine" style="margin:0 0 4px"><b>You with the video</b></p><audio id="mixAudio" controls preload="metadata" style="width:100%;max-width:420px"></audio> <a id="mixDl" download>Download</a></div>
       <p class="fine" id="mixHint" hidden style="margin-top:8px">This take is just your voice. To keep the video's sound too, choose “Your voice and the video's sound” before you press Record.</p>
     </div>
     <audio id="audio" preload="auto"></audio>
@@ -3756,7 +3769,7 @@ function setupPracticeSpots(take) {
   spots.replaceChildren();
   $('#spotBalance').hidden = true;
   spots.hidden = !groups.length;
-  replay.hidden = !groups.length || !take.url;
+  replay.hidden = true;
   $('#reviewPlot').classList.toggle('spotLayout', !!groups.length);
   for (const fold of [$('#scoreFold'), $('#noteFold')]) {
     fold.open = !simple;
@@ -3769,6 +3782,7 @@ function setupPracticeSpots(take) {
     button.className = 'btn small';
     const tip = g.key === 'mixed' ? ['Flat and sharp', 'Your pitch moved below and above the target. Try holding one easy vowel and listen for the center. Slides and vibrato can cross both sides.'] : g.key === 'wrong' ? ['Check the target', 'Check which note you intended. Slides can change the tuner’s target.'] : TIPS[g.key] || ['Check this phrase', 'Listen through once, then try it slowly.'];
     button.textContent = (i+1) + ' · ' + tip[0];
+    const go = document.createElement('span'); go.className = 'go'; go.textContent = take.url ? ' ▶' : ''; button.append(go);
     const time = document.createElement('small');
     time.textContent = fmtT(g.start) + ' – ' + fmtT(g.end);
     button.append(time);
@@ -3779,8 +3793,9 @@ function setupPracticeSpots(take) {
       $('#spotBalance').hidden = !g.balance;
       $('#spotBalance').textContent = g.balance || '';
       $('#revSays').textContent = tip[1];
-      replay.onclick = () => playRange(Math.max(0,g.start-.2),Math.min(take.duration,g.end+.2));
+      tsel = null; tloop = false; selUI();
       drawTake();
+      if (take.url) playRange(Math.max(0,g.start-.2),Math.min(take.duration,g.end+.2));
     };
     spots.append(button);
   });
@@ -3967,8 +3982,12 @@ function showTake(take, scroll) {
     audio.src = take.url; $('#play').disabled = false;
     const dl = $('#download'); dl.hidden = false; dl.href = take.url; dl.download = 'pip-run-' + take.n + '.' + take.ext;
   } else { audio.removeAttribute('src'); $('#play').disabled = true; $('#download').hidden = true; }
-  $('#download').textContent = take.mixUrl ? 'Download just me' : 'Download audio';
-  $('#mixBox').hidden = !take.mixUrl; $('#mixHint').hidden = !(take.video && !take.mixUrl && take.url);
+  $('#download').textContent = 'Download';
+  tview = null; tsel = null; tloop = false; tsrc = 'me'; selUI();
+  $('#srcSeg').hidden = !(take.mixUrl || (take.bars && take.bars.length && take.url));
+  $('#srcSeg [data-src="mix"]').textContent = take.mixUrl ? 'Me + track' : 'Me + piano';
+  $$('#srcSeg [data-src]').forEach(x => x.setAttribute('aria-pressed', x.dataset.src === 'me'));
+  $('#mixBox').hidden = true; $('#mixHint').hidden = !(take.video && !take.mixUrl && take.url);
   if (take.mixUrl) { $('#mixAudio').src = take.mixUrl; $('#mixDl').href = take.mixUrl; $('#mixDl').download = 'pip-run-' + take.n + '-with-video.' + (take.ext || 'webm'); }
   $('#play').textContent = '▶ Play';
   $('#playTime').textContent = fmtT(0) + ' / ' + fmtT(take.duration);
@@ -3986,9 +4005,10 @@ function showTake(take, scroll) {
   }
 }
 
+let tview = null, tsel = null, tloop = false, tsrc = 'me';
 function takeGeom(W) {
-  const t = shown, L = 34, R = 10;
-  return { xOf: s => L + s / Math.max(0.5, t.duration) * (W - L - R), tOf: x => (x - L) / (W - L - R) * t.duration };
+  const t = shown, L = 34, R = 10, a = tview ? tview.a : 0, b = tview ? tview.b : Math.max(0.5, t.duration);
+  return { xOf: s => L + (s - a) / (b - a) * (W - L - R), tOf: x => a + (x - L) / (W - L - R) * (b - a) };
 }
 function drawTake() {
   if (!shown || $('#review').hidden) return;
@@ -4000,10 +4020,11 @@ function drawTake() {
   const yOf = m => H - 14 - (m - lo) / (hi - lo) * (H - 28);
   const { xOf } = takeGeom(W);
   drawLanes(g, W, H, lo, hi, yOf);
+  g.save(); g.beginPath(); g.rect(34, 0, W - 34, H); g.clip();
   if (reviewSpan) {
     const x = xOf(reviewSpan.start), w = xOf(reviewSpan.end) - x;
-    g.fillStyle = reviewSpan.best ? 'rgba(47,174,107,.16)' : 'rgba(255,179,79,.17)'; g.fillRect(x,0,w,H);
-    g.fillStyle = reviewSpan.best ? '#2FAE6B' : '#FFAD68'; g.fillRect(x,0,w,4);
+    g.fillStyle = reviewSpan.sel ? 'rgba(124,92,255,.16)' : reviewSpan.best ? 'rgba(47,174,107,.16)' : 'rgba(255,179,79,.17)'; g.fillRect(x,0,w,H);
+    g.fillStyle = reviewSpan.sel ? '#7C5CFF' : reviewSpan.best ? '#2FAE6B' : '#FFAD68'; g.fillRect(x,0,w,4);
   }
   const bars = t.bars || t.a.notes.filter(n => !n.missed).map(n => ({ m: n.target, s: n.t0, e: n.t1 }));
   for (const b of bars) drawBar(g, xOf(b.s), xOf(b.e), b.m, yOf, t.tol);
@@ -4020,13 +4041,15 @@ function drawTake() {
     g.beginPath(); g.moveTo(xOf(s0), y); g.lineTo(Math.max(xOf(s0) + 2, xOf(n.t1)), y); g.stroke();
   }
   g.font = '600 13px ' + FONT(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const vis = t.a.notes.filter(n => n.num && xOf(n.t0) >= 34 && xOf(n.t0) <= W).length;
   for (const n of t.a.notes) {
-    if (!n.num || !$('#noteFold').open) continue;
+    if (!n.num || !$('#noteFold').open || vis > 40) continue;
     const x = Math.max(44, xOf(n.t0)), y = Math.max(10, yOf(n.target + 0.5) - 12);
     g.fillStyle = '#FFC93C'; g.beginPath(); g.arc(x, y, 9, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#2B2238'; g.fillText(n.num, x, y + 0.5);
   }
   g.textAlign = 'left';
+  g.restore();
   if (t.url && audio.src) {
     const x = xOf(audio.currentTime);
     g.strokeStyle = COL.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
@@ -4038,19 +4061,89 @@ function playRange(a, b) {
 }
 function tick() {
   if (audio.paused) return;
-  if (stopAt != null && audio.currentTime >= stopAt) { audio.pause(); stopAt = null; }
+  if (stopAt != null && audio.currentTime >= stopAt) {
+    if (tloop && tsel) audio.currentTime = Math.max(0, tsel.start - 0.1);
+    else { audio.pause(); stopAt = null; }
+  }
   $('#playTime').textContent = fmtT(audio.currentTime) + ' / ' + fmtT(shown.duration);
   drawTake(); requestAnimationFrame(tick);
 }
 audio.addEventListener('play', () => { $('#play').textContent = '❚❚ Pause'; requestAnimationFrame(tick); });
 audio.addEventListener('pause', () => { $('#play').textContent = '▶ Play'; drawTake(); });
-audio.addEventListener('ended', () => { stopAt = null; });
-$('#play').addEventListener('click', () => { stopAt = null; audio.paused ? audio.play() : audio.pause(); });
+audio.addEventListener('ended', () => { stopAt = null; pianoSync(); });
+// Me + piano: play the song's notes under the recording, from wherever playback is.
+let syncNodes = [];
+function pianoSync() {
+  syncNodes.forEach(n => { try { n.stop(); } catch (e) {} }); syncNodes = [];
+  if (tsrc !== 'piano' || !shown || !shown.bars || audio.paused) return;
+  ensureCtx();
+  const now = ctx.currentTime + 0.05, t0 = audio.currentTime, until = stopAt != null ? stopAt : shown.duration;
+  for (const b of shown.bars) {
+    if (b.e <= t0 || b.s >= until) continue;
+    const st = Math.max(b.s, t0), en = Math.min(b.e, until);
+    syncNodes.push(playTone(b.m, now + (st - t0), Math.max(0.08, (en - st) * 0.95), 0.2));
+  }
+}
+audio.addEventListener('play', pianoSync); audio.addEventListener('pause', pianoSync); audio.addEventListener('seeked', pianoSync);
+$('#play').addEventListener('click', () => { if (audio.paused && tsel && tloop) { playRange(Math.max(0, tsel.start - 0.1), tsel.end); return; } stopAt = null; audio.paused ? audio.play() : audio.pause(); });
 $('#noteFold').addEventListener('toggle', drawTake);
-$('#takeCanvas').addEventListener('click', e => {
-  if (!shown || !shown.url) return;
-  const r = e.currentTarget.getBoundingClientRect();
-  stopAt = null; audio.currentTime = clamp(takeGeom(r.width).tOf(e.clientX - r.left), 0, shown.duration); audio.play();
+{
+  const cv = $('#takeCanvas'); let down = null;
+  const tAt = e => { const r = cv.getBoundingClientRect(); return clamp(takeGeom(r.width).tOf(e.clientX - r.left), 0, shown.duration); };
+  cv.addEventListener('pointerdown', e => { if (!shown) return; down = { x: e.clientX, y: e.clientY, t: tAt(e), drag: false }; });
+  cv.addEventListener('pointermove', e => {
+    if (!down) return;
+    if (!down.drag && Math.abs(e.clientX - down.x) > 8 && Math.abs(e.clientX - down.x) > Math.abs(e.clientY - down.y)) { down.drag = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
+    if (down.drag) { const t = tAt(e); setSel(Math.min(down.t, t), Math.max(down.t, t), true); e.preventDefault(); }
+  });
+  const up = e => {
+    if (!down) return; const d = down; down = null;
+    if (d.drag) { if (tsel && tsel.end - tsel.start >= 0.15) { setSel(tsel.start, tsel.end); playRange(Math.max(0, tsel.start - 0.1), tsel.end); } else clearSel(); return; }
+    if (!shown.url || e.type === 'pointercancel') return;
+    stopAt = tsel ? tsel.end : null;
+    if (tsel && (d.t < tsel.start || d.t > tsel.end)) { clearSel(); stopAt = null; }
+    audio.currentTime = d.t; audio.play();
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+function setSel(a, b, live) {
+  tsel = { start: a, end: b }; reviewSpan = { start: a, end: b, sel: true };
+  for (const x of $('#spots').children) x.setAttribute('aria-pressed', 'false');
+  $('#spotBalance').hidden = true;
+  if (!live) selUI();
+  $('#selT').hidden = false; $('#selT').textContent = fmtT(a) + ' – ' + fmtT(b);
+  $('#selHint').hidden = true;
+  drawTake();
+}
+function selUI() {
+  const has = !!tsel;
+  ['#selPlay', '#selLoop', '#selClear'].forEach(q => { $(q).hidden = !has || !shown.url; });
+  $('#selClear').hidden = !has;
+  $('#selZoom').hidden = !has || (tview && Math.abs(tview.a - (tsel.start - 0.4)) < 0.05);
+  $('#zoomOut').hidden = !tview;
+  $('#selT').hidden = !has; $('#selHint').hidden = has || !!tview;
+  $('#selLoop').setAttribute('aria-pressed', tloop);
+}
+function clearSel() { tsel = null; tloop = false; reviewSpan = null; stopAt = null; selUI(); drawTake(); }
+$('#selPlay').addEventListener('click', () => { if (tsel) playRange(Math.max(0, tsel.start - 0.1), tsel.end); });
+$('#selLoop').addEventListener('click', () => { tloop = !tloop; selUI(); if (tloop && tsel) playRange(Math.max(0, tsel.start - 0.1), tsel.end); });
+$('#selClear').addEventListener('click', clearSel);
+$('#selZoom').addEventListener('click', () => { if (!tsel) return; tview = { a: Math.max(0, tsel.start - 0.4), b: Math.min(shown.duration, tsel.end + 0.4) }; selUI(); drawTake(); });
+$('#zoomOut').addEventListener('click', () => { tview = null; selUI(); drawTake(); });
+// Just me, or me with the track (when the take recorded the video's sound too).
+$('#srcSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-src]'); if (!b || !shown) return;
+  const want = b.dataset.src !== 'mix' ? 'me' : shown.mixUrl ? 'mix' : shown.bars && shown.bars.length ? 'piano' : 'me';
+  if (want === tsrc) return;
+  if (want === 'piano' || tsrc === 'piano') {
+    tsrc = want; $$('#srcSeg [data-src]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.src === 'mix') === (want !== 'me')));
+    pianoSync(); return;
+  }
+  const at = audio.currentTime, was = !audio.paused;
+  tsrc = want; audio.src = want === 'mix' ? shown.mixUrl : shown.url;
+  $$('#srcSeg [data-src]').forEach(x => x.setAttribute('aria-pressed', x.dataset.src === want));
+  const dl = $('#download'); dl.href = audio.src; dl.download = 'pip-run-' + shown.n + (want === 'mix' ? '-with-track.' : '.') + (shown.ext || 'webm');
+  audio.addEventListener('loadedmetadata', () => { audio.currentTime = Math.min(at, audio.duration || at); if (was) audio.play(); }, { once: true });
 });
 $('#takes').addEventListener('click', e => {
   const b = e.target.closest('button[data-n]');
