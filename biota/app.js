@@ -19,9 +19,9 @@ import {
 } from "./shaders.js?v=29";
 import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=47";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=55";
-import { LANDS, LAND_SPECIES } from "./land/lands.js?v=2";
+import { OceanStage } from "./creatures3d.js?v=52";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=60";
+import { LANDS, LAND_SPECIES } from "./land/lands.js?v=3";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -468,7 +468,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=2` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=3` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${place.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
@@ -486,7 +486,7 @@ $("#dive-counter").addEventListener("click", () => {
 });
 
 // Rendered by tools/descents.cjs.
-const descentImage = (siteId) => `descents/${siteId}.webp?v=6`;
+const descentImage = (siteId) => `descents/${siteId}.webp?v=9`;
 
 function enterDive(siteId, reloadScene = true) {
   const site = siteById(siteId);
@@ -519,7 +519,7 @@ function enterDive(siteId, reloadScene = true) {
   const warm = () => diveScene.env.warm(renderer, diveScene.camera);
   const walkIn = async () => {
     if (!landScene) {
-      const { LandScene } = await import("./land/landScene.js?v=3");
+      const { LandScene } = await import("./land/landScene.js?v=5");
       landScene = new LandScene();
       landScene.resize(window.innerWidth, window.innerHeight);
     }

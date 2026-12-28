@@ -11,7 +11,9 @@ vec3 at(vec2 uv){vec4 p=uUnproject*vec4(vec3(uv,texture2D(uDepth,uv).r)*2.-1.,1.
 const lightFragment = `varying vec2 vUv;${POINT}
 #include <packing>
 uniform sampler2D uSunMap;uniform mat4 uSunMatrix,uCamera,uProject;uniform vec3 uSun,uSunView;uniform vec2 uPixel;uniform float uMist,uFloor;
-float dither(vec2 p){return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715))));}
+float sunAt(vec3 w,float slack){vec4 s=uSunMatrix*vec4(w,1.);return s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.?step(s.z-slack,unpackRGBAToDepth(texture2D(uSunMap,s.xy))):1.;}
+// Sixteen even steps in a repeating 4 by 4 tile, which the last pass averages away exactly
+float dither(vec2 p){ivec2 q=ivec2(p)&3;int x=q.x^q.y;return (float((x&1)*8+(q.y&1)*4+(x>>1)*2+(q.y>>1))+.5)/16.;}
 void main(){
  vec3 p=at(vUv);float far=length(p),d=dither(gl_FragCoord.xy);
  float open=1.,lit=1.;
@@ -29,18 +31,20 @@ void main(){
   open=clamp(1.-1.5*sum/float(TAPS),0.,1.);
   // A short walk toward the sun catches the shade of feet, fronds and twigs that the big shadow map misses
   float len=.1+.012*far+.5*d*.2,thick=.12+.02*far;
-  if(dot(n,uSunView)>0.)for(int i=1;i<=STEPS;i++){
+  // Skin already in shade must not be darkened twice; level ground keeps a little, so feet stay planted
+  float faces=smoothstep(.08,.4,dot(n,uSunView));
+  if(faces>0.)faces*=max(sunAt((uCamera*vec4(p+n*.06,1.)).xyz,.0006),.5*smoothstep(.9,.98,(uCamera*vec4(n,0.)).y));
+  if(faces>0.)for(int i=1;i<=STEPS;i++){
    vec3 q=p+n*.015*(1.+far*.12)+uSunView*(len*3.2)*(float(i)-d)/float(STEPS);vec4 s=uProject*vec4(q,1.);vec2 uv=s.xy/s.w*.5+.5;
    if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)break;
-   float gap=at(uv).z-q.z;if(gap>.006*(1.+far*.2)&&gap<thick){lit=0.;break;}
+   float gap=at(uv).z-q.z;if(gap>.006*(1.+far*.2)&&gap<thick){lit=1.-faces*(1.-smoothstep(.45,1.,(float(i)-d)/float(STEPS)));break;}
   }
  }
  // Mist, brighter where the sun reaches it
  vec3 from=(uCamera*vec4(0.,0.,0.,1.)).xyz,ray=normalize((uCamera*vec4(p,0.)).xyz);float run=min(far,MARCH),stepped=run/float(MIST),glow=0.;
  for(int i=0;i<MIST;i++){
-  vec3 w=from+ray*(float(i)+d)*stepped;vec4 s=uSunMatrix*vec4(w,1.);float seen=1.;
-  if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.&&s.z<1.)seen=step(s.z-.001,unpackRGBAToDepth(texture2D(uSunMap,s.xy)));
-  glow+=seen*exp(-max(w.y-uFloor,0.)*.13);
+  vec3 w=from+ray*(float(i)+d)*stepped;
+  glow+=sunAt(w,.001)*exp(-max(w.y-uFloor,0.)*.13);
  }
  float mu=dot(ray,uSun);
  glow*=stepped*uMist*(.035+.5*(1.-.62)/pow(1.+.38-1.23*mu,1.5));
@@ -52,9 +56,31 @@ void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec3 c=min(texture2D(uFrom,vUv+
 const blurFragment = `varying vec2 vUv;uniform sampler2D uFrom;uniform vec2 uStep;
 void main(){vec3 s=vec3(0.);float t=0.;for(int i=-6;i<=6;i++){float w=exp(-float(i*i)/12.);s+=texture2D(uFrom,vUv+uStep*float(i)).rgb*w;t+=w;}gl_FragColor=vec4(s/t,1.);}`;
 
-const finalFragment = `varying vec2 vUv;uniform sampler2D uColor,uLight,uBloom;uniform vec3 uMistColor,uShade;uniform float uTime,uRich,uContrast;${POINT}
+const finalFragment = `varying vec2 vUv;uniform sampler2D uColor,uLight,uBloom;uniform vec3 uMistColor,uShade;uniform float uTime,uRich,uContrast,uFloor;uniform mat4 uCamera,uProject;${POINT}
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+// Still water shows the far bank and whoever is standing in it. Follow the mirrored ray through what is already drawn.
+vec4 mirror(vec3 p,vec3 w,float far){
+ float calm=.035/(1.+far*.03);vec2 a=w.xz*vec2(1.7,1.1)+vec2(.1,.3)*uTime,b=w.xz*4.1-vec2(.2,.4)*uTime;
+ vec3 n=normalize((vec4(normalize(vec3((vn(a)+vn(b)*.6-.8)*calm*2.,1.,(vn(a+9.)+vn(b+9.)*.6-.8)*calm*2.)),0.)*uCamera).xyz),v=normalize(p),r=reflect(v,n);
+ float edge=.02+.98*pow(1.-clamp(dot(-v,n),0.,1.),5.),step1=.25+far*.02,s=0.;
+ for(int i=0;i<REACH;i++){
+  s+=step1;vec3 q=p+r*s;vec4 c=uProject*vec4(q,1.);vec2 uv=c.xy/c.w*.5+.5;
+  if(c.w<0.||uv.x<0.||uv.x>1.||uv.y>1.||uv.y<0.)break;
+  float gap=at(uv).z-q.z;
+  if(gap>0.&&gap<step1*1.6+.5){
+   float lo=s-step1,hi=s;for(int k=0;k<5;k++){float m=(lo+hi)*.5;q=p+r*m;c=uProject*vec4(q,1.);uv=c.xy/c.w*.5+.5;if(at(uv).z>q.z)hi=m;else lo=m;}
+   vec2 rim=smoothstep(vec2(0.),vec2(.06),uv)*smoothstep(vec2(1.),vec2(.92),uv);
+   return vec4(texture2D(uColor,uv).rgb,edge*rim.x*rim.y);
+  }
+  step1*=1.17;
+ }
+ return vec4(0.);
+}
 void main(){
- vec3 c=texture2D(uColor,vUv).rgb;float far=length(at(vUv));
+ vec3 c=texture2D(uColor,vUv).rgb,here=at(vUv);float far=length(here);
+ vec3 w=(uCamera*vec4(here,1.)).xyz;
+ if(far<140.&&abs(w.y-uFloor)<.012+far*.0007){vec4 m=mirror(here,w,far);c=mix(c,m.rgb,min(m.a*1.15,.92));}
  // Average the dither tile, ignoring samples that belong to something nearer or farther away
  ivec2 last=textureSize(uLight,0)-1,base=ivec2(floor(vUv*vec2(last+1)-1.5));vec4 sum=vec4(0.);float t=0.;
  for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec4 s=texelFetch(uLight,clamp(base+ivec2(x,y),ivec2(0),last),0);float w=1./(.015+abs(s.g-far)/far);sum+=s*w;t+=w;}
@@ -97,7 +123,8 @@ class Film {
     }, small ? { TAPS: 7, STEPS: 5, MIST: 8, MARCH: "36." } : { TAPS: 14, STEPS: 9, MIST: 18, MARCH: "48." });
     this.brightMat = make(brightFragment, from());
     this.blurMat = make(blurFragment, from());
-    this.finalMat = make(finalFragment, { uColor: { value: this.color.texture }, uLight: { value: this.light.texture }, uBloom: { value: this.bloom[1].texture }, uMistColor: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uTime: { value: 0 }, uRich: { value: 1 }, uContrast: { value: 0 } });
+    const l0 = { value: 0 };
+    this.finalMat = make(finalFragment, { uColor: { value: this.color.texture }, uLight: { value: this.light.texture }, uBloom: { value: this.bloom[1].texture }, uMistColor: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uTime: { value: 0 }, uRich: { value: 1 }, uContrast: { value: 0 }, uFloor: l0, uCamera: { value: null }, uProject: { value: null } }, { REACH: small ? 14 : 24 });
   }
 
   // Draws fewer pixels where frames come slowly
@@ -143,7 +170,9 @@ class Film {
     l.uSunView.value.copy(look.sun).transformDirection(camera.matrixWorldInverse);
     l.uPixel.value.set(1 / x, 1 / y);
     l.uMist.value = look.mist;
-    l.uFloor.value = floor;
+    l.uFloor.value = f.uFloor.value = floor;
+    f.uCamera.value = camera.matrixWorld;
+    f.uProject.value = camera.projectionMatrix;
     f.uMistColor.value.set(look.mistColor);
     f.uShade.value.set(look.shade);
     f.uTime.value = time;

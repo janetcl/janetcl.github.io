@@ -1,7 +1,7 @@
 // The sea otter: a skeleton for a still sculpture, its poses, and its day of dives.
 // Otters breathe air, so each one rests on its back at the surface, dives, hunts along the bottom, and comes up again.
 import * as THREE from "./three.js";
-import { autoRig } from "./land/gait.js?v=2";
+import { autoRig } from "./land/gait.js?v=3";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RAD = Math.PI / 180;
@@ -152,62 +152,85 @@ const REST_AT = [[0.75, -4.6], [-0.85, -1.3], [0.7, 1.7], [-0.8, -7.2]];
 export function startOtter(a, i, { surface }) {
   const d = (a.dive = { dir: new THREE.Vector3(1, 0, 0), goal: new THREE.Vector3(), roll: 0, berth: i, side: i % 2 ? 1 : -1 });
   const p = a.wrapper.position, [off, z] = REST_AT[i];
-  if (!i) { // the first is already on its way down as you arrive
-    p.set(-1.7, 2.7, -0.3);
-    d.mode = "dive";
-    d.goal.set(lane(-1.6) + 1.1, -1.7, -1.6);
+  if (!i) { // the first is swimming through the kelp overhead as you arrive
+    p.set(-1.7, surface - 2.4, -0.3);
+    d.mode = "cruise";
+    d.legs = 3;
+    d.goal.set(lane(-3.4) + 0.9, surface - 2.9, -3.4);
     d.dir.copy(d.goal).sub(p).normalize();
-    a.pace = 1;
+    a.pace = 0.7;
   } else {
     p.set(lane(z, off), surface - 0.13, z);
     d.mode = "rest";
     d.roll = 1;
-    d.until = i * 13;
+    d.until = i * 24;
     d.dir.set(Math.cos(i * 2), 0, Math.sin(i * 2));
   }
   a.yaw = Math.atan2(-d.dir.z, d.dir.x);
 }
 
-const push = new THREE.Vector3(), way = new THREE.Vector3();
-export function swimOtter(a, dt, { actors, surface, floorAt, time, diver, root, enhance }) {
+const HOME = new THREE.Vector3(), push = new THREE.Vector3(), way = new THREE.Vector3();
+export function swimOtter(a, dt, { actors, surface, floorAt, perch, time, diver, root, enhance }) {
   const d = a.dive, p = a.wrapper.position, others = actors.filter((o) => o.dive && o !== a);
   const floor = floorAt(p.x, p.z);
-  if (d.mode === "rest" && time > d.until) {
-    const z = clamp(p.z + (p.z > -2 ? -1 : 1) * rand(4, 6), -7, 2.4); // well along, so the dive is a slope and not a drop
-    d.goal.set(lane(z, rand(-0.6, 0.6)), 0, z);
-    d.goal.y = floorAt(d.goal.x, z) + 0.35;
-    d.mode = "dive";
-  } else if (d.mode === "dive" && (Math.hypot(p.x - d.goal.x, p.z - d.goal.z) < 0.6 || p.y < floor + 0.4)) {
-    d.mode = "hunt";
-    d.until = time + rand(14, 22);
-    d.goal.copy(p);
-  } else if (d.mode === "hunt" && time > d.until) {
-    // Up to a berth nobody has taken
+  const surfaceNow = () => { // up to a berth nobody has taken
     const free = REST_AT.map((_, i) => i).filter((i) => !others.some((o) => o.dive.berth === i));
     d.berth = free[Math.floor(Math.random() * free.length)];
     const [off, z] = REST_AT[d.berth];
     d.goal.set(lane(z, off), surface + 0.3, z);
     d.mode = "rise";
+  };
+  const crowded = (x, z) => perch && Math.hypot(x - perch.x, z - perch.z) < 2.8; // the octopus keeps its corner to itself
+  if (d.mode === "rest" && time > d.until) {
+    // Life happens at the top. Most of the time they only swim to another spot; now and then one goes down to feed.
+    if (time > (d.hungry ??= 30 + d.berth * 35) && !others.some((o) => o.dive.mode === "dive" || o.dive.mode === "hunt")) {
+      for (let k = 0; k < 12; k++) {
+        const z = clamp(p.z + (p.z > -2 ? -1 : 1) * rand(4, 6), -7, 2.4); // well along, so the dive is a slope and not a drop
+        d.goal.set(lane(z, rand(-1, 1)), 0, z);
+        if (!crowded(d.goal.x, z)) break;
+      }
+      d.goal.y = floorAt(d.goal.x, d.goal.z) + 0.35;
+      d.mode = "dive";
+      d.hungry = time + rand(100, 160);
+    } else {
+      d.mode = "cruise";
+      d.legs = 1 + Math.floor(Math.random() * 3);
+      d.goal.copy(p);
+    }
+  } else if (d.mode === "cruise" && p.distanceTo(d.goal) < 0.7) {
+    if (d.legs-- > 0) {
+      const z = clamp(p.z + (p.z > -2 ? -1 : 1) * rand(2.5, 5), -7.5, 2.4);
+      d.goal.set(lane(z, rand(-0.9, 0.9)), surface - rand(0.7, 2.6), z);
+    } else surfaceNow();
+  } else if (d.mode === "dive" && (Math.hypot(p.x - d.goal.x, p.z - d.goal.z) < 0.6 || p.y < floor + 0.4)) {
+    d.mode = "hunt";
+    d.until = time + rand(8, 13);
+    d.goal.copy(p);
+  } else if (d.mode === "hunt" && time > d.until) {
+    surfaceNow();
   } else if (d.mode === "hunt") {
     if (Math.hypot(p.x - d.goal.x, p.z - d.goal.z) < 0.4 || time > (d.moveOn || 0)) {
       if (p.z < -5.5) d.side = 1; else if (p.z > 1.6) d.side = -1; else if (Math.random() < 0.25) d.side *= -1;
-      const z = p.z + d.side * rand(0.8, 1.7);
-      d.goal.set(lane(z, rand(-1.2, 1.2)), 0, z);
+      for (let k = 0; k < 8; k++) {
+        const z = p.z + d.side * rand(0.8, 1.7);
+        d.goal.set(lane(z, rand(-1.2, 1.2)), 0, z);
+        if (!crowded(d.goal.x, z)) break;
+      }
       d.moveOn = time + 7;
     }
     d.goal.y = floorAt(p.x + d.dir.x * 0.6, p.z + d.dir.z * 0.6) + 0.26 + 0.05 * Math.sin(time * 0.9);
   } else if (d.mode === "rise" && p.y > surface - 0.2) {
     d.mode = "rest";
-    d.until = time + rand(16, 26);
+    d.until = time + rand(28, 50);
   }
-  const resting = d.mode === "rest", hunting = d.mode === "hunt", speed = { dive: 1.0, rise: 0.95, hunt: 0.32, rest: 0.03 }[d.mode];
+  const resting = d.mode === "rest", hunting = d.mode === "hunt", speed = { dive: 1.0, rise: 0.95, cruise: 0.7, hunt: 0.32, rest: 0.03 }[d.mode];
   if (resting) way.set(d.dir.x, 0, d.dir.z).normalize();
   else {
     way.copy(d.goal).sub(p);
     if (hunting) way.y *= 1.5;
     way.normalize();
     // Room for the diver and for each other
-    for (const [at, room] of [[diver, 1.7], ...others.map((o) => [o.wrapper.position, 1.5])]) {
+    for (const [at, room] of [[diver, 1.7], ...others.map((o) => [o.wrapper.position, 1.5]), ...(perch && !resting && p.y < floor + 2.5 ? [[HOME.set(perch.x, p.y, perch.z), 2.4]] : [])]) {
       const gap = push.copy(p).sub(at).length();
       if (gap < room) way.addScaledVector(push.normalize(), 2 * (room - gap));
     }
@@ -229,7 +252,7 @@ export function swimOtter(a, dt, { actors, surface, floorAt, time, diver, root, 
   if (!a.ready) return;
   a.pose(dt, resting ? "rest" : hunting ? "hunt" : "swim", 1);
   d.bubbles ||= new Bubbles(root, enhance);
-  d.bubbles.update(dt, p, { dive: 13, rise: 8, hunt: 2.5, rest: 0 }[d.mode], surface);
+  d.bubbles.update(dt, p, { dive: 13, rise: 8, cruise: 4, hunt: 2.5, rest: 0 }[d.mode], surface);
 }
 
 // How low an otter can pass over each spot: the highest rock or sand within half its length.

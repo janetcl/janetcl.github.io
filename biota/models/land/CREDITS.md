@@ -10,7 +10,7 @@ All from Sketchfab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0
 | Pachycephalosaurus | [Pachycephalosaurus_animation](https://sketchfab.com/3d-models/740349873ae244ef8a19155b525d9193) | seirogan | none |
 | Ostrich mimic | [Struthiomimus](https://sketchfab.com/3d-models/5d609a611dd34ac2824b27b02180e2a2) | CGCStudio | teal areas recolored |
 | Infernodrakon and Alanqa | [Pterosaur_Quetzalcoatlus](https://sketchfab.com/3d-models/5ef112b3208d4444a51e480beca56277) | seirogan | sculpted as Quetzalcoatlus; shown smaller |
-| Brontosaurus | [Brontosaurus](https://sketchfab.com/3d-models/d6f0c59430c346c6adcfb07fb5424756) | PusztaiAndras | taken out of its scene, stood level, painted and given a skeleton |
+| Brontosaurus | made for Biota | | sculpted from published sauropod proportions |
 | Stegosaurus | [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PusztaiAndras | recolored and given a skeleton |
 | Allosaurus and Carcharodontosaurus | [Allosaurus](https://sketchfab.com/3d-models/6c5142e093a147bdb86e0eeb837b476c) | PusztaiAndras | recolored, tail straightened, given a skeleton; larger and warmer as Carcharodontosaurus |
 | Ceratosaurus | [Ceratosaurus](https://sketchfab.com/3d-models/26a83899689a492b8d5275d3cbab6b66) | AndresHM99 | recolored and given a skeleton |
@@ -37,3 +37,5 @@ All from Sketchfab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0
 | Ground: litter | [Forest Ground 10](https://sketchfab.com/3d-models/5d5abe1813f942b5ab3bc6c41447d1ca) | Publicdomaintextures | none |
 | Ground: moss | [Forest Ground01](https://sketchfab.com/3d-models/3263f56164fa483c9272b66ab46b5774) | Publicdomaintextures | none |
 | Ground: mud | [Seamless Muddy Forest Ground PBR Texture](https://sketchfab.com/3d-models/bce20d03c0a44d8285fa566c9fb3fbde) | d0ggo | none |
+
+The ground ferns in `textures/land/frond.webp` use four fronds from the second fern above, straightened and evened out in brightness.

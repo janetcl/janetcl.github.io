@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=15";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=15";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=6";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=9";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=2";
+import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
 import { prepareOctopus } from "./octopus.js?v=4";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
@@ -26,8 +26,10 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=47";
+} from "./creatures3d.js?v=52";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
+import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
+import { takeApart } from "./modelFish.js?v=1";
 import { SPECIES } from "./data.js?v=19";
 
 const BOTTOM_DWELLERS = new Set([
@@ -387,6 +389,38 @@ function enhanceUnderwaterMaterial(mat, opts = {}) {
   };
   mat.customProgramCacheKey = () =>
     `biota-uw5-${key}-${scales ? (scales.across ? "plated" : "scaled") : ""}-${mat.alphaToCoverage && !mat.alphaTest ? "veil" : ""}-${swim ? (swim.isOcto ? "octo" : swim.isRay ? "ray" : "fish") : "static"}`;
+}
+
+// Skin, eyes and fins of a ready-made fish, finished like the ones made from photographs.
+function dressModelFish(mesh, actor, swimParams, rows, cfg) {
+  const { skin, eyes, fins, tail, shade } = takeApart(mesh.geometry, mesh.material.map.image), map = mesh.material.map, id = actor.sp.id;
+  const swim = swimParams && { ...swimParams, maxX: 1, spanX: 2, amp: 0.164 }, clock = actor.clock, row = (swimParams?.freq || 3) * 1.35;
+  const wet = new THREE.MeshPhysicalMaterial({ map, roughness: 0.56, envMapIntensity: 0.8, clearcoat: 0.42, clearcoatRoughness: 0.28 });
+  if (cfg.tint) wet.color.setHex(cfg.tint);
+  const shades = [new THREE.Vector4(...(shade || [0, 0, 0, 0])), new THREE.Vector4()];
+  enhanceUnderwaterMaterial(wet, {
+    clock, key: "model-skin", swim, causticStrength: 0.24, grimeStrength: 0, scaleStrength: rows ? 0 : id === "puffer" ? 0.047 : 0.09, scaleFreq: 20,
+    scales: rows && { depth: 0.42, across: rows / 2, thick: 0.028, from: 1, span: 2 }, patch: (shader) => wetSkin(shader, shades),
+  });
+  const lens = new THREE.MeshPhysicalMaterial({ map, roughness: 0.3, envMapIntensity: 0.8, clearcoat: 1, clearcoatRoughness: 0.05 });
+  enhanceUnderwaterMaterial(lens, { clock, key: "model-eye", swim, causticStrength: 0, grimeStrength: 0 });
+  const web = new THREE.MeshStandardMaterial({ map, transparent: true, forceSinglePass: true, roughness: 0.42, envMapIntensity: 0.6, side: THREE.DoubleSide });
+  enhanceUnderwaterMaterial(web, {
+    clock, key: "model-fin", swim: swim && { ...swim, finWave: 0.01 }, causticStrength: 0.12, grimeStrength: 0,
+    patch(shader) {
+      finRays(shader, 0.4, 2);
+      glowThrough(shader, tail);
+      // Side fins beat about their hinges, the skin between the rays trailing behind.
+      shader.uniforms.uRow = { value: row };
+      shader.vertexShader = "attribute float aSwing;\nuniform float uRow;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        transformed.z += aSwing * (0.05 + 0.055 * sin(uBioTime * uRow - 1.3 * abs(aSwing) + sign(aSwing) * 0.35));`);
+    },
+  });
+  mesh.geometry = skin;
+  mesh.material = wet;
+  const eye = new THREE.Mesh(eyes, lens);
+  eye.userData.noSunShadow = true;
+  mesh.add(eye, new THREE.Mesh(fins, web));
 }
 
 // Water shading for sculpted animals. A material can carry its own settings in userData.water.
@@ -1200,8 +1234,8 @@ export class DiveScene {
     }
 
     if (place.kelp) {
-      const plant = (color, key, move, map) => {
-        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side: THREE.DoubleSide, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .05 : .12 });
+      const plant = (color, key, move, map, side) => {
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .02 : .12 });
         enhanceUnderwaterMaterial(m, { key, causticStrength: .3, grimeStrength: .3, patch: move });
         return m;
       };
@@ -1212,9 +1246,12 @@ export class DiveScene {
         if (Math.abs(x - Math.sin(z * .24) * 1.15) < 1.15 || Math.hypot(x, z - 4.4) < 2.7 || spots.some(([u, v]) => Math.hypot(x - u, z - v) < 1.5)) continue;
         spots.push([x, z]);
       }
-      const fronds = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true);
-      for (let kind = 0; kind < 3; kind++) {
-        const mine = spots.filter((_, i) => i % 3 === kind), mesh = new THREE.InstancedMesh(makeKelp(tall + 2.6, kind + 1), fronds, mine.length);
+      const fronds = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true, THREE.FrontSide), sheets = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true, THREE.DoubleSide);
+      // Full detail for the plants a diver brushes past, less for those they only see from a distance
+      const near = spots.filter(([x, z]) => Math.abs(x - Math.sin(z * .24) * 1.15) < 2.7), off = spots.filter((s) => !near.includes(s));
+      const best = matchMedia("(pointer: coarse)").matches ? 1 : 2; // phones get by with fewer triangles
+      for (const [mine, seed, detail] of [[near.filter((_, i) => i % 2), 1, best], [near.filter((_, i) => !(i % 2)), 2, best], [off.filter((_, i) => i % 2), 3, 1], [off.filter((_, i) => !(i % 2)), 4, 1]]) {
+        const mesh = new THREE.InstancedMesh(makeKelp(tall + 2.6, seed, detail), fronds, mine.length);
         mine.forEach(([x, z], i) => {
           const y = seabedHeightAt(x, z);
           at.position.set(x, y, z);
@@ -1233,7 +1270,7 @@ export class DiveScene {
         const a = rand(0, 6.283), d = rand(12.8, 21), x = Math.cos(a) * d, z = Math.sin(a) * d;
         if (!beyond.some(([u, v]) => Math.hypot(x - u, z - v) < 1.9)) beyond.push([x, z]);
       }
-      const grove = new THREE.InstancedMesh(makeKelp(tall + 2.6, 5, true), fronds, beyond.length);
+      const grove = new THREE.InstancedMesh(makeKelp(tall + 2.6, 5, 0), sheets, beyond.length);
       beyond.forEach(([x, z], i) => {
         at.position.set(x, -2.9, z);
         at.rotation.set(0, rand(-.5, .5), 0);
@@ -1245,9 +1282,14 @@ export class DiveScene {
       grove.userData.noSunShadow = true;
       this.decor.add(grove);
       // Leafy algae on the rocks below.
+      const weed = (kind, color) => {
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .5, side: THREE.DoubleSide, ...(kind === 2 && { map: plumePicture(), alphaTest: .4 }) });
+        enhanceUnderwaterMaterial(m, { key: `weed-${kind}`, causticStrength: .3, grimeStrength: 0, patch: weedLife(kind) });
+        return m;
+      };
       const rocks = this.rocks = this.decor.children.filter((o) => o.material === rockMat && Math.hypot(o.position.x, o.position.z) < 10), v = new THREE.Vector3(), n = new THREE.Vector3();
-      for (const [kind, tint] of [0x8a3440, 0x6b4a1e, 0x5d2f3a].entries()) {
-        const mesh = new THREE.InstancedMesh(makeTuft(kind * 3 + 1), plant(tint, "tuft", sway(1, .16)), Math.round(place.understory / 3));
+      for (const [kind, tint] of [0x5e2226, 0x4f3a17, 0x8c3040].entries()) {
+        const mesh = new THREE.InstancedMesh(makeTuft(kind), weed(kind, tint), Math.round(place.understory * [.14, .24, .62][kind]));
         for (let i = 0; i < mesh.count; i++) {
           const rock = rocks[Math.floor(rand(0, rocks.length))], p = rock.geometry.attributes.position;
           rock.updateMatrixWorld(true);
@@ -1574,9 +1616,14 @@ export class DiveScene {
             };
     const scaleFreq = clamp(28.0 / Math.max(rawSize.x, 0.25), 14.0, 52.0);
     const rows = SCALE_ROWS[actor.sp.id];
+    const modelFish = [];
     const octoTex = pbr === "octopus" ? makeOctopusSkinTextures(actor.sp.visual) : null;
 
     model.traverse((child) => {
+      if (child.isMesh && child.geometry.attributes._fin && child.material.map && !cfg.isRay && pbr !== "satin") {
+        modelFish.push(child);
+        return;
+      }
       if (child.isMesh && child.material) {
         const m = child.material.clone();
         if (pbr === "octopus") {
@@ -1661,6 +1708,8 @@ export class DiveScene {
         child.material = m;
       }
     });
+
+    for (const mesh of modelFish) dressModelFish(mesh, actor, swimParams, rows, cfg);
 
     // Play any built-in skeletal swim clip if present
     if (gltf.animations && gltf.animations.length > 0) {
@@ -1887,7 +1936,7 @@ export class DiveScene {
       }
       if (a.dive) {
         this.otterFloor ||= otterFloor(this.rocks || [], seabedHeightAt, rockTops, this.perch);
-        swimOtter(a, dt, { surface: this.env.surfaceY, floorAt: this.otterFloor, time: this.time, actors: this.actors, diver: this.pos, root: this.actorRoot, enhance: enhanceUnderwaterMaterial });
+        swimOtter(a, dt, { surface: this.env.surfaceY, floorAt: this.otterFloor, perch: this.perch, time: this.time, actors: this.actors, diver: this.pos, root: this.actorRoot, enhance: enhanceUnderwaterMaterial });
         continue;
       }
       if (a.loop) {
