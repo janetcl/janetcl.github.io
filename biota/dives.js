@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=51";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=52";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -299,6 +299,7 @@ export const kelpLife = (reach) => (shader) => {
   ` + shader.fragmentShader
     .replace("#include <color_fragment>", `#include <color_fragment>
       float onLeaf = step(0.0, vLeaf.x), crinkle = 0.5, thick = 1.0;
+      diffuseColor.rgb *= mix(0.6, 1.0, onLeaf);
       if (onLeaf > 0.5) {
         // furrows run the length of the blade and wander into each other
         leafAt = vec2(vLeaf.x * 7.0, vLeaf.y * 4.2) + vLeafSeed * 7.0;
@@ -307,7 +308,7 @@ export const kelpLife = (reach) => (shader) => {
         float blotch = kNoise(vec2(vLeaf.x * 3.0, vLeaf.y) + vLeafSeed * 3.0);
         // fleshy down the middle, thinner toward the margin, so more light gets through there
         thick = 0.8 + 0.5 * crinkle + 0.45 * (1.0 - min(vLeaf.y * vLeaf.y, 1.0)) * (1.0 - 0.6 * clamp(vLeaf.x, 0.0, 1.0));
-        diffuseColor.rgb *= (0.62 + 0.76 * crinkle) * mix(vec3(0.72, 0.68, 0.7), vec3(1.16, 1.14, 1.0), blotch);
+        diffuseColor.rgb *= 0.5 * (0.62 + 0.76 * crinkle) * mix(vec3(0.72, 0.68, 0.7), vec3(1.16, 1.14, 1.0), blotch);
         // pale base, worn brown tip
         diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.25, 1.3, 1.1), diffuseColor.rgb, smoothstep(0.0, 0.2, vLeaf.x));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.56, 0.5), smoothstep(0.78, 1.0, vLeaf.x + 0.2 * (blotch - 0.5)));
@@ -324,11 +325,13 @@ export const kelpLife = (reach) => (shader) => {
       {
         vec3 sun = normalize((viewMatrix * vec4(0.25, 1.0, -0.3, 0.0)).xyz), eye = normalize(vViewPosition), leafN = normalize(vNormal);
         float lit = dot(leafN, sun), seen = dot(leafN, eye);
-        // lit from one side and seen from the other
+        // What comes through: sun on the far face, and the bright water beyond when looking up. The
+        // more blade it crosses the redder and dimmer it gets, so margins go gold and the middle amber.
         float through = smoothstep(0.12, -0.25, lit * sign(seen) * smoothstep(0.0, 0.2, abs(seen)));
-        float glow = (0.35 + 0.65 * abs(lit)) * through + 0.9 * pow(max(dot(-eye, sun), 0.0), 3.0);
+        float path = thick / clamp(abs(seen), 0.45, 1.0);
+        float glow = abs(lit) * through + 0.35 * smoothstep(-0.1, 0.9, -dot(eye, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) + 0.8 * pow(max(dot(-eye, sun), 0.0), 3.0);
         float shaft = 0.35 + 0.65 * smoothstep(0.5, 7.0, vBioWorldPos.y);
-        outgoingLight += onLeaf * glow * shaft * exp(-1.5 * thick) * vec3(4.7, 3.8, 1.0) * sqrt(max(diffuseColor.rgb, 0.0)) * vec3(0.75, 0.8, 0.6);
+        outgoingLight += onLeaf * glow * shaft * exp(-path * vec3(1.0, 1.28, 3.2)) * vec3(1.45, 1.4, 0.8) * (0.7 + 0.6 * crinkle);
       }
       #include <opaque_fragment>`);
 };

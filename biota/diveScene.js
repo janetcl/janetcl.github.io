@@ -11,7 +11,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=8";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=9";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=51";
+} from "./creatures3d.js?v=52";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
@@ -1235,7 +1235,7 @@ export class DiveScene {
 
     if (place.kelp) {
       const plant = (color, key, move, map, side) => {
-        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .05 : .12 });
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .02 : .12 });
         enhanceUnderwaterMaterial(m, { key, causticStrength: .3, grimeStrength: .3, patch: move });
         return m;
       };

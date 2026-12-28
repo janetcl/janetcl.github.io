@@ -19,8 +19,8 @@ import {
 } from "./shaders.js?v=29";
 import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=51";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=59";
+import { OceanStage } from "./creatures3d.js?v=52";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=60";
 import { LANDS, LAND_SPECIES } from "./land/lands.js?v=3";
 import { soundscape } from "./sound.js?v=10";
 
@@ -486,7 +486,7 @@ $("#dive-counter").addEventListener("click", () => {
 });
 
 // Rendered by tools/descents.cjs.
-const descentImage = (siteId) => `descents/${siteId}.webp?v=8`;
+const descentImage = (siteId) => `descents/${siteId}.webp?v=9`;
 
 function enterDive(siteId, reloadScene = true) {
   const site = siteById(siteId);

@@ -2798,7 +2798,7 @@ export class OceanStage {
     };
     show(false);
     if (!siteId) return;
-    new THREE.TextureLoader().load(`descents/${siteId}.webp?v=8`, (map) => {
+    new THREE.TextureLoader().load(`descents/${siteId}.webp?v=9`, (map) => {
       if (this.backdropSite !== siteId) return map.dispose();
       map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
       if (!this.backdrop) {
