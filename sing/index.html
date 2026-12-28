@@ -304,6 +304,11 @@
   #sessionHistory.none { display: none; }
   .wmore { justify-content: center; border: 0 !important; }
   .chordsum { display: grid; gap: 6px; }
+  .pipsays .speak { flex: none; align-self: center; color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
+  .pipsays .speak[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .pipsays.talking [data-pip] { animation: pipTalk .5s ease-in-out infinite alternate; }
+  @keyframes pipTalk { from { transform: translateY(0) rotate(-2deg); } to { transform: translateY(-3px) rotate(2deg); } }
+  @media (prefers-reduced-motion: reduce) { .pipsays.talking [data-pip] { animation: none; } }
   .selbar { display: flex; align-items: center; min-height: 44px; margin-top: 8px; }
   .seltools { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--wash); border: 1px solid var(--line); }
   .seltools:not(:has(> :not([hidden]))) { display: none; }
@@ -1202,7 +1207,7 @@
 
   <!-- ===== Review (shared) ===== -->
   <section id="review" class="card" hidden>
-    <div class="pipsays"><span data-pip="happy" id="revPip" style="width:70px;flex:none"></span><div class="bubble" id="revSays"></div></div>
+    <div class="pipsays"><span data-pip="happy" id="revPip" style="width:70px;flex:none"></span><div class="bubble" id="revSays"></div><button class="ib speak" id="revSpeak" aria-label="Hear Pip's recap" title="Hear Pip's recap"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button></div>
     <h2 id="takeTitle" style="margin-top:16px"></h2>
 
     <div class="win-banner" id="revWins" hidden></div>
@@ -1251,6 +1256,8 @@
     <div class="row"><span>Appearance</span>
       <div class="seg tolseg" id="themeSeg"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
     </div>
+    <div class="row"><span>Pip's voice</span><select id="voiceSel" style="max-width:220px"></select><button class="btn small" id="voiceTest">▶ Try</button>
+      <label class="inline fine"><input type="checkbox" id="voiceAuto"> Speak after each run</label></div>
     <div class="row"><span>How strict</span>
       <div class="seg tolseg" id="tolSeg"><button data-tol="10">Strict ±10¢</button><button data-tol="20">Normal ±20¢</button><button data-tol="35">Relaxed ±35¢</button></div>
     </div>
@@ -1353,7 +1360,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const settings = Object.assign({ tol: 20, a4: 440, sens: 60, nudge: 0, backing: true, metro: false, theme: 'auto' }, LS.get('onpitch', {}));
+const settings = Object.assign({ tol: 20, a4: 440, sens: 60, nudge: 0, backing: true, metro: false, theme: 'auto', voice: '', voiceAuto: true }, LS.get('onpitch', {}));
 const saveSettings = () => LS.set('onpitch', settings);
 function syncViewSeg() { document.querySelectorAll('#viewSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (settings.view || 'staff'))); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#viewSeg button'); if (!b) return; settings.view = b.dataset.view; saveSettings(); syncViewSeg(); LK.code = null; drawStage(ctx ? ctx.currentTime : 0); });
@@ -1557,7 +1564,7 @@ function ensureCtx() {
   return ctx;
 }
 async function ensureMic() {
-  ensureCtx();
+  ensureCtx(); if (typeof stopSpeaking === 'function' && speaking) stopSpeaking();
   if (stream) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showError('This browser can\'t use the microphone here. Open the page over https in a current Chrome, Safari, Firefox or Edge.');
@@ -3435,6 +3442,8 @@ function finishTake(r) {
   takes.push(take);
   if (r.justSing) saveSession(take, blob);
   showTake(take, true);
+  $('#revSpeak').hidden = !canSpeak;
+  if (canSpeak && settings.voiceAuto) setTimeout(() => { if (shown === take && !$('#review').hidden) speakRecap(take); }, 700);
 }
 
 // ===================================================================
@@ -3837,6 +3846,71 @@ function showRhythm(take) {
     g.fillText('early', 4, 12); g.fillText('late', 4, H - 4);
   });
 }
+// ---- Pip's spoken recap, a short teacher's summary after each run (browser speech, no account).
+const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+function voiceList() {
+  if (!canSpeak) return [];
+  const en = speechSynthesis.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang));
+  const score = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 40 : 0) + (/samantha|ava|allison|serena|karen|moira|tessa|google us english|google uk english female|aria|jenny|libby|sonia/i.test(v.name) ? 20 : 0) + (v.localService ? 5 : 0) + (/en-us/i.test(v.lang) ? 3 : 0) - (/compact|novelty|whisper|bad news|bells|bubbles|cellos|organ|trinoids|zarvox|albert|jester|superstar|wobble|boing/i.test(v.name) ? 100 : 0);
+  return en.filter(v => score(v) > -50).sort((a, b) => score(b) - score(a));
+}
+function pickVoice() { const vs = voiceList(); return vs.find(v => v.name === settings.voice) || vs[0] || null; }
+const sayT = t => { const m = Math.floor(t / 60), sec = Math.round(t % 60); return m ? m + ' minute' + (m > 1 ? 's' : '') + (sec ? ' ' + sec : '') : sec + ' seconds'; };
+function recapText(take) {
+  const a = take.a, m = take.meta, isSong = m.kind === 'song', wait = isSong && m.run.mode === 'wait';
+  const heard = a.voicedCount != null ? a.voicedCount > 0 : a.notes.length > 0;
+  if (!heard) return 'I couldn\'t hear you that time. Check your microphone, then let\'s try again.';
+  const out = [], pct = Math.round(a.pct * 100);
+  if (wait) {
+    const found = a.notes.filter(n => !n.skipped).length;
+    out.push(found ? 'You found ' + found + ' notes. Nice and patient.' : 'Hold each note steady until the bar turns green.');
+  } else {
+    out.push(pct >= 85 ? 'That was beautifully in tune. About ' + pct + ' percent right on pitch.' : pct >= 60 ? 'Nice work. You were on pitch about ' + pct + ' percent of the time.' : 'Good effort. You were on pitch about ' + pct + ' percent of the time, and we can tighten that up.');
+  }
+  if (take.progress && take.progress.prevBest != null && take.progress.pct > take.progress.prevBest) out.push('And that\'s a new personal best!');
+  if (take.progress && take.progress.fixed && take.progress.fixed.length) out.push('You fixed ' + take.progress.fixed.length + ' spot' + (take.progress.fixed.length > 1 ? 's' : '') + ' that gave you trouble last time.');
+  const b = wait ? null : bestSpan(take);
+  if (b) out.push('Your best moment was at ' + sayT(b.start) + '. ' + (b.n > 1 ? b.n + ' notes in a row, right in the center.' : 'Right in the center.') + ' Listen back to how that felt.');
+  const sl = slidesOf(a);
+  if (!wait && sl.n >= 4 && (sl.up + sl.down) / sl.n >= 0.2) out.push(sl.up >= sl.down ? 'One habit to work on: you slid up into ' + (sl.up + sl.down) + ' of ' + sl.n + ' notes. Hear the note in your head first, then start right on it.' : 'One habit to work on: you came down into some notes from above. Aim a touch lower and land on it.');
+  else if (!wait && a.bias != null && Math.abs(a.bias) >= 12) out.push('Overall you leaned a little ' + (a.bias < 0 ? 'flat. Lift your eyebrows and think of the note as a bit higher.' : 'sharp. Relax your jaw and let the note settle.'));
+  else if (!wait && a.steadiness != null && a.steadiness > 22) out.push('Some notes wobbled. Keep the breath steady, like a slow even stream.');
+  const R = take.rhythm;
+  if (R && !(R.guessed && R.onBeat < 0.7) && R.typical > 0.08) out.push('Your timing drifted a bit. Try it again with the metronome on.');
+  else if (R && R.typical <= 0.04 && R.onBeat >= 0.85) out.push('Your rhythm was locked in.');
+  if (m.lesson) out.push('That was your lesson on ' + m.lesson.title.toLowerCase() + '.');
+  out.push(pct >= 85 ? 'Lovely. Take a breath, and try the next one.' : 'Take a breath, and when you\'re ready, sing it again.');
+  return out.join(' ');
+}
+let speaking = false;
+function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); speaking = false; $('#revSpeak').setAttribute('aria-pressed', 'false'); $('.pipsays') && $('#review .pipsays').classList.remove('talking'); }
+function speak(text, onEnd) {
+  if (!canSpeak) return;
+  stopSpeaking();
+  const u = new SpeechSynthesisUtterance(text), v = pickVoice();
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+  u.rate = 0.98; u.pitch = 1.05;
+  u.onend = u.onerror = () => { speaking = false; $('#revSpeak').setAttribute('aria-pressed', 'false'); $('#review .pipsays').classList.remove('talking'); if (onEnd) onEnd(); };
+  speaking = true; speechSynthesis.speak(u);
+}
+function speakRecap(take) {
+  if (!take) return;
+  speak(recapText(take));
+  $('#revSpeak').setAttribute('aria-pressed', 'true'); $('#review .pipsays').classList.add('talking');
+}
+$('#revSpeak').addEventListener('click', () => { if (speaking) stopSpeaking(); else speakRecap(shown); });
+function fillVoices() {
+  const sel = $('#voiceSel'), vs = voiceList();
+  sel.innerHTML = '<option value="">' + (vs[0] ? 'Best available (' + esc(vs[0].name) + ')' : 'Best available') + '</option>' + vs.map(v => '<option value="' + esc(v.name) + '">' + esc(v.name) + '</option>').join('');
+  sel.value = vs.some(v => v.name === settings.voice) ? settings.voice : '';
+  $('#voiceAuto').checked = settings.voiceAuto;
+}
+if (canSpeak) { fillVoices(); speechSynthesis.addEventListener ? speechSynthesis.addEventListener('voiceschanged', fillVoices) : (speechSynthesis.onvoiceschanged = fillVoices); }
+else { $('#voiceSel').closest('.row').hidden = true; }
+$('#voiceSel').addEventListener('change', e => { settings.voice = e.target.value; saveSettings(); speak('Hi, I\'m Pip. Let\'s sing.'); });
+$('#voiceTest').addEventListener('click', () => speak('Nice work. You were on pitch most of the time. Your best moment was right at the end. Take a breath, and sing it again.'));
+$('#voiceAuto').addEventListener('change', e => { settings.voiceAuto = e.target.checked; saveSettings(); });
+addEventListener('hashchange', () => { if (speaking) stopSpeaking(); });
 function showTake(take, scroll) {
   showRhythm(take);
   shown = take;
