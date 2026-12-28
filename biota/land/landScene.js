@@ -8,10 +8,10 @@ import { measure, footprint, keepApart, findWay } from "./body.js?v=1";
 import { Flier } from "./flight.js?v=1";
 import { LAND_SPECIES } from "./lands.js?v=3";
 import { NOISE, V3, WORLD, airy, clamp, hash, noise, small, smooth, tau, texture, wind, wrap } from "./common.js?v=1";
-import { PLACES } from "./places.js?v=2";
-import { renderFilm } from "./film.js?v=2";
-import { carpet } from "./carpet.js?v=1";
-import { hide } from "./coats.js?v=1";
+import { PLACES } from "./places.js?v=3";
+import { renderFilm } from "./film.js?v=3";
+import { carpet, heightMap } from "./carpet.js?v=2";
+import { hide, relief } from "./coats.js?v=2";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const files = new Map();
@@ -27,18 +27,24 @@ function makeSky() {
     new THREE.SphereGeometry(900, 40, 24),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sun: { value: P.sun }, haze: { value: new THREE.Color(P.haze) }, low: { value: new THREE.Color(k.low) }, high: { value: new THREE.Color(k.high) }, glow: { value: new THREE.Color(k.glow) }, cover: { value: k.cover }, time: { value: 0 } },
+      uniforms: { sun: { value: P.sun }, haze: { value: new THREE.Color(P.haze) }, ridge: { value: new THREE.Vector2(k.ridge?.[0] || 0, k.ridge?.[1] || 0) }, land: { value: new THREE.Color(k.land || "#7d8b98") }, low: { value: new THREE.Color(k.low) }, high: { value: new THREE.Color(k.high) }, glow: { value: new THREE.Color(k.glow) }, cover: { value: k.cover }, time: { value: 0 } },
       vertexShader: "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 d;uniform vec3 sun,haze,low,high,glow;uniform float time,cover;${NOISE}
-float puff(vec2 p){return fbm(p+.75*vec2(fbm(p*1.3+3.),fbm(p*1.3+31.)))+.06*vn(p*19.)+.03*vn(p*41.);}
+      fragmentShader: `varying vec3 d;uniform vec3 sun,haze,low,high,glow,land;uniform vec2 ridge;uniform float time,cover;${NOISE}
+float puff(vec2 p){return fbm(p+.55*vec2(fbm(p*1.3+3.),fbm(p*1.3+31.)))+.035*vn(p*19.)+.015*vn(p*41.);}
 void main(){vec3 v=normalize(d);float h=max(v.y,0.),s=max(dot(v,sun),0.);
  vec3 c=mix(haze,low,smoothstep(.0,.3,h));c=mix(c,high,smoothstep(.18,.95,h));
  c+=glow*(pow(s,5.)*.3+pow(s,24.)*.22)*(1.-.4*h);
  vec2 p=v.xz/(h+.2)*2.1+time*.0025,q=p+normalize(sun.xz)*.16;float f=puff(p),g=puff(q);
- float k=smoothstep(cover,cover+.11,f)*smoothstep(.015,.16,h),thin=smoothstep(cover+.3,cover,f);
+ float k=pow(smoothstep(cover-.03,cover+.2,f),1.25)*smoothstep(.015,.16,h),thin=smoothstep(cover+.3,cover,f);
  float day=clamp(.52+(f-g)*2.6+thin*.32,0.,1.);
+ // High thin streaks, drawn out by the wind
+ vec2 z=v.xz/(h+.35);z=vec2(z.x*.5+z.y*.35,z.y*2.6-z.x*1.8);float wisp=smoothstep(.42,.85,fbm(z*1.3+vec2(fbm(z*.6)*1.6,0.)))*smoothstep(.06,.4,h);
+ c=mix(c,mix(low,vec3(1.05,1.02,.98),.75),wisp*.38);
  vec3 lit=mix(mix(low,vec3(.52,.54,.62),.55),vec3(1.12,1.06,.98),day)+glow*pow(s,6.)*(.25+.5*thin);
  c=mix(c,mix(lit,haze,.55*(1.-smoothstep(.0,.3,h))),k*.92);c+=vec3(1.,.86,.62)*(pow(s,700.)*6.*(1.-k)+pow(s,70.)*.18);
+ // Far ridges, each paler than the one in front
+ if(ridge.x>0.){vec2 o=normalize(v.xz);for(int i=0;i<3;i++){float fi=float(i),line=ridge.x*(1.-.24*fi)*(.35+1.15*pow(fbm(o*(2.2+fi*1.3)+fi*19.),1.3)+ridge.y*.1*vn(o*(26.+fi*9.)));
+  c=mix(c,mix(land*(.9+.25*pow(s,3.)),haze+glow*pow(s,5.)*.25,.8-.24*fi),smoothstep(-.0012,.0012,line-v.y));}}
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -58,7 +64,7 @@ function makeGround() {
   }
   g.computeVertexNormals();
   const uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2.3, p.getZ(i) / 2.3);
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.75, p.getZ(i) / 1.75);
   const m = new THREE.MeshStandardMaterial({ map: texture("litter", true), normalMap: texture("litter-n"), roughness: 0.96, envMapIntensity: 0.5 });
   const mud = texture("mud", true), moss = texture("moss", true), T = P.earth;
   m.onBeforeCompile = (s) => {
@@ -66,18 +72,21 @@ function makeGround() {
     s.uniforms.moss = { value: moss };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 wp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nwp=position;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 wp;uniform sampler2D mud,moss;float wet;${NOISE}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 wp;uniform sampler2D mud,moss;float wet,trail;${NOISE}`)
       .replace("#include <map_fragment>", `
  vec2 q=vMapUv,r=vec2(q.x*.31-q.y*.17,q.x*.17+q.y*.31);
  vec3 li=mix(texture2D(map,q).rgb,texture2D(map,r).rgb,.45),mo=mix(texture2D(moss,q*.9).rgb,texture2D(moss,r*1.1).rgb,.45),mu=mix(texture2D(mud,q*.7).rgb,texture2D(mud,r).rgb,.4);
  float a=fbm(wp.xz*.11),b=fbm(wp.xz*.55+9.);
  li=mix(texture2D(map,q,9.).rgb,li,.55);mo=mix(texture2D(moss,q,9.).rgb,mo,.7);
  li*=vec3(${T.litter});mo*=vec3(${T.moss});mu*=vec3(${T.mud});
- wet=smoothstep(${T.shore},${T.shore}-.6,wp.y+(b-.5)*.5);float trail=smoothstep(${T.bare},${T.bare}+.14,fbm(wp.xz*.07+31.)+(b-.5)*.18);
+ wet=smoothstep(${T.shore},${T.shore}-.6,wp.y+(b-.5)*.5);trail=smoothstep(${T.bare},${T.bare}+.14,fbm(wp.xz*.07+31.)+(b-.5)*.18);
  vec3 c=mix(li,mo,smoothstep(${T.green},${T.green}+.26,a+(b-.5)*.5));c=mix(c,mu*1.05,max(trail*.85,wet));
- c*=mix(1.,.5,smoothstep(-.2,-.62,wp.y));c*=.78+.44*a;
+ // Broad drifts of color, damp hollows, and a darker line where the water has been
+ float broad=fbm(wp.xz*.023+3.);c*=mix(vec3(.82,.86,.92),vec3(1.14,1.06,.95),broad);
+ c*=mix(1.,.5,smoothstep(${(P.water.level + 0.42).toFixed(2)},${(P.water.level + 0.02).toFixed(2)},wp.y+(b-.5)*.16));c*=.74+.52*a;
  diffuseColor.rgb*=c;`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(roughness,.42,smoothstep(-.25,-.58,wp.y));");
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal=normalize(mix(normal,normalize(vNormal),max(max(trail,wet)*.75,smoothstep(8.,40.,length(vViewPosition)))));")
+      .replace("#include <roughnessmap_fragment>", `float roughnessFactor=mix(roughness,.34,smoothstep(${(P.water.level + 0.3).toFixed(2)},${(P.water.level + 0.05).toFixed(2)},wp.y));`);
   };
   const mesh = new THREE.Mesh(g, airy(m));
   mesh.receiveShadow = true;
@@ -89,14 +98,19 @@ function makeRiver() {
   const m = new THREE.MeshStandardMaterial({ color: P.water.color, roughness: 0.07, metalness: 0, transparent: true, opacity: P.water.opacity, envMapIntensity: 1.35 });
   m.onBeforeCompile = (s) => {
     s.uniforms.time = m.userData.time;
+    s.uniforms.land = { value: heightMap(P) };
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 wp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nwp=position;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 wp;uniform float time;${NOISE}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 wp;uniform float time;uniform sampler2D land;${NOISE}`)
+      .replace("#include <map_fragment>", `
+ // Clear at the edge, murky where it is deep
+ float deep=${P.water.level.toFixed(2)}-texture2D(land,wp.xz/${(WORLD * 2).toFixed(1)}+.5).r;
+ diffuseColor.a*=mix(.12,1.08,smoothstep(-.02,.55,deep));diffuseColor.rgb*=mix(1.5,.8,smoothstep(0.,.9,deep));`)
       .replace("#include <normal_fragment_maps>", `
- vec2 w=wp.xz;float e=.05;vec2 f1=w*1.1+vec2(.1,.35)*time,f2=w*3.1-vec2(.2,.5)*time;
+ vec2 w=wp.xz;float e=.05;vec2 f1=w*vec2(1.5,1.)+vec2(.08,.3)*time,f2=w*4.3-vec2(.2,.45)*time;
  float n0=fbm(f1)+.35*vn(f2),nx=fbm(f1+vec2(e,0.))+.35*vn(f2+vec2(e,0.)),nz=fbm(f1+vec2(0.,e))+.35*vn(f2+vec2(0.,e));
  float fade=1./(1.+length(vViewPosition)*.05);
- normal=normalize((viewMatrix*vec4(normalize(vec3((n0-nx)/e*.09*fade,1.,(n0-nz)/e*.09*fade)),0.)).xyz);`);
+ normal=normalize((viewMatrix*vec4(normalize(vec3((n0-nx)/e*.05*fade,1.,(n0-nz)/e*.05*fade)),0.)).xyz);`);
   };
   m.userData.time = { value: 0 };
   const mesh = new THREE.Mesh(g, airy(m));
@@ -106,16 +120,16 @@ function makeRiver() {
 }
 
 // ---------- plants ----------
-function leafy(material, height, bend) {
+function leafy(material, height, bend, kind) {
   const m = material.clone(), cut = m.transparent || m.alphaTest > 0;
-  if (cut) Object.assign(m, { transparent: false, alphaTest: 0.42, side: THREE.DoubleSide, depthWrite: true });
+  if (cut) Object.assign(m, { transparent: false, alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide, depthWrite: true });
   m.normalMap = null;
   m.metalness = 0;
   m.roughness = cut ? 0.72 : 0.92;
   m.envMapIntensity = 0.55;
   m.onBeforeCompile = (s) => {
     s.uniforms.wind = wind;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;").replace(
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float wind;varying vec4 spot;").replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
  #ifdef USE_INSTANCING
@@ -125,8 +139,24 @@ function leafy(material, height, bend) {
  #endif
  float up=clamp(position.y/${height.toFixed(2)},0.,1.);
  float sw=sin(wind*1.3+at.x*.35+at.y*.21)+.5*sin(wind*2.9+position.x*1.7+at.y);
+ #ifdef USE_INSTANCING
+ spot=vec4((instanceMatrix*vec4(position,1.)).xyz,length(position.xz));
+ #else
+ spot=vec4(position,1.);
+ #endif
  transformed.xz+=vec2(1.,.55)*sw*up*up*${bend.toFixed(3)};`
     );
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 spot;${NOISE}`);
+    if (kind === "rock")
+      s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+ // Weathered stone: evened out, blotched with lichen, dusty where it meets the ground
+ float gray=dot(diffuseColor.rgb,vec3(.3,.6,.1)),spots1=fbm(spot.xz*2.3+spot.y*1.9),spots2=fbm(spot.xy*7.+spot.z*5.);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(gray)*1.15+.05,.75)*(.55+.9*spots2);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.33,.2),smoothstep(.55,.7,spots1)*.55);`);
+    // Clumps of leaves differ in age and light, and the inside of a crown is dark
+    if (cut && kind !== "low")
+      s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+ float clump=vn(spot.xz*.55+spot.y*.8),young=vn(spot.xy*.9+spot.z*.7+9.);
+ diffuseColor.rgb*=mix(vec3(.62,.7,.72),vec3(1.28,1.18,.86),clump*.65+young*.35);diffuseColor.rgb*=.5+.5*smoothstep(.02,.2,spot.w);`);
     if (cut)
       // Leaves keep their cover when they are only a few pixels wide
       s.fragmentShader = s.fragmentShader.replace("#include <alphatest_fragment>", "vec2 ax=dFdx(vMapUv)*1024.,ay=dFdy(vMapUv)*1024.;diffuseColor.a*=1.+.28*clamp(.5*log2(max(dot(ax,ax),dot(ay,ay))),0.,5.);\n#include <alphatest_fragment>");
@@ -142,12 +172,12 @@ function leafy(material, height, bend) {
  #include <opaque_fragment>`
       );
   };
-  m.customProgramCacheKey = () => "leaf" + cut + height + bend + material.name;
+  m.customProgramCacheKey = () => "leaf" + cut + height + bend + material.name + kind;
   return airy(m);
 }
 
 // One model, planted many times. spots: [x, z, height in meters, turn, (sink)]
-async function plant(name, spots, { bend = 0.05, shadow = true, tint } = {}) {
+async function plant(name, spots, { bend = 0.05, shadow = true, tint, solid = true } = {}) {
   const src = await glb("plants/" + name), group = new THREE.Group();
   src.scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(src.scene), tall = box.max.y - box.min.y, cx = (box.max.x + box.min.x) / 2, cz = (box.max.z + box.min.z) / 2;
@@ -155,14 +185,14 @@ async function plant(name, spots, { bend = 0.05, shadow = true, tint } = {}) {
   src.scene.traverse((o) => {
     if (!o.isMesh) return;
     const g = unpack(o.geometry).applyMatrix4(new THREE.Matrix4().multiplyMatrices(fix, o.matrixWorld));
-    const m = leafy(o.material, 1, bend);
+    const m = leafy(o.material, 1, bend, name === "rock" ? "rock" : solid ? "tree" : "low");
     // Planted in nine beds, so the ones behind you cost nothing
     const beds = new Map(), side = (v) => (v < -14 ? 0 : v > 14 ? 2 : 1);
     for (const s of spots) { const k = side(s[0]) * 3 + side(s[1]); beds.set(k, [...(beds.get(k) || []), s]); }
     for (const bed of beds.values()) {
     const mesh = new THREE.InstancedMesh(g, m, bed.length);
     bed.forEach(([x, z, h, r, sink = 0], i) => {
-      mesh.setMatrixAt(i, M.compose(new V3(x, groundAt(x, z) - 0.04 - sink, z), q.setFromAxisAngle(up, r), new V3(h, h, h)));
+      mesh.setMatrixAt(i, M.compose(new V3(x, groundAt(x, z) - 0.04 - sink, z), q.setFromAxisAngle(up, r), name === "rock" ? new V3(h * (0.8 + hash(x, 3) * 0.9), h * (0.6 + hash(z, 5) * 0.6), h * (0.8 + hash(x, 9) * 0.7)) : new V3(h, h, h)));
       const k = 0.78 + hash(x, z) * 0.4;
       mesh.setColorAt(i, c.setRGB(k * (tint?.[0] ?? 1), k * (tint?.[1] ?? 1), k * (tint?.[2] ?? 1)));
     });
@@ -273,7 +303,7 @@ async function animalSource(sp) {
     m.metalnessMap = null;
     airy(m);
     if (sp.tint) m.color.multiply(new THREE.Color(sp.tint));
-    m.roughness = Math.max(0.62, m.roughness || 0.8);
+    if (m.name !== "eye") m.roughness = Math.max(0.62, m.roughness || 0.8);
     m.envMapIntensity = 0.8;
     if (o.geometry.attributes.color) m.vertexColors = true;
     if (sp.flies) m.side = THREE.DoubleSide;
@@ -287,15 +317,25 @@ async function animalSource(sp) {
   src.root = new THREE.Group();
   src.root.add(inner);
   src.root.updateMatrixWorld(true);
-  if (sp.hide) src.scene.traverse((o) => o.isMesh && airy(hide(o.material, { ...sp.hide, k: inner.scale.x })));
+  if (sp.hide) src.scene.traverse((o) => o.isMesh && o.material.name !== "eye" && airy(hide(o.material, { ...sp.hide, k: inner.scale.x })));
   if (sp.rig) {
     const rig = sp.fit ? fit(sp.rig, inner.scale.x) : sp.rig;
     const root = new THREE.Group(), meshes = [];
     src.scene.traverse((o) => o.isMesh && meshes.push(o));
-    for (const o of meshes) root.add(autoRig(new THREE.Mesh(unpack(o.geometry).applyMatrix4(o.matrixWorld), o.material), rig, (sp.cut || 0) * inner.scale.x));
+    for (const o of meshes) {
+      const g = unpack(o.geometry).applyMatrix4(o.matrixWorld);
+      root.add(autoRig(new THREE.Mesh(g, o.material), rig, (sp.cut || 0) * inner.scale.x));
+    }
     src.root = root;
   }
   if (!sp.flies) src.body = measure(src.root, sp.length);
+  // Skin with some depth to it, on the body itself rather than teeth or eyes
+  if (!sp.hide && !sp.flies) {
+    const size = (o) => o.geometry.attributes.position.count, all = [];
+    src.root.traverse((o) => o.isMesh && all.push(o));
+    const most = Math.max(...all.map(size));
+    for (const o of all) if (size(o) > most * 0.4) { o.geometry.computeBoundingBox(); const s = o.geometry.boundingBox.getSize(new V3()); relief(o.material, sp.length / Math.max(s.x, s.y, s.z), sp.length); }
+  }
   return src;
 }
 

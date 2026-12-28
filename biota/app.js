@@ -19,7 +19,7 @@ import {
 } from "./shaders.js?v=29";
 import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=49";
+import { OceanStage } from "./creatures3d.js?v=50";
 import { DiveScene, showSpecimen } from "./diveScene.js?v=58";
 import { LANDS, LAND_SPECIES } from "./land/lands.js?v=3";
 import { soundscape } from "./sound.js?v=10";
@@ -468,7 +468,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=2` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=3` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${place.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
@@ -486,7 +486,7 @@ $("#dive-counter").addEventListener("click", () => {
 });
 
 // Rendered by tools/descents.cjs.
-const descentImage = (siteId) => `descents/${siteId}.webp?v=6`;
+const descentImage = (siteId) => `descents/${siteId}.webp?v=7`;
 
 function enterDive(siteId, reloadScene = true) {
   const site = siteById(siteId);
