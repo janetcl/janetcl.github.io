@@ -199,10 +199,15 @@ void main() {
   col += uBeamColor * uStrength * (sum / weight);
   col += texture2D(uBloom, vUv).rgb * 0.22;
   // One grade for the whole frame.
-  col = max(vec3(0.0), mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.12));
+  col = max(vec3(0.0), mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.2));
+  vec2 off = vUv - 0.5;
+  col *= 1.14 - 0.36 * dot(off, off);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // Deeper shadows and cleaner highlights than the tone map leaves.
+  vec3 f = clamp(gl_FragColor.rgb, 0.0, 1.0);
+  gl_FragColor.rgb = mix(f, f * f * (3.0 - 2.0 * f), 0.28);
   // Hide banding in the smooth water gradients.
   gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
 }
@@ -280,7 +285,7 @@ class OceanPass {
     this.brightMat = material(brightFragment, filter());
     this.blurMat = material(blurFragment, filter());
     this.finalMat = material(finalFragment, {
-      uColor: { value: color.texture }, uBeams: { value: this.beams.texture }, uBloom: { value: this.bloom[1].texture }, uBeamColor: { value: null }, uStrength: { value: 0.085 },
+      uColor: { value: color.texture }, uBeams: { value: this.beams.texture }, uBloom: { value: this.bloom[1].texture }, uBeamColor: { value: null }, uStrength: { value: 0.1 },
     });
   }
 

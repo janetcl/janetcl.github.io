@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { sunStandIns } from "./oceanPass.js?v=6";
+import { sunStandIns } from "./oceanPass.js?v=7";
 
 // Animals skinned with licensed field photographs (see skins/CREDITS.md).
 // Each skin stacks the levelled side view over its silhouette. Stations are
@@ -7,96 +7,112 @@ import { sunStandIns } from "./oceanPass.js?v=6";
 // body only: whatever the silhouette holds beyond them is fin membrane.
 // girth: half-thickness in pixels. eye: x, y, pupil radius. pec: x, y, length.
 // wings: a shark's stiff pectorals, spread this far from the flank.
+// rows: scales between back and belly, about 24 unless set. sheen: how much they glint.
+// gill: rearmost point of the gill cover. mouth: corner to lip.
+// fan: outline of a paired fin in the photograph, cut out and hinged at root. pairs: where it is used, as
+// [x, y, how far out on the flank, size, angle, spread from the body, widening]. mend: torn fin edge to fill.
+// trim: background to drop, as [from x, to x, above or below].
 const fish = {
-  achillesTang: { girth: 74, eye: [888, 238, 14], pec: [795, 375, 120], fin: 0x2b2638, tail: [4.6, 0.055],
+  achillesTang: { rows: 42, girth: 74, eye: [888, 238, 14], pec: [795, 375, 120], fin: 0x2b2638, tail: [4.6, 0.055],
     body: [[200,285,345],[265,272,348],[330,205,385],[400,150,425],[500,100,458],[600,78,470],[700,85,474],[800,118,462],[880,165,428],[930,215,408],[965,280,395],[990,345,388],[1004,372,380]] },
-  anthias: { girth: 72, eye: [978, 270, 10], pec: [820, 370, 140], fin: 0xffb05a, tail: [6.4, 0.07],
+  anthias: { rows: 17, girth: 72, eye: [978, 270, 10], pec: [820, 370, 140], fin: 0xffb05a, tail: [6.4, 0.07],
     body: [[255,205,343],[300,223,342],[350,234,352],[400,240,374],[450,232,394],[500,222,408],[550,212,418],[600,200,425],[700,180,427],[780,162,415],[850,151,386],[900,161,368],[950,186,334],[985,213,298],[1012,246,268]] },
-  blacksmith: { girth: 78, eye: [925, 197, 13], pec: [765, 285, 155], fin: 0x9fb6b8, tail: [6, 0.06],
+  blacksmith: { rows: 13, girth: 78, eye: [925, 197, 13], pec: [765, 285, 155], fin: 0x9fb6b8, tail: [6, 0.06],
     body: [[150,156,254],[200,156,262],[250,138,282],[300,114,310],[350,95,335],[400,78,355],[450,62,370],[500,48,379],[600,32,385],[700,36,378],[800,48,355],[850,62,338],[900,92,315],[950,126,280],[980,150,250],[1010,180,206]] },
-  blueRock: { girth: 78, eye: [942, 258, 15], pec: [795, 280, 150], fin: 0x7f8b9c, tail: [4, 0.05],
+  blueRock: { rows: 26, girth: 78, eye: [942, 258, 15], pec: [795, 280, 150], fin: 0x7f8b9c, tail: [4, 0.05],
     body: [[195,160,262],[250,165,257],[300,150,272],[350,110,300],[400,80,322],[450,62,334],[520,58,338],[600,52,342],[680,54,350],[750,72,360],[810,96,362],[860,125,360],[900,155,355],[950,200,338],[985,245,320],[1012,285,302]] },
-  blueTang: { girth: 74, eye: [890, 212, 12], pec: [775, 395, 160], fin: 0x5b86d8, tail: [4.8, 0.05],
+  blueTang: { rows: 42, girth: 74, eye: [890, 212, 12], pec: [775, 395, 160], fin: 0x5b86d8, tail: [4.8, 0.05],
     body: [[262,274,372],[310,268,374],[350,205,398],[400,150,430],[450,113,456],[500,90,476],[600,64,497],[700,50,497],[770,48,484],[820,56,468],[870,82,444],[910,116,417],[950,176,389],[980,242,371],[1000,298,360],[1014,325,346]] },
-  chromis: { girth: 82, eye: [950, 274, 12], pec: [770, 330, 150], fin: 0x8d7a72, tail: [6.4, 0.06],
+  chromis: { rows: 13, girth: 82, eye: [950, 274, 12], pec: [770, 330, 150], fin: 0x8d7a72, tail: [6.4, 0.06],
     body: [[215,160,275],[270,150,285],[340,110,330],[420,75,378],[520,48,420],[620,30,445],[700,28,450],[780,45,445],[850,85,425],[910,140,392],[960,205,355],[995,262,335],[1005,300,318]] },
-  clownfish: { girth: 72, eye: [930, 245, 13], pec: [770, 300, 140], fin: 0xf08a2a, tail: [6.4, 0.07],
+  clownfish: { rows: 22, girth: 72, eye: [930, 245, 13], pec: [770, 300, 140], fin: 0xf08a2a, tail: [6.4, 0.07],
     body: [[215,200,345],[260,220,338],[300,220,342],[350,190,352],[400,150,365],[450,125,375],[500,112,385],[600,102,390],[700,100,392],[760,102,405],[800,110,405],[850,130,392],[900,155,368],[950,185,345],[985,215,318],[1010,245,290]] },
-  convictTang: { girth: 74, eye: [913, 188, 11], pec: [795, 330, 140], fin: 0xdfe3c4, tail: [5.2, 0.055],
+  convictTang: { rows: 42, girth: 74, eye: [913, 188, 11], pec: [795, 330, 140], fin: 0xdfe3c4, tail: [5.2, 0.055],
     body: [[200,232,305],[250,228,308],[310,190,345],[400,120,385],[500,85,425],[600,65,440],[700,55,440],[800,62,410],[870,95,365],[920,150,335],[960,215,315],[990,255,305],[1006,272,290]] },
-  copperRock: { girth: 78, eye: [868, 268, 22], pec: [680, 280, 160], fin: 0x9a7a68, tail: [3.8, 0.05],
+  copperRock: { rows: 25, girth: 78, eye: [868, 268, 22], pec: [680, 280, 160], fin: 0x9a7a68, tail: [3.8, 0.05],
+    gill: [636, 262], mouth: [905, 358, 1002, 300], pairs: [[694, 302, .94, 1, -2.9, .62, 1], [648, 346, .5, .62, -2.48, .3, 1]],
+    fan: { root: [690, 332], cut: [[664, 322], [706, 372], [682, 440], [610, 516], [534, 546], [478, 526], [474, 470], [500, 405], [560, 347]] },
+    mend: [[24, 240], [13, 300], [22, 362], [52, 404], [84, 424], [130, 330]],
     body: [[225,240,320],[280,225,310],[340,190,312],[400,145,320],[450,130,325],[520,118,340],[620,108,355],[700,110,372],[760,125,378],[830,150,380],[880,175,378],[920,190,368],[960,230,355],[990,255,345],[1012,285,325]] },
-  creole: { girth: 70, eye: [970, 142, 11], pec: [830, 200, 130], fin: 0xd98a7a, tail: [5.2, 0.065],
+  creole: { rows: 26, girth: 70, eye: [970, 142, 11], pec: [830, 200, 130], fin: 0xd98a7a, tail: [5.2, 0.065],
     body: [[240,130,222],[300,130,218],[350,112,238],[400,92,254],[450,75,264],[500,58,271],[600,34,274],[700,21,274],[800,21,264],[850,33,252],[900,63,234],[950,100,206],[990,134,175],[1012,150,160]] },
-  durgon: { girth: 84, eye: [800, 92, 9], pec: [770, 195, 90], fin: 0x232a3c, tail: [2.9, 0.035], undulate: 0.022,
+  durgon: { rows: 18, girth: 84, eye: [800, 92, 9], pec: [770, 195, 90], fin: 0x232a3c, tail: [2.9, 0.035], undulate: 0.022,
     body: [[200,168,245],[260,165,240],[320,140,248],[400,100,275],[480,72,305],[560,50,312],[660,30,318],[760,25,310],[850,48,290],[920,80,255],[970,115,222],[1000,145,195],[1008,162,178]] },
-  fourspot: { girth: 62, eye: [858, 290, 13], pec: [745, 350, 150], fin: 0xffd84a, tail: [5, 0.04],
+  fourspot: { rows: 17, girth: 62, eye: [858, 290, 13], pec: [745, 350, 150], fin: 0xffd84a, tail: [5, 0.04],
     body: [[165,305,368],[200,285,375],[240,215,400],[320,120,440],[420,65,470],[520,40,482],[620,38,470],[700,55,455],[780,110,440],[850,170,410],[900,220,380],[950,262,352],[985,285,330],[1005,300,318]] },
-  frenchAngelfish: { girth: 80, eye: [940, 380, 20], pec: [850, 565, 150], fin: 0x2a3148, tail: [5, 0.05],
+  frenchAngelfish: { rows: 15, girth: 80, eye: [940, 380, 20], pec: [850, 565, 150], fin: 0x2a3148, tail: [5, 0.05],
     body: [[250,440,585],[300,370,620],[350,290,660],[400,220,700],[450,165,735],[500,130,755],[600,95,770],[700,110,760],[760,145,750],[820,190,735],[870,245,700],[910,300,650],[950,380,590],[985,420,540],[1008,450,490]] },
-  garibaldi: { girth: 84, eye: [955, 244, 10], pec: [805, 345, 160], fin: 0xff7a30, tail: [4.4, 0.055],
+  garibaldi: { rows: 14, girth: 84, eye: [955, 244, 10], pec: [805, 345, 160], fin: 0xff7a30, tail: [4.4, 0.055],
     body: [[205,163,300],[250,169,297],[310,167,310],[360,130,340],[420,95,380],[500,74,408],[580,52,432],[660,36,444],[740,25,440],[800,35,424],[850,55,398],[900,92,376],[940,132,352],[975,186,328],[1000,232,308],[1013,262,288]] },
-  giantTrevally: { girth: 62, eye: [927, 239, 13], pec: [770, 280, 230], fin: 0x9aa4a8, tail: [4.4, 0.055],
+  giantTrevally: { rows: 38, girth: 62, eye: [927, 239, 13], pec: [770, 280, 230], fin: 0x9aa4a8, tail: [4.4, 0.055],
     body: [[180,212,245],[240,208,248],[280,190,262],[340,150,295],[400,112,325],[460,80,350],[520,62,368],[600,52,366],[700,53,364],[780,68,360],[840,90,358],[900,130,355],[950,185,345],[985,245,336],[1012,295,325]] },
-  goatfish: { girth: 66, eye: [900, 198, 15], pec: [785, 245, 130], fin: 0xf6e7a0, tail: [5, 0.075], barbels: [945, 283],
+  goatfish: { rows: 12, girth: 66, eye: [900, 198, 15], pec: [785, 245, 130], fin: 0xf6e7a0, tail: [5, 0.075], barbels: [945, 283],
     body: [[190,225,300],[250,215,302],[330,198,306],[420,150,318],[520,122,326],[620,108,328],[720,98,325],[820,110,312],[900,135,298],[950,165,285],[985,200,268],[1005,232,248]] },
-  grunt: { girth: 66, eye: [943, 214, 17], pec: [775, 270, 115], fin: 0xf0dc4a, tail: [5.2, 0.06],
+  grunt: { rows: 20, girth: 66, eye: [943, 214, 17], pec: [775, 270, 115], fin: 0xf0dc4a, tail: [5.2, 0.06],
     body: [[195,222,300],[300,216,306],[350,209,325],[400,185,345],[450,158,360],[500,132,363],[600,88,361],[700,68,357],[800,62,336],[850,82,322],[900,118,303],[950,165,286],[990,205,263],[1010,235,246]] },
-  hawaiianSergeant: { girth: 80, eye: [915, 272, 14], pec: [755, 355, 170], fin: 0xeef0dc, tail: [6, 0.06],
+  hawaiianSergeant: { rows: 13, girth: 80, eye: [915, 272, 14], pec: [755, 355, 170], fin: 0xeef0dc, tail: [6, 0.06],
     body: [[205,225,335],[260,205,345],[330,130,390],[420,90,440],[520,65,465],[620,52,472],[720,62,468],[800,95,445],[870,140,410],[930,195,365],[975,245,325],[1005,275,300]] },
-  humuhumu: { girth: 84, eye: [797, 120, 12], pec: [735, 275, 95], fin: 0xd8d2c4, tail: [3.1, 0.03], undulate: 0.024,
+  humuhumu: { rows: 17, girth: 84, eye: [797, 120, 12], pec: [735, 275, 95], fin: 0xd8d2c4, tail: [3.1, 0.03], undulate: 0.024,
     body: [[205,180,268],[280,165,300],[360,115,330],[450,75,345],[550,50,358],[650,38,365],[740,42,355],[820,85,325],[900,112,285],[960,135,248],[995,155,215],[1006,165,190]] },
-  kelpBass: { girth: 62, eye: [966, 210, 10], pec: [815, 255, 130], fin: 0xb89a78, tail: [3.8, 0.055],
+  kelpBass: { rows: 26, girth: 62, eye: [966, 210, 10], pec: [815, 255, 130], fin: 0xb89a78, tail: [3.8, 0.055],
+    gill: [856, 212], mouth: [945, 270, 1010, 243], pairs: [[832, 238, .95, 1.05, -2.9, .55, 1.6], [776, 335, .5, .9, -2.5, .3, 1.1]],
+    fan: { root: [776, 344], cut: [[712, 335], [794, 342], [776, 392], [746, 437], [712, 467], [700, 440], [705, 390]] },
     body: [[200,165,302],[260,176,298],[310,172,303],[370,152,322],[430,128,334],[500,106,342],[580,95,345],[650,84,344],[720,68,342],[780,67,338],[840,82,328],[900,112,318],[950,152,300],[985,188,278],[1010,226,254]] },
-  kelpRock: { girth: 92, eye: [808, 378, 26], pec: [620, 440, 190], fin: 0xb3aa8c, tail: [3.8, 0.05],
+  kelpRock: { rows: 24, girth: 92, eye: [808, 378, 26], pec: [620, 440, 190], fin: 0xb3aa8c, tail: [3.8, 0.05],
+    gill: [606, 380], mouth: [925, 438, 1010, 392], trim: [[868, 1024, -1], [676, 770, 1]], pairs: [[628, 452, .94, 1, -2.92, .6, 1.7], [676, 535, .5, .86, -2.45, .3, 1.1]],
+    fan: { root: [680, 552], cut: [[556, 540], [692, 552], [668, 592], [620, 652], [588, 702], [548, 732], [516, 705], [533, 640], [553, 580]] },
     body: [[215,365,485],[260,360,478],[300,310,478],[350,240,490],[400,205,505],[450,180,520],[520,160,535],[600,150,545],[670,155,560],[750,185,555],[820,225,540],[880,265,515],[930,305,485],[970,350,465],[1010,395,440]] },
-  king: { girth: 78, eye: [925, 345, 12], pec: [885, 440, 150], fin: 0xd8a040, tail: [4.8, 0.04],
+  king: { rows: 22, girth: 78, eye: [925, 345, 12], pec: [885, 440, 150], fin: 0xd8a040, tail: [4.8, 0.04],
     body: [[246,305,455],[300,215,540],[350,152,590],[400,115,625],[500,78,655],[600,60,668],[700,58,662],[760,80,660],[800,108,656],[850,162,648],[900,226,600],[950,305,545],[985,358,488],[1010,398,446]] },
-  longnoseButterfly: { girth: 58, eye: [768, 293, 14], pec: [640, 365, 130], fin: 0xeaf4f4, tail: [5.4, 0.035],
+  longnoseButterfly: { rows: 26, girth: 58, eye: [768, 293, 14], pec: [640, 365, 130], fin: 0xeaf4f4, tail: [5.4, 0.035],
     body: [[130,258,325],[160,250,335],[210,150,430],[280,90,455],[380,70,460],[500,75,452],[600,90,440],[680,120,420],[740,190,392],[790,255,360],[840,272,335],[900,282,320],[960,288,312],[1005,292,306]] },
-  millet: { girth: 60, eye: [905, 308, 14], pec: [800, 335, 130], fin: 0xffe36a, tail: [5.5, 0.04],
+  millet: { rows: 17, girth: 60, eye: [905, 308, 14], pec: [800, 335, 130], fin: 0xffe36a, tail: [5.5, 0.04],
     body: [[135,260,338],[200,262,343],[260,180,390],[330,95,440],[420,55,480],[540,35,498],[660,32,497],[760,45,480],[840,85,440],[900,135,390],[940,200,350],[975,250,310],[1005,280,288]] },
-  moorishIdol: { girth: 50, eye: [878, 158, 11], pec: [835, 235, 95], fin: 0xe8f0f2, tail: [4.2, 0.05],
+  moorishIdol: { rows: 42, girth: 50, eye: [878, 158, 11], pec: [835, 235, 95], fin: 0xe8f0f2, tail: [4.2, 0.05],
     body: [[430,195,245],[470,190,270],[520,150,345],[600,90,400],[680,70,420],[760,80,415],[820,100,395],[870,140,360],[905,190,310],[930,222,282],[965,240,272],[1003,246,256]] },
-  napoleonWrasse: { girth: 82, eye: [907, 163, 10], pec: [745, 320, 150], fin: 0x6f8a6c, tail: [3, 0.05],
+  napoleonWrasse: { rows: 13, girth: 82, eye: [907, 163, 10], pec: [745, 320, 150], fin: 0x6f8a6c, tail: [3, 0.05],
     body: [[225,192,368],[300,190,365],[350,150,378],[400,105,402],[450,75,425],[500,50,440],[560,28,450],[640,15,452],[700,22,450],[760,48,445],[820,90,440],[870,130,425],[910,165,400],[950,205,375],[985,238,345],[1010,262,315]] },
-  opaleye: { girth: 78, eye: [897, 292, 16], pec: [735, 360, 150], fin: 0xa89460, tail: [4, 0.05],
+  opaleye: { rows: 20, girth: 78, eye: [897, 292, 16], pec: [735, 360, 150], fin: 0xa89460, tail: [4, 0.05],
     body: [[130,292,440],[180,285,412],[230,255,405],[300,198,420],[360,168,440],[430,146,460],[500,133,468],[580,123,474],[660,118,476],[735,120,474],[800,148,458],[850,180,446],[900,215,434],[950,265,424],[985,312,416],[1006,350,402]] },
-  parrotfish: { girth: 98, eye: [886, 166, 8], pec: [755, 245, 130], fin: 0xd79a92, tail: [3.7, 0.05],
+  parrotfish: { rows: 11, girth: 98, eye: [886, 166, 8], pec: [755, 245, 130], fin: 0xd79a92, tail: [3.7, 0.05],
     body: [[210,170,275],[270,165,290],[340,125,300],[430,75,312],[540,38,318],[650,28,320],[750,38,315],[840,75,298],[910,115,275],[960,150,250],[995,180,230],[1006,205,215]] },
-  pilePerch: { girth: 66, eye: [930, 222, 17], pec: [790, 235, 160], fin: 0x8f949c, tail: [4.4, 0.055],
+  pilePerch: { rows: 22, girth: 66, eye: [930, 222, 17], pec: [790, 235, 160], fin: 0x8f949c, tail: [4.4, 0.055],
     body: [[230,155,245],[290,152,243],[340,140,250],[400,100,285],[450,65,310],[500,42,325],[580,22,335],[660,18,338],[740,28,332],[800,48,318],[860,85,305],[910,125,290],[950,165,272],[985,200,255],[1010,218,240]] },
-  purple: { girth: 74, eye: [963, 336, 10], pec: [800, 395, 140], fin: 0xd89adf, tail: [6.2, 0.07],
+  purple: { rows: 17, girth: 74, eye: [963, 336, 10], pec: [800, 395, 140], fin: 0xd89adf, tail: [6.2, 0.07],
     body: [[315,195,370],[380,222,380],[430,214,398],[500,190,436],[550,167,460],[600,148,472],[700,132,481],[750,136,481],[800,152,469],[850,185,447],[900,230,418],[950,275,383],[985,302,345],[1010,309,319]] },
-  reefClown: { girth: 64, eye: [932, 204, 10], pec: [770, 212, 125], fin: 0x8a5a30, tail: [6.2, 0.07],
+  reefClown: { rows: 22, girth: 64, eye: [932, 204, 10], pec: [770, 212, 125], fin: 0x8a5a30, tail: [6.2, 0.07],
     body: [[225,115,188],[280,106,190],[330,75,200],[400,52,212],[500,40,235],[600,30,265],[700,32,276],[780,46,280],[850,58,276],[900,74,268],[950,98,250],[985,130,225],[1012,165,196]] },
-  regalTang: { girth: 66, eye: [897, 112, 12], pec: [800, 215, 110], fin: 0x2f7fe0, tail: [5.4, 0.055],
+  regalTang: { rows: 42, girth: 66, eye: [897, 112, 12], pec: [800, 215, 110], fin: 0x2f7fe0, tail: [5.4, 0.055],
     body: [[245,150,205],[300,125,222],[350,105,240],[400,85,258],[450,70,270],[500,58,280],[600,42,292],[700,34,296],[780,32,294],[850,48,288],[900,70,278],[950,105,256],[985,140,232],[1010,162,205]] },
-  saddle: { girth: 66, eye: [912, 154, 8], pec: [780, 205, 120], fin: 0x5b86c8, tail: [3.4, 0.045],
+  saddle: { rows: 13, girth: 66, eye: [912, 154, 8], pec: [780, 205, 120], fin: 0x5b86c8, tail: [3.4, 0.045],
     body: [[190,102,188],[300,98,205],[400,75,225],[500,55,237],[600,45,242],[700,43,244],[790,50,242],[860,70,232],[920,95,215],[970,130,192],[1005,160,172]] },
-  sardine: { girth: 44, eye: [913, 89, 12], pec: [790, 160, 90], fin: 0xaebcc4, tail: [6.8, 0.06],
+  sardine: { rows: 12, girth: 44, eye: [913, 89, 12], pec: [790, 160, 90], fin: 0xaebcc4, tail: [6.8, 0.06],
     body: [[150,92,146],[200,84,150],[280,72,166],[360,58,174],[440,46,182],[520,34,190],[600,28,194],[700,30,196],[780,38,194],[850,45,190],[900,54,184],[950,68,176],[985,84,160],[1010,110,146]] },
-  senorita: { girth: 54, eye: [943, 115, 11], pec: [805, 140, 120], fin: 0xd8c070, tail: [4, 0.05],
+  senorita: { rows: 13, girth: 54, eye: [943, 115, 11], pec: [805, 140, 120], fin: 0xd8c070, tail: [4, 0.05],
     body: [[165,46,106],[210,40,111],[260,42,120],[330,44,138],[400,46,149],[470,40,155],[540,31,159],[620,24,164],[700,19,166],[770,18,162],[830,24,154],[880,34,150],[920,46,146],[955,62,136],[985,80,126],[1012,98,113]] },
-  sergeant: { girth: 80, eye: [955, 278, 15], pec: [805, 340, 165], fin: 0xdfe6dc, tail: [6, 0.06],
+  sergeant: { rows: 13, girth: 80, eye: [955, 278, 15], pec: [805, 340, 165], fin: 0xdfe6dc, tail: [6, 0.06],
     body: [[262,212,338],[310,206,342],[360,172,364],[400,120,400],[450,88,440],[500,70,468],[560,50,481],[620,41,484],[700,37,490],[750,47,492],[800,77,481],[850,112,462],[900,166,436],[950,228,396],[985,285,364],[1010,322,344]] },
-  sheephead: { girth: 70, eye: [878, 117, 12], pec: [735, 205, 160], fin: 0xe0937a, tail: [4.2, 0.06],
+  sheephead: { rows: 17, girth: 70, eye: [878, 117, 12], pec: [735, 205, 160], fin: 0xe0937a, tail: [4.2, 0.06],
+    gill: [726, 172], mouth: [872, 238, 1006, 166], pairs: [[722, 196, .95, 1, -2.75, .6, 1], [668, 282, .45, .62, -2.6, .3, .7]],
+    fan: { root: [715, 228], cut: [[688, 232], [722, 226], [748, 262], [780, 300], [786, 372], [750, 390], [690, 387], [622, 362], [634, 310], [670, 270]] },
     body: [[170,140,275],[220,150,265],[300,140,260],[350,105,264],[400,80,275],[450,62,286],[520,45,284],[600,28,290],[700,15,292],[780,12,272],[850,22,252],[900,48,238],[950,95,215],[985,122,190],[1012,142,162]] },
-  squirrel: { girth: 62, eye: [895, 153, 24], pec: [715, 205, 115], fin: 0xe8a090, tail: [5.4, 0.055],
+  squirrel: { rows: 10, girth: 62, eye: [895, 153, 24], pec: [715, 205, 115], fin: 0xe8a090, tail: [5.4, 0.055],
     body: [[200,74,132],[250,74,146],[300,60,168],[350,45,185],[400,38,198],[500,22,210],[600,14,215],[700,16,217],[780,22,217],[850,38,208],[900,55,193],[950,85,175],[985,115,157],[1010,132,146]] },
-  stripedPerch: { girth: 68, eye: [921, 227, 15], pec: [770, 265, 160], fin: 0xb08a78, tail: [4.4, 0.055],
+  stripedPerch: { rows: 22, girth: 68, eye: [921, 227, 15], pec: [770, 265, 160], fin: 0xb08a78, tail: [4.4, 0.055],
     body: [[235,150,270],[290,145,265],[340,132,290],[380,110,325],[420,75,350],[480,45,378],[560,22,392],[640,14,398],[720,22,392],[780,48,378],[840,85,360],[890,125,332],[930,165,305],[960,200,290],[985,225,284]] },
-  twoBand: { girth: 80, eye: [976, 275, 13], pec: [765, 312, 140], fin: 0xf8b040, tail: [6, 0.065],
+  twoBand: { rows: 22, girth: 80, eye: [976, 275, 13], pec: [765, 312, 140], fin: 0xf8b040, tail: [6, 0.065],
     body: [[235,172,326],[290,183,330],[340,168,355],[400,146,385],[450,115,410],[500,86,430],[560,64,450],[640,42,470],[720,24,490],[800,18,478],[850,46,450],[900,90,420],[950,140,395],[980,190,374],[1000,238,346],[1012,288,320]] },
-  vermilionRock: { girth: 78, eye: [963, 273, 16], pec: [790, 320, 150], fin: 0xd8552c, tail: [3.8, 0.05],
+  vermilionRock: { rows: 25, girth: 78, eye: [963, 273, 16], pec: [790, 320, 150], fin: 0xd8552c, tail: [3.8, 0.05],
+    gill: [806, 262], mouth: [948, 312, 1010, 284], pairs: [[806, 322, .94, .92, -2.9, .62, 1.75], [706, 372, .5, .9, -2.5, .3, 1.15]],
+    fan: { root: [704, 384], cut: [[636, 374], [716, 382], [712, 415], [680, 482], [650, 535], [610, 574], [576, 545], [578, 470], [598, 410]] },
     body: [[230,235,325],[290,225,335],[350,190,345],[420,160,352],[500,130,360],[580,115,365],[680,100,375],[760,95,385],[840,110,375],[880,135,362],[920,170,345],[960,205,325],[990,235,305],[1012,262,290]] },
   whitetipShark: { girth: 60, eye: [996, 227, 5], pec: [872, 236, 150], fin: 0x4b4b4c, tail: [2.6, 0.06], wings: 170,
     body: [[232,156,198],[300,145,206],[350,133,217],[400,125,220],[450,122,228],[500,118,237],[550,119,241],[600,118,244],[650,119,247],[700,122,250],[750,132,256],[800,144,265],[850,158,274],[900,173,278],[950,190,268],[985,203,252],[1011,220,238]] },
-  yellowtail: { girth: 74, eye: [868, 212, 14], pec: [768, 332, 155], fin: 0x8d8a80, tail: [4.6, 0.045],
+  yellowtail: { rows: 42, girth: 74, eye: [868, 212, 14], pec: [768, 332, 155], fin: 0x8d8a80, tail: [4.6, 0.045],
     body: [[250,276,340],[300,265,331],[340,212,342],[400,142,375],[450,96,395],[500,66,410],[550,45,420],[620,30,430],[700,22,432],[750,34,428],[800,62,410],[850,100,385],[900,150,367],[930,195,363],[960,245,362],[990,295,360],[1012,318,344]] },
-  yellowtailSnapper: { girth: 64, eye: [916, 134, 11], pec: [780, 190, 110], fin: 0xf4e27a, tail: [4.6, 0.065],
+  yellowtailSnapper: { rows: 20, girth: 64, eye: [916, 134, 11], pec: [780, 190, 110], fin: 0xf4e27a, tail: [4.6, 0.065],
     body: [[272,108,198],[340,107,192],[400,92,214],[450,72,232],[500,50,240],[550,33,244],[600,22,248],[700,13,254],[750,16,257],[800,28,258],[850,52,255],[900,85,247],[950,126,228],[990,160,202],[1010,176,186]] },
-  yellowTang: { girth: 70, eye: [866, 201, 15], pec: [835, 372, 135], fin: 0xffdf3a, tail: [4.8, 0.045],
+  yellowTang: { rows: 42, girth: 70, eye: [866, 201, 15], pec: [835, 372, 135], fin: 0xffdf3a, tail: [4.8, 0.045],
     body: [[215,295,402],[250,290,395],[310,220,440],[400,150,490],[500,95,520],[600,60,532],[700,50,525],[780,75,490],[840,130,440],[885,190,392],[920,248,362],[960,282,345],[995,300,330],[1006,312,320]] },
 };
 
@@ -198,6 +214,55 @@ function rayTexture() {
   return rays;
 }
 
+const sheet = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.round(w), height: Math.round(h) });
+const paint = (canvas, color) => {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 8;
+  return t;
+};
+const outline = (g, points, x = 0, y = 0) => {
+  g.beginPath();
+  for (const [px, py] of points) g.lineTo(px - x, py - y);
+  g.closePath();
+  g.fill();
+};
+
+// The photographed iris under a clear, bulging cornea. The pupil is repainted to remove the camera flash.
+const EYE = 1.75; // pupil radii covered
+function eyeMaterial(skin, [x, y, pupil]) {
+  const c = sheet(160, 160), g = c.getContext("2d", { willReadFrequently: true }), R = pupil * EYE, px = 80 / EYE;
+  g.drawImage(skin, x - R, y - R, 2 * R, 2 * R, 0, 0, 160, 160);
+  const data = g.getImageData(0, 0, 160, 160).data, iris = [0, 0, 0];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * 2 * Math.PI, at = (Math.round(80 + Math.sin(a) * px * 1.5) * 160 + Math.round(80 + Math.cos(a) * px * 1.5)) * 4;
+    for (let k = 0; k < 3; k++) iris[k] += data[at + k] / 48;
+  }
+  const tone = (k, gold, alpha) => `rgba(${iris.map((v, i) => Math.round(Math.min(255, lerp(v, [214, 164, 92][i], gold) * k))).join()},${alpha})`;
+  g.translate(80, 80);
+  const ring = g.createRadialGradient(0, 0, 0, 0, 0, px * 1.55);
+  for (const [at, color] of [[0, "#020304"], [0.54, "#040506"], [0.6, tone(0.35, 0.3, 1)], [0.645, tone(0.95, 0.75, 1)], [0.7, tone(0.7, 0.45, 0.85)], [0.82, tone(0.7, 0.2, 0.35)], [1, tone(0.8, 0, 0)]]) ring.addColorStop(at, color);
+  g.fillStyle = ring;
+  g.fillRect(-80, -80, 160, 160);
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.39996, from = px * (1.02 + 0.1 * ((i * 7) % 5) / 5), to = px * (1.2 + 0.3 * ((i * 3) % 7) / 7);
+    g.strokeStyle = i % 2 ? tone(1.5, 0.4, 0.22) : tone(0.25, 0, 0.25);
+    g.beginPath(); g.moveTo(Math.cos(a) * from, Math.sin(a) * from); g.lineTo(Math.cos(a) * to, Math.sin(a) * to); g.stroke();
+  }
+  return new THREE.MeshPhysicalMaterial({ map: paint(c, true), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8, side: THREE.DoubleSide });
+}
+
+// Thin membranes glow when the sun is behind them.
+const glowThrough = (shader, tail = [-9, 0]) => {
+  // Not where the tail meets the thick body.
+  shader.uniforms.uTailRoot = { value: tail };
+  shader.fragmentShader = "uniform vec2 uTailRoot;\n" + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * directionalLights[i].color * max(0.0, -dot(normal, directionalLights[i].direction)) * 0.45 * max(1.0 - smoothstep(uTailRoot.x - 0.12, uTailRoot.x, vBioLocalPos.x), smoothstep(0.04, 0.11, abs(vBioLocalPos.y - uTailRoot.y)));
+    #endif`);
+};
+
 const cornea = new THREE.MeshPhysicalMaterial({
   color: 0x050607, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3,
 });
@@ -232,6 +297,33 @@ function blade({ wings, pec, fin }, side) {
   return g;
 }
 
+// A side fin lifted out of the photograph: a cupped sheet around its hinge.
+function cutFan(image, height, { root, cut }) {
+  const xs = cut.map((p) => p[0]), ys = cut.map((p) => p[1]);
+  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, w = Math.max(...xs) + 4 - x0, h = Math.min(height, Math.max(...ys) + 4) - y0;
+  const colour = sheet(w, h), alpha = sheet(w, h), mask = sheet(w, h);
+  colour.getContext("2d").drawImage(image, x0, y0, w, h, 0, 0, w, h);
+  const m = mask.getContext("2d"), a = alpha.getContext("2d");
+  m.fillRect(0, 0, w, h);
+  m.filter = "blur(2px)";
+  m.fillStyle = "#fff";
+  outline(m, cut, x0, y0);
+  a.drawImage(image, x0, y0 + height, w, h, 0, 0, w, h);
+  a.globalCompositeOperation = "multiply";
+  a.drawImage(mask, 0, 0);
+  const map = paint(colour, true);
+  // Lie of the fin in the photograph, from its hinge to its middle.
+  const lie = Math.atan2(root[1] - ys.reduce((p, q) => p + q) / ys.length, xs.reduce((p, q) => p + q) / xs.length - root[0]);
+  const ax = Math.cos(lie), ay = Math.sin(lie);
+  const geometry = (side, widen) => surface(18, 18, (u, v) => {
+    const px = (x0 + u * w - root[0]) / UNIT, py = (root[1] - y0 - v * h) / UNIT;
+    const along = px * ax + py * ay, over = (py * ax - px * ay) * widen, x = along * ax - over * ay, y = along * ay + over * ax;
+    const r = Math.hypot(x, y), across = r && Math.asin(clamp(over / r, -1, 1));
+    return [[x, y, side * (0.55 * r * r - 0.16 * r * across * across)], [u, 1 - v]];
+  });
+  return { geometry, lie, material: new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.002, alphaMap: paint(alpha, false), alphaTest: 0.35, alphaToCoverage: true, roughness: 0.45, envMapIntensity: 0.6, side: THREE.DoubleSide }) };
+}
+
 async function loadFish(id) {
   const spec = fish[id];
   const skin = await loadSkin(id + ".webp");
@@ -251,37 +343,126 @@ async function loadFish(id) {
     return girthAt(x) * Math.sqrt(Math.max(0, 1 - ((2 * y - top - base) / (base - top)) ** 2));
   };
 
-  const map = band(skin, 0, 2, true), alphaMap = band(skin, 1, 2, false);
-  const bodyMat = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.0007, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 });
+  // Unpaired fins only: rims of background around the body and any side fin are taken out of the silhouette.
+  const map = band(skin, 0, 2, true);
+  let alphaMap = band(skin, 1, 2, false);
+  if (!spec.wings) {
+    const c = sheet(WIDTH, height), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(skin.image, 0, height, WIDTH, height, 0, 0, WIDTH, height);
+    g.fillStyle = "#fff";
+    if (spec.mend) outline(g, spec.mend);
+    const shape = g.getImageData(0, 0, WIDTH, height), solid = (x, y) => y >= 0 && y < height && shape.data[(y * WIDTH + x) * 4] > 127;
+    const run = [], from = Math.ceil(first), to = Math.floor(last);
+    for (let x = from; x <= to; x++) {
+      const [top, base] = stationAt(rows, x).map(Math.round);
+      let up = 0, down = 0;
+      while (solid(x, top - up - 1)) up++;
+      while (solid(x, base + down + 1)) down++;
+      run.push([top, base, up, down]);
+    }
+    // Keep a rim only where it grows into a fin.
+    const isFin = [2, 3].map((k) => {
+      const keep = new Array(run.length).fill(false);
+      for (let i = 0; i < run.length; i++) {
+        let end = i, most = 0;
+        while (end < run.length && run[end][k] > 2) most = Math.max(most, run[end++][k]);
+        if (most >= 16) keep.fill(true, i, end);
+        i = Math.max(i, end);
+      }
+      return keep;
+    });
+    g.fillStyle = "#000";
+    run.forEach(([top, base, up, down], i) => {
+      if (!isFin[0][i]) g.fillRect(from + i, top - up - 2, 1, up + 7);
+      if (!isFin[1][i]) g.fillRect(from + i, base - 5, 1, down + 7);
+    });
+    g.fillRect(to - 3, 0, WIDTH, height);
+    for (const [x0, x1, way] of spec.trim || []) for (let x = Math.max(from, x0); x < Math.min(to, x1); x++) {
+      const [top, base] = run[x - from];
+      g.fillRect(x, way < 0 ? 0 : base - 5, 1, way < 0 ? top + 5 : height);
+    }
+    if (spec.fan) for (const [x] of run.entries()) {
+      const px = from + x, xs = spec.fan.cut.map((p) => p[0]);
+      if (px > Math.min(...xs) - 12 && px < Math.max(...xs) + 12) g.fillRect(px, run[x][1] - 5, 1, height);
+    }
+    alphaMap = paint(c, false);
+  }
+  const bodyMat = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: spec.wings ? 0.0007 : 0.0013, roughness: spec.wings ? 0.5 : 0.4, metalness: 0, envMapIntensity: spec.wings ? 0.5 : 0.75 });
   // Median fins are cut out and write depth. The sheer pectorals blend, in the fixed order OceanStage sets.
   const finMat = new THREE.MeshStandardMaterial({
-    map, alphaMap, alphaTest: 0.3, alphaToCoverage: true, roughness: 0.6, envMapIntensity: 0.55, side: THREE.DoubleSide,
+    map, bumpMap: map, bumpScale: 0.0016, alphaMap, alphaTest: 0.3, alphaToCoverage: true, roughness: 0.6, envMapIntensity: 0.55, side: THREE.DoubleSide,
   });
   const pecMat = spec.wings ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, envMapIntensity: 0.4 }) : new THREE.MeshStandardMaterial({
     map: rayTexture(), color: spec.fin, transparent: true, opacity: 0.45, roughness: 0.5,
     side: THREE.DoubleSide, depthWrite: false,
   });
 
-  const body = surface(110, 48, (u, v) => {
+  const NX = spec.gill ? 190 : 110, NY = spec.gill ? 72 : 48;
+  // The gill cover stands proud of the shoulder, the socket rings the eye and the lips part.
+  const cover = (x, y) => {
+    if (!spec.gill) return 0;
+    const [gx, gy] = spec.gill, ahead = x - gx - 62 * ((y - gy) / 110) ** 2;
+    return smoothstep(ahead, -5, 7) * (1 - smoothstep(ahead, 20, 170)) * (1 - smoothstep(Math.abs(y - gy), 70, 125));
+  };
+  const relief = (x, y) => {
+    if (!spec.gill) return 0;
+    const [ex, ey, er] = spec.eye, [ax, ay, bx, by] = spec.mouth;
+    const k = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1);
+    const lip = Math.hypot(x - lerp(ax, bx, k), y - lerp(ay, by, k)), socket = Math.hypot(x - ex, y - ey) / er;
+    return 8 * cover(x, y) + 5 * Math.exp(-(((socket - 1.9) / 0.5) ** 2)) - 5 * Math.exp(-((lip / 6) ** 2)) + 3 * Math.exp(-(((lip - 14) / 7) ** 2));
+  };
+  const body = surface(NX, NY, (u, v) => {
     const x = lerp(first, last, u);
     const [top, base] = stationAt(rows, x);
-    const a = v * 2 * Math.PI;
+    const a = v * 2 * Math.PI, side = Math.sin(a);
     const nose = Math.min(1, Math.sqrt(70 * (1 - u))), stalk = Math.min(1, Math.sqrt(16 * u));
     const y = (top + base) / 2 - Math.cos(a) * (base - top) * 0.5 * nose;
-    return [point(x, y, Math.sin(a) * girthAt(x) * nose * stalk), [x / WIDTH, 1 - y / height]];
+    // The photograph is darkest at its very edge, so the skin there is taken from just inside it.
+    const inset = spec.wings ? 0 : 0.08 * Math.cos(a) ** 6 * nose;
+    const z = side * girthAt(x) * nose * stalk + Math.sign(side) * relief(x, y) * Math.min(1, 2 * Math.abs(side)) * nose;
+    return [point(x, y, z), [x / WIDTH, 1 - lerp(y, (top + base) / 2, inset) / height]];
   });
-  // Turn the rim's normals sideways so the flank shades continuously into the fins.
-  const normal = body.attributes.normal, n = new THREE.Vector3();
-  for (let i = 0; i < normal.count; i++) {
-    if (spec.wings) {
-      // A shark is round-backed: only close the seam along its spine.
-      if (i % 49) continue;
-      n.fromBufferAttribute(normal, i).add(new THREE.Vector3().fromBufferAttribute(normal, i + 48)).normalize();
-      normal.setXYZ(i, n.x, n.y, n.z); normal.setXYZ(i + 48, n.x, n.y, n.z);
-      continue;
+  if (!spec.wings) {
+    // Lay the scales out in rows that narrow with the body, so they shrink towards the tail.
+    const lay = new Float32Array((NX + 1) * (NY + 1) * 3), half = NY / 2, face = spec.gill ? spec.gill[0] + 20 : spec.pec[0] + 45;
+    const arcs = Array.from({ length: NX + 1 }, (_, i) => {
+      const x = lerp(first, last, i / NX), [top, base] = stationAt(rows, x), g = girthAt(x), arc = [0];
+      for (let j = 1; j <= half; j++) {
+        const a = ((j - 0.5) / half) * Math.PI;
+        arc.push(arc[j - 1] + (Math.PI / half) * Math.hypot(Math.sin(a) * (base - top) * 0.5, Math.cos(a) * g));
+      }
+      return arc;
+    });
+    const count = spec.rows || 24, widest = Math.max(...arcs.map((a) => a[half])) / count;
+    let along = 0;
+    for (let i = NX; i >= 0; i--) {
+      const size = Math.max(arcs[i][half] / count, widest * 0.42), x = lerp(first, last, i / NX);
+      along += (last - first) / NX / size;
+      const cover = lerp(1, 0.3, smoothstep(x, face - 30, face + 40)) * (1 - smoothstep(x, spec.eye[0] - 20, last - 10)) * lerp(0.2, 1, smoothstep(x, first, first + 45));
+      for (let j = 0; j <= NY; j++) {
+        const row = arcs[i][j <= half ? j : NY - j];
+        lay.set([along, (row - arcs[i][half] / 2) / size, cover], (i * (NY + 1) + j) * 3);
+      }
     }
-    const across = Math.sin(((i % 49) / 48) * 2 * Math.PI);
-    n.fromBufferAttribute(normal, i).lerp(new THREE.Vector3(0, 0.1, Math.sign(across) || 1), 0.8 - 0.55 * Math.abs(across)).normalize();
+    body.setAttribute("aScale", new THREE.BufferAttribute(lay, 3));
+  }
+  if (spec.gill) {
+    const at = body.attributes.position, weight = new Float32Array(at.count);
+    for (let i = 0; i < at.count; i++) weight[i] = Math.sign(at.getZ(i)) * cover(at.getX(i) * UNIT + WIDTH / 2, middle - at.getY(i) * UNIT);
+    body.setAttribute("aGill", new THREE.BufferAttribute(weight, 1));
+  }
+  // Turn the rim's normals sideways so the flank shades continuously into the fins.
+  const normal = body.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3();
+  for (let i = 0; i < normal.count; i++) {
+    const j = i % (NY + 1);
+    if (!j) {
+      // Close the seam along the spine.
+      n.fromBufferAttribute(normal, i).add(m.fromBufferAttribute(normal, i + NY)).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z); normal.setXYZ(i + NY, n.x, n.y, n.z);
+    }
+    if (spec.wings) continue; // a shark is round-backed
+    const across = Math.sin((j / NY) * 2 * Math.PI);
+    n.fromBufferAttribute(normal, i).lerp(m.set(0, 0, Math.sign(across) || 1), 0.3 - 0.25 * Math.abs(across)).normalize();
     normal.setXYZ(i, n.x, n.y, n.z);
   }
   // The median plane carries the tail and unpaired fins, rippling away from the body.
@@ -294,18 +475,37 @@ async function loadFish(id) {
   });
 
   const parts = [[body, bodyMat], [fins, finMat]].map(([g, m]) => new THREE.Mesh(g, m));
-  const pecs = [];
+  const pecs = [], eyeMat = eyeMaterial(skin.image, spec.eye), fan = spec.fan && cutFan(skin.image, height, spec.fan);
   for (const side of [-1, 1]) {
-    const eye = eyeball(spec.eye[2] / UNIT, side);
-    eye.position.fromArray(point(spec.eye[0], spec.eye[1], side * (flankAt(spec.eye[0], spec.eye[1]) + 0.5)));
+    const [ex, ey, er] = spec.eye;
+    const eye = new THREE.Mesh(surface(9, 30, (u, v) => {
+      const a = v * 2 * Math.PI, x = Math.cos(a) * u, y = Math.sin(a) * u, R = er * EYE;
+      const lift = flankAt(ex + x * R, ey + y * R) + relief(ex + x * R, ey + y * R) + 0.6 + R * 0.4 * Math.sqrt(1 - Math.min(1, u * u));
+      return [point(ex + x * R, ey + y * R, side * lift), [0.5 + x / 2, 0.5 - y / 2]];
+    }), eyeMat);
+    eye.userData.noSunShadow = true;
     parts.push(eye);
 
+    if (fan) {
+      // The same fin serves as the broad pectoral and, smaller, as the pelvic beneath it.
+      for (const [k, [x, y, z, size, angle, out, widen]] of spec.pairs.entries()) {
+        const fin = new THREE.Mesh(fan.geometry(side, widen), fan.material);
+        const [top, base] = stationAt(rows, x), turn = Math.atan2(Math.sin(angle - fan.lie), Math.cos(angle - fan.lie));
+        fin.position.fromArray(point(x, Math.min(y, base - 4), side * z * flankAt(x, clamp(y, top, base - 12))));
+        fin.scale.setScalar(size);
+        fin.rotation.set(0, side * out, turn, "YZX");
+        fin.userData = { pectoral: side, out, fan: true, stroke: k ? 0.6 : 1 };
+        pecs.push(fin);
+      }
+      continue;
+    }
+
     const [px, py, reach] = spec.pec;
-    const fan = spec.wings ? blade(spec, side) : surface(10, 12, (u, v) => {
+    const web = spec.wings ? blade(spec, side) : surface(10, 12, (u, v) => {
       const a = (v - 0.62) * 1.25, r = (u * reach * (0.82 + 0.18 * Math.sin(v * Math.PI))) / UNIT;
       return [[-Math.cos(a) * r, -Math.sin(a) * r - ((v - 0.5) * 16) / UNIT, side * 0.012 * Math.sin(u * 2.4)], [u, v]];
     });
-    const pec = new THREE.Mesh(fan, pecMat);
+    const pec = new THREE.Mesh(web, pecMat);
     pec.position.fromArray(point(px, py, side * (flankAt(px, py) + 1)));
     pec.userData.pectoral = side;
     pecs.push(pec);
@@ -318,7 +518,7 @@ async function loadFish(id) {
         new THREE.MeshStandardMaterial({ color: 0xf1e3cf, roughness: 0.5 })));
     }
   }
-  return { photo: true, spec, bodyMat, finMat, pecMat, parts, pecs };
+  return { photo: true, spec, bodyMat, finMat, pecMat, parts, pecs, eyeMat, fan, tailRoot: point(first, (rows[0][1] + rows[0][2]) / 2, 0).slice(0, 2) };
 }
 
 // Green turtle: a photograph from directly above, raised by a relief map (tools/turtle_relief.py).
@@ -395,24 +595,41 @@ export function mountPhotoAnimal(actor, template, enhance) {
   actor.ready = true;
 }
 
-function mountFish(actor, { spec, bodyMat, finMat, pecMat, pecs }, enhance, group) {
+function mountFish(actor, { spec, bodyMat, finMat, pecMat, eyeMat, fan, tailRoot, pecs }, enhance, group) {
   const [rate, amp] = spec.tail;
   const swim = {
     phase: actor.phase, freq: rate * (0.94 + 0.1 * actor.speed), amp, wave: 4.6,
     maxX: 0.5, spanX: 1, halfY: 0.25,
   };
   const body = bodyMat.clone(), fin = finMat.clone(), pec = pecMat.clone();
-  enhance(body, { key: "photo-skin", swim, scaleStrength: 0.045, scaleFreq: 54,
+  const eye = eyeMat.clone(), web = fan?.material.clone();
+  // The gill covers lift and settle as it breathes.
+  const breathe = spec.gill && ((shader) => {
+    shader.vertexShader = "attribute float aGill;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\ntransformed.z += aGill * 0.0065 * (0.5 + 0.5 * sin(uBioTime * 2.3 + 0.4 * sin(uBioTime * 0.7)));");
+  });
+  enhance(body, { key: breathe ? "photo-skin-gill" : "photo-skin", patch: breathe, swim, scaleStrength: spec.wings ? 0.045 : 0, scaleFreq: 54,
+    scales: spec.wings ? null : { depth: spec.rows > 36 ? 0.26 : lerp(0.3, 0.48, smoothstep(spec.rows || 24, 9, 24)), glint: spec.sheen ?? 1 },
     causticStrength: 0.2, grimeStrength: 0 });
-  enhance(fin, { key: "photo-fin", swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
-  enhance(pec, { key: "photo-pec", causticStrength: 0.08, grimeStrength: 0 });
+  enhance(eye, { key: "photo-eye", causticStrength: 0, grimeStrength: 0 });
+  enhance(fin, { key: "photo-fin", patch: (shader) => glowThrough(shader, tailRoot), swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
+  enhance(pec, { key: "photo-pec", patch: (shader) => glowThrough(shader), causticStrength: 0.08, grimeStrength: 0 });
+  if (web) enhance(web, { key: "photo-fan", causticStrength: 0.1, grimeStrength: 0, patch(shader) {
+    glowThrough(shader);
+    // The membrane trails behind the rays that drive it.
+    shader.uniforms.uRow = { value: rate * 1.35 };
+    shader.vertexShader = "uniform float uRow;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      float outward = length(position.xy) / 0.22;
+      transformed.z += 0.02 * outward * outward * sin(uBioTime * uRow - 1.9 * outward + position.y * 14.0) + 0.0016 * outward * sin(position.x * 190.0 - position.y * 120.0);`);
+  } });
   for (const child of group.children) {
     if (child.material === bodyMat) child.material = body;
     if (child.material === finMat) child.material = fin;
+    if (child.material === eyeMat) child.material = eye;
   }
   const paddles = pecs.map((p) => {
     const m = p.clone();
-    m.material = pec;
+    m.material = p.userData.fan ? web : pec;
     group.add(m);
     return m;
   });
@@ -425,6 +642,12 @@ function mountFish(actor, { spec, bodyMat, finMat, pecMat, pecs }, enhance, grou
     }
     for (const p of paddles) {
       const side = p.userData.pectoral;
+      if (p.userData.fan) {
+        const beat = t * row * (p.userData.stroke < 1 ? 0.5 : 1) + side * 0.35;
+        p.rotation.y = side * (p.userData.out + p.userData.stroke * (0.2 * Math.sin(beat + 0.3 * Math.sin(1.7 * t)) + 0.09 * Math.sin(t * 0.8)));
+        p.rotation.x = side * 0.16 * Math.cos(beat);
+        continue;
+      }
       p.rotation.y = side * (0.42 + 0.32 * Math.sin(t * row + 0.3 * Math.sin(1.7 * t) + side * 0.2));
       p.rotation.x = side * 0.12 * Math.cos(t * row);
     }

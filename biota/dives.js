@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=44";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=47";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -455,3 +455,69 @@ export function makeLamp(enhance) {
   group.add(motes);
   return group;
 }
+
+// Rock in cold, green water is hidden under what grows on it: pink coralline crust, turf where light
+// falls, orange sponge on the steep sides and carpets of strawberry anemones.
+export const livingRock = (shader) => {
+  shader.fragmentShader = /* glsl */ `
+    // Distance to the nearest of a jittered crowd, and its number.
+    vec2 crowd(vec3 p) {
+      vec3 base = floor(p - 0.5);
+      vec2 best = vec2(9.0, 0.0);
+      for (int i = 0; i < 8; i++) {
+        vec3 c = base + vec3(i & 1, (i >> 1) & 1, i >> 2);
+        vec3 at = c + 0.5 + 0.36 * (vec3(bioHash3(c), bioHash3(c + 17.3), bioHash3(c + 41.7)) - 0.5);
+        float d = distance(p, at);
+        if (d < best.x) best = vec2(d, bioHash3(c + 7.1));
+      }
+      return best;
+    }
+  ` + shader.fragmentShader.replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
+    {
+      vec3 at = vBioWorldPos, up = normalize(vBioWorldNormal), side = pow(abs(up), vec3(4.0));
+      side /= side.x + side.y + side.z;
+      vec3 stone = texture2D(map, at.zy * 0.5).rgb * side.x + texture2D(map, at.xz * 0.5).rgb * side.y + texture2D(map, at.xy * 0.5).rgb * side.z;
+      float near = 1.0 - smoothstep(7.0, 13.0, length(vViewPosition));
+      float vein = clamp(sqrt(dot(stone, vec3(0.33)) / 0.013), 0.35, 1.9);
+      // Detail finer than a pixel is left out rather than allowed to crawl.
+      float dot1 = max(length(dFdx(at)), length(dFdy(at)));
+      float mid = bioNoise3(at * 6.0), fine = mix(0.5, bioNoise3(at * 27.0), 1.0 - smoothstep(0.012, 0.03, dot1)), grit = mix(0.5, bioNoise3(at * 80.0), 1.0 - smoothstep(0.003, 0.009, dot1));
+      float broad = bioNoise3(at * 1.6) * 0.65 + bioNoise3(at * 3.7) * 0.35 + 0.22 * (mid - 0.5) + 0.1 * (fine - 0.5);
+      vec3 col = mix(vec3(0.052, 0.047, 0.04), vec3(0.12, 0.105, 0.085), fine) * vein;
+      float h = 0.02 * mid + 0.006 * fine * vein + 0.0008 * grit, rough = 0.9;
+
+      float crust = smoothstep(0.36, 0.42, broad), lip = crust * (1.0 - smoothstep(0.42, 0.47, broad));
+      vec3 pink = mix(vec3(0.15, 0.02, 0.045), vec3(0.30, 0.075, 0.095), mid * 0.6 + fine * 0.4) + vec3(0.13, 0.075, 0.08) * lip;
+      col = mix(col, pink * (0.75 + 0.5 * grit), crust * 0.92);
+      h += crust * (0.007 + 0.006 * fine);
+
+      float turf = smoothstep(0.3, 0.85, up.y) * smoothstep(0.50, 0.64, bioNoise3(at * 2.2 + 9.0) + 0.25 * (fine - 0.5));
+      col = mix(col, mix(vec3(0.022, 0.016, 0.006), vec3(0.12, 0.08, 0.022), fine * 0.6 + grit * 0.4), turf * 0.85);
+      h += turf * (0.012 * fine + 0.003 * grit);
+
+      float sponge = smoothstep(0.62, 0.65, bioNoise3(at * 2.7 + 31.0) + 0.12 * (mid - 0.5)) * smoothstep(0.85, 0.45, up.y);
+      vec2 pore = crowd(at * 16.0);
+      vec3 orange = mix(vec3(0.46, 0.085, 0.008), vec3(0.46, 0.20, 0.014), step(0.55, bioNoise3(at * 0.9 + 5.0)));
+      col = mix(col, orange * (0.75 + 0.4 * fine) * mix(1.0, smoothstep(0.08, 0.2, pore.x), near), sponge);
+      h += sponge * (0.026 + 0.012 * smoothstep(0.05, 0.25, pore.x));
+
+      float carpet = smoothstep(0.585, 0.62, bioNoise3(at * 1.9 + 57.0) + 0.1 * (fine - 0.5)) * (1.0 - sponge) * (1.0 - 0.8 * turf);
+      vec2 polyp = crowd(at * 21.0);
+      float body = carpet * smoothstep(0.47, 0.40, polyp.x);
+      vec3 berry = mix(vec3(0.36, 0.016, 0.04), vec3(0.50, 0.075, 0.10), polyp.y);
+      // Pale-tipped tentacles ring each one.
+      berry = mix(berry, vec3(0.60, 0.36, 0.35), smoothstep(0.24, 0.33, polyp.x) * smoothstep(0.35, 0.7, grit) * 0.6);
+      col = mix(col, mix(vec3(0.24, 0.03, 0.045), berry * smoothstep(-0.03, 0.09, polyp.x), near), mix(carpet * 0.8, body, near));
+      col *= 1.0 - 0.45 * near * carpet * (1.0 - body);
+      h += body * 0.030 * (1.0 - polyp.x * polyp.x * 4.0);
+      rough = mix(rough, 0.45, body);
+
+      // Creases stay dark and bare.
+      diffuseColor.rgb = col * (0.62 + 0.6 * smoothstep(0.2, 1.1, vColor.g));
+      roughnessFactor = rough;
+      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+      float det = dot(sx, r1) * faceDirection;
+      vec3 bend = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+      normal = normalize(mix(normal, normalize(abs(det) * normal - bend), 0.35 + 0.65 * near));
+    }`);
+};

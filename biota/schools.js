@@ -1,7 +1,7 @@
 // Fish of one species, drawn together. However many there are, each body part is one draw for
 // those close to the diver and one, with a lighter mesh, for those further off.
 import * as THREE from "./three.js";
-import { sunStandIns } from "./oceanPass.js?v=6";
+import { sunStandIns } from "./oceanPass.js?v=7";
 import { measureBody } from "./swimming.js?v=2";
 
 const MOST = 32; // fish per species
