@@ -11,7 +11,7 @@ import {
   seabedVertex,
   seabedFragment,
 } from "./shaders.js?v=29";
-import { renderOcean, warmOcean } from "./oceanPass.js?v=6";
+import { renderOcean, warmOcean } from "./oceanPass.js?v=7";
 
 // Shared terrain for navigation, reef placement and rendered sand
 // so bottom-dwellers (octopuses, morays) and coral colonies sit on the true sand surface with zero clipping.
@@ -2541,7 +2541,7 @@ export class OceanStage {
         ...this.water,
       },
     });
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(32, 32, 24), this.domeMat);
+    const dome = this.dome = new THREE.Mesh(new THREE.SphereGeometry(32, 32, 24), this.domeMat);
     dome.frustumCulled = false;
     this.scene.add(dome);
 
@@ -2637,7 +2637,7 @@ export class OceanStage {
         ...this.water,
       },
     });
-    const floor = new THREE.Mesh(floorGeo, this.seabedMat);
+    const floor = this.floor = new THREE.Mesh(floorGeo, this.seabedMat);
     floor.position.y = -2.85;
     // Another stage's sea floor may be in use, so put it back afterwards.
     const inUse = [drifts, edge];
@@ -2726,6 +2726,11 @@ export class OceanStage {
   }
 
   render(renderer, camera) {
+    if (this.backdrop?.visible) {
+      const { x, y } = renderer.getDrawingBufferSize(this.size ??= new THREE.Vector2());
+      this.backdrop.material.uniforms.uAspect.value = x / y;
+      this.backdrop.material.uniforms.uTime.value = this.time;
+    }
     renderOcean(renderer, this, camera);
   }
 
@@ -2781,6 +2786,62 @@ export class OceanStage {
       this.seabedMat.uniforms.uSandColor.value.set(0xc9bfa2);
       this.beamColor.set(0xa6f7f5);
     }
+  }
+
+  // The animal's own dive site, thrown out of focus behind it. Sand and surface stand in until it arrives.
+  setBackdrop(siteId) {
+    if (this.backdropSite === siteId) return;
+    this.backdropSite = siteId;
+    const show = (on) => {
+      for (const o of [this.dome, this.waterSurface, this.floor]) o.visible = !on;
+      if (this.backdrop) this.backdrop.visible = on;
+    };
+    show(false);
+    if (!siteId) return;
+    new THREE.TextureLoader().load(`descents/${siteId}.webp?v=5`, (map) => {
+      if (this.backdropSite !== siteId) return map.dispose();
+      map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
+      if (!this.backdrop) {
+        this.backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+          depthWrite: false,
+          defines: { TAPS: matchMedia("(pointer: coarse)").matches ? 18 : 40 },
+          uniforms: { uMap: { value: null }, uTime: { value: 0 }, uAspect: { value: 1 } },
+          vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }",
+          fragmentShader: `
+            varying vec2 vUv;
+            uniform sampler2D uMap;
+            uniform float uTime, uAspect;
+            void main() {
+              vec2 p = (vUv - 0.5) * vec2(min(uAspect, 1.0), 1.0 / max(uAspect, 1.0)) * 0.92 + vec2(0.5, 0.44);
+              p.x += 0.012 * sin(uTime * 0.13);
+              p += 0.0022 * vec2(sin(uTime * 0.9 + p.y * 11.0), cos(uTime * 0.7 + p.x * 9.0));
+              vec3 sum = vec3(0.0);
+              float weight = 0.0;
+              // An open lens spreads bright points into discs.
+              for (int i = 0; i < TAPS; i++) {
+                float a = float(i) * 2.39996;
+                vec3 c = textureLod(uMap, p + 0.016 * sqrt((float(i) + 0.5) / float(TAPS)) * vec2(cos(a), sin(a)), 2.5).rgb;
+                float w = 0.25 + 4.0 * pow(max(c.r, max(c.g, c.b)), 3.0);
+                sum += c * w;
+                weight += w;
+              }
+              vec3 c = sum / weight;
+              // The picture is already developed, so return it to scene light.
+              gl_FragColor = vec4(0.72 * c / (1.12 - 0.92 * min(c, 1.0)), 1.0);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }`,
+        }));
+        this.backdrop.frustumCulled = false;
+        this.backdrop.renderOrder = -3;
+        this.scene.add(this.backdrop);
+      }
+      const { uMap } = this.backdrop.material.uniforms;
+      uMap.value?.dispose();
+      uMap.value = map;
+      map.colorSpace = THREE.SRGBColorSpace;
+      show(true);
+    });
   }
 
   loadSpecies(sp, siteId = null) {

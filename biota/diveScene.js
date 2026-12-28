@@ -1,6 +1,6 @@
 import { population } from "./populations.js?v=7";
 import { hasRaySkin, loadRaySkin } from "./rays.js?v=1";
-import { loadReefFish, mountReefFish } from "./reefFish.js?v=12";
+import { loadReefFish, mountReefFish } from "./reefFish.js?v=13";
 // Biota — True 3D Underwater Dive Scene
 // 100% real 3D geometry:
 // - Real Smithsonian Institution CC0 3D-scanned coral colonies (Porites hawaiiensis, Pocillopora,
@@ -12,7 +12,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=12";
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
 import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=5";
-import { School, Shoals, lighten } from "./schools.js?v=3";
+import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=2";
 import { prepareOctopus } from "./octopus.js?v=4";
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=44";
+} from "./creatures3d.js?v=45";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { SPECIES } from "./data.js?v=19";
 
@@ -1927,6 +1927,7 @@ const CLEAR = { absorb: 0, haze: 0.12 };
 // Use the same meshes for the specimen viewer, with an independent pause clock.
 export function showSpecimen(stage, sp, site) {
   stage.loadSpecies(sp, site);
+  stage.setBackdrop(site);
   const original = stage.activeCreature;
   const otter=sp.archetype==="otter";
   const reef=!otter && loadReefFish(sp.id);

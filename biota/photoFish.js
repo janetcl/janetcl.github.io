@@ -1,5 +1,5 @@
 import * as THREE from "./three.js";
-import { sunStandIns } from "./oceanPass.js?v=6";
+import { sunStandIns } from "./oceanPass.js?v=7";
 
 // Animals skinned with licensed field photographs (see skins/CREDITS.md).
 // Each skin stacks the levelled side view over its silhouette. Stations are
@@ -7,6 +7,8 @@ import { sunStandIns } from "./oceanPass.js?v=6";
 // body only: whatever the silhouette holds beyond them is fin membrane.
 // girth: half-thickness in pixels. eye: x, y, pupil radius. pec: x, y, length.
 // wings: a shark's stiff pectorals, spread this far from the flank.
+// gill: rearmost point of the gill cover. mouth: corner to lip.
+// fan: outline of a side fin in the photograph, cut out and hinged at root. mend: torn fin edge to fill.
 const fish = {
   achillesTang: { girth: 74, eye: [888, 238, 14], pec: [795, 375, 120], fin: 0x2b2638, tail: [4.6, 0.055],
     body: [[200,285,345],[265,272,348],[330,205,385],[400,150,425],[500,100,458],[600,78,470],[700,85,474],[800,118,462],[880,165,428],[930,215,408],[965,280,395],[990,345,388],[1004,372,380]] },
@@ -25,6 +27,9 @@ const fish = {
   convictTang: { girth: 74, eye: [913, 188, 11], pec: [795, 330, 140], fin: 0xdfe3c4, tail: [5.2, 0.055],
     body: [[200,232,305],[250,228,308],[310,190,345],[400,120,385],[500,85,425],[600,65,440],[700,55,440],[800,62,410],[870,95,365],[920,150,335],[960,215,315],[990,255,305],[1006,272,290]] },
   copperRock: { girth: 78, eye: [868, 268, 22], pec: [680, 280, 160], fin: 0x9a7a68, tail: [3.8, 0.05],
+    gill: [636, 262], mouth: [905, 358, 1002, 300],
+    fan: { root: [690, 332], cut: [[664, 322], [706, 372], [682, 440], [610, 516], [534, 546], [478, 526], [474, 470], [500, 405], [560, 347]] },
+    mend: [[24, 240], [13, 300], [22, 362], [52, 404], [84, 424], [130, 330]],
     body: [[225,240,320],[280,225,310],[340,190,312],[400,145,320],[450,130,325],[520,118,340],[620,108,355],[700,110,372],[760,125,378],[830,150,380],[880,175,378],[920,190,368],[960,230,355],[990,255,345],[1012,285,325]] },
   creole: { girth: 70, eye: [970, 142, 11], pec: [830, 200, 130], fin: 0xd98a7a, tail: [5.2, 0.065],
     body: [[240,130,222],[300,130,218],[350,112,238],[400,92,254],[450,75,264],[500,58,271],[600,34,274],[700,21,274],[800,21,264],[850,33,252],[900,63,234],[950,100,206],[990,134,175],[1012,150,160]] },
@@ -198,6 +203,55 @@ function rayTexture() {
   return rays;
 }
 
+const sheet = (w, h) => Object.assign(document.createElement("canvas"), { width: Math.round(w), height: Math.round(h) });
+const paint = (canvas, color) => {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 8;
+  return t;
+};
+const outline = (g, points, x = 0, y = 0) => {
+  g.beginPath();
+  for (const [px, py] of points) g.lineTo(px - x, py - y);
+  g.closePath();
+  g.fill();
+};
+
+// The photographed iris under a clear, bulging cornea. The pupil is repainted to remove the camera flash.
+const EYE = 1.75; // pupil radii covered
+function eyeMaterial(skin, [x, y, pupil]) {
+  const c = sheet(160, 160), g = c.getContext("2d", { willReadFrequently: true }), R = pupil * EYE, px = 80 / EYE;
+  g.drawImage(skin, x - R, y - R, 2 * R, 2 * R, 0, 0, 160, 160);
+  const data = g.getImageData(0, 0, 160, 160).data, iris = [0, 0, 0];
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * 2 * Math.PI, at = (Math.round(80 + Math.sin(a) * px * 1.5) * 160 + Math.round(80 + Math.cos(a) * px * 1.5)) * 4;
+    for (let k = 0; k < 3; k++) iris[k] += data[at + k] / 48;
+  }
+  const tone = (k, gold, alpha) => `rgba(${iris.map((v, i) => Math.round(Math.min(255, lerp(v, [214, 164, 92][i], gold) * k))).join()},${alpha})`;
+  g.translate(80, 80);
+  const ring = g.createRadialGradient(0, 0, 0, 0, 0, px * 1.55);
+  for (const [at, color] of [[0, "#020304"], [0.54, "#040506"], [0.6, tone(0.35, 0.3, 1)], [0.645, tone(0.95, 0.75, 1)], [0.7, tone(0.7, 0.45, 0.85)], [0.82, tone(0.7, 0.2, 0.35)], [1, tone(0.8, 0, 0)]]) ring.addColorStop(at, color);
+  g.fillStyle = ring;
+  g.fillRect(-80, -80, 160, 160);
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.39996, from = px * (1.02 + 0.1 * ((i * 7) % 5) / 5), to = px * (1.2 + 0.3 * ((i * 3) % 7) / 7);
+    g.strokeStyle = i % 2 ? tone(1.5, 0.4, 0.22) : tone(0.25, 0, 0.25);
+    g.beginPath(); g.moveTo(Math.cos(a) * from, Math.sin(a) * from); g.lineTo(Math.cos(a) * to, Math.sin(a) * to); g.stroke();
+  }
+  return new THREE.MeshPhysicalMaterial({ map: paint(c, true), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.8, side: THREE.DoubleSide });
+}
+
+// Thin membranes glow when the sun is behind them.
+const glowThrough = (shader, tail = [-9, 0]) => {
+  // Not where the tail meets the thick body.
+  shader.uniforms.uTailRoot = { value: tail };
+  shader.fragmentShader = "uniform vec2 uTailRoot;\n" + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) reflectedLight.directDiffuse += material.diffuseColor * RECIPROCAL_PI * directionalLights[i].color * max(0.0, -dot(normal, directionalLights[i].direction)) * 0.45 * max(1.0 - smoothstep(uTailRoot.x - 0.12, uTailRoot.x, vBioLocalPos.x), smoothstep(0.04, 0.11, abs(vBioLocalPos.y - uTailRoot.y)));
+    #endif`);
+};
+
 const cornea = new THREE.MeshPhysicalMaterial({
   color: 0x050607, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.3,
 });
@@ -232,6 +286,28 @@ function blade({ wings, pec, fin }, side) {
   return g;
 }
 
+// A side fin lifted out of the photograph: a cupped sheet around its hinge.
+function cutFan(image, height, { root, cut }) {
+  const xs = cut.map((p) => p[0]), ys = cut.map((p) => p[1]);
+  const x0 = Math.min(...xs) - 4, y0 = Math.min(...ys) - 4, w = Math.max(...xs) + 4 - x0, h = Math.min(height, Math.max(...ys) + 4) - y0;
+  const colour = sheet(w, h), alpha = sheet(w, h), mask = sheet(w, h);
+  colour.getContext("2d").drawImage(image, x0, y0, w, h, 0, 0, w, h);
+  const m = mask.getContext("2d"), a = alpha.getContext("2d");
+  m.fillRect(0, 0, w, h);
+  m.filter = "blur(2px)";
+  m.fillStyle = "#fff";
+  outline(m, cut, x0, y0);
+  a.drawImage(image, x0, y0 + height, w, h, 0, 0, w, h);
+  a.globalCompositeOperation = "multiply";
+  a.drawImage(mask, 0, 0);
+  const map = paint(colour, true);
+  const geometry = Object.fromEntries([-1, 1].map((side) => [side, surface(18, 18, (u, v) => {
+    const x = (x0 + u * w - root[0]) / UNIT, y = (root[1] - y0 - v * h) / UNIT, r = Math.hypot(x, y), across = r && Math.asin(clamp((0.76 * x - 0.65 * y) / r, -1, 1));
+    return [[x, y, side * (0.55 * r * r - 0.16 * r * across * across)], [u, 1 - v]];
+  })]));
+  return { geometry, material: new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.002, alphaMap: paint(alpha, false), alphaTest: 0.35, alphaToCoverage: true, roughness: 0.45, envMapIntensity: 0.6, side: THREE.DoubleSide }) };
+}
+
 async function loadFish(id) {
   const spec = fish[id];
   const skin = await loadSkin(id + ".webp");
@@ -251,8 +327,47 @@ async function loadFish(id) {
     return girthAt(x) * Math.sqrt(Math.max(0, 1 - ((2 * y - top - base) / (base - top)) ** 2));
   };
 
-  const map = band(skin, 0, 2, true), alphaMap = band(skin, 1, 2, false);
-  const bodyMat = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.0007, roughness: 0.5, metalness: 0, envMapIntensity: 0.5 });
+  // Unpaired fins only: rims of background around the body and any side fin are taken out of the silhouette.
+  const map = band(skin, 0, 2, true);
+  let alphaMap = band(skin, 1, 2, false);
+  if (!spec.wings) {
+    const c = sheet(WIDTH, height), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(skin.image, 0, height, WIDTH, height, 0, 0, WIDTH, height);
+    g.fillStyle = "#fff";
+    if (spec.mend) outline(g, spec.mend);
+    const shape = g.getImageData(0, 0, WIDTH, height), solid = (x, y) => y >= 0 && y < height && shape.data[(y * WIDTH + x) * 4] > 127;
+    const run = [], from = Math.ceil(first), to = Math.floor(last);
+    for (let x = from; x <= to; x++) {
+      const [top, base] = stationAt(rows, x).map(Math.round);
+      let up = 0, down = 0;
+      while (solid(x, top - up - 1)) up++;
+      while (solid(x, base + down + 1)) down++;
+      run.push([top, base, up, down]);
+    }
+    // Keep a rim only where it grows into a fin.
+    const isFin = [2, 3].map((k) => {
+      const keep = new Array(run.length).fill(false);
+      for (let i = 0; i < run.length; i++) {
+        let end = i, most = 0;
+        while (end < run.length && run[end][k] > 2) most = Math.max(most, run[end++][k]);
+        if (most >= 16) keep.fill(true, i, end);
+        i = Math.max(i, end);
+      }
+      return keep;
+    });
+    g.fillStyle = "#000";
+    run.forEach(([top, base, up, down], i) => {
+      if (!isFin[0][i]) g.fillRect(from + i, top - up - 2, 1, up + 7);
+      if (!isFin[1][i]) g.fillRect(from + i, base - 5, 1, down + 7);
+    });
+    g.fillRect(to - 3, 0, WIDTH, height);
+    if (spec.fan) for (const [x] of run.entries()) {
+      const px = from + x, xs = spec.fan.cut.map((p) => p[0]);
+      if (px > Math.min(...xs) - 12 && px < Math.max(...xs) + 12) g.fillRect(px, run[x][1] - 5, 1, height);
+    }
+    alphaMap = paint(c, false);
+  }
+  const bodyMat = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: spec.wings ? 0.0007 : 0.0013, roughness: spec.wings ? 0.5 : 0.4, metalness: 0, envMapIntensity: spec.wings ? 0.5 : 0.75 });
   // Median fins are cut out and write depth. The sheer pectorals blend, in the fixed order OceanStage sets.
   const finMat = new THREE.MeshStandardMaterial({
     map, alphaMap, alphaTest: 0.3, alphaToCoverage: true, roughness: 0.6, envMapIntensity: 0.55, side: THREE.DoubleSide,
@@ -262,26 +377,48 @@ async function loadFish(id) {
     side: THREE.DoubleSide, depthWrite: false,
   });
 
-  const body = surface(110, 48, (u, v) => {
+  const NX = spec.gill ? 190 : 110, NY = spec.gill ? 72 : 48;
+  // The gill cover stands proud of the shoulder, the socket rings the eye and the lips part.
+  const cover = (x, y) => {
+    if (!spec.gill) return 0;
+    const [gx, gy] = spec.gill, ahead = x - gx - 62 * ((y - gy) / 110) ** 2;
+    return smoothstep(ahead, -5, 7) * (1 - smoothstep(ahead, 20, 170)) * (1 - smoothstep(Math.abs(y - gy), 70, 125));
+  };
+  const relief = (x, y) => {
+    if (!spec.gill) return 0;
+    const [ex, ey, er] = spec.eye, [ax, ay, bx, by] = spec.mouth;
+    const k = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1);
+    const lip = Math.hypot(x - lerp(ax, bx, k), y - lerp(ay, by, k)), socket = Math.hypot(x - ex, y - ey) / er;
+    return 8 * cover(x, y) + 5 * Math.exp(-(((socket - 1.9) / 0.5) ** 2)) - 5 * Math.exp(-((lip / 6) ** 2)) + 3 * Math.exp(-(((lip - 14) / 7) ** 2));
+  };
+  const body = surface(NX, NY, (u, v) => {
     const x = lerp(first, last, u);
     const [top, base] = stationAt(rows, x);
-    const a = v * 2 * Math.PI;
+    const a = v * 2 * Math.PI, side = Math.sin(a);
     const nose = Math.min(1, Math.sqrt(70 * (1 - u))), stalk = Math.min(1, Math.sqrt(16 * u));
     const y = (top + base) / 2 - Math.cos(a) * (base - top) * 0.5 * nose;
-    return [point(x, y, Math.sin(a) * girthAt(x) * nose * stalk), [x / WIDTH, 1 - y / height]];
+    // The photograph is darkest at its very edge, so the skin there is taken from just inside it.
+    const inset = spec.wings ? 0 : 0.08 * Math.cos(a) ** 6 * nose;
+    const z = side * girthAt(x) * nose * stalk + Math.sign(side) * relief(x, y) * Math.min(1, 2 * Math.abs(side)) * nose;
+    return [point(x, y, z), [x / WIDTH, 1 - lerp(y, (top + base) / 2, inset) / height]];
   });
+  if (spec.gill) {
+    const at = body.attributes.position, weight = new Float32Array(at.count);
+    for (let i = 0; i < at.count; i++) weight[i] = Math.sign(at.getZ(i)) * cover(at.getX(i) * UNIT + WIDTH / 2, middle - at.getY(i) * UNIT);
+    body.setAttribute("aGill", new THREE.BufferAttribute(weight, 1));
+  }
   // Turn the rim's normals sideways so the flank shades continuously into the fins.
-  const normal = body.attributes.normal, n = new THREE.Vector3();
+  const normal = body.attributes.normal, n = new THREE.Vector3(), m = new THREE.Vector3();
   for (let i = 0; i < normal.count; i++) {
-    if (spec.wings) {
-      // A shark is round-backed: only close the seam along its spine.
-      if (i % 49) continue;
-      n.fromBufferAttribute(normal, i).add(new THREE.Vector3().fromBufferAttribute(normal, i + 48)).normalize();
-      normal.setXYZ(i, n.x, n.y, n.z); normal.setXYZ(i + 48, n.x, n.y, n.z);
-      continue;
+    const j = i % (NY + 1);
+    if (!j) {
+      // Close the seam along the spine.
+      n.fromBufferAttribute(normal, i).add(m.fromBufferAttribute(normal, i + NY)).normalize();
+      normal.setXYZ(i, n.x, n.y, n.z); normal.setXYZ(i + NY, n.x, n.y, n.z);
     }
-    const across = Math.sin(((i % 49) / 48) * 2 * Math.PI);
-    n.fromBufferAttribute(normal, i).lerp(new THREE.Vector3(0, 0.1, Math.sign(across) || 1), 0.8 - 0.55 * Math.abs(across)).normalize();
+    if (spec.wings) continue; // a shark is round-backed
+    const across = Math.sin((j / NY) * 2 * Math.PI);
+    n.fromBufferAttribute(normal, i).lerp(m.set(0, 0, Math.sign(across) || 1), 0.3 - 0.25 * Math.abs(across)).normalize();
     normal.setXYZ(i, n.x, n.y, n.z);
   }
   // The median plane carries the tail and unpaired fins, rippling away from the body.
@@ -294,18 +431,37 @@ async function loadFish(id) {
   });
 
   const parts = [[body, bodyMat], [fins, finMat]].map(([g, m]) => new THREE.Mesh(g, m));
-  const pecs = [];
+  const pecs = [], eyeMat = eyeMaterial(skin.image, spec.eye), fan = spec.fan && cutFan(skin.image, height, spec.fan);
   for (const side of [-1, 1]) {
-    const eye = eyeball(spec.eye[2] / UNIT, side);
-    eye.position.fromArray(point(spec.eye[0], spec.eye[1], side * (flankAt(spec.eye[0], spec.eye[1]) + 0.5)));
+    const [ex, ey, er] = spec.eye;
+    const eye = new THREE.Mesh(surface(9, 30, (u, v) => {
+      const a = v * 2 * Math.PI, x = Math.cos(a) * u, y = Math.sin(a) * u, R = er * EYE;
+      const lift = flankAt(ex + x * R, ey + y * R) + relief(ex + x * R, ey + y * R) + 0.6 + R * 0.4 * Math.sqrt(1 - Math.min(1, u * u));
+      return [point(ex + x * R, ey + y * R, side * lift), [0.5 + x / 2, 0.5 - y / 2]];
+    }), eyeMat);
+    eye.userData.noSunShadow = true;
     parts.push(eye);
 
+    if (fan) {
+      // The same fin serves as the broad pectoral and, smaller, as the pelvic beneath it.
+      for (const [x, y, z, size, turn, out] of [[spec.pec[0] + 14, spec.pec[1] + 22, 0.94, 1, -0.62, 0.62], [648, 346, 0.5, 0.62, -0.2, 0.3]]) {
+        const fin = new THREE.Mesh(fan.geometry[side], fan.material);
+        const [top, base] = stationAt(rows, x);
+        fin.position.fromArray(point(x, Math.min(y, base - 4), side * z * flankAt(x, clamp(y, top, base - 12))));
+        fin.scale.setScalar(size);
+        fin.rotation.set(0, side * out, turn, "YZX");
+        fin.userData = { pectoral: side, out, fan: true, stroke: size };
+        pecs.push(fin);
+      }
+      continue;
+    }
+
     const [px, py, reach] = spec.pec;
-    const fan = spec.wings ? blade(spec, side) : surface(10, 12, (u, v) => {
+    const web = spec.wings ? blade(spec, side) : surface(10, 12, (u, v) => {
       const a = (v - 0.62) * 1.25, r = (u * reach * (0.82 + 0.18 * Math.sin(v * Math.PI))) / UNIT;
       return [[-Math.cos(a) * r, -Math.sin(a) * r - ((v - 0.5) * 16) / UNIT, side * 0.012 * Math.sin(u * 2.4)], [u, v]];
     });
-    const pec = new THREE.Mesh(fan, pecMat);
+    const pec = new THREE.Mesh(web, pecMat);
     pec.position.fromArray(point(px, py, side * (flankAt(px, py) + 1)));
     pec.userData.pectoral = side;
     pecs.push(pec);
@@ -318,7 +474,7 @@ async function loadFish(id) {
         new THREE.MeshStandardMaterial({ color: 0xf1e3cf, roughness: 0.5 })));
     }
   }
-  return { photo: true, spec, bodyMat, finMat, pecMat, parts, pecs };
+  return { photo: true, spec, bodyMat, finMat, pecMat, parts, pecs, eyeMat, fan, tailRoot: point(first, (rows[0][1] + rows[0][2]) / 2, 0).slice(0, 2) };
 }
 
 // Green turtle: a photograph from directly above, raised by a relief map (tools/turtle_relief.py).
@@ -395,24 +551,40 @@ export function mountPhotoAnimal(actor, template, enhance) {
   actor.ready = true;
 }
 
-function mountFish(actor, { spec, bodyMat, finMat, pecMat, pecs }, enhance, group) {
+function mountFish(actor, { spec, bodyMat, finMat, pecMat, eyeMat, fan, tailRoot, pecs }, enhance, group) {
   const [rate, amp] = spec.tail;
   const swim = {
     phase: actor.phase, freq: rate * (0.94 + 0.1 * actor.speed), amp, wave: 4.6,
     maxX: 0.5, spanX: 1, halfY: 0.25,
   };
   const body = bodyMat.clone(), fin = finMat.clone(), pec = pecMat.clone();
-  enhance(body, { key: "photo-skin", swim, scaleStrength: 0.045, scaleFreq: 54,
+  const eye = eyeMat.clone(), web = fan?.material.clone();
+  // The gill covers lift and settle as it breathes.
+  const breathe = spec.gill && ((shader) => {
+    shader.vertexShader = "attribute float aGill;\n" + shader.vertexShader.replace("#include <begin_vertex>",
+      "#include <begin_vertex>\ntransformed.z += aGill * 0.0065 * (0.5 + 0.5 * sin(uBioTime * 2.3 + 0.4 * sin(uBioTime * 0.7)));");
+  });
+  enhance(body, { key: breathe ? "photo-skin-gill" : "photo-skin", patch: breathe, swim, scaleStrength: spec.wings ? 0.045 : 0.075, scaleFreq: 54,
     causticStrength: 0.2, grimeStrength: 0 });
-  enhance(fin, { key: "photo-fin", swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
-  enhance(pec, { key: "photo-pec", causticStrength: 0.08, grimeStrength: 0 });
+  enhance(eye, { key: "photo-eye", causticStrength: 0, grimeStrength: 0 });
+  enhance(fin, { key: "photo-fin", patch: (shader) => glowThrough(shader, tailRoot), swim: { ...swim, finWave: spec.undulate || 0.005 }, causticStrength: 0.12, grimeStrength: 0 });
+  enhance(pec, { key: "photo-pec", patch: (shader) => glowThrough(shader), causticStrength: 0.08, grimeStrength: 0 });
+  if (web) enhance(web, { key: "photo-fan", causticStrength: 0.1, grimeStrength: 0, patch(shader) {
+    glowThrough(shader);
+    // The membrane trails behind the rays that drive it.
+    shader.uniforms.uRow = { value: rate * 1.35 };
+    shader.vertexShader = "uniform float uRow;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      float outward = length(position.xy) / 0.22;
+      transformed.z += 0.02 * outward * outward * sin(uBioTime * uRow - 1.9 * outward + position.y * 14.0) + 0.0016 * outward * sin(position.x * 190.0 - position.y * 120.0);`);
+  } });
   for (const child of group.children) {
     if (child.material === bodyMat) child.material = body;
     if (child.material === finMat) child.material = fin;
+    if (child.material === eyeMat) child.material = eye;
   }
   const paddles = pecs.map((p) => {
     const m = p.clone();
-    m.material = pec;
+    m.material = p.userData.fan ? web : pec;
     group.add(m);
     return m;
   });
@@ -425,6 +597,12 @@ function mountFish(actor, { spec, bodyMat, finMat, pecMat, pecs }, enhance, grou
     }
     for (const p of paddles) {
       const side = p.userData.pectoral;
+      if (p.userData.fan) {
+        const beat = t * row * (p.userData.stroke < 1 ? 0.5 : 1) + side * 0.35;
+        p.rotation.y = side * (p.userData.out + p.userData.stroke * (0.2 * Math.sin(beat + 0.3 * Math.sin(1.7 * t)) + 0.09 * Math.sin(t * 0.8)));
+        p.rotation.x = side * 0.16 * Math.cos(beat);
+        continue;
+      }
       p.rotation.y = side * (0.42 + 0.32 * Math.sin(t * row + 0.3 * Math.sin(1.7 * t) + side * 0.2));
       p.rotation.x = side * 0.12 * Math.cos(t * row);
     }
