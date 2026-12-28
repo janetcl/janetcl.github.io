@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=50";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=51";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -181,12 +181,13 @@ export function makeSponge(kind, height, seed) {
 // One giant kelp: several stipes from one holdfast, hung with blades on gas floats, spreading
 // into a canopy where they meet the surface. aHang is where a part is attached, plus its own
 // phase; uv.x runs along a blade from its float, and stays below zero on stipes and floats.
-// `far` keeps the outline with a fraction of the triangles.
-export function makeKelp(height, seed, far = false) {
-  const pos = [], colors = [], uvs = [], hang = [], index = [], v = new THREE.Vector3(), col = new THREE.Color();
+// Blades are solid: two faces and a rounded edge, thickest near the float. detail 2: beside the diver's
+// path, 1: further off, 0: the distant forest, flat, keeping the outline with a fraction of the triangles.
+export function makeKelp(height, seed, detail = 2) {
+  const far = !detail, pos = [], colors = [], uvs = [], hang = [], facing = [], index = [], v = new THREE.Vector3(), col = new THREE.Color();
   const Y = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), flat = new THREE.Vector3(), side = new THREE.Vector3(), face = new THREE.Vector3(), q = new THREE.Vector3(), root = new THREE.Vector3();
   let phase = 0;
-  const point = (p, a = -1, across = 0) => { pos.push(p.x, p.y, p.z); colors.push(col.r, col.g, col.b); uvs.push(a, across); hang.push(root.x, root.y, root.z, phase); return pos.length / 3 - 1; };
+  const point = (p, a = -1, across = 0) => { pos.push(p.x, p.y, p.z); colors.push(col.r, col.g, col.b); uvs.push(a, across); hang.push(root.x, root.y, root.z, phase); facing.push(a > 0 ? face.x : 0, a > 0 ? face.y : 0, a > 0 ? face.z : 0); return pos.length / 3 - 1; };
   const stipes = far ? 4 : 6 + seed % 3;
   for (let s = 0; s < stipes; s++) {
     const a = s / stipes * 6.283 + seed, out = .12 + .3 * hash(s, seed, 1), stop = s % 3 === 2 ? .5 + .35 * hash(s, seed, 2) : 1, trail = stop === 1 ? 1.4 + 2 * hash(s, seed, 4) : 0;
@@ -197,12 +198,12 @@ export function makeKelp(height, seed, far = false) {
     const total = height * stop + trail, steps = Math.round(total * (far ? 1.2 : 3.5));
     phase = 0;
     for (let j = 0; j <= steps; j++) {
-      const p = at(total * j / steps), thick = .011 - .005 * j / steps;
+      const p = at(total * j / steps), thick = .015 - .006 * j / steps, sides = [4, 5, 7][detail];
       root.copy(p);
       col.setRGB(.17, .115, .022);
-      for (let k = 0; k < 4; k++) {
-        const b = k * 1.5708, n = point(v.set(p.x + thick * Math.cos(b), p.y, p.z + thick * Math.sin(b)));
-        if (j) { const m = n - k + (k + 1) % 4; index.push(n - 4, n, m - 4, n, m, m - 4); }
+      for (let k = 0; k < sides; k++) {
+        const b = k / sides * 6.2832, n = point(v.set(p.x + thick * Math.cos(b), p.y, p.z + thick * Math.sin(b)));
+        if (j) { const m = n - k + (k + 1) % sides; index.push(n - sides, n, m - sides, n, m, m - sides); }
       }
     }
     for (let t = .45 + .2 * hash(s, seed, 6), n = 0; t < total; t += (t > height ? .1 : .16 + .07 * hash(n, s, seed)) * (far ? 1.7 : 1), n++) {
@@ -217,22 +218,31 @@ export function makeKelp(height, seed, far = false) {
       // the float
       dir.copy(flat).multiplyScalar(Math.cos(rise)).addScaledVector(Y, Math.sin(rise));
       side.crossVectors(dir, Y).normalize(); face.crossVectors(side, dir);
-      if (!far) for (const [j, r] of [.004, .0135, .004].entries()) for (let k = 0; k < 4; k++) {
-        const c = k * 1.5708, m = point(v.copy(p).addScaledVector(dir, bulb * [0, .55, 1.05][j]).addScaledVector(side, r * Math.cos(c)).addScaledVector(face, r * Math.sin(c)));
-        if (j) { const w = m - k + (k + 1) % 4; index.push(m - 4, w - 4, m, m, w - 4, w); }
+      const round = detail === 2 ? 6 : 4;
+      if (!far) for (const [j, [r, along]] of (detail === 2 ? [[.004, 0], [.0125, .28], [.0185, .6], [.015, .88], [.006, 1.08]] : [[.004, 0], [.018, .58], [.006, 1.08]]).entries()) for (let k = 0; k < round; k++) {
+        const c = k / round * 6.2832, m = point(v.copy(p).addScaledVector(dir, bulb * along).addScaledVector(side, r * Math.cos(c)).addScaledVector(face, r * Math.sin(c)));
+        if (j) { const w = m - k + (k + 1) % round; index.push(m - round, m, w - round, m, w, w - round); }
       }
       // the blade bends over under its own weight, twisting a little on the way
-      const SEG = far ? 3 : 7, first = pos.length / 3;
+      const SEG = [3, 5, 9][detail], first = pos.length / 3;
       q.copy(p).addScaledVector(dir, bulb);
       for (let j = 0; j <= SEG; j++) {
         const u = j / SEG, lean = rise - fall * u;
         dir.copy(flat).multiplyScalar(Math.cos(lean)).addScaledVector(Y, Math.sin(lean));
         if (j) q.addScaledVector(dir, long / SEG);
-        side.crossVectors(dir, Y).normalize(); face.crossVectors(side, dir);
+        side.crossVectors(flat, Y).normalize(); face.crossVectors(side, dir); // from the heading, so it holds even where the blade hangs past straight down
         const turn = roll * (.35 + .65 * u) + .3 * Math.sin(u * 5 + phase), w = wide * Math.sin(Math.PI * Math.min(1, .05 + .95 * u) ** .56) ** .8 + .0015;
         side.multiplyScalar(Math.cos(turn)).addScaledVector(face, Math.sin(turn)); face.crossVectors(side, dir);
-        for (const e of [-1, 0, 1]) point(v.copy(q).addScaledVector(side, e * w).addScaledVector(face, e ? .2 * w + .28 * w * Math.sin(u * 11 + phase + e * 1.3) : 0), Math.max(u, .001), e);
-        if (j) for (const e of [0, 1]) { const k = first + j * 3 + e; index.push(k - 3, k - 2, k, k, k - 2, k + 1); }
+        // cupped along the middle, with a ruffled margin
+        const rise1 = (e) => e * e * (.2 * w + .28 * w * Math.sin(u * 11 + phase + e * 1.3));
+        if (far) {
+          for (const e of [-1, 0, 1]) point(v.copy(q).addScaledVector(side, e * w).addScaledVector(face, rise1(e)), Math.max(u, .001), e);
+          if (j) for (const e of [0, 1]) { const k = first + j * 3 + e; index.push(k - 3, k - 2, k, k, k - 2, k + 1); }
+        } else {
+          const body = Math.min(.0062 - .0036 * u, w * .8), ring = detail === 2 ? [[-1, 0], [-.6, .9], [.6, .9], [1, 0], [.6, -.8], [-.6, -.8]] : [[-1, 0], [0, 1], [1, 0], [0, -.8]], R = ring.length;
+          ring.forEach(([e, up]) => point(v.copy(q).addScaledVector(side, e * w).addScaledVector(face, rise1(e) + up * body), Math.max(u, .001), e));
+          if (j) for (let k = 0; k < R; k++) { const n = first + j * R + k, m = first + j * R + (k + 1) % R; index.push(n - R, m - R, n, n, m - R, m); }
+        }
       }
     }
   }
@@ -241,8 +251,12 @@ export function makeKelp(height, seed, far = false) {
   g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   g.setAttribute("aHang", new THREE.Float32BufferAttribute(hang, 4));
+  g.setAttribute("aFacing", new THREE.Float32BufferAttribute(facing, 3)); // the way a blade faces, the same for both of its sides
   g.setIndex(index);
   g.computeVertexNormals();
+  // Where a blade comes to a point its faces can cancel out. Give those points a direction anyway.
+  const n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) if (n.getX(i) ** 2 + n.getY(i) ** 2 + n.getZ(i) ** 2 < .25) n.setXYZ(i, facing[i * 3], facing[i * 3 + 1] || .1, facing[i * 3 + 2]);
   return g;
 }
 
@@ -250,7 +264,7 @@ export function makeKelp(height, seed, far = false) {
 // from its float, so its tip arrives late, swings wide and ripples as the water runs along it.
 // Blades are thin enough for the sun to shine through them.
 export const kelpLife = (reach) => (shader) => {
-  shader.vertexShader = `attribute vec4 aHang; varying vec2 vLeaf; varying float vLeafSeed;
+  shader.vertexShader = `attribute vec4 aHang; attribute vec3 aFacing; varying vec2 vLeaf; varying float vLeafSeed;
     vec3 surge(float up, float t) {
       float bend = clamp(up / ${reach.toFixed(2)}, 0.0, 1.0);
       bend = bend * (0.35 + 0.65 * bend);
@@ -269,8 +283,10 @@ export const kelpLife = (reach) => (shader) => {
       vec3 pull = (surge(aHang.y, when - late) - stem) * 1.1;
       pull.y += 0.10 * sin(when * 1.7 + aHang.w) * leaf;
       float run = uBioTime * (1.5 + 0.35 * sin(aHang.w * 3.0)) - leaf * 6.5 + aHang.w;
-      pull += normal * 0.055 * leaf * sin(run) + vec3(0.0, 0.03 * leaf * sin(run * 0.7 + 1.0), 0.05 * leaf * cos(run * 0.6));
-      arm = normalize(arm + pull * (0.25 + leaf)) * span;
+      pull += aFacing * 0.055 * leaf * sin(run) + vec3(0.0, 0.03 * leaf * sin(run * 0.7 + 1.0), 0.05 * leaf * cos(run * 0.6));
+      // never stronger than the blade itself, and nothing at the float, so it curves instead of folding
+      pull *= 2.0 * leaf;
+      arm = normalize(arm / span + pull / (1.0 + length(pull))) * span;
     }
     transformed = aHang.xyz + stem + arm;
     transformed.y -= 0.12 * dot(stem.xz, stem.xz);`);
@@ -289,17 +305,20 @@ export const kelpLife = (reach) => (shader) => {
         leafNear = 1.0 - smoothstep(0.25, 1.1, length(fwidth(leafAt)));
         crinkle = furrow(leafAt, leafNear);
         float blotch = kNoise(vec2(vLeaf.x * 3.0, vLeaf.y) + vLeafSeed * 3.0);
-        thick = 0.75 + 0.5 * crinkle;
+        // fleshy down the middle, thinner toward the margin, so more light gets through there
+        thick = 0.8 + 0.5 * crinkle + 0.45 * (1.0 - min(vLeaf.y * vLeaf.y, 1.0)) * (1.0 - 0.6 * clamp(vLeaf.x, 0.0, 1.0));
         diffuseColor.rgb *= (0.62 + 0.76 * crinkle) * mix(vec3(0.72, 0.68, 0.7), vec3(1.16, 1.14, 1.0), blotch);
         // pale base, worn brown tip
         diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.25, 1.3, 1.1), diffuseColor.rgb, smoothstep(0.0, 0.2, vLeaf.x));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.56, 0.5), smoothstep(0.78, 1.0, vLeaf.x + 0.2 * (blotch - 0.5)));
       }`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      if (onLeaf > 0.5) {
+      if (onLeaf > 0.5 && leafNear > 0.02) {
         vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition), r1 = cross(dpy, normal), r2 = cross(normal, dpx);
         float det = dot(dpx, r1);
-        normal = normalize(abs(det) * normal - sign(det) * ((furrow(leafAt + dFdx(leafAt), leafNear) - crinkle) * r1 + (furrow(leafAt + dFdy(leafAt), leafNear) - crinkle) * r2) * 0.011);
+        vec3 bent = abs(det) * normal - sign(det) * ((furrow(leafAt + dFdx(leafAt), leafNear) - crinkle) * r1 + (furrow(leafAt + dFdy(leafAt), leafNear) - crinkle) * r2) * 0.011;
+        // seen edge-on there is nothing to measure the slope by
+        if (dot(bent, normal) > 0.25 * length(bent) && abs(det) > 1e-12) normal = normalize(bent);
       }`)
     .replace("#include <opaque_fragment>", `
       {

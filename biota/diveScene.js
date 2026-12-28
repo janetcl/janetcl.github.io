@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=7";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=8";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=3";
+import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
 import { prepareOctopus } from "./octopus.js?v=4";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
@@ -26,7 +26,7 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=50";
+} from "./creatures3d.js?v=51";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
@@ -1234,8 +1234,8 @@ export class DiveScene {
     }
 
     if (place.kelp) {
-      const plant = (color, key, move, map) => {
-        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side: THREE.DoubleSide, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .05 : .12 });
+      const plant = (color, key, move, map, side) => {
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .62, side, vertexColors: !!map, emissive: 0x3a2c08, emissiveIntensity: map ? .05 : .12 });
         enhanceUnderwaterMaterial(m, { key, causticStrength: .3, grimeStrength: .3, patch: move });
         return m;
       };
@@ -1246,9 +1246,12 @@ export class DiveScene {
         if (Math.abs(x - Math.sin(z * .24) * 1.15) < 1.15 || Math.hypot(x, z - 4.4) < 2.7 || spots.some(([u, v]) => Math.hypot(x - u, z - v) < 1.5)) continue;
         spots.push([x, z]);
       }
-      const fronds = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true);
-      for (let kind = 0; kind < 3; kind++) {
-        const mine = spots.filter((_, i) => i % 3 === kind), mesh = new THREE.InstancedMesh(makeKelp(tall + 2.6, kind + 1), fronds, mine.length);
+      const fronds = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true, THREE.FrontSide), sheets = plant(0xffffff, "giant-kelp", kelpLife(tall + 2.6), true, THREE.DoubleSide);
+      // Full detail for the plants a diver brushes past, less for those they only see from a distance
+      const near = spots.filter(([x, z]) => Math.abs(x - Math.sin(z * .24) * 1.15) < 2.7), off = spots.filter((s) => !near.includes(s));
+      const best = matchMedia("(pointer: coarse)").matches ? 1 : 2; // phones get by with fewer triangles
+      for (const [mine, seed, detail] of [[near.filter((_, i) => i % 2), 1, best], [near.filter((_, i) => !(i % 2)), 2, best], [off.filter((_, i) => i % 2), 3, 1], [off.filter((_, i) => !(i % 2)), 4, 1]]) {
+        const mesh = new THREE.InstancedMesh(makeKelp(tall + 2.6, seed, detail), fronds, mine.length);
         mine.forEach(([x, z], i) => {
           const y = seabedHeightAt(x, z);
           at.position.set(x, y, z);
@@ -1267,7 +1270,7 @@ export class DiveScene {
         const a = rand(0, 6.283), d = rand(12.8, 21), x = Math.cos(a) * d, z = Math.sin(a) * d;
         if (!beyond.some(([u, v]) => Math.hypot(x - u, z - v) < 1.9)) beyond.push([x, z]);
       }
-      const grove = new THREE.InstancedMesh(makeKelp(tall + 2.6, 5, true), fronds, beyond.length);
+      const grove = new THREE.InstancedMesh(makeKelp(tall + 2.6, 5, 0), sheets, beyond.length);
       beyond.forEach(([x, z], i) => {
         at.position.set(x, -2.9, z);
         at.rotation.set(0, rand(-.5, .5), 0);
@@ -1933,7 +1936,7 @@ export class DiveScene {
       }
       if (a.dive) {
         this.otterFloor ||= otterFloor(this.rocks || [], seabedHeightAt, rockTops, this.perch);
-        swimOtter(a, dt, { surface: this.env.surfaceY, floorAt: this.otterFloor, time: this.time, actors: this.actors, diver: this.pos, root: this.actorRoot, enhance: enhanceUnderwaterMaterial });
+        swimOtter(a, dt, { surface: this.env.surfaceY, floorAt: this.otterFloor, perch: this.perch, time: this.time, actors: this.actors, diver: this.pos, root: this.actorRoot, enhance: enhanceUnderwaterMaterial });
         continue;
       }
       if (a.loop) {
