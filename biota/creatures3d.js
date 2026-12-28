@@ -10,7 +10,7 @@ import {
   waterSurfaceFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=28";
+} from "./shaders.js?v=29";
 import { renderOcean, warmOcean } from "./oceanPass.js?v=6";
 
 // Shared terrain for navigation, reef placement and rendered sand

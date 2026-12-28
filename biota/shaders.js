@@ -29,20 +29,22 @@ uniform sampler2D uNight;
 uniform sampler2D uCloud;
 uniform vec3 uSunDir;
 uniform float uTime;
-uniform float uBiomeTint;
+uniform sampler2D uNext;
+uniform float uFade;
+uniform float uLights;
 
 void main() {
   vec3 n=normalize(vNormal),v=normalize(cameraPosition-vWorldPos),l=normalize(uSunDir);
   float sun=dot(n,l),mu=clamp(dot(n,v),0.,1.);
   float day=smoothstep(-.14,.17,sun);
-  vec3 ground=texture2D(uDay,vUv).rgb;
+  vec3 ground=mix(texture2D(uDay,vUv).rgb,texture2D(uNext,vUv).rgb,uFade)*mix(1.3,1.,uLights);
   float sea=smoothstep(.008,.06,ground.b-ground.r);
   vec3 base=mix(ground,ground*vec3(.52,.81,.91)+vec3(.001,.009,.028),sea);
   // Fixed weather plate and a small, sunward offset for cloud shadows.
-  float cloud=smoothstep(.075,.89,texture2D(uCloud,vUv).r);
+  float cloud=smoothstep(mix(.3,.075,uLights),mix(1.15,.89,uLights),texture2D(uCloud,vUv).r);
   float shade=texture2D(uCloud,vUv+vec2(-.0006,.001)).r;
-  vec3 col=base*(.026+day*(.1+1.25*max(sun,0.)))*(1.-.36*shade);
-  col+=texture2D(uNight,vUv).rgb*(1.-day)*vec3(.83,.57,.32);
+  vec3 col=base*(.026+day*(.1+1.25*max(sun,0.)))*(1.-.36*shade*mix(.4,1.,uLights));
+  col+=texture2D(uNight,vUv).rgb*(1.-day)*vec3(.83,.57,.32)*uLights;
   float glint=pow(max(dot(n,normalize(v+l)),0.),145.);
   col+=vec3(.09,.084,.072)*glint*sea*day;
   col=mix(col,vec3(.91,.95,1.)*(.015+day*(.095+.91*max(sun,0.))),cloud*.88);

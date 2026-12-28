@@ -16,12 +16,12 @@ import {
   earthFragment,
   atmosphereVertex,
   atmosphereFragment,
-} from "./shaders.js?v=28";
+} from "./shaders.js?v=29";
 import { ReefMapView } from "./mapView.js?v=11";
 import { LivingPictureBookStage } from "./livingStage.js?v=10";
-import { OceanStage } from "./creatures3d.js?v=43";
-import { DiveScene, showSpecimen } from "./diveScene.js?v=51";
-import { LANDS, LAND_SPECIES } from "./land/lands.js?v=1";
+import { OceanStage } from "./creatures3d.js?v=44";
+import { DiveScene, showSpecimen } from "./diveScene.js?v=52";
+import { LANDS, LAND_SPECIES } from "./land/lands.js?v=2";
 import { soundscape } from "./sound.js?v=10";
 
 const $ = (s) => document.querySelector(s);
@@ -121,14 +121,39 @@ const earthMat = new THREE.ShaderMaterial({
   fragmentShader: earthFragment,
   uniforms: {
     uDay: { value: earthDay },
+    uNext: { value: earthDay },
+    uFade: { value: 1 },
+    uLights: { value: 1 },
     uNight: { value: earthNight },
     uCloud: { value: earthCloud },
     uSunDir: { value: sunDir },
     uTime: { value: 0 },
-    uBiomeTint: { value: 0 },
   },
 });
 globeScene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R, 192, 128), earthMat));
+
+// Turns the globe to another age. No map means today.
+const pastEarths = new Map();
+let wantedEarth = null, pastShift = 0;
+function showEarth(map) {
+  wantedEarth = map;
+  const turn = (t) => {
+    const u = earthMat.uniforms;
+    if (wantedEarth !== map || u.uNext.value === t) return;
+    u.uDay.value = u.uNext.value;
+    u.uNext.value = t;
+    u.uFade.value = 0;
+  };
+  if (!map) return turn(earthDay);
+  if (pastEarths.has(map)) return turn(pastEarths.get(map));
+  texLoader.load(map, (t) => {
+    t.wrapS = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    t.colorSpace = THREE.SRGBColorSpace;
+    pastEarths.set(map, t);
+    turn(t);
+  });
+}
 
 const atmoMat = new THREE.ShaderMaterial({
   vertexShader: atmosphereVertex,
@@ -443,7 +468,7 @@ function renderDiveLog(site) {
     btn.className = "dive-log-item" + (isSpotted ? " spotted" : "");
     btn.innerHTML = `
       <span class="dive-log-check">${isSpotted ? "✓" : ""}</span>
-      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=1` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
+      <img src="${isLand(site.id) ? `guide/land/${sp.id}.webp?v=2` : `guide/fish/${sp.id}.webp?v=42`}" alt="" width="40" height="28"><span class="name">${sp.shortName}</span>
       <em>×${place.actors.filter(a=>a.sp.id===sp.id).length}</em>
     `;
     btn.onclick = () => {
@@ -461,7 +486,7 @@ $("#dive-counter").addEventListener("click", () => {
 });
 
 // Rendered by tools/descents.cjs.
-const descentImage = (siteId) => `descents/${siteId}.webp?v=3`;
+const descentImage = (siteId) => `descents/${siteId}.webp?v=5`;
 
 function enterDive(siteId, reloadScene = true) {
   const site = siteById(siteId);
@@ -494,7 +519,7 @@ function enterDive(siteId, reloadScene = true) {
   const warm = () => diveScene.env.warm(renderer, diveScene.camera);
   const walkIn = async () => {
     if (!landScene) {
-      const { LandScene } = await import("./land/landScene.js?v=1");
+      const { LandScene } = await import("./land/landScene.js?v=3");
       landScene = new LandScene();
       landScene.resize(window.innerWidth, window.innerHeight);
     }
@@ -968,31 +993,49 @@ function openSpecimen(speciesId, fromSiteId = null, returnView = "map") {
 // ============================================================================
 // Biome Switcher
 const BIOMES = {
-  dinosaurs: {
-    label: "Hell Creek",
-    accent: "#e0a45c",
-    tagline: "Montana, 66 million years ago",
-    description:
-      "A warm, wet river plain, not long before the asteroid. Walk among Triceratops, Ankylosaurus and T. rex, all known from the same layers of rock.",
-    sites: LANDS,
-  },
+  dinosaurs: { accent: "#e0a45c", sites: LANDS },
   ...UPCOMING_BIOMES,
 };
 // ============================================================================
-function setBiome(biomeKey, animateGlobe = true) {
-  document.body.classList.remove("biome-open");
-  state.biome = biomeKey;
-  $$("#biome-nav button").forEach((b) => b.classList.toggle("active", b.dataset.biome === biomeKey));
-
+function showBiomePins(sites, accent) {
   biomePinObjects.forEach((p) => {
     pinsGroup.remove(p.group);
     p.labelEl.remove();
   });
   biomePinObjects.length = 0;
+  sites.forEach((ps) => biomePinObjects.push(createGlobePin(ps, accent, true)));
+}
+
+// One place and one age at a time, because each age has its own Earth
+let chosenLand = LANDS[0];
+function showLand(l) {
+  chosenLand = l;
+  showEarth(l.earth);
+  showBiomePins([l], BIOMES.dinosaurs.accent);
+  switchToGlobe(l.lat, l.lon, 7);
+  $("#biome-card-kicker").textContent = l.region;
+  $("#biome-card-title").textContent = l.name;
+  $("#biome-card-desc").textContent = l.vibe;
+  $("#biome-card-ages").innerHTML = LANDS.map((x) => `<button data-land="${x.id}" aria-pressed="${x === l}">${x.short}</button>`).join("");
+  $$("#biome-card-ages button").forEach((b) => (b.onclick = () => {
+    showLand(siteById(b.dataset.land));
+    $(`#biome-card-ages [data-land="${b.dataset.land}"]`).focus();
+  }));
+  $("#biome-card-sites").innerHTML = `<button class="dive-cta"><span class="dive-cta-row"><span class="dive-cta-title">Walk into ${l.name}</span></span><span class="dive-cta-sub">${l.species.length} animals to find</span></button>`;
+  $("#biome-card-sites button").onclick = () => enterDive(l.id);
+}
+
+function setBiome(biomeKey, animateGlobe = true) {
+  document.body.classList.remove("biome-open");
+  state.biome = biomeKey;
+  $$("#biome-nav button").forEach((b) => b.classList.toggle("active", b.dataset.biome === biomeKey));
+
+  showBiomePins([]);
   clearRangeMap();
+  if (biomeKey !== "dinosaurs") showEarth(null);
+  $("#biome-card-ages").hidden = biomeKey !== "dinosaurs";
 
   if (biomeKey === "ocean") {
-    earthMat.uniforms.uBiomeTint.value = 0;
     atmoMat.uniforms.uColor.value.set(0x89caff);
     pinObjects.forEach((p) => {
       p.group.visible = true;
@@ -1003,23 +1046,20 @@ function setBiome(biomeKey, animateGlobe = true) {
   } else {
     const b = BIOMES[biomeKey];
     document.body.classList.add("biome-open");
-    earthMat.uniforms.uBiomeTint.value = biomeKey === "safari" || biomeKey === "dinosaurs" ? 1 : biomeKey === "rainforest" ? 2 : 3;
     atmoMat.uniforms.uColor.value.set(b.accent);
 
     pinObjects.forEach((p) => {
       p.group.visible = false;
       p.labelEl.style.display = "none";
     });
-    b.sites.forEach((ps) => {
-      biomePinObjects.push(createGlobePin(ps, b.accent, true));
-    });
-
-    switchToGlobe(b.sites[0].lat, b.sites[0].lon, 4.6);
     $("#list").hidden = true;
     $("#quick-regions").hidden = true;
     $("#map-switcher").hidden = true;
     const card = $("#biome-card");
     card.hidden = false;
+    if (biomeKey === "dinosaurs") return showLand(chosenLand);
+    showBiomePins(b.sites, b.accent);
+    switchToGlobe(b.sites[0].lat, b.sites[0].lon, 4.6);
     $("#biome-card-kicker").textContent = b.tagline;
     $("#biome-card-title").textContent = b.label;
     $("#biome-card-desc").textContent = b.description;
@@ -1031,11 +1071,6 @@ function setBiome(biomeKey, animateGlobe = true) {
       btn.className = "biome-preview-item";
       btn.innerHTML = `<strong>${ps.name} · ${ps.region}</strong><span>Planned wildlife: ${(ps.preview || []).join(", ")}</span>`;
       btn.onclick = () => flyGlobeTo(ps.lat, ps.lon, 3.6);
-      if (isLand(ps.id)) {
-        btn.className = "dive-cta";
-        btn.innerHTML = `<span class="dive-cta-row"><span class="dive-cta-title">Walk into ${ps.name}</span></span><span class="dive-cta-sub">${ps.species.length} animals to find</span>`;
-        btn.onclick = () => enterDive(ps.id);
-      }
       sitesBox.appendChild(btn);
     });
   }
@@ -1566,6 +1601,9 @@ function animate(now) {
       if (arrival.t >= 1) endArrival();
     }
 
+    const u = earthMat.uniforms;
+    u.uFade.value = Math.min(1, u.uFade.value + dt / 1.2);
+    u.uLights.value = lerp(u.uLights.value, wantedEarth ? 0 : 1, smooth);
     const cosP = Math.cos(state.gPitch);
     globeCam.position.set(
       Math.sin(state.gYaw) * cosP * state.gDist,
@@ -1575,7 +1613,10 @@ function animate(now) {
     globeCam.lookAt(0, 0, 0);
 
     const inset=innerWidth>960 && !$("#list").hidden ? 248 : 0;
-    globeCam.setViewOffset(innerWidth,innerHeight,-inset/2,-27,innerWidth,innerHeight);
+    // The ancient Earth is centered in the space its card leaves free
+    const past=wantedEarth?1:0,wide=innerWidth>960;
+    pastShift=lerp(pastShift,past,smooth);
+    globeCam.setViewOffset(innerWidth,innerHeight,-inset/2-(wide?170*pastShift:0),-27+(wide?0:innerHeight*.23*pastShift),innerWidth,innerHeight);
     sunDir.set(-.75,.53,.49).normalize().applyQuaternion(globeCam.quaternion);
     renderer.render(globeScene, globeCam);
     updatePinLabels(window.innerWidth, window.innerHeight, elapsed);
@@ -1620,6 +1661,7 @@ const requestedAnimal = new URLSearchParams(location.search).get("inspect");
 if (requestedAnimal && DIVE_SITES.some(s=>s.id===requestedDive && s.species.some(e=>e.id===requestedAnimal))) {
   openSpecimen(requestedAnimal,requestedDive,"dive");
 } else if (isLand(requestedDive)) {
+  chosenLand = siteById(requestedDive);
   setBiome("dinosaurs", false);
   enterDive(requestedDive);
 } else if (requestedDive) enterDive(requestedDive);

@@ -10,8 +10,9 @@ const angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Builds a skinned mesh for a plain sculpture from joint positions.
-// joints: name -> { at: [x, y, z], parent, to: [x, y, z] (where the bone ends), r: reach, side: -1 | 1 for limbs }
-export function autoRig(mesh, joints) {
+// joints: name -> { at: [x, y, z], parent, to: [x, y, z] (where the bone ends), r: reach, side: -1 | 1 for limbs, limb: which leg or arm }
+// cut: below this height each separate piece of the mesh belongs to one limb, so skin never stretches between two legs
+export function autoRig(mesh, joints, cut = 0) {
   const names = Object.keys(joints), bones = names.map((n) => Object.assign(new THREE.Bone(), { name: n }));
   names.forEach((n, i) => {
     const j = joints[n], p = j.parent ? joints[j.parent].at : [0, 0, 0];
@@ -20,15 +21,21 @@ export function autoRig(mesh, joints) {
   });
   const g = mesh.geometry, pos = g.attributes.position, count = pos.count, si = new Uint16Array(count * 4), sw = new Float32Array(count * 4);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3(), segs = names.map((n) => ({ a: new THREE.Vector3(...joints[n].at), b: new THREE.Vector3(...joints[n].to), ...joints[n] }));
+  const reach = (s, i) => {
+    v.fromBufferAttribute(pos, i);
+    a.subVectors(s.b, s.a);
+    const t = Math.min(1, Math.max(0, b.subVectors(v, s.a).dot(a) / a.lengthSq()));
+    return b.copy(s.a).addScaledVector(a, t).distanceTo(v) / s.r;
+  };
+  const owner = cut ? limbPieces(g, segs, cut, reach) : null;
   for (let i = 0; i < count; i++) {
     v.fromBufferAttribute(pos, i);
     const w = segs.map((s) => {
-      if (s.side && v.z * s.side < s.inner) return 0;
+      const mine = owner?.[i];
+      if (s.side && !(mine && mine === s.limb) && v.z * s.side < s.inner) return 0;
       if (s.under && v.y > s.under) return 0;
-      a.subVectors(s.b, s.a);
-      const t = Math.min(1, Math.max(0, b.subVectors(v, s.a).dot(a) / a.lengthSq()));
-      const d = b.copy(s.a).addScaledVector(a, t).distanceTo(v) / s.r;
-      return 1 / (0.003 + d ** 5);
+      const other = mine && s.limb && mine !== s.limb ? 1 - smooth((cut - v.y) / (cut * 0.2)) : 1;
+      return other / (0.003 + reach(s, i) ** 5);
     });
     const best = w.map((x, k) => [x, k]).sort((p, q) => q[0] - p[0]).slice(0, 4), sum = best.reduce((s, x) => s + x[0], 0) || 1;
     best.forEach(([x, k], n) => { si[i * 4 + n] = k; sw[i * 4 + n] = x / sum; });
@@ -40,6 +47,28 @@ export function autoRig(mesh, joints) {
   skinned.updateMatrixWorld(true);
   skinned.bind(new THREE.Skeleton(bones));
   return skinned;
+}
+
+// Which limb each point below the cut belongs to, by following the surface
+function limbPieces(g, segs, cut, reach) {
+  const pos = g.attributes.position, n = pos.count, up = new Int32Array(n), at = new Map(), low = (i) => pos.getY(i) < cut;
+  const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < n; i++) {
+    const k = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((x) => Math.round(x * 400)).join();
+    if (!at.has(k)) at.set(k, i);
+    up[i] = at.get(k);
+  }
+  for (let t = 0; t < g.index.count; t += 3) {
+    const [p, q, s] = [0, 1, 2].map((k) => g.index.getX(t + k));
+    for (const [x, y] of [[p, q], [q, s], [s, p]]) if (low(x) && low(y)) up[root(x)] = root(y);
+  }
+  const sums = new Map(), limbs = [...new Set(segs.map((s) => s.limb).filter(Boolean))];
+  for (let i = 0; i < n; i++) if (low(i)) {
+    const k = root(i), e = sums.get(k) || sums.set(k, limbs.map(() => 0)).get(k);
+    limbs.forEach((l, j) => (e[j] += Math.min(4, ...segs.filter((s) => s.limb === l).map((s) => reach(s, i)))));
+  }
+  const best = new Map([...sums].map(([k, e]) => [k, limbs[e.indexOf(Math.min(...e))]]));
+  return Array.from({ length: n }, (_, i) => (low(i) ? best.get(root(i)) : null));
 }
 
 export class Walker {
@@ -73,7 +102,8 @@ export class Walker {
     };
     this.legs = spec.legs.map((l) => {
       const j = l.bones.map(take), p = j.map((x) => [x.at.x, x.at.y]), [H, K, A, F] = p;
-      return { ...l, j, H, K, A, F, l1: Math.hypot(K[0] - H[0], K[1] - H[1]), l2: Math.hypot(A[0] - K[0], A[1] - K[1]), a1: angle(H, K), a2: angle(K, A), bend: Math.sign((K[0] - H[0]) * (A[1] - H[1]) - (K[1] - H[1]) * (A[0] - H[0])) || 1, home: F[0] + (l.home || 0) };
+      const set = l.set || {};
+      return { ...l, j, H, K, A, F, rest: [set.x ?? F[0], set.y ?? F[1]], flat: set.turn || 0, l1: Math.hypot(K[0] - H[0], K[1] - H[1]), l2: Math.hypot(A[0] - K[0], A[1] - K[1]), a1: angle(H, K), a2: angle(K, A), bend: l.bend || Math.sign((K[0] - H[0]) * (A[1] - H[1]) - (K[1] - H[1]) * (A[0] - H[0])) || 1, home: (set.x ?? F[0]) + (l.home || 0) };
     });
     this.tail = (spec.tail || []).map(take);
     this.neck = (spec.neck || []).map(take);
@@ -116,7 +146,7 @@ export class Walker {
         toe = -Math.sin(Math.PI * Math.min(1, k * 1.25)) * (l.curl ?? 0.8);
         heel = -(1 - smooth(k * 1.6)) * 0.5 - Math.sin(Math.PI * k) * 0.35 + smooth((k - 0.7) / 0.3) * 0.1;
       }
-      const F = [l.F[0] + (l.home - l.F[0] + x) * m, l.F[1] + (y + Math.max(0, -heel) * s.step * 0.16) * m - bob], d3 = heel * (l.heel ?? 0.8) * m;
+      const F = [l.rest[0] + (l.home - l.rest[0] + x) * m, l.rest[1] + (y + Math.max(0, -heel) * s.step * 0.16) * m - bob], d3 = l.flat + heel * (l.heel ?? 0.8) * m;
       const off = turn([l.A[0] - l.F[0], l.A[1] - l.F[1]], d3), A = [F[0] + off[0], F[1] + off[1]];
       const dx = A[0] - l.H[0], dy = A[1] - l.H[1], far = (l.l1 + l.l2) * 0.998, D = Math.min(far, Math.max(Math.abs(l.l1 - l.l2) * 1.05, Math.hypot(dx, dy))), base = Math.atan2(dy, dx);
       const at = Math.acos(Math.min(1, Math.max(-1, (l.l1 * l.l1 + D * D - l.l2 * l.l2) / (2 * l.l1 * D))));
@@ -126,7 +156,7 @@ export class Walker {
       this.pose(l.j[0], d1);
       this.pose(l.j[1], wrap(d2 - d1));
       this.pose(l.j[2], wrap(d3 - d2));
-      this.pose(l.j[3], toe * m - d3);
+      this.pose(l.j[3], l.flat + toe * m - d3);
     }
 
     const sway = Math.sin(p * Math.PI * 2), slow = Math.sin(this.time * 0.7);
@@ -134,7 +164,7 @@ export class Walker {
       const k = i / this.tail.length;
       this.pose(b, (s.droop || 0) + Math.sin(this.time * 0.9 - k * 2) * 0.012 + beat * m * 0.012, (Math.sin(p * Math.PI * 2 - k * 2.4) * m * 0.075 + Math.sin(this.time * 0.8 - k * 2.6) * 0.05 * (1 - m * 0.6) - bend * 0.12) * (s.swish || 1));
     });
-    const down = this.graze * (s.graze || 0), n = this.neck.length;
+    const down = this.graze * (s.graze || 0) - (s.carry || 0) * (1 - this.graze), n = this.neck.length;
     this.neck.forEach((b) => this.pose(b, (-down - beat * m * 0.025 + Math.sin(this.time * 1.1) * 0.01 + this.lift) / n, (bend * 0.5 + (this.look || 0) + slow * 0.05) / n));
     if (this.head) this.pose(this.head, down * (s.nod ?? 0.3) + beat * m * 0.02 - this.lift * 0.3, (this.look || 0) * 0.4 + sway * m * 0.02);
     if (this.jawBone) this.pose(this.jawBone, (s.shut || 0) * (1 - this.jaw) + Math.sin(this.time * 1.2) * 0.012);

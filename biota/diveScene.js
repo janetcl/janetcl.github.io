@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=12";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=4";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway } from "./dives.js?v=5";
 import { School, Shoals, lighten } from "./schools.js?v=3";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=1";
+import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=2";
 import { prepareOctopus } from "./octopus.js?v=4";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
@@ -26,8 +26,8 @@ import {
   rimAt,
   seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=43";
-import { oceanWater, sandShading } from "./shaders.js?v=28";
+} from "./creatures3d.js?v=44";
+import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { SPECIES } from "./data.js?v=19";
 
 const BOTTOM_DWELLERS = new Set([
