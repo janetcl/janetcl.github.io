@@ -165,23 +165,23 @@ export function prepareOctopus() {
 // How each species wears the same hide. `tint` runs after the day octopus's own
 // colouring; `reach` is arm length and `form` reshapes the resting body.
 const LOOKS = {
-  dayOctopus: { reach: 1, wrinkle: .008, depth: .9, tint: "" },
+  dayOctopus: { reach: 1, wrinkle: .0036, depth: .9, tint: "" },
   giantPacificOctopus: {
-    reach: 1.16, wrinkle: .006, depth: 1.1, cups: 0xa8705f, iris: ["#d9a86a", "#8c4a28", "#4a1a10", "#220a06"],
+    reach: 1.16, wrinkle: .0034, depth: 1.1, cups: 0xa8705f, iris: ["#d9a86a", "#8c4a28", "#4a1a10", "#220a06"],
     // a heavy, baggy mantle
     form(p) { const rear = smoothstep(-p.x, .05, .4); p.x -= rear * .05; p.y += (p.y - .2) * rear * .16; p.z *= 1 + rear * .14; },
     tint: `
       float grain = dot(coarse, vec3(.34)) * .62 + dot(fine, vec3(.34)) * .38;
       // folds run along the mantle and down the arms, darker in the creases
       float fold = oNoise(vRest * vec3(5., 13., 13.) + 2.), pores = oNoise(vRest * 46.);
-      hideCol = mix(vec3(.14, .016, .008), vec3(.66, .115, .045), smoothstep(.10, .62, grain + (fold - .5) * .28));
-      hideCol = mix(hideCol, vec3(.74, .27, .16), smoothstep(.58, .9, cloud) * .5);
-      hideCol *= .78 + .36 * smoothstep(.25, .7, pores);
-      hideCol = mix(hideCol, vec3(.72, .33, .20), smoothstep(.7, .92, oNoise(vRest * 15. + 6.)) * .3 * smoothstep(0., .6, vRestN.y));
-      hideCol = mix(hideCol, vec3(.66, .36, .30), smoothstep(-.1, -.7, vRestN.y) * .75);`,
+      hideCol = mix(vec3(.085, .010, .008), vec3(.46, .066, .032), smoothstep(.06, .66, mix(.33, grain, .75) + (fold - .5) * .4));
+      hideCol = mix(hideCol, vec3(.52, .17, .10), smoothstep(.58, .9, cloud) * .5);
+      hideCol *= .88 + .18 * smoothstep(.25, .7, pores);
+      hideCol = mix(hideCol, vec3(.56, .25, .16), smoothstep(.7, .92, oNoise(vRest * 15. + 6.)) * .3 * smoothstep(0., .6, vRestN.y));
+      hideCol = mix(hideCol, vec3(.50, .24, .19), smoothstep(-.1, -.7, vRestN.y) * .6);`,
   },
   blueRingOctopus: {
-    reach: .74, wrinkle: .006, depth: .5, iris: ["#f0d79a", "#b88a3a", "#5a3a18", "#20140a"],
+    reach: .74, wrinkle: .003, depth: .5, iris: ["#f0d79a", "#b88a3a", "#5a3a18", "#20140a"],
     // the mantle tapers to a small point
     form(p) { const rear = smoothstep(-p.x, .22, .56); p.x -= rear * rear * .13; const w = 1 - .42 * rear * rear; p.z *= w; p.y = .21 + (p.y - .21) * w;
       const out = Math.hypot(p.x - ORIGIN, p.z), short = out > .2 && p.y < .16 ? (.2 + (out - .2) * .45) / out : 1;
@@ -246,11 +246,15 @@ const skinShader = (look) => (shader) => {
       // deep creases go dark and warm, not grey
       diffuseColor.rgb *= hideCol * pow(vec3(vShade), vec3(.85, 1.15, 1.15));`)
     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-      roughnessFactor = mix(.46, .7, smoothstep(.3, .7, oNoise(vRest * 19. + 1.)));`)
+      roughnessFactor = mix(.5, .68, smoothstep(.3, .7, oNoise(vRest * 19. + 1.)));`)
     .replace("#include <opaque_fragment>", `{ // light that enters the flesh leaves again near its edges
-        float rim = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-        outgoingLight *= 1. - .3 * rim;
-        outgoingLight += diffuseColor.rgb * vec3(1.25, .8, .7) * .5 * pow(rim, 4.) * vShade;
+        vec3 flesh = normalize(vNormal), up = normalize((viewMatrix * vec4(.2, 1., -.15, 0.)).xyz);
+        float rim = 1. - abs(dot(flesh, normalize(vViewPosition))), toward = dot(flesh, up);
+        // the light wraps round soft skin and fades slowly, instead of stopping at a line
+        outgoingLight *= mix(.42, 1.1, smoothstep(-.7, .85, toward)) * (1. - .34 * rim * rim);
+        // a warm glow where it passes from light into shadow, and at thin edges
+        float turn = smoothstep(-.55, .05, toward) * (1. - smoothstep(.05, .65, toward));
+        outgoingLight += diffuseColor.rgb * vec3(1.3, .62, .5) * (.26 * turn + .4 * pow(rim, 4.)) * vShade;
       }
       #include <opaque_fragment>`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
