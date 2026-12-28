@@ -314,24 +314,94 @@ export const kelpLife = (reach) => (shader) => {
       #include <opaque_fragment>`);
 };
 
-// A clump of leafy red and brown algae, one unit tall.
-export function makeTuft(seed) {
-  const pos = [], index = [];
-  for (let b = 0; b < 22; b++) {
-    const a = b * 2.4 + seed, h = .4 + .6 * hash(b, seed, 1), lean = .15 + .75 * hash(b, seed, 2), broad = .035 + .05 * hash(b, seed, 3), first = pos.length / 3, c = Math.cos(a), s = Math.sin(a);
-    for (let j = 0; j <= 6; j++) {
-      const u = j / 6, r = lean * u ** 1.6 + .06 * hash(b, seed, 4), w = broad * (.35 + 1.3 * u * (1.25 - u)) * (1 + .4 * Math.sin(u * 17 + b)), side = .12 * Math.sin(u * 4 + b);
-      const y = h * (u - .22 * lean * u * u);
-      pos.push(c * r - s * (side + w), y, s * r + c * (side + w), c * r - s * (side - w), y + .04 * Math.sin(u * 13 + b), s * r + c * (side - w));
-      if (j) { const k = first + j * 2; index.push(k - 2, k - 1, k, k, k - 1, k + 1); }
+// Seaweed of the rocks below the kelp, one unit tall. kind 0: wide, ruffled red blades. 1: long brown
+// straps, crimped at the edges. 2: finely branched red plumes, drawn on curved cards.
+let plume;
+export function makeTuft(kind) {
+  const pos = [], leaf = [], uvs = [], index = [], seed = kind * 5 + 1;
+  const [blades, rows, cols] = [[13, 9, 4], [20, 9, 2], [13, 4, 2]][kind];
+  for (let b = 0; b < blades; b++) {
+    const r = (k) => hash(b, seed, k), a = b * 2.39996 + r(9) * .7, high = [.45, .5, .55][kind] + .5 * r(1), lean = .1 + .75 * (b / blades) * (.5 + .7 * r(2)), wide = [.05 + .085 * r(3) ** 1.5, .012 + .016 * r(3), .2 + .1 * r(3)][kind];
+    const c = Math.cos(a), s = Math.sin(a), first = pos.length / 3, twist = (r(4) - .5) * (kind === 1 ? 5 : 2), ripple = r(5) * 6.3, veer = (r(6) - .5) * (kind === 1 ? 1.3 : .7), foot = .05 * r(7);
+    for (let i = 0; i <= rows; i++) {
+      const u = i / rows, out = foot + lean * u ** 1.5, rise = high * (u - (.14 + .5 * lean) * u ** 2.6), turn = twist * u;
+      // A narrow holdfast, widest past the middle, ending in a ragged round tip.
+      const w = wide * (kind === 2 ? 1 : kind ? Math.min(1, .3 + u * 3) * (1 - u ** 2.2) ** .7 : (.08 + 1.9 * u) * (1 - u ** 2.6) ** .62);
+      for (let k = 0; k <= cols; k++) {
+        const v = k / cols * 2 - 1, edge = v * v, wave = Math.sin(u * (kind ? 15 : 13) + ripple + (v > 0 ? 2.1 : 0));
+        const ruff = kind === 2 ? .05 * Math.sin(u * 5 + v * 2 + ripple) : edge * wave * (kind ? .012 : .045) * Math.min(1, u * 4), cup = kind === 2 ? -.05 * edge : (kind ? .008 : .045) * edge;
+        const ragged = kind === 2 ? 1 : 1 + .22 * edge * Math.sin(u * 21 + v * 5 + ripple), x = v * w * ragged, side = x * Math.cos(turn) + veer * u * u * .5, fold = x * Math.sin(turn) + ruff + cup;
+        pos.push(c * (out + fold) - s * side, rise + .3 * ruff + (kind ? 0 : -.03 * edge * u), s * (out + fold) + c * side);
+        leaf.push(u, v, r(8), wide / high);
+        uvs.push(k / cols, u);
+        if (i && k) { const q = first + i * (cols + 1) + k; index.push(q - cols - 2, q - cols - 1, q - 1, q - 1, q - cols - 1, q); }
+      }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setAttribute("aLeaf", new THREE.Float32BufferAttribute(leaf, 4));
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
 }
+
+export function plumePicture() {
+  if (plume) return plume;
+  const c = document.createElement("canvas"), k = c.getContext("2d");
+  c.width = c.height = 512;
+  k.lineCap = "round";
+  const branch = (x, y, a, len, w, deep) => {
+    const steps = deep ? 7 : 15, side = [];
+    for (let i = 0; i < steps; i++) {
+      const u = i / steps, bend = a + .1 * Math.sin(i * .9 + x) , nx = x + Math.cos(bend) * len / steps, ny = y - Math.sin(bend) * len / steps, tone = 120 + 34 * deep + 40 * u;
+      k.strokeStyle = `rgb(${tone},${tone},${tone})`;
+      k.lineWidth = Math.max(2.2, w * (1 - .75 * u));
+      k.beginPath(); k.moveTo(x, y); k.lineTo(nx, ny); k.stroke();
+      [x, y] = [nx, ny];
+      if (deep < 2 && i > (deep ? 0 : 1)) side.push([x, y, bend, u, i]);
+    }
+    for (const [sx, sy, bend, u, i] of side) for (const turn of deep ? [i % 2 ? 1 : -1] : [1, -1])
+      branch(sx, sy, bend + turn * (.75 + .2 * hash(i, sx, 3)), len * (deep ? .3 : .42 * Math.sin(.5 + 2.3 * u)) * (.8 + .4 * hash(i, sy, turn)), w * .55, deep + 1);
+  };
+  branch(256, 508, 1.57, 470, 9, 0);
+  plume = new THREE.CanvasTexture(c);
+  plume.colorSpace = THREE.SRGBColorSpace;
+  plume.anisotropy = 4;
+  return plume;
+}
+
+// How that seaweed moves and takes the light: thin blades glow with the sun behind them, hold
+// darker blotches and veins, and pale toward a worn rim. The heart of a clump stays in shade.
+export const weedLife = (kind) => (shader) => {
+  shader.vertexShader = "attribute vec4 aLeaf; varying vec4 vWeed; varying float vPlant;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+    vWeed = aLeaf; vPlant = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9, 78.2))) * 4375.5);
+    float when = uBioTime * 0.62 - instanceMatrix[3].x * 0.33 - instanceMatrix[3].z * 0.21 - aLeaf.x * 0.9, give = aLeaf.x * aLeaf.x;
+    transformed.x += 0.17 * give * (sin(when) + 0.3 * sin(when * 2.3 + aLeaf.z * 6.0));
+    transformed.z += 0.10 * give * sin(when * 0.8 + 1.0 + aLeaf.z * 2.0);
+    transformed += normal * 0.022 * aLeaf.x * sin(uBioTime * 1.5 - aLeaf.x * 7.0 + aLeaf.z * 20.0);`);
+  shader.fragmentShader = `varying vec4 vWeed; varying float vPlant;
+    float wHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+    float wNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(wHash(i), wHash(i + vec2(1, 0)), f.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), f.x), f.y); }
+  ` + shader.fragmentShader
+    .replace("#include <color_fragment>", `#include <color_fragment>
+      vec2 weedAt = vec2(vWeed.x, vWeed.y * vWeed.w) * 9.0 + vWeed.z * 31.0;
+      float mottle = wNoise(weedAt), bump = wNoise(weedAt * 6.0), rim = smoothstep(0.55, 1.0, abs(vWeed.y));
+      diffuseColor.rgb *= (0.35 + 0.75 * mottle + 0.5 * bump) * mix(0.3, 1.1, smoothstep(0.0, 0.55, vWeed.x)) * (0.75 + 0.5 * vWeed.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.7, 1.2), vPlant * 0.5);
+      ${kind === 2 ? "" : `diffuseColor.rgb *= 1.0 + 0.5 * rim - ${kind ? "0.35" : "0.12"} * (1.0 - smoothstep(0.0, 0.22, abs(vWeed.y)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.13, 0.07), 0.45 * smoothstep(0.72, 1.0, vWeed.x + 0.25 * (mottle - 0.5)) * rim);`}`)
+    .replace("#include <opaque_fragment>", `
+      {
+        vec3 sun = normalize((viewMatrix * vec4(0.25, 1.0, -0.3, 0.0)).xyz), eye = normalize(vViewPosition), leafN = normalize(vNormal);
+        float lit = dot(leafN, sun), seen = dot(leafN, eye);
+        float through = smoothstep(0.15, -0.3, lit * sign(seen) * smoothstep(0.0, 0.2, abs(seen)));
+        outgoingLight += (0.3 + 0.7 * abs(lit)) * (0.25 + 0.75 * through) * smoothstep(0.1, 0.8, vWeed.x) * (0.6 + 0.8 * mottle) * ${kind === 1 ? "0.9" : "1.1"} * diffuseColor.rgb * vec3(1.15, 0.95, 0.7);
+      }
+      #include <opaque_fragment>`);
+};
 
 // The body of a plate coral one unit across: a stalk that flares into a wide shallow dish.
 export function makePlate(high, seed) {

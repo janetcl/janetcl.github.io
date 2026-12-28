@@ -11,7 +11,7 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=6";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=7";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=2";
@@ -1279,9 +1279,14 @@ export class DiveScene {
       grove.userData.noSunShadow = true;
       this.decor.add(grove);
       // Leafy algae on the rocks below.
+      const weed = (kind, color) => {
+        const m = new THREE.MeshStandardMaterial({ color, roughness: .5, side: THREE.DoubleSide, ...(kind === 2 && { map: plumePicture(), alphaTest: .4 }) });
+        enhanceUnderwaterMaterial(m, { key: `weed-${kind}`, causticStrength: .3, grimeStrength: 0, patch: weedLife(kind) });
+        return m;
+      };
       const rocks = this.rocks = this.decor.children.filter((o) => o.material === rockMat && Math.hypot(o.position.x, o.position.z) < 10), v = new THREE.Vector3(), n = new THREE.Vector3();
-      for (const [kind, tint] of [0x8a3440, 0x6b4a1e, 0x5d2f3a].entries()) {
-        const mesh = new THREE.InstancedMesh(makeTuft(kind * 3 + 1), plant(tint, "tuft", sway(1, .16)), Math.round(place.understory / 3));
+      for (const [kind, tint] of [0x5e2226, 0x4f3a17, 0x8c3040].entries()) {
+        const mesh = new THREE.InstancedMesh(makeTuft(kind), weed(kind, tint), Math.round(place.understory * [.14, .24, .62][kind]));
         for (let i = 0; i < mesh.count; i++) {
           const rock = rocks[Math.floor(rand(0, rocks.length))], p = rock.geometry.attributes.position;
           rock.updateMatrixWorld(true);
