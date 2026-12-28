@@ -14,8 +14,9 @@ import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimmi
 import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock } from "./dives.js?v=9";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
+import { feelGround } from "./footing.js?v=1";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
-import { prepareOctopus } from "./octopus.js?v=6";
+import { prepareOctopus } from "./octopus.js?v=7";
 import { GLTFLoader } from "./GLTFLoader.js?v=16";
 import * as SkeletonUtils from "./SkeletonUtils.js";
 import { MeshoptDecoder } from "./meshopt_decoder.module.js";
@@ -24,9 +25,8 @@ import {
   buildCreature,
   seabedHeightAt,
   rimAt,
-  seabedNormalAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=54";
+} from "./creatures3d.js?v=55";
 import { oceanWater, sandShading } from "./shaders.js?v=29";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
@@ -758,6 +758,7 @@ export class DiveScene {
       this.shoals = new Shoals(kinds, { ...place, surface: this.env.surfaceY }, rand);
       this.shoals.update(this.time);
       this.actorRoot.add(this.shoals.group);
+      this.settleOctopus();
       return done;
     });
   }
@@ -938,6 +939,7 @@ export class DiveScene {
           const [shape, mat] = makeFan();
           enhanceUnderwaterMaterial(mat, { key: "fan", causticStrength: .25, grimeStrength: .25, patch: sway(1.1, .07) });
           const mesh = new THREE.InstancedMesh(shape, mat, all.length);
+          mesh.userData.soft = true;
           all.forEach(([m, tint], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, tint.multiplyScalar(1.5)); });
           this.decor.add(mesh);
           continue;
@@ -1024,11 +1026,15 @@ export class DiveScene {
 
     if (validCorals.size) {
       const { base, canopy } = place;
+      // The octopus keeps its ledge to itself: coral starts further out.
+      const byDen = (x, z, room) => this.perch && Math.hypot(x - this.perch.x, z - this.perch.z) < this.perch.r * .7 + room;
       const pickBase = (k) => base[k % base.length];
       const pickCanopy = (k) => canopy[k % canopy.length];
       // Build a multi-layered terraced reef mound (massive fused base + branching canopy on top + side sea fan)
       const buildReefMound = (cx, cz, scale, k, faceDirX) => {
         if (Math.hypot(cx, cz - 4.4) < 2.2) return;
+        while (byDen(cx, cz, scale * relief * 1.2)) cx -= faceDirX * .2;
+        if (edge && cx > rimAt(cz) - .3) return;
         // Layer 1: Primary massive boulder/lobe coral foundation locked deep into sand
         scale *= relief;
         const baseSize = scale * rand(1.95, 2.55);
@@ -1110,7 +1116,7 @@ export class DiveScene {
       const beside = (near, far) => {
         for (let tries = 0; tries < 20; tries++) {
           const z = rand(-8.5, 3.2), x = Math.sin(z * .24) * 1.15 + (Math.random() < .5 ? -1 : 1) * rand(near, far);
-          if ((edge && x > rimAt(z) - .35) || (rise && x < rise.x + 1.4) || Math.hypot(x, z - 4.4) < 1.8) continue;
+          if ((edge && x > rimAt(z) - .35) || (rise && x < rise.x + 1.4) || Math.hypot(x, z - 4.4) < 1.8 || byDen(x, z, .4)) continue;
           return [x, z];
         }
         return [-width - .4, -4];
@@ -1745,11 +1751,43 @@ export class DiveScene {
     actor.ready = true;
   }
 
+  // Once every rock and coral is down, let the octopus feel all of them and sit on top.
+  settleOctopus() {
+    const them = this.actors.filter((a) => a.sp.archetype === "octopus" && a.ready);
+    if (!this.perch || !them.length) return;
+    const { x, z, r } = this.perch, big = Math.max(...them.map((a) => a.procScale || 1));
+    this.perch.feel = feelGround(this.decor, this.env.floor, x, z, r * 0.55 + 2 * big);
+    for (const a of them) {
+      a.wrapper.position.copy(this.perchSpot(a));
+      this.pickTarget(a);
+    }
+  }
+
+  // How high an octopus carries its body: clear of the highest thing under its crown.
+  standAt(x, z, scale) {
+    const feel = this.perch?.feel;
+    if (!feel) return this.groundAt(x, z) + 0.14 * scale;
+    let y = feel.over(x, z);
+    for (let i = 0; i < 8; i++) y = Math.max(y, feel.over(x + Math.cos(i * 0.785) * 0.2 * scale, z + Math.sin(i * 0.785) * 0.2 * scale) - 0.05 * scale);
+    return y + 0.14 * scale;
+  }
+
   // Anywhere on the ledge, favouring its open side.
   perchSpot(actor) {
-    const { x, z, r } = this.perch, a = rand(1.2, 4.6), d = r * rand(0.05, 0.5);
-    const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-    return new THREE.Vector3(px, this.groundAt(px, pz) + 0.14 * (actor.procScale || 0.68), pz);
+    const { x, z, r, feel } = this.perch, scale = actor.procScale || 0.68;
+    let best = null, least = Infinity;
+    // where there is a choice, somewhere level
+    for (let tries = feel ? 8 : 1; tries--;) {
+      const a = rand(1.2, 4.6), d = r * rand(0.05, 0.5), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      let low = Infinity, high = -Infinity;
+      if (feel) for (let i = 0; i < 8; i++) {
+        const y = feel.over(px + Math.cos(i * 0.785) * 0.45 * scale, pz + Math.sin(i * 0.785) * 0.45 * scale);
+        low = Math.min(low, y); high = Math.max(high, y);
+      }
+      const rough = (high - low) / scale + rand(0, 0.25);
+      if (!best || rough < least) { least = rough; best = [px, pz]; }
+    }
+    return new THREE.Vector3(best[0], this.standAt(best[0], best[1], scale), best[1]);
   }
 
   randomSpot(actor) {
@@ -2000,7 +2038,7 @@ export class DiveScene {
       if (a.animate && !a.dive) {
         const floorCtx =
           a.sp.archetype === "octopus"
-            ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: this.perch ? (x, z) => this.groundAt(x, z) : seabedHeightAt }
+            ? { pos: p, yaw: a.yaw, scale: a.procScale || 1, groundAt: this.perch?.feel?.at || ((x, z) => this.groundAt(x, z) + 0.04), overAt: this.perch?.feel?.over || ((x, z) => this.groundAt(x, z) + 0.04) }
             : null;
         a.animate(this.time + a.phase, dt, false, floorCtx);
       }
@@ -2032,17 +2070,14 @@ export class DiveScene {
     go.setLength(Math.min(a.speed, go.length()));
     a.vel.lerp(go, 1 - Math.exp(-dt));
     p.addScaledVector(a.vel, dt);
-    const floorY = this.perch ? this.groundAt(p.x, p.z) : seabedHeightAt(p.x, p.z);
-    p.y += (floorY + 0.14 * (a.procScale || 1) - p.y) * (1 - Math.exp(-dt * 8));
+    p.y += (this.standAt(p.x, p.z, a.procScale || 1) - p.y) * (1 - Math.exp(-dt * 8));
     if (a.vel.length() > 0.015) {
       const rate = clamp(angleDiff(a.yaw, Math.atan2(-a.vel.z, a.vel.x)) * 3, -0.85, 0.85);
       a.turnRate += (rate - a.turnRate) * (1 - Math.exp(-dt * 6));
       a.yaw += a.turnRate * dt;
-      // On the ledge the body stays level and the arms take up the slope.
-      const up = new THREE.Vector3(0, 1, 0);
-      const tilt = new THREE.Quaternion().setFromUnitVectors(up, this.perch ? up : seabedNormalAt(p.x, p.z));
-      a.wrapper.quaternion.slerp(tilt.multiply(new THREE.Quaternion().setFromAxisAngle(up, a.yaw)), 1 - Math.exp(-dt * 5));
     }
+    // The body stays level and the arms take up the slope. They are placed for this exact heading, so no easing here.
+    a.wrapper.rotation.set(0, a.yaw, 0);
   }
 }
 

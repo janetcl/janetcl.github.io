@@ -52,7 +52,7 @@ function field(x, y, z) {
   for (let i = n - 1; i <= n + 1; i++) {
     const t = (i + 0.5) * (TAU / ARMS), ct = Math.cos(t), st = Math.sin(t);
     arms = blend(arms, capsule(x, y, z, [ORIGIN + ct * ROOT, 0.085, st * ROOT],
-      [ORIGIN + ct * 0.36, 0.02, st * 0.36], 0.088, 0.066), 0.13);
+      [ORIGIN + ct * 0.235, 0.062, st * 0.235], 0.088, 0.05), 0.13);
   }
   d = blend(d, arms, 0.09);
   // siphon
@@ -395,6 +395,7 @@ export function buildOctopus(sp) {
       offset: ((i * 3) % ARMS) / ARMS,
       twist: i % 2 ? 1 : -1,
       spine: Array.from({ length: RINGS }, () => new THREE.Vector3()),
+      up: Array.from({ length: RINGS }, () => new THREE.Vector3(0, 1, 0)), // away from whatever it lies on
       held: Array.from({ length: RINGS }, () => new THREE.Vector3()), // world-space, for drag
       grip: new Float32Array(RINGS), wide: new Float32Array(RINGS), tall: new Float32Array(RINGS),
     };
@@ -431,7 +432,7 @@ export function buildOctopus(sp) {
   const matrix = new THREE.Matrix4(), scale = new THREE.Vector3(), q = new THREE.Quaternion(), basis = new THREE.Matrix4();
   const last = new THREE.Vector3(), velocity = new THREE.Vector3(), sag = new THREE.Vector3(), sagV = new THREE.Vector3(), late = new THREE.Vector3(), lateV = new THREE.Vector3();
   const bodyNor = bodyGeo.attributes.normal, faces = new Uint32Array(bodyShape.index);
-  let squash = 0, squashV = 0, beatNo = 0;
+  let squash = 0, squashV = 0, beatNo = 0, prop = 0;
   let started = false, gait = 0, stir = 0;
 
   const animate = (t, dt, paused, floor = null) => {
@@ -442,6 +443,10 @@ export function buildOctopus(sp) {
     const unit = floor ? floor.scale : size;
     const toWorld = (p, o) => o.set(px + (p.x * cy + p.z * sy) * unit, py + p.y * unit, pz + (-p.x * sy + p.z * cy) * unit);
     const toLocal = (p, o) => { const x = (p.x - px) / unit, z = (p.z - pz) / unit; return o.set(x * cy - z * sy, (p.y - py) / unit, x * sy + z * cy); };
+
+    // The surface under a point of the body, and the gentler skin over it that arms follow, both in body units
+    const feel = (at) => (x, z) => (at(px + (x * cy + z * sy) * unit, pz + (z * cy - x * sy) * unit) - py) / unit;
+    const solid = floor && feel(floor.groundAt), over = floor ? feel(floor.overAt) : () => -0.14;
 
     // How fast the ground slips past, in body units along the body axes
     if (Math.hypot(px - last.x, py - last.y, pz - last.z) > 0.6 * unit) started = false; // set down somewhere new
@@ -471,6 +476,10 @@ export function buildOctopus(sp) {
     const b = (t * 0.34) % 1, fill = b < 0.64 ? smoothstep(b, 0, 0.64) : 1 - smoothstep(b, 0.64, 1);
     const heave = 0.012 * Math.sin(gait * TAU * 2) * Math.min(1, speed * 5) + 0.008 * Math.sin(t * 0.7);
     const hang = 0.026 * Math.sin(t * 0.9) + 0.02 + 0.5 * Math.hypot(late.x, late.z) ** 1.5, roll = 0.016 * Math.sin(t * 0.8 + 1), press = squash + 0.03 * (1 - fill);
+    // A rock behind the head props the mantle up
+    let rise = 0;
+    if (floor) for (let i = 1; i < 5; i++) for (let k = -1; k < 2; k++) rise = Math.max(rise, solid(-0.13 * i + sag.x, k * 0.13 + sag.z) + 0.03 - 0.05 * i);
+    prop = started ? lerp(prop, Math.min(rise, 0.5), 1 - Math.exp(-dt * 5)) : rise;
     const flesh = (x, y, z, o) => {
       const rear = smoothstep(-x, 0.0, 0.45), crown = smoothstep(y, 0.08, 0.24);
       const ripple = rear * (0.03 * Math.sin(t * 1.7 + x * 11 + y * 6) + 0.022 * Math.sin(t * 2.6 - x * 17 + z * 9));
@@ -480,11 +489,12 @@ export function buildOctopus(sp) {
       const spread = 1 + press * 0.62 * crown + 0.13 * low;
       return o.set(
         (x - 0.04) * spread + 0.04 + (x + 0.05) * swell * 0.35 + lerp(sag.x, late.x, lean) * rear,
-        0.08 + (y - 0.08) * (1 - press * crown) + (y - 0.22) * swell * 0.9 + heave * crown - lean * hang,
+        0.08 + (y - 0.08) * (1 - press * crown) + (y - 0.22) * swell * 0.9 + heave * crown - lean * hang + prop * rear,
         z * (1 + swell) * spread + lerp(sag.z, late.z, lean) * rear + lean * roll);
     };
     for (let i = 0; i < bodyPos.count; i++) {
       flesh(flex[i * 3], flex[i * 3 + 1], flex[i * 3 + 2], goal);
+      if (floor && goal.y < 0.3 + prop) goal.y = Math.max(goal.y, solid(goal.x, goal.z) + 0.006); // soft flesh flattens on rock
       const k = i * 3, to = bodyPos.array;
       to[k] = goal.x; to[k + 1] = goal.y; to[k + 2] = goal.z;
     }
@@ -540,28 +550,31 @@ export function buildOctopus(sp) {
           const curl = Math.max(0, (f - 0.56) / 0.44);
           const wind = arm.twist * curl ** 1.7 * (1.1 + 3.6 * (1 - reachy)) + 0.35 * curl * Math.sin(stir * 1.4 + n * 2 - f * 9);
           const az = Math.atan2(tan.z, tan.x) + wind;
-          centre.x += Math.cos(az) * step;
-          centre.z += Math.sin(az) * step;
+          // Going up or down a slope uses arm that would otherwise reach further out
+          const dx = Math.cos(az) * step, dz = Math.sin(az) * step, along = step / Math.hypot(step, over(centre.x + dx, centre.z + dz) - over(centre.x, centre.z));
+          centre.x += dx * along;
+          centre.z += dz * along;
         }
         course.copy(goal);
-        let ground = -0.14;
-        if (floor) {
-          toWorld(centre, goal);
-          ground = (floor.groundAt(goal.x, goal.z) - py) / unit + 0.04; // clear the coarser sand mesh
-        }
+        const ground = over(centre.x, centre.z);
         const curlLift = 0.1 * reachy * smoothstep(f, 0.7, 1) ** 2;
         const contact = 1 - smoothstep(lift + curlLift, 0.004, 0.045);
         const settle = smoothstep(f, 0, 0.3);
         const tall = radius * (1 - 0.36 * contact * settle);
-        const y = lerp(0.085, ground + tall * 0.86 + 0.004 + lift + curlLift, settle);
-        goal.set(centre.x, Math.max(y, ground + tall * 0.86), centre.z);
+        // Lie square to the slope while gripping it
+        const face = arm.up[s], e = Math.max(0.035, radius), hold = settle * contact;
+        nrm.set((over(centre.x - e, centre.z) - over(centre.x + e, centre.z)) / (2 * e) * hold, 1, (over(centre.x, centre.z - e) - over(centre.x, centre.z + e)) / (2 * e) * hold).normalize();
+        if (started) face.lerp(nrm, 1 - Math.exp(-dt * 9)).normalize(); else face.copy(nrm);
+        const sit = tall * 0.86 / face.y;
+        const y = lerp(0.085, ground + sit + 0.004 + lift + curlLift, settle);
+        goal.set(centre.x, Math.max(y, ground + sit), centre.z);
         // Drag: the tip answers later than the root, more loosely when it is off the ground
         toWorld(goal, tan);
         if (!started) arm.held[s].copy(tan);
         const rate = lerp(40, lerp(5, 9, contact), smoothstep(f, 0.03, 0.75));
         arm.held[s].lerp(tan, 1 - Math.exp(-dt * rate));
         toLocal(arm.held[s], here);
-        if (floor) here.y = Math.max(here.y, (floor.groundAt(arm.held[s].x, arm.held[s].z) - py) / unit + tall * 0.8 + 0.04);
+        if (floor) here.y = Math.max(here.y, over(here.x, here.z) + sit * 0.96);
         arm.grip[s] = contact * settle;
         arm.tall[s] = tall;
         arm.wide[s] = radius * (1 + 0.36 * contact * settle);
@@ -572,7 +585,7 @@ export function buildOctopus(sp) {
       for (let s = 0, w = 0; s < RINGS; s++) {
         const here = arm.spine[s];
         tan.subVectors(arm.spine[Math.min(RINGS - 1, s + 1)], arm.spine[Math.max(0, s - 1)]).normalize();
-        right.crossVectors(tan, up);
+        right.crossVectors(tan, arm.up[s]);
         if (right.lengthSq() < 1e-6) right.set(-sa, 0, ca);
         right.normalize();
         nrm.crossVectors(right, tan).normalize();
@@ -582,8 +595,9 @@ export function buildOctopus(sp) {
           const a = (k / SIDES) * TAU, c = Math.cos(a), d = Math.sin(a);
           const st = arm.stand[w / 3] + flexed * arm.tall[s], x = -c * (arm.wide[s] + st), y = d * (arm.tall[s] * (d < 0 ? 0.74 : 1.06) + (d > 0 ? st : 0));
           arm.pos[w] = here.x + right.x * x + nrm.x * y;
-          arm.pos[w + 1] = here.y + right.y * x + nrm.y * y;
           arm.pos[w + 2] = here.z + right.z * x + nrm.z * y;
+          arm.pos[w + 1] = here.y + right.y * x + nrm.y * y;
+          if (floor) arm.pos[w + 1] = Math.max(arm.pos[w + 1], solid(arm.pos[w], arm.pos[w + 2]) + 0.003);
         }
       }
       gridNormals(arm.pos, arm.nor, RINGS, SIDES + 1, true);
@@ -595,7 +609,7 @@ export function buildOctopus(sp) {
         const f = 0.12 + 0.84 * (c / CUPS) ** 0.92, s = f * (RINGS - 1), i = Math.floor(s);
         const a = arm.spine[i], e = arm.spine[Math.min(RINGS - 1, i + 1)];
         tan.subVectors(e, a).normalize();
-        right.crossVectors(tan, up).normalize();
+        right.crossVectors(tan, arm.up[i]).normalize();
         nrm.crossVectors(right, tan).normalize();
         basis.makeBasis(tan, goal.copy(nrm).negate(), right);
         q.setFromRotationMatrix(basis);
@@ -619,7 +633,7 @@ export function buildOctopus(sp) {
         goal.lerpVectors(tan, right, c.u);
         // hangs between the arms, and lifts a little with each breath
         goal.y += c.slack * c.along * (-.045 + .045 * fill - .3 * squash + .05 * c.fold + .014 * Math.sin(stir * .9 + n * 2 + c.u * 5)) + .012 * Math.sin(c.u * 19 + n) * c.along * c.slack;
-        if (floor) { toWorld(goal, centre); goal.y = Math.max(goal.y, (floor.groundAt(centre.x, centre.z) - py) / unit + .06); }
+        if (floor) goal.y = Math.max(goal.y, over(goal.x, goal.z) + .026);
         goal.y += c.face * lerp(.02, .009, c.along);
         web.pos[i * 3] = goal.x; web.pos[i * 3 + 1] = goal.y; web.pos[i * 3 + 2] = goal.z;
       });

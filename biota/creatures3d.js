@@ -1,6 +1,6 @@
 import * as THREE from "./three.js";
 import { pileSand } from "./sandDrifts.js?v=3";
-import { buildOctopus } from "./octopus.js?v=6";
+import { buildOctopus } from "./octopus.js?v=7";
 import { buildPhotoRay, hasRaySkin } from "./rays.js?v=1";
 import { buildToadfish } from "./toadfish.js?v=1";
 import {
