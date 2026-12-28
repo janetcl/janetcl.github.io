@@ -87,7 +87,7 @@ function gridNormals(pos, nor, rows, cols, ring) {
 
 const FAR = 0.06;
 function polygonise() {
-  const h = 0.0135, lo = [-0.68, -0.1, -0.5], n = [92, 56, 75];
+  const h = matchMedia("(pointer: coarse)").matches ? 0.0205 : 0.0158, lo = [-0.68, -0.1, -0.5], n = [1.24, 0.76, 1.01].map((l) => Math.ceil(l / h));
   const at = (i, j, k) => i + n[0] * (j + n[1] * k);
   const v = new Float32Array(n[0] * n[1] * n[2]);
   const sample = (i, j, k) => field(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
@@ -429,7 +429,9 @@ export function buildOctopus(sp) {
   const tan = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
   const goal = new THREE.Vector3(), prevGoal = new THREE.Vector3(), centre = new THREE.Vector3();
   const matrix = new THREE.Matrix4(), scale = new THREE.Vector3(), q = new THREE.Quaternion(), basis = new THREE.Matrix4();
-  const last = new THREE.Vector3(), velocity = new THREE.Vector3(), sag = new THREE.Vector3(), sagV = new THREE.Vector3();
+  const last = new THREE.Vector3(), velocity = new THREE.Vector3(), sag = new THREE.Vector3(), sagV = new THREE.Vector3(), late = new THREE.Vector3(), lateV = new THREE.Vector3();
+  const bodyNor = bodyGeo.attributes.normal, faces = new Uint32Array(bodyShape.index);
+  let squash = 0, squashV = 0, beatNo = 0;
   let started = false, gait = 0, stir = 0;
 
   const animate = (t, dt, paused, floor = null) => {
@@ -454,27 +456,50 @@ export function buildOctopus(sp) {
     stir += dt;
 
     // Mantle hangs from the neck on a soft spring, so it trails every change of pace
-    sagV.x += (-vx * 0.22 - sag.x) * 26 * dt - sagV.x * 3.4 * dt;
-    sagV.z += (-vz * 0.22 - sag.z) * 26 * dt - sagV.z * 3.4 * dt;
-    sag.addScaledVector(sagV, dt).clampLength(0, 0.09);
+    sagV.x += (-vx * 0.42 + 0.03 * Math.sin(stir * 0.83) - sag.x) * 22 * dt - sagV.x * 2.2 * dt;
+    sagV.z += (-vz * 0.42 + 0.035 * Math.sin(stir * 0.61 + 1) - sag.z) * 22 * dt - sagV.z * 2.2 * dt;
+    sag.addScaledVector(sagV, dt).clampLength(0, 0.15);
+    // and its far end answers later still, so the whole bag wobbles rather than swings
+    lateV.addScaledVector(goal.subVectors(sag, late), 34 * dt).multiplyScalar(1 - 1.9 * dt);
+    late.addScaledVector(lateV, dt).clampLength(0, 0.2);
+    // Now and then it slumps onto its arms and quivers back up
+    const beat = (stir % 5.3) / 5.3, slump = 0.05 * smoothstep(beat, 0, 0.05) * (1 - smoothstep(beat, 0.16, 0.2));
+    squashV += (slump + 0.035 * Math.sin(gait * TAU * 2) * Math.min(1, speed * 5) - squash) * 60 * dt - squashV * 2.6 * dt;
+    squash = clamp(squash + squashV * dt, -0.12, 0.2);
 
     // Breath: slow fill, quicker squeeze through the siphon
     const b = (t * 0.34) % 1, fill = b < 0.64 ? smoothstep(b, 0, 0.64) : 1 - smoothstep(b, 0.64, 1);
     const heave = 0.012 * Math.sin(gait * TAU * 2) * Math.min(1, speed * 5) + 0.008 * Math.sin(t * 0.7);
+    const hang = 0.026 * Math.sin(t * 0.9) + 0.02 + 0.5 * Math.hypot(late.x, late.z) ** 1.5, roll = 0.016 * Math.sin(t * 0.8 + 1), press = squash + 0.03 * (1 - fill);
     const flesh = (x, y, z, o) => {
       const rear = smoothstep(-x, 0.0, 0.45), crown = smoothstep(y, 0.08, 0.24);
-      const swell = rear * (0.13 * fill - 0.05) + 0.02 * rear * Math.sin(t * 1.3 + x * 9 + y * 5);
-      const lean = rear * rear;
+      const ripple = rear * (0.03 * Math.sin(t * 1.7 + x * 11 + y * 6) + 0.022 * Math.sin(t * 2.6 - x * 17 + z * 9));
+      const swell = rear * (0.21 * fill - 0.09) + ripple;
+      const lean = rear * rear, low = smoothstep(-y, -0.28, -0.08) * rear;
+      // soft and full of water: what it loses in height it gains in width
+      const spread = 1 + press * 0.62 * crown + 0.13 * low;
       return o.set(
-        x + (x + 0.05) * swell * 0.35 + sag.x * lean,
-        y + (y - 0.22) * swell * 0.9 + heave * crown - lean * (0.018 * Math.sin(t * 0.9) + 0.012),
-        z * (1 + swell) + sag.z * lean + 0.012 * lean * Math.sin(t * 0.8 + 1));
+        (x - 0.04) * spread + 0.04 + (x + 0.05) * swell * 0.35 + lerp(sag.x, late.x, lean) * rear,
+        0.08 + (y - 0.08) * (1 - press * crown) + (y - 0.22) * swell * 0.9 + heave * crown - lean * hang,
+        z * (1 + swell) * spread + lerp(sag.z, late.z, lean) * rear + lean * roll);
     };
     for (let i = 0; i < bodyPos.count; i++) {
       flesh(flex[i * 3], flex[i * 3 + 1], flex[i * 3 + 2], goal);
-      bodyPos.setXYZ(i, goal.x, goal.y, goal.z);
+      const k = i * 3, to = bodyPos.array;
+      to[k] = goal.x; to[k + 1] = goal.y; to[k + 2] = goal.z;
     }
     bodyPos.needsUpdate = true;
+    if ((beatNo ^= 1)) { // light the shape it is in now; every other frame is enough
+      const p = bodyPos.array, n = bodyNor.array;
+      n.fill(0);
+      for (let i = 0; i < faces.length; i += 3) {
+        const a = faces[i] * 3, b = faces[i + 1] * 3, c = faces[i + 2] * 3;
+        const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], wx = p[c] - p[a], wy = p[c + 1] - p[a + 1], wz = p[c + 2] - p[a + 2];
+        const x = (uy * wz - uz * wy) * 1e4, y = (uz * wx - ux * wz) * 1e4, z = (ux * wy - uy * wx) * 1e4;
+        n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z;
+      }
+      bodyNor.needsUpdate = true;
+    }
     for (const [eye, at] of eyes) {
       flesh(at.x, at.y, at.z, eye.position);
       const blink = Math.max(0, Math.sin(t * 0.37 + 2) - 0.985) * 66;
@@ -527,7 +552,7 @@ export function buildOctopus(sp) {
         const curlLift = 0.1 * reachy * smoothstep(f, 0.7, 1) ** 2;
         const contact = 1 - smoothstep(lift + curlLift, 0.004, 0.045);
         const settle = smoothstep(f, 0, 0.3);
-        const tall = radius * (1 - 0.2 * contact * settle);
+        const tall = radius * (1 - 0.36 * contact * settle);
         const y = lerp(0.085, ground + tall * 0.86 + 0.004 + lift + curlLift, settle);
         goal.set(centre.x, Math.max(y, ground + tall * 0.86), centre.z);
         // Drag: the tip answers later than the root, more loosely when it is off the ground
@@ -539,7 +564,7 @@ export function buildOctopus(sp) {
         if (floor) here.y = Math.max(here.y, (floor.groundAt(arm.held[s].x, arm.held[s].z) - py) / unit + tall * 0.8 + 0.04);
         arm.grip[s] = contact * settle;
         arm.tall[s] = tall;
-        arm.wide[s] = radius * (1 + 0.16 * contact * settle);
+        arm.wide[s] = radius * (1 + 0.36 * contact * settle);
         prevGoal.copy(course);
       }
 
@@ -552,7 +577,7 @@ export function buildOctopus(sp) {
         right.normalize();
         nrm.crossVectors(right, tan).normalize();
         // muscle bunches and slackens in slow waves toward the tip
-        const along = s / (RINGS - 1), flexed = .075 * Math.sin(along * 26 - stir * 1.1 + n * 1.9) * smoothstep(along, .08, .25);
+        const along = s / (RINGS - 1), flexed = (.1 * Math.sin(along * 24 - stir * 1.5 + n * 1.9) + .05 * Math.sin(along * 41 - stir * 2.3 + n)) * smoothstep(along, .08, .25);
         for (let k = 0; k <= SIDES; k++, w += 3) {
           const a = (k / SIDES) * TAU, c = Math.cos(a), d = Math.sin(a);
           const st = arm.stand[w / 3] + flexed * arm.tall[s], x = -c * (arm.wide[s] + st), y = d * (arm.tall[s] * (d < 0 ? 0.74 : 1.06) + (d > 0 ? st : 0));
@@ -593,7 +618,7 @@ export function buildOctopus(sp) {
         along(web.arm, c.f, tan); along(web.mate, c.f, right);
         goal.lerpVectors(tan, right, c.u);
         // hangs between the arms, and lifts a little with each breath
-        goal.y += c.slack * c.along * (-.035 + .02 * fill + .05 * c.fold + .008 * Math.sin(stir * .9 + n * 2 + c.u * 5)) + .012 * Math.sin(c.u * 19 + n) * c.along * c.slack;
+        goal.y += c.slack * c.along * (-.045 + .045 * fill - .3 * squash + .05 * c.fold + .014 * Math.sin(stir * .9 + n * 2 + c.u * 5)) + .012 * Math.sin(c.u * 19 + n) * c.along * c.slack;
         if (floor) { toWorld(goal, centre); goal.y = Math.max(goal.y, (floor.groundAt(centre.x, centre.z) - py) / unit + .06); }
         goal.y += c.face * lerp(.02, .009, c.along);
         web.pos[i * 3] = goal.x; web.pos[i * 3 + 1] = goal.y; web.pos[i * 3 + 2] = goal.z;
