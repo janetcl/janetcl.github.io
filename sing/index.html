@@ -3766,10 +3766,9 @@ function showBest(take) {
   $('#bestWhat').textContent = fmtT(b.start) + '–' + fmtT(b.end) + ' · ' + b.n + ' note' + (b.n > 1 ? 's' : '') + ' in tune';
   $('#bestPlay').hidden = !take.url;
   $('#bestPlay').onclick = () => {
-    reviewSpan = { start: b.start, end: b.end, best: true }; $('#spotBalance').hidden = true;
-    for (const x of $('#spots').children) x.setAttribute('aria-pressed', 'false');
+    setSel(Math.max(0, b.start - 0.2), Math.min(take.duration, b.end + 0.2), false, 'best');
     $('#revSays').textContent = 'This is how it sounds when it\'s right. Listen, then match it.';
-    drawTake(); playRange(Math.max(0, b.start - 0.2), Math.min(take.duration, b.end + 0.2));
+    playRange(tsel.start, tsel.end);
   };
 }
 function setupPracticeSpots(take) {
@@ -3799,14 +3798,12 @@ function setupPracticeSpots(take) {
     button.append(time);
     button.onclick = () => {
       audio.pause(); stopAt = null;
+      setSel(Math.max(0, g.start - .2), Math.min(take.duration, g.end + .2), false, 'spot');
       for (const b of spots.children) b.setAttribute('aria-pressed', String(b === button));
-      reviewSpan = g;
       $('#spotBalance').hidden = !g.balance;
       $('#spotBalance').textContent = g.balance || '';
       $('#revSays').textContent = tip[1];
-      tsel = null; tloop = false; selUI();
-      drawTake();
-      if (take.url) playRange(Math.max(0,g.start-.2),Math.min(take.duration,g.end+.2));
+      if (take.url) playRange(tsel.start, tsel.end);
     };
     spots.append(button);
   });
@@ -4117,8 +4114,10 @@ $('#noteFold').addEventListener('toggle', drawTake);
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 }
-function setSel(a, b, live) {
-  tsel = { start: a, end: b }; reviewSpan = { start: a, end: b, sel: true };
+// One selection for everything: a dragged section, a practice spot or the best moment.
+function setSel(a, b, live, kind) {
+  tsel = { start: a, end: b }; tloop = live ? tloop : false;
+  reviewSpan = { start: a, end: b, sel: !kind, best: kind === 'best' };
   for (const x of $('#spots').children) x.setAttribute('aria-pressed', 'false');
   $('#spotBalance').hidden = true;
   if (!live) selUI();
