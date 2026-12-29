@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock, lavaRock, reefRock, makeBarnacles, makeUrchin } from "./dives.js?v=14";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock, lavaRock, reefRock, makeBarnacles, makeUrchin } from "./dives.js?v=15";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { SHAPES, coralSkin } from "./corals.js?v=4";
+import { SHAPES, coralSkin } from "./corals.js?v=5";
 import { feelGround } from "./footing.js?v=1";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
 import { prepareOctopus } from "./octopus.js?v=7";
@@ -27,7 +27,7 @@ import {
   seabedHeightAt,
   rimAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=59";
+} from "./creatures3d.js?v=60";
 import { oceanWater, sandShading } from "./shaders.js?v=30";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
@@ -462,7 +462,7 @@ const CORAL_SCANS = [
 // Growth forms, mound height, sand channel half-width, exposed side, rock tint, rubble.
 // How living colonies of each kind are coloured where the water is clear enough to show it.
 const LIVING = [[0xe0b45c, 0xb8a05a, 0xa98c6e], [0xe88f86, 0xd77fa0, 0xe2b06a], [0xc79a5a, 0x8f86c9, 0x7fa39a, 0xd9b07a], null, [0xc2ab5a, 0x9c9a58, 0xb48a55]];
-const FANS = [0x8d63a6, 0xa884b8, 0xc8503f, 0xd98a3c, 0xb8445c]; // the first two are the Caribbean's
+const FANS = [0x7c4668, 0x93607c, 0xc8503f, 0xd98a3c, 0xb8445c]; // the first two are the Caribbean's
 const coarse = new WeakMap();
 function coarseCoral(geometry) {
   if (!coarse.has(geometry)) coarse.set(geometry, lighten(geometry, 20) || geometry);
@@ -1427,14 +1427,18 @@ export class DiveScene {
       ["leather", 0, [.4, .95], .2, 1, .5, .68, [0xa8946a, 0x9a9a62, 0xb09a86, 0x8f8a5a], 1],
       ["clam", 0, [.45, .95], .55, 1, .6, .8, [0x41698c, 0x3a8078, 0x6c6596, 0x7a6a3c], 1],
       ["barrel", 0, [.5, 1.05], .5, 1, .3, .75, [0x8a5a4a, 0x7d6250, 0x94604e], 1],
+      ["tubes", 0, [.35, .9], .1, 1, .3, .62, [0xa88c34, 0x7d5a86, 0x9c7a3c, 0x6a6a8c]],
+      ["rods", 0, [.5, 1.2], .3, 1, .2, .55, [0x7a6a50, 0x6e5672, 0x857a5a, 0x5f5a48], 1],
+      ["ear", 0, [.4, 1], -.4, .9, .55, .66, [0xb0602c, 0x9c5230, 0xa87440]],
+      ["rope", 0, [.4, .95], -.5, 1, .8, .5, [0x8a2e2a, 0x6e3c5c, 0x7a5a38, 0x9c4a2a]],
     ];
-    const onWalls = { softTree: .7, cabbage: .6, bush: .45, featherStar: .5, table: .35, boulder: .35, leather: .3, brain: .25, staghorn: .12, anemone: .2, barrel: .2 }; // share of each on cliffs, where there are any
+    const onWalls = { softTree: .7, cabbage: .6, bush: .45, featherStar: .5, table: .35, boulder: .35, leather: .3, brain: .25, staghorn: .12, anemone: .2, barrel: .2, tubes: .55, rods: .15, ear: .75, rope: .75 }; // share of each on cliffs, where there are any
     if (place.garden.clam) beds.unshift(beds.splice(beds.findIndex(([kind]) => kind === "clam"), 1)[0]); // rare, so it picks its spot first
     for (const [kind, ...usual] of beds) {
       const own = place.garden[kind] || {}, [, , low, high, follow, , , sand] = usual;
       const { count = usual[0], sizes = usual[1], tight = usual[5], tints = usual[6], patches, walls = onWalls[kind] } = own, tips = kind === "staghorn" && place.garden.tips;
       if (!count) continue;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8, side: ["cabbage", "featherStar", "softTree", "anemone", "clam", "leather"].includes(kind) ? THREE.DoubleSide : THREE.FrontSide });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8, side: ["cabbage", "featherStar", "softTree", "anemone", "clam", "leather", "ear", "tubes"].includes(kind) ? THREE.DoubleSide : THREE.FrontSide });
       enhanceUnderwaterMaterial(mat, { key: `garden-${kind}${tips ? "-tips" : ""}`, causticStrength: .34, grimeStrength: 0, settle: { height: .15 }, patch: coralSkin(kind, tips || undefined) });
       const sets = new Map();
       for (let i = 0; i < count; i++) {
@@ -1462,7 +1466,7 @@ export class DiveScene {
           mesh.setMatrixAt(i, m); mesh.setColorAt(i, tint.lerp(new THREE.Color(grey * 1.04, grey, grey * .9), place.mute ?? .22));
         });
         mesh.computeBoundingSphere();
-        if (mat.side === THREE.DoubleSide && !["cabbage", "clam", "leather"].includes(kind)) mesh.userData.soft = true;
+        if (mat.side === THREE.DoubleSide && !["cabbage", "clam", "leather", "ear", "tubes"].includes(kind)) mesh.userData.soft = true;
         this.decor.add(mesh);
       }
     }
@@ -1596,6 +1600,8 @@ export class DiveScene {
 
       wrapper.rotation.y = actor.yaw;
       const start = sandFeeder || nearReef ? this.reefTarget(sp) : this.randomSpot(actor);
+      // Nothing large begins right on top of the diver.
+      for (let k = 0; k < 14 && grown > 1.2 && !sandFeeder && !nearReef && Math.hypot(start.x, start.z - 4.4) < 3.2 + grown; k++) start.copy(this.randomSpot(actor));
       wrapper.position.copy(start);
       actor.home = start.clone();
       const orbit = ORBITS[this.site.id]?.[sp.id];

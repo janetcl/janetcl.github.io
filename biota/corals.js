@@ -239,13 +239,77 @@ function barrel(seed, fine) {
   return s.done();
 }
 
-export const SHAPES = { barrel, clam, leather, staghorn, bush, table, boulder, brain: boulder, cabbage, softTree, featherStar, anemone };
+// Tube sponges: a cluster of open, lumpy chimneys that curve up from one fleshy root.
+function tubes(seed, fine) {
+  const s = new Shape(), many = 6 + Math.floor(hash(seed, 1, 1) * 4), sides = fine ? 24 : 12, rows = fine ? 26 : 13, lip = .66;
+  for (let n = 0; n < many; n++) {
+    const a = n * GOLD + seed, tall = (1 - .62 * n / many) * (.8 + .35 * hash(n, 2, seed)), wide = .058 + .026 * hash(n, 3, seed), lean = .10 + .30 * hash(n, 4, seed), root = n ? .085 : 0, bow = .07 * (hash(n, 5, seed) - .5);
+    s.sheet(sides, rows, (u, v) => { // up the outside, over a rounded lip and down into the dark
+      const out = Math.min(1, v / lip), past = Math.max(0, v - lip) / (1 - lip), up = past ? 1 - .7 * past * past : out, t = u * TAU, roll = Math.min(1, past * 5);
+      const way = root + lean * tall * Math.sin(up * 1.5) * .8, side = bow * Math.sin(up * 3.1) * 2, x0 = Math.cos(a) * way - Math.sin(a) * side, z0 = Math.sin(a) * way + Math.cos(a) * side;
+      const lump = 1 + .55 * (noise(Math.cos(t) * 1.5 + n * 3, up * 6 + seed, Math.sin(t) * 1.5) - .5) + .22 * (noise(Math.cos(t) * 4 + n, up * 17, Math.sin(t) * 4 + seed) - .5);
+      const r = wide * (1.02 - .34 * up + .36 * up * up) * lump * (past ? 1 - .36 * Math.sin(roll * 1.57) - .2 * past : 1);
+      return [x0 + Math.cos(t) * r, up * tall - .06 + (past ? .014 * Math.sin(roll * 3.14) : 0) + .03 * Math.cos(t * 2 + n) * up * wide * 8, z0 - Math.sin(t) * r, Math.max(0, 1 - Math.abs(v - lip) * 9) * .9, past ? .75 * (1 - past) ** 2.5 : .38 + .62 * up];
+    });
+  }
+  return s.done();
+}
+
+// Sea rods: a stout stem forking again and again into whips that all bend upward.
+function rods(seed, fine) {
+  const s = new Shape(), sides = fine ? 7 : 4;
+  const grow = (x, y, z, a, out, level, r) => {
+    const last = level === 3, long = last ? .42 + .28 * hash(x * 9, z * 9, seed) : .13, steps = fine ? (last ? 7 : 4) : (last ? 4 : 2), path = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, w = out * (1 - (1 - t) ** 2) * (last ? .13 : .1), b = a + (last ? .7 * (noise(x * 8 + t * 2, seed, z * 8) - .5) : 0);
+      path.push([x + Math.cos(b) * w, y + long * t * (.55 + .45 * t), z + Math.sin(b) * w, r * (1 - .22 * t)]);
+    }
+    s.tube(path, sides, (t) => last ? [t ** 6 * .6, .45 + .55 * t] : [0, .35 + .1 * level]);
+    if (last) return;
+    const end = path.at(-1), kids = level ? 2 + (hash(x * 7, level, z * 7 + seed) > .5) : 4;
+    for (let k = 0; k < kids; k++) grow(end[0], end[1] - .012, end[2], level ? a + (k - (kids - 1) / 2) * 1.05 + .4 * (hash(k, level, a) - .5) : k * TAU / 4 + seed, level === 2 ? .9 : 1.1, level + 1, r * .8);
+  };
+  grow(0, -.06, 0, seed, .1, 0, .026);
+  return s.done();
+}
+
+// Elephant ear sponge: thick ruffled lobes standing out from the wall.
+function ear(seed, fine) {
+  const s = new Shape();
+  for (let n = 0; n < 2; n++) {
+    const face = n * .55 + seed, size = .5 - .12 * n, base = [-Math.sin(face) * .13 * n, 0, Math.cos(face) * .13 * n], cf = Math.cos(face), sf = Math.sin(face);
+    s.sheet(fine ? 48 : 22, fine ? 22 : 10, (u, v) => { // front out to the rim, then back down behind
+      const back = v > .5, w = back ? 2 - 2 * v : 2 * v, a = (u - .5) * 4.2, r = size * w * (1 + .09 * Math.sin(a * 3.5 + seed + n) + .34 * (noise(a * 2.4 + n * 5, seed, 2) - .5)) * (1 - .18 * Math.abs(u * 2 - 1) ** 3);
+      const x = Math.sin(a) * r, y = Math.cos(a) * r * .92 + .06, thick = .032 * Math.sqrt(Math.max(0, 1 - w ** 6)) + .003, bend = .05 * w * w + .06 * Math.sin(a * 3 + seed) * w * w, d = bend + (back ? -thick : thick);
+      return [base[0] + x * cf - d * sf, y, base[2] + x * sf + d * cf, w ** 12 * .7, (.45 + .55 * w) * (back ? .75 : 1)];
+    });
+  }
+  return s.done();
+}
+
+// Rope sponge: knobbly cords wandering out and sagging.
+function rope(seed, fine) {
+  const s = new Shape(), steps = fine ? 14 : 7;
+  for (let n = 0; n < 8; n++) {
+    let x = .07 * Math.cos(n * 5), y = 0, z = .07 * Math.sin(n * 5), a = n * GOLD + seed, up = 1.25 - .8 * hash(n, 1, seed); const long = .55 + .5 * hash(n, 2, seed), path = [];
+    for (let i = 0; i <= steps; i++) {
+      path.push([x, y - .03, z, (.024 - .008 * i / steps) * (.8 + .45 * noise(i * 1.7, n, seed))]);
+      a += 1.5 * (hash(n, i, seed + 2) - .5); up += 1.1 * (hash(n, i, seed + 5) - .54);
+      x += Math.cos(a) * Math.cos(up) * long / steps; y += Math.sin(up) * long / steps; z += Math.sin(a) * Math.cos(up) * long / steps;
+    }
+    s.tube(path, fine ? 8 : 5, (t) => [t ** 8 * .5, .4 + .6 * t]);
+  }
+  return s.done();
+}
+
+export const SHAPES = { tubes, rods, ear, rope, barrel, clam, leather, staghorn, bush, table, boulder, brain: boulder, cabbage, softTree, featherStar, anemone };
 
 const SKIN = {
   // polyps per metre, height of their cups, how pale the growing tips are
   staghorn: { polyps: 62, cup: .0030, pale: .55 }, bush: { polyps: 66, cup: .0028, pale: .45 }, table: { polyps: 80, cup: .0018, pale: .42 },
   boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { ridges: 1, pale: .6 },
   softTree: { soft: 1, move: .05 }, featherStar: { fringe: 1, move: .06 },
+  tubes: { pores: 60, pale: .3 }, ear: { pores: 40, pale: .25 }, rope: { pores: 70, pale: .15 }, rods: { polyps: 130, cup: .0014, pale: .3, move: .07 },
   barrel: { pores: 46, pale: .4 }, clam: { clam: 1 }, leather: { polyps: 150, cup: .0012, move: .02 }, anemone: { soft: 1, move: .11, pale: .55 },
 };
 export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {

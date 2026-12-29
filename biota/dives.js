@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=59";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=60";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -72,8 +72,15 @@ export const PLACES = {
     understory: 520, weeds: [0x3b3316, 0x4a3a1c, 0x5b3a35], barnacles: 260, urchins: 46,
     edge: { x: 3.1, drop: 13, run: 1.1 }, water: [0x438e99, 0x103b4d, 0x6f685a], opening: ["king", "yellowtail"] },
   // Coral buttresses hung with sponges and fans, with white sand between.
-  "cozumel-palancar": { base: [4, 0], canopy: [0, 4], relief: 1.35, width: 2.1, stone: 0xb9a184, gravel: -.02, surface: 11, haze: .55, fans: 14, barrels: 6, tubes: 11, purple: true, tint: .5, face: [5, 4, 5],
-    edge: { x: 4.6, drop: 12, run: 1.6 }, water: [0x57daf3, 0x0e4782, 0xe5ddbf], opening: ["frenchAngelfish", "grunt"] },
+  "cozumel-palancar": { base: [], canopy: [], relief: 1.1, width: 1.8, stone: 0xb9a184, gravel: .0, surface: 10, haze: .75, shade: .85, mute: .12, blocks: 34, crust: [0x8c7c70, 0x8a8260, 0xa07a5c], coat: "reef", fans: 84, purple: true, tint: .8,
+    garden: { // the Caribbean: sponges, sea rods and purple fans over mounds of star and brain coral
+      table: { count: 0 }, staghorn: { count: 0 }, softTree: { count: 0 }, featherStar: { count: 12, tints: [0xb08a2a, 0x4a4238] },
+      barrel: { count: 11, sizes: [.5, 1.3], tints: [0x94583e, 0x86604a, 0xa06a50] }, tubes: { count: 110, sizes: [.35, 1], tints: [0xa8883c, 0x80587e, 0x9c7440, 0x706484] },
+      ear: { count: 46, sizes: [.35, .8], tints: [0xc0602a, 0xa8502c, 0xb8783c] }, rope: { count: 110, sizes: [.35, .85], tints: [0x9c2c2a, 0x7c3c64, 0x8c5c34, 0xb04c28] }, rods: { count: 130, sizes: [.55, 1.15], tints: [0x8c7450, 0x7a5a80, 0x968458, 0x6e6448] },
+      boulder: { count: 110, sizes: [.3, 1.15], tints: [0x86744a, 0x747050, 0x8c6c4c, 0x7c7254] }, brain: { count: 70, sizes: [.3, .85], tints: [0x8c7a44, 0x74784e, 0x90724a] },
+      cabbage: { count: 120, sizes: [.25, .65], tints: [0x86683a, 0x74603c, 0x707246] }, bush: { count: 260, tints: [0x9c8444, 0x867c58, 0xa07448, 0x887488] }, anemone: { count: 14, tints: [0x8a8a6a, 0x8a6a7c] },
+    },
+    edge: { x: 3, drop: 13, run: 1 }, rise: { x: -4.4, top: 4.6 }, water: [0x57daf3, 0x0e4782, 0xe5ddbf], opening: ["frenchAngelfish", "grunt"] },
   // Granite reef under a canopy of giant kelp.
   "monterey-bay": { base: [], canopy: [], relief: 1.25, width: 1.7, stone: 0x8d8574, gravel: .3, surface: 7.5, haze: 1.1, blocks: 42, kelp: 40, understory: 420, crust: [0xa8606b, 0x9a5a2e, 0xb5485a],
     opening: ["garibaldi", "blacksmith"] },
