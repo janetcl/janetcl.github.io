@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock, lavaRock, reefRock, makeBarnacles, makeUrchin } from "./dives.js?v=13";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock, lavaRock, reefRock, makeBarnacles, makeUrchin } from "./dives.js?v=14";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { SHAPES, coralSkin } from "./corals.js?v=3";
+import { SHAPES, coralSkin } from "./corals.js?v=4";
 import { feelGround } from "./footing.js?v=1";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
 import { prepareOctopus } from "./octopus.js?v=7";
@@ -27,7 +27,7 @@ import {
   seabedHeightAt,
   rimAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=58";
+} from "./creatures3d.js?v=59";
 import { oceanWater, sandShading } from "./shaders.js?v=30";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
@@ -1448,7 +1448,7 @@ export class DiveScene {
         at.scale.set(size, size * rand(.85, 1.15), size);
         at.updateMatrix();
         if (!sets.has(key)) sets.set(key, []);
-        sets.get(key).push([at.matrix.clone(), new THREE.Color(tints[patches ? Math.abs(Math.round(Math.sin(v.x * .9 + 1) * 2 + Math.cos(v.z * .8) * 2)) % tints.length : Math.floor(rand(0, tints.length))]).offsetHSL(rand(-.02, .02), rand(-.08, .05), rand(-.04, .04))]);
+        sets.get(key).push([at.matrix.clone(), new THREE.Color(tints[patches ? Math.abs(Math.round(Math.sin(v.x * .9 + 1) * 2 + Math.cos(v.z * .8) * 2)) % tints.length : Math.floor(rand(0, tints.length))]).offsetHSL(rand(-.02, .02), rand(-.08, .05), rand(-.05, .03)).lerp(new THREE.Color(0x6e6248), Math.random() * .3)]);
         if (size > .55) shadeRock(v.x, v.z, size * .35);
         if (size > .85 && kind !== "softTree") {
           const box = new THREE.Box3().setFromCenterAndSize(v.clone().addScaledVector(n, size * .25), new THREE.Vector3(size * .7, size * .5, size * .7)), center = box.getCenter(new THREE.Vector3());
@@ -1457,7 +1457,10 @@ export class DiveScene {
       }
       for (const [key, all] of sets) {
         const mesh = new THREE.InstancedMesh(gardenShape(kind, +key[0], key[1] === "f"), mat, all.length);
-        all.forEach(([m, tint], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, tint); });
+        all.forEach(([m, tint], i) => { // most of a real reef is brown, olive and tan
+          const grey = .3 * tint.r + .59 * tint.g + .11 * tint.b;
+          mesh.setMatrixAt(i, m); mesh.setColorAt(i, tint.lerp(new THREE.Color(grey * 1.04, grey, grey * .9), place.mute ?? .22));
+        });
         mesh.computeBoundingSphere();
         if (mat.side === THREE.DoubleSide && !["cabbage", "clam", "leather"].includes(kind)) mesh.userData.soft = true;
         this.decor.add(mesh);

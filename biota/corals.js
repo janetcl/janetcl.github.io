@@ -243,8 +243,8 @@ export const SHAPES = { barrel, clam, leather, staghorn, bush, table, boulder, b
 
 const SKIN = {
   // polyps per metre, height of their cups, how pale the growing tips are
-  staghorn: { polyps: 62, cup: .0030, pale: .8 }, bush: { polyps: 66, cup: .0028, pale: .8 }, table: { polyps: 80, cup: .0018, pale: .75 },
-  boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { polyps: 52, cup: .0026, pale: .4 },
+  staghorn: { polyps: 62, cup: .0030, pale: .55 }, bush: { polyps: 66, cup: .0028, pale: .45 }, table: { polyps: 80, cup: .0018, pale: .42 },
+  boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { polyps: 52, cup: .0026, pale: .18 },
   softTree: { soft: 1, move: .05 }, featherStar: { fringe: 1, move: .06 },
   barrel: { pores: 46, pale: .4 }, clam: { clam: 1 }, leather: { polyps: 150, cup: .0012, move: .02 }, anemone: { soft: 1, move: .11, pale: .55 },
 };
@@ -313,14 +313,17 @@ export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
       ${pale ? `col = mix(col, mix(col * 1.6, vec3(${tips.map((t) => t.toFixed(3)).join(", ")}), 0.55), smoothstep(0.35, 1.0, tip) * ${pale.toFixed(2)});` : ""}
       // Where light never reaches, live tissue gives way to brown turf.
       col = mix(vec3(0.030, 0.026, 0.016), col, smoothstep(0.02, 0.42, open + 0.2 * (mottle - 0.5)));
-      diffuseColor.rgb = col * (0.34 + 0.76 * open);
+      // Uneven growth, algae film and silt keep any colony from being one clean colour.
+      float film = smoothstep(0.42, 0.72, bioNoise3(at * 3.1 + 40.0) * 0.6 + fine * 0.4);
+      col = mix(col, vec3(0.115, 0.100, 0.060) * (0.6 + 0.8 * fine), film * 0.38 * (1.0 - 0.6 * tip));
+      diffuseColor.rgb = col * (0.26 + 0.74 * open);
       roughnessFactor = rough;
       vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
       float det = dot(sx, r1) * faceDirection;
       if (h > 0.0) normal = normalize(mix(normal, normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)), 0.85));
     }`).replace("#include <opaque_fragment>", `{ // flesh lets some light through
       float edge = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-      outgoingLight += diffuseColor.rgb * (${soft || fringe ? "0.38 + 0.9" : kind === "cabbage" ? "0.03 + 0.08" : "0.05 + 0.28"} * edge * edge) * vec3(1.05, 0.95, 0.9);
+      outgoingLight += diffuseColor.rgb * (${soft || fringe ? "0.06 + 0.26" : kind === "cabbage" ? "0.03 + 0.08" : "0.03 + 0.12"} * edge * edge) * vec3(1.05, 0.95, 0.9);
     }
     #include <opaque_fragment>`);
 };

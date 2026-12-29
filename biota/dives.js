@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=58";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=59";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -60,11 +60,11 @@ export const PLACES = {
     },
     edge: { x: 2.9, drop: 14, run: .9 }, water: [0x298fca, 0x083667, 0x99958d], opening: ["napoleonWrasse", "moorishIdol"] },
   // A narrow ledge on the side of a sea mount: reef wall above, abyss below.
-  "sipadan": { base: [], canopy: [], relief: .9, width: 1.8, stone: 0xbcab84, gravel: .06, surface: 7.5, haze: .85, shade: .8, blocks: 30, crust: [0x8c8490, 0x8a8c62, 0x9c8068], coat: "reef", fans: 44, tint: .55,
+  "sipadan": { base: [], canopy: [], relief: .9, width: 1.8, stone: 0xbcab84, gravel: .06, surface: 7.5, haze: 1.05, absorb: .8, shade: .95, mute: .2, blocks: 30, crust: [0x8c8490, 0x8a8c62, 0x9c8068], coat: "reef", fans: 44, tint: .55,
     garden: { // plates stacked down the wall among fans, soft corals and barrel sponges
-      cabbage: { count: 130, sizes: [.4, 1.15], tints: [0x9c8a4a, 0x74885c, 0x9a6c52, 0x7c7090] },
+      cabbage: { count: 130, sizes: [.3, .75], tints: [0x7a6a3e, 0x5c6a48, 0x785640, 0x64584e] },
       table: { count: 40, sizes: [.6, 1.4] }, boulder: { count: 90, sizes: [.3, .95] }, brain: { count: 40 }, staghorn: { count: 70 },
-      bush: { count: 380 }, softTree: { count: 240, sizes: [.28, .85] }, leather: { count: 40 }, featherStar: { count: 90 }, anemone: { count: 14 }, barrel: { count: 11 },
+      bush: { count: 380, tints: [0x9c7a74, 0x9a8258, 0x7a8294, 0x868a66, 0x94694e, 0x8c7c8c] }, softTree: { count: 170, sizes: [.25, .7], tints: [0xb04050, 0xa85238, 0x84446e, 0xb07c48, 0x942f3a] }, leather: { count: 40 }, featherStar: { count: 90 }, anemone: { count: 14 }, barrel: { count: 11 },
     },
     edge: { x: 2.7, drop: 14, run: .8 }, rise: { x: -4.4, top: 4.2 }, water: [0x31c7bf, 0x084e68, 0xc1b698], opening: ["batfish", "moorishIdol"] },
   // Bare volcanic blocks on a shelf, then nothing but blue.
@@ -714,7 +714,7 @@ export const reefRock = rockLife(/* glsl */ `
       float sheet = bioNoise3(at * 4.4 + 31.0) + 0.20 * (mid - 0.5) + 0.14 * (fine - 0.5), sponge = smoothstep(0.71, 0.735, sheet);
       vec2 pore = crowd(askew * at * 26.0);
       float hue = bioNoise3(at * 0.8 + 5.0);
-      vec3 bright = hue < 0.46 ? vec3(0.34, 0.115, 0.018) : hue < 0.55 ? vec3(0.26, 0.19, 0.045) : vec3(0.22, 0.035, 0.040);
+      vec3 bright = hue < 0.46 ? vec3(0.22, 0.095, 0.030) : hue < 0.55 ? vec3(0.19, 0.150, 0.055) : vec3(0.14, 0.036, 0.036);
       col = mix(col, bright * (0.55 + 0.7 * fine) * mix(1.0, smoothstep(0.06, 0.2, pore.x), near), sponge * 0.85);
       h += sponge * 0.010;
 
