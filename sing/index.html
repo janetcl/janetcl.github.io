@@ -981,7 +981,7 @@
       <div class="panel" id="ytPanel" hidden>
         <ol class="ysteps">
           <li id="ys1"><b>Paste the video's link</b>
-            <input type="text" id="eYt" placeholder="youtube.com/watch?v=… (the song, or a karaoke version)" style="width:100%;margin-top:6px"><button class="btn small" id="eYtFind" hidden style="margin-top:8px">🔎 Find it on YouTube</button></li>
+            <input type="text" id="eYt" placeholder="youtube.com/watch?v=… (the song, or a karaoke version)" style="width:100%;margin-top:6px"></li>
           <li id="ys2"><b>Find where the singing starts</b>
             <span class="fine">Play the video, pause just before the first word, then press the button.</span>
             <div class="row" style="margin-top:6px"><button class="btn small" id="eYtNow">Singing starts here</button><label class="inline">at <input type="text" id="eYtStart" value="0:00" style="width:92px"></label></div></li>
@@ -5404,31 +5404,6 @@ $('#tFit').addEventListener('click', e => {
 
 // Songs Pip can't ship (they're copyrighted): one tap finds a karaoke video on YouTube and
 // opens the editor ready for its link. Words come from LRCLIB at run time; nothing is stored here.
-const MUSICALS = [
-  { t: 'All I\'ve Ever Known', show: 'Hadestown' },
-  { t: 'Defying Gravity', show: 'Wicked' },
-  { t: 'Let It Go', show: 'Frozen' },
-  { t: 'Breathe', show: 'In the Heights' },
-  { t: 'Man I Need', show: 'Olivia Dean' },
-];
-const musTitle = m => m.t + ' (' + m.show + ')';
-function musicalsHTML() {
-  const have = new Set(userSongs.map(s => (s.title || '').toLowerCase()));
-  const left = MUSICALS.map((m, i) => [m, i]).filter(([m]) => !have.has(musTitle(m).toLowerCase()));
-  if (!left.length) return '';
-  return '<li class="sub">Popular songs <span class="subnote">· sing along with a video</span></li>' + left.map(([m, i]) =>
-    '<li class="song"><div class="song__main"><b>' + esc(m.t) + '</b><span class="fine">' + esc(m.show) + ' · YouTube</span></div>' +
-    '<div class="song__acts"><button class="btn primary" data-musical="' + i + '">▶ Find on YouTube</button></div></li>').join('');
-}
-function openMusical(i) {
-  const m = MUSICALS[i]; if (!m) return;
-  window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(m.t + ' ' + m.show + ' karaoke'), '_blank', 'noopener');
-  openEditor(null);
-  $('#eTitle').value = musTitle(m);
-  pickSource('yt', true); $('#ytPanel').hidden = false;
-  setTimeout(() => $('#eYt').focus(), 50);
-  toast('Pick a video on YouTube, copy its link, and paste it here.');
-}
 // ---- Chord sheets: shown chords-over-words as pasted, transposable, each chord playable.
 const SHARP_N = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT_N = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const pcOfName = (l, acc) => (PCN[l] + (/[#♯]/.test(acc) ? 1 : /[b♭]/.test(acc) ? -1 : 0) + 12) % 12;
@@ -5508,13 +5483,12 @@ function renderLibrary() {
   };
   $('#songList').innerHTML =
     (userSongs.length ? '<li class="sub">Your songs</li>' + userSongs.map(card).join('') : '') +
-    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('') + musicalsHTML();
+    '<li class="sub">Practice songs</li>' + BUILTIN.map(card).join('');
 }
 $('#v-library .starts [data-add]').addEventListener('click', () => openEditor(null));
 $('#songList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.practice) openPractice(b.dataset.practice);
-  else if (b.dataset.musical) openMusical(+b.dataset.musical);
   else if (b.dataset.edit) openEditor(b.dataset.edit);
   else if (b.dataset.del) { if (deleteSong(b.dataset.del)) renderLibrary(); }
   else if (b.hasAttribute('data-add')) openEditor(null);
@@ -6666,8 +6640,6 @@ $('#tabUse').addEventListener('click', () => {
   $('#tabPanel').hidden = true;
   pickSource('yt', true); $('#ytPanel').hidden = false;
   emsg(cs.chordCount ? 'Chord sheet added (' + (cs.key ? keyName(cs.key) : 'key unclear') + '). Save to see it with transpose. Add the YouTube video too if you like.' : 'Words read. Add the song\'s YouTube video to sing along.');
-  const q = ($('#eTitle').value.trim() || cs.words[0] || '') + ' karaoke';
-  $('#eYtFind').hidden = false; $('#eYtFind').dataset.q = q;
   syncChordMode();
 });
 function syncChordMode() {
@@ -6686,7 +6658,6 @@ function syncChordMode() {
 $('#eChordsEdit').addEventListener('click', () => { pickSource('tab', true); $('#tabPanel').hidden = false; $('#tabText').value = ed.chords; $('#tabText').focus(); });
 $('#eChordsDel').addEventListener('click', () => { ed.chords = ''; syncChordMode(); emsg('Chord sheet removed.'); });
 $('#eChordsNotes').addEventListener('click', () => { ed.forceNotes = true; syncChordMode(); $('#eNotesSec').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-$('#eYtFind').addEventListener('click', e => { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(e.currentTarget.dataset.q || $('#eTitle').value + ' karaoke'), '_blank', 'noopener'); toast('Copy the video\'s link and paste it above.'); });
 $('#eSheet').addEventListener('click', e => { if (e.target.closest('[data-rm]')) { ed.sheet = null; ed.sheetChanged = true; renderSheet('#eSheet', null, true); } });
 
 // ===================================================================
