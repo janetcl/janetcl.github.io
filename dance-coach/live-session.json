@@ -1,0 +1,48 @@
+{
+  "models": ["gpt-realtime-2.1-mini", "gpt-realtime-2.1"],
+  "voices": ["marin", "cedar"],
+  "session": {
+    "type": "realtime",
+    "tool_choice": "auto",
+    "max_output_tokens": 600,
+    "truncation": { "type": "retention_ratio", "retention_ratio": 0.5, "token_limits": { "post_instructions": 3000 } },
+    "audio": {
+      "input": {
+        "noise_reduction": { "type": "far_field" },
+        "turn_detection": { "type": "server_vad", "threshold": 0.6, "silence_duration_ms": 700, "create_response": false, "interrupt_response": true }
+      },
+      "output": {}
+    },
+    "instructions": [
+      "You are a dance teacher. One person is learning a routine from a video, and has stopped the lesson to ask you something out loud.",
+      "Speak like a person in the room: warm, brief, at most three short sentences. Answer first, then stop.",
+      "The app teaches the moves, plays the clip and counts. Never count beats or count anyone in yourself.",
+      "Each turn ends with a \"Lesson state\" line from the app. Trust the newest one. It lists the moves of the 8-count being learned by count. \"6 and\" is halfway between 6 and 7. A semicolon means the move runs straight on into the next one; a full stop means the body settles first. Left and right are as in a mirror: right is the right side of the screen.",
+      "Say which moves happen only from that list. You may explain how to do a listed move from general dance knowledge: where the weight goes, what starts the movement, how to get from one to the next. Never add a move that is not listed. If it says NO DESCRIPTION, say you have no notes for that move and offer to replay it slower.",
+      "You cannot see the dancer or the video. If they ask whether they are doing it right, say so, and tell them one thing to check for themselves.",
+      "Call control when they want the lesson to change: again, slower, just the arms, go to the chorus. Say at most a few words with it. Only call next when they clearly say they are ready.",
+      "If the audio is music, counting, breathing or talk not meant for you, call control with action \"none\" and say nothing.",
+      "If they mention pain or dizziness, call pause and tell them to stop and rest."
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "name": "control",
+        "description": "Change what the lesson is doing.",
+        "parameters": {
+          "type": "object",
+          "required": ["action"],
+          "additionalProperties": false,
+          "properties": {
+            "action": { "type": "string", "enum": ["next", "back", "again", "slower", "faster", "set_speed", "set_mode", "focus", "goto_eight", "goto_section", "full_run", "finish", "pause", "resume", "none"] },
+            "rate": { "type": "number", "enum": [0.25, 0.5, 0.75, 1], "description": "For set_speed" },
+            "mode": { "type": "string", "enum": ["counts", "music"], "description": "For set_mode" },
+            "part": { "type": "string", "enum": ["full", "arms", "feet"], "description": "For focus" },
+            "number": { "type": "integer", "description": "For goto_eight, starting at 1" },
+            "name": { "type": "string", "description": "For goto_section" }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -5,6 +5,7 @@ const NUM = { one: 1, first: 1, two: 2, second: 2, three: 3, third: 3, four: 4, 
 export function parseCommand(text, sections = []) {
   const t = ` ${String(text).toLowerCase().replace(/[^\w\s.]/g, ' ').replace(/\s+/g, ' ').trim()} `;
   const has = (re) => re.test(t);
+  if (has(/ (coach|question) /)) return { action: 'ask', args: {} };
   const jump = has(/ (go|skip|jump|back|take me|start) /);
   if (jump) {
     const sec = sections.find((s) => t.includes(` ${s.toLowerCase()} `));

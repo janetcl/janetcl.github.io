@@ -22,7 +22,7 @@
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
 <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5 18.5 12l-11 7z"/></symbol>
 </defs></svg>
-<header id="bar" hidden><button data-home><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</button><span id="barTitle"></span><div class="talk"><button id="listen"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Voice control</span></button><button id="live" hidden>Live coach</button></div></header>
+<header id="bar" hidden><button data-home><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</button><span id="barTitle"></span><div class="talk"><button id="listen"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span>Hands-free</span></button></div></header>
 <div id="stage" class="stage" hidden></div>
 
 <main id="home">
@@ -81,13 +81,21 @@
     <label>Counts sound late or early? <output id="nudgeOut">0 ms</output><input id="nudge" type="range" min="-300" max="300" step="10" value="0"></label>
     <div class="voices" role="group" aria-label="Coach voice"><b>Coach voice</b><div class="row wrap" id="voicesLesson"></div></div>
     <label id="mirrorRow"><input id="mirror" type="checkbox"> Mirror the video</label>
-    <p>You can say: next, again, slower, just the arms, go to the second 8-count, skip to the chorus, pause. The microphone is ignored while music plays.</p>
+    <p>With Hands-free on, you can say: next, again, slower, just the arms, go to the second 8-count, skip to the chorus, pause. Say "coach" to ask a question. It does not listen while music plays.</p>
     <div class="row wrap"><button id="edit">Edit moves and beat</button></div>
   </details>
-  <nav><button data-do="back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><button data-do="again"><svg class="i" aria-hidden="true"><use href="#i-again"/></svg>Again</button><button id="pause"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button><button data-do="next" class="go"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg>Next</button></nav>
+  <nav id="nav"><button data-do="back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>Back</button><button data-do="again"><svg class="i" aria-hidden="true"><use href="#i-again"/></svg>Again</button><button id="pause"><svg class="i" aria-hidden="true"><use href="#i-pause"/></svg><span>Pause</span></button><button id="ask" class="ask"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Ask</button><button data-do="next" class="go"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg>Next</button></nav>
+  <section id="talk" class="talkbox" aria-label="Talk to your coach" hidden>
+    <button id="mic" class="mic" aria-label="Tap to speak"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button>
+    <h2 id="talkState" role="status"></h2>
+    <p id="heard"></p><p id="reply" aria-live="polite"></p>
+    <div id="chips" class="row wrap"></div>
+    <button id="talkDone" class="big">Back to dancing</button>
+    <small id="talkNote"></small>
+  </section>
 </main>
 
-<dialog id="pinBox"><form method="dialog"><label for="pin">Live coach PIN</label><input id="pin" type="password" autocomplete="off"><div class="row"><button value="ok">Connect</button><button value="">Cancel</button></div></form></dialog>
+<dialog id="pinBox"><form method="dialog"><label for="pin">PIN for the live coach</label><input id="pin" type="password" autocomplete="off"><div class="row"><button value="ok">Connect</button><button value="">Cancel</button></div></form></dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
