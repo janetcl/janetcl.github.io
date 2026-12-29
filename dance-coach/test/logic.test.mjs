@@ -55,8 +55,8 @@ test('outline round-trips', () => {
 
 test('short routines follow the requested teach and chain order', () => {
   const p = buildPlan(routine(3)).map((s) => `${s.phase}${s.from === undefined ? '' : ` ${s.from + 1}-${s.to + 1} ${s.mode} ${s.rate}`}`);
-  assert.deepEqual(p, ['warmup', 'preview 1-3 music 1', 'teach 1-1 counts 0.5', 'teach 2-2 counts 0.5', 'chain 1-2 counts 0.75', 'chain 1-2 music 0.75', 'chain 1-2 music 1',
-    'teach 3-3 counts 0.5', 'chain 1-3 counts 0.75', 'chain 1-3 music 0.75', 'chain 1-3 music 1', 'fullrun 1-3 music 1', 'recap']);
+  assert.deepEqual(p, ['warmup', 'preview 1-3 music 1', 'learn 1-1 moves 0.5', 'teach 1-1 counts 0.5', 'learn 2-2 moves 0.5', 'teach 2-2 counts 0.5', 'chain 1-2 counts 0.75', 'chain 1-2 music 0.75', 'chain 1-2 music 1',
+    'learn 3-3 moves 0.5', 'teach 3-3 counts 0.5', 'chain 1-3 counts 0.75', 'chain 1-3 music 0.75', 'chain 1-3 music 1', 'fullrun 1-3 music 1', 'recap']);
 });
 test('long routines chain inside a section, and that is what makes them fit', () => {
   const r = routine(40);
@@ -105,7 +105,7 @@ test('range maths', () => assert.deepEqual(rangeOf(routine(4), 1, 2), [8, 16]));
 test('every standard line, demo line and count is recorded in every voice', () => {
   const need = new Set([...fixedLines(), ...routineLines(DEMO)]);
   const s = new Session(DEMO);
-  for (let i = 0; i < s.plan.length; i++) for (const f of ['full', 'arms', 'feet']) { s.move(i); s.focus = f; s.script().forEach((l) => need.add(l)); }
+  for (let i = 0; i < s.plan.length; i++) for (const f of ['full', 'arms', 'feet']) { s.move(i); s.focus = f; s.script().forEach((l) => need.add(l)); if (s.step.phase === 'learn') s.pieces().forEach((p) => p.steps.forEach((x) => x.lines.forEach((l) => need.add(l)))); }
   for (const v of VOICES) {
     for (const l of need) assert.ok(CLIPS[l] && existsSync(new URL(`../clips/${v.id}/${CLIPS[l]}.mp3`, import.meta.url)), `${v.id}: ${l}`);
     for (let n = 1; n <= 8; n++) assert.ok(existsSync(new URL(`../clips/${v.id}/n${n}.mp3`, import.meta.url)));

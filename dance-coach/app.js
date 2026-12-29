@@ -10,7 +10,7 @@ import { LINES, VOICES, routineLines } from './lines.js';
 import { DEMO } from './demo.js';
 import { setCoach } from './scene.js';
 import { Watcher } from './watch.js';
-import { describe, flip, beatsOf } from './moves.js';
+import { describe, flip, beatsOf, TIPS } from './moves.js';
 
 const $ = (id) => document.getElementById(id);
 const counter = new Counter();
@@ -284,14 +284,16 @@ function begin() {
   $('edit').hidden = routine.source.type === 'demo';
   $('nudge').value = counter.nudge * 1000; $('nudgeOut').textContent = `${$('nudge').value} ms`;
   runner = new Runner({
-    session, player, counter, recording: (t) => coach.line(t),
-    speak: (lines) => { say(session.script(true).join(' ')); return live ? live.say(lines.join(' ')) : coach.say(lines); },
+    session, player, counter,
+    speak: (lines) => { if (!TIPS.includes(lines[0])) caption(); return live ? live.say(lines.join(' ')) : coach.say(lines); },
     hush: () => { coach.hush(); live?.hush(); },
-    ui: { step: paint, count: paintCount, message: say },
+    ui: { step: paint, count: paintCount, piece: paintPiece, move: paintMove, message: say },
   });
   runner.start();
   navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
 }
+
+const caption = () => say(session.script(true).join(' ') || `Part ${session.at + 1} of ${session.pieces().length}.`);
 
 /** Taught already: its teach step is behind us. */
 const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.from === i) < session.idx;
@@ -299,7 +301,7 @@ const learned = (i) => session.plan.findIndex((p) => p.phase === 'teach' && p.fr
 function paint() {
   const s = session.step;
   $('title').textContent = session.title();
-  $('state').textContent = session.paused ? 'Paused' : s.mode ? (s.mode === 'counts' ? 'Counts only' : 'With music') : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
+  $('state').textContent = session.paused ? 'Paused' : s.mode ? { moves: 'Just the moves, no beat', counts: 'Counts only', music: 'With music' }[s.mode] : s.phase === 'warmup' ? 'Press Next when ready' : 'Lesson finished';
   $('pause').querySelector('span').textContent = session.paused ? 'Resume' : 'Pause';
   $('pause').querySelector('use').setAttribute('href', session.paused ? '#i-play' : '#i-pause');
   document.querySelectorAll('[data-focus]').forEach((b) => b.setAttribute('aria-pressed', session.focus === b.dataset.focus));
@@ -309,7 +311,7 @@ function paint() {
   $('speed').firstElementChild.disabled = s.rate === RATES[0]; $('speed').lastElementChild.disabled = s.rate === RATES.at(-1);
   $('moves').querySelector('.bar').hidden = s.rate === undefined;
   // Every pass is counted in from 5. While paused, the last count stays up.
-  $('num').hidden = s.from === undefined; if (!session.paused) $('num').textContent = 5; $('num').className = 'lead';
+  $('num').hidden = s.from === undefined; if (!session.paused) $('num').textContent = s.phase === 'learn' ? 1 : 5; $('num').className = 'lead';
   document.querySelectorAll('#beats li').forEach((li) => { li.className = ''; });
   // Music in the room would be billed and could be mistaken for speech.
   live?.setMic(s.mode !== 'music' || session.paused);
@@ -318,25 +320,39 @@ function paint() {
 let sheetKey = '';
 function sheet(eight) {
   const beats = eight === undefined ? null : beatsOf(routine.eights[eight].cue || '');
-  const rows = (beats || []).map((b) => ({ c: b.c, ...session.callAt(eight, b.c) })).filter((b) => b.feet.length + b.arms.length);
+  const rows = beats ? session.rows(eight) : [];
   const key = JSON.stringify(rows);
   if (key === sheetKey) return;
   sheetKey = key;
   $('sheet').hidden = !rows.length;
   $('sheet').replaceChildren(...rows.map((b) => {
     const li = document.createElement('li'), n = document.createElement('b'), words = document.createElement('span');
-    li.dataset.c = b.c; n.textContent = b.c % 1 ? `${Math.floor(b.c) + 1}&` : b.c + 1;
+    li.dataset.c = b.c; li.classList.toggle('flow', b.flow); n.textContent = b.c % 1 ? `${Math.floor(b.c) + 1}&` : b.c + 1;
     const line = [...b.feet, ...b.arms].join(' + '); words.textContent = line[0].toUpperCase() + line.slice(1);
     li.append(n, words); return li;
   }));
+}
+/** Learning: which moves this piece covers, then which one is being shown. */
+function paintPiece(p) {
+  const all = p.whole || !p.steps.length;
+  document.querySelectorAll('#sheet li').forEach((li) => li.classList.toggle('later', !all && (+li.dataset.c < p.steps[0].c || +li.dataset.c > p.to)));
+}
+function paintMove(c) {
+  if (c === null || c < 0) return lightSheet(0);
+  // A move that lands on the "and" lights up on time, not at the end of its count.
+  lightSheet(c + 0.01);
+  const n = Math.min(8, Math.floor(c + 0.01) + 1);
+  $('num').textContent = n; $('num').className = '';
+  document.querySelectorAll('#beats li').forEach((li, i) => { li.className = i >= n ? '' : i === n - 1 ? 'on hit' : 'on'; });
 }
 function lightSheet(n) {
   const rows = [...document.querySelectorAll('#sheet li')], at = rows.findLast((li) => +li.dataset.c < n);
   rows.forEach((li) => li.classList.toggle('on', li === at));
   // Keep the current move in view without moving the page.
-  const box = $('sheet'); if (at) box.scrollTo({ top: at.offsetTop - box.clientHeight / 2 + at.offsetHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+  const box = $('sheet'); if (!at) box.scrollTo({ top: 0 }); else box.scrollTo({ top: at.offsetTop - box.clientHeight / 2 + at.offsetHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 function paintCount(n, on, eight) {
+  document.querySelectorAll('#sheet .later').forEach((li) => li.classList.remove('later'));
   const st = session.step;
   if (on && st.from !== st.to && st.phase !== 'preview' && st.phase !== 'fullrun') sheet(eight);
   lightSheet(on ? n : 0);
@@ -355,7 +371,7 @@ function act(action, args = {}) {
   const r = session.dispatch(action, args);
   if (!r.ok) say(r.message);
   else if (r.moved) runner.start();
-  else if (r.restart) { say(session.script(true).join(' ')); runner.start({ talk: action === 'focus' || action === 'set_speed' }); }
+  else if (r.restart) { caption(); runner.start({ talk: action === 'focus' || action === 'set_speed' }); }
   else if (action === 'pause') { runner.stop(); paint(); say('Take your time.'); }
   return r;
 }
