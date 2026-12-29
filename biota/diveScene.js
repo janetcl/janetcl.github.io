@@ -11,10 +11,10 @@ import { loadReefFish, mountReefFish } from "./reefFish.js?v=17";
 
 import * as THREE from "./three.js";
 import { defaultBody, keepApart, measureBody, schoolSlot, steer } from "./swimming.js?v=2";
-import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock, lavaRock, reefRock, makeBarnacles, makeUrchin } from "./dives.js?v=12";
+import { PLACES, makeBlock, joinSeam, dropCliff, riseCliff, makeSponge, makeKelp, kelpLife, makeTuft, plumePicture, weedLife, makePlate, makeFan, makeLamp, sway, livingRock, lavaRock, reefRock, makeBarnacles, makeUrchin } from "./dives.js?v=13";
 import { School, Shoals, lighten } from "./schools.js?v=4";
 import { rockTops } from "./sandDrifts.js?v=3";
-import { SHAPES, coralSkin } from "./corals.js?v=2";
+import { SHAPES, coralSkin } from "./corals.js?v=3";
 import { feelGround } from "./footing.js?v=1";
 import { loadOtter, mountOtter, otterFloor, startOtter, swimOtter } from "./otter.js?v=4";
 import { prepareOctopus } from "./octopus.js?v=7";
@@ -27,7 +27,7 @@ import {
   seabedHeightAt,
   rimAt,
   makeOctopusSkinTextures,
-} from "./creatures3d.js?v=57";
+} from "./creatures3d.js?v=58";
 import { oceanWater, sandShading } from "./shaders.js?v=30";
 import { finRays, glowThrough, wetSkin } from "./photoFish.js?v=14";
 import { takeApart } from "./modelFish.js?v=1";
@@ -1236,7 +1236,7 @@ export class DiveScene {
         if ((edge && x > rimAt(z)) || Math.hypot(x, z - 4.4) < 1.4) continue;
         layBlock(x, z, rand(.16, .42), rand(.8, 1.4));
       }
-      if (place.garden) this.plantGarden(rockMat, { attach, drawCrowd, shadeRock });
+      if (place.garden) this.plantGarden(rockMat, { cliffs, attach, drawCrowd, shadeRock });
     }
 
     // Re-push any already-spawned fish cleanly outside the newly built coral AABBs!
@@ -1382,22 +1382,30 @@ export class DiveScene {
   }
 
   // Clothe the rocks in coral. Big colonies choose their places first and the rest fill in around them.
-  plantGarden(rockMat, { attach, drawCrowd, shadeRock }) {
-    const { perch, place } = this, rocks = this.decor.children.filter((o) => o.material === rockMat && o.isMesh && Math.hypot(o.position.x, o.position.z) < 17);
+  plantGarden(rockMat, { cliffs, attach, drawCrowd, shadeRock }) {
+    const { perch, place } = this, { edge, rise } = place, slope = edge?.run > 3, rocks = this.decor.children.filter((o) => o.material === rockMat && o.isMesh && Math.hypot(o.position.x, o.position.z) < 17);
     const v = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Object3D(), taken = [];
     const area = rocks.map((r) => { r.updateMatrixWorld(true); r.geometry.computeBoundingSphere(); return r.geometry.boundingSphere.radius ** 1.6 * (Math.hypot(r.position.x, r.position.z - 1) < 8 ? 1 : .8); }), total = area.reduce((a, b) => a + b, 0);
     const anyRock = () => { let k = Math.random() * total; return rocks[Math.max(0, area.findIndex((a) => (k -= a) <= 0))]; };
-    const seat = (low, high, size, tight, sand) => {
+    const seat = (low, high, size, tight, sand, walls = 0) => {
+      const face = cliffs.length && Math.random() < walls && cliffs[Math.floor(rand(0, cliffs.length))], falls = face === cliffs[0] && edge?.run < 3;
       for (let tries = 0; tries < 26; tries++) {
-        if (sand && tries % 2) {
+        if (face) {
+          const [spot, out] = face.userData.spot(rand(-11, 8), falls ? Math.random() ** 1.6 * .8 : rand(.14, .97));
+          v.copy(spot); n.copy(out);
+        } else if (slope && tries % 3 === 1) { // colonies thin out down the slope
+          const z = rand(-10, 7), x = rimAt(z) + Math.random() ** 1.5 * edge.run * .8 - .4;
+          v.set(x, seabedHeightAt(x, z), z); n.copy(up);
+        } else if (sand && tries % 2) {
           const z = rand(-9, 5), x = Math.sin(z * .24) * 1.15 + (Math.random() < .5 ? -1 : 1) * rand(place.width * .55, place.width * 2);
+          if ((edge && x > rimAt(z) - .15) || (rise && x < rise.x + 1)) continue;
           v.set(x, seabedHeightAt(x, z), z); n.copy(up);
         } else {
           const rock = anyRock(), p = rock.geometry.attributes.position, k = Math.floor(rand(0, p.count));
           v.fromBufferAttribute(p, k).applyMatrix4(rock.matrixWorld);
           n.fromBufferAttribute(rock.geometry.attributes.normal, k).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(rock.matrixWorld)).normalize();
         }
-        if (n.y < low || n.y > high || v.y < seabedHeightAt(v.x, v.z) - .02 || Math.hypot(v.x, v.z - 4.4) < 1.1 + size * .5) continue;
+        if ((!face && (n.y < low || n.y > high)) || v.y < seabedHeightAt(v.x, v.z) - .02 || Math.hypot(v.x, v.z - 4.4) < 1.1 + size * .5) continue;
         if (perch && Math.hypot(v.x - perch.x, v.z - perch.z) < perch.r * .8 + size * .5) continue;
         if (taken.some(([x, y, z, r]) => Math.hypot(v.x - x, v.y - y, v.z - z) < (r + size * .5) * tight)) continue;
         taken.push([v.x, v.y, v.z, size * .5]);
@@ -1418,20 +1426,22 @@ export class DiveScene {
       ["anemone", 16, [.4, .75], .3, 1, .8, .7, [0xa89a5a, 0x9a7a8a, 0x8aa06a], 1],
       ["leather", 0, [.4, .95], .2, 1, .5, .68, [0xa8946a, 0x9a9a62, 0xb09a86, 0x8f8a5a], 1],
       ["clam", 0, [.45, .95], .55, 1, .6, .8, [0x41698c, 0x3a8078, 0x6c6596, 0x7a6a3c], 1],
+      ["barrel", 0, [.5, 1.05], .5, 1, .3, .75, [0x8a5a4a, 0x7d6250, 0x94604e], 1],
     ];
-    if (place.garden.clam) beds.unshift(beds.pop()); // rare, so it picks its spot first
+    const onWalls = { softTree: .7, cabbage: .6, bush: .45, featherStar: .5, table: .35, boulder: .35, leather: .3, brain: .25, staghorn: .12, anemone: .2, barrel: .2 }; // share of each on cliffs, where there are any
+    if (place.garden.clam) beds.unshift(beds.splice(beds.findIndex(([kind]) => kind === "clam"), 1)[0]); // rare, so it picks its spot first
     for (const [kind, ...usual] of beds) {
       const own = place.garden[kind] || {}, [, , low, high, follow, , , sand] = usual;
-      const { count = usual[0], sizes = usual[1], tight = usual[5], tints = usual[6], patches } = own, tips = kind === "staghorn" && place.garden.tips;
+      const { count = usual[0], sizes = usual[1], tight = usual[5], tints = usual[6], patches, walls = onWalls[kind] } = own, tips = kind === "staghorn" && place.garden.tips;
       if (!count) continue;
       const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .8, side: ["cabbage", "featherStar", "softTree", "anemone", "clam", "leather"].includes(kind) ? THREE.DoubleSide : THREE.FrontSide });
       enhanceUnderwaterMaterial(mat, { key: `garden-${kind}${tips ? "-tips" : ""}`, causticStrength: .34, grimeStrength: 0, settle: { height: .15 }, patch: coralSkin(kind, tips || undefined) });
       const sets = new Map();
       for (let i = 0; i < count; i++) {
         const size = rand(...sizes);
-        if (!seat(low, high, size, tight, sand)) continue;
+        if (!seat(low, high, size, tight, sand, walls)) continue;
         if (kind === "clam") taken.at(-1)[3] *= 2; // kept clear of the thickets
-        const near = Math.hypot(v.x, v.z - 1.5) < 6.2 && !this.modest, key = `${i % 3}${near ? "f" : "c"}`;
+        const near = Math.hypot(v.x, v.y * .6 + 1, v.z - 1.5) < Math.min(6.2, 2.2 + 4 * size) && !this.modest, key = `${i % 3}${near ? "f" : "c"}`;
         at.position.copy(v).addScaledVector(n, -.015);
         at.quaternion.setFromUnitVectors(up, n.clone().lerp(up, 1 - follow).normalize());
         at.rotateY(rand(0, 6.28));
@@ -1455,7 +1465,7 @@ export class DiveScene {
     }
     for (let i = 0; i < (place.fans || 0); i++) {
       const size = rand(.5, 1.15);
-      if (seat(-.3, .6, size, .6)) attach(5, size, v.clone(), n.clone(), .7);
+      if (seat(-.3, .6, size, .6, 0, .75)) attach(5, size, v.clone(), n.clone(), .7);
     }
     drawCrowd();
   }

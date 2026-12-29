@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=57";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=58";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -40,13 +40,32 @@ export const PLACES = {
     },
     water: [0x3fd2cd, 0x065673, 0xefdda7], opening: ["regalTang", "batfish"] },
   // A low outer reef on white sand beside a channel to the open ocean.
-  "maldives-ari": { base: [0], canopy: [2, 1], relief: .73, width: 3.1, stone: 0xdac7a8, gravel: -.04, surface: 7, tables: 7, fans: 2, tint: .5,
+  "maldives-ari": { base: [], canopy: [], relief: .8, width: 2.7, stone: 0xdac7a8, gravel: -.02, surface: 7, shade: .7, blocks: 28, crust: [0xa8a094, 0x9c9874, 0xa8937e], coat: "reef", fans: 6, tint: .5,
+    garden: { // tables above all, on white sand
+      tips: [.60, .52, .70],
+      table: { count: 90, sizes: [.6, 1.6], tight: .5, tints: [0x94805a, 0x8a8f78, 0x9c7a5c, 0x857c92] },
+      staghorn: { count: 110, patches: 1, tints: [0xa88a58, 0x8a86a0, 0x9c9868] },
+      boulder: { count: 90, sizes: [.3, 1.2], tints: [0xa08c62, 0x8a8660, 0x9a7a62, 0x93858f] },
+      bush: { count: 260, tints: [0xc8929a, 0xbc9a5e, 0x989cb4, 0xb494b4] }, brain: { count: 40 }, cabbage: { count: 24 },
+      softTree: { count: 60, tints: [0x9a5ab0, 0xd8708a, 0x6a6fc0] }, featherStar: { count: 50 }, anemone: { count: 34, tints: [0xa8925a, 0xa0709a, 0x8aa070] }, clam: { count: 7, sizes: [.3, .55] },
+    },
     edge: { x: 4, drop: 7.5, run: 6.5 }, water: [0x5fe4db, 0x066580, 0xfff5d8], opening: ["redtooth", "moorishIdol"] },
   // A deep plateau of low coral ending at a sheer wall, where the current brings the hunters.
-  "palau-blue-corner": { base: [0], canopy: [1, 2], relief: .62, width: 1.9, stone: 0xb5a993, gravel: .3, surface: 13, haze: .6, carpet: 24, fans: 8, tint: .45,
+  "palau-blue-corner": { base: [], canopy: [], relief: .62, width: 1.9, stone: 0xb5a993, gravel: .2, surface: 13, haze: .7, shade: .8, blocks: 40, crust: [0x8f8894, 0x8c8a68, 0x9a806c], coat: "reef", fans: 34, tint: .45,
+    garden: { // current-swept: low, tough corals on top, fans and soft corals over the lip
+      table: { count: 26, sizes: [.4, .9] }, staghorn: { count: 60, sizes: [.35, .7] },
+      boulder: { count: 110, sizes: [.25, .8] }, brain: { count: 70, sizes: [.25, .6] }, bush: { count: 420, sizes: [.2, .5], tints: [0xb8747c, 0xa8864a, 0x8087a4, 0x8c9266, 0xa8664c] },
+      cabbage: { count: 60, sizes: [.35, .8] }, leather: { count: 60, sizes: [.3, .7] }, softTree: { count: 180, tints: [0xc04a78, 0xd8843a, 0x8a4ab0, 0xd8c060] },
+      featherStar: { count: 80 }, anemone: { count: 14 }, barrel: { count: 6, sizes: [.4, .8] },
+    },
     edge: { x: 2.9, drop: 14, run: .9 }, water: [0x298fca, 0x083667, 0x99958d], opening: ["napoleonWrasse", "moorishIdol"] },
   // A narrow ledge on the side of a sea mount: reef wall above, abyss below.
-  "sipadan": { base: [0], canopy: [2, 1], relief: .9, width: 1.8, stone: 0xbcab84, gravel: .09, surface: 7.5, haze: .8, carpet: 10, fans: 9, barrels: 2, tables: 3, tint: .55,
+  "sipadan": { base: [], canopy: [], relief: .9, width: 1.8, stone: 0xbcab84, gravel: .06, surface: 7.5, haze: .85, shade: .8, blocks: 30, crust: [0x8c8490, 0x8a8c62, 0x9c8068], coat: "reef", fans: 44, tint: .55,
+    garden: { // plates stacked down the wall among fans, soft corals and barrel sponges
+      cabbage: { count: 130, sizes: [.4, 1.15], tints: [0x9c8a4a, 0x74885c, 0x9a6c52, 0x7c7090] },
+      table: { count: 40, sizes: [.6, 1.4] }, boulder: { count: 90, sizes: [.3, .95] }, brain: { count: 40 }, staghorn: { count: 70 },
+      bush: { count: 380 }, softTree: { count: 240, sizes: [.28, .85] }, leather: { count: 40 }, featherStar: { count: 90 }, anemone: { count: 14 }, barrel: { count: 11 },
+    },
     edge: { x: 2.7, drop: 14, run: .8 }, rise: { x: -4.4, top: 4.2 }, water: [0x31c7bf, 0x084e68, 0xc1b698], opening: ["batfish", "moorishIdol"] },
   // Bare volcanic blocks on a shelf, then nothing but blue.
   "galapagos-darwin": { base: [], canopy: [], relief: 1.5, width: 1.7, stone: 0xa89684, gravel: .35, surface: 11, haze: 1.5, absorb: 1, shade: 1, silt: 2, sunlit: .9, blocks: 44, crust: [0x8d877a, 0x6d6a4c, 0x7a6257], coat: "lava",
@@ -59,7 +78,13 @@ export const PLACES = {
   "monterey-bay": { base: [], canopy: [], relief: 1.25, width: 1.7, stone: 0x8d8574, gravel: .3, surface: 7.5, haze: 1.1, blocks: 42, kelp: 40, understory: 420, crust: [0xa8606b, 0x9a5a2e, 0xb5485a],
     opening: ["garibaldi", "blacksmith"] },
   // A sunlit wall of coral dropping straight into sapphire water.
-  "ras-mohammed": { base: [0], canopy: [1, 2, 1], relief: .95, width: 1.8, stone: 0xd6ac86, gravel: .1, surface: 8, haze: .55, fans: 9, tables: 5, carpet: 12, tint: .65,
+  "ras-mohammed": { base: [], canopy: [], relief: .95, width: 1.8, stone: 0xd6ac86, gravel: .06, surface: 8, haze: .6, shade: .75, blocks: 30, crust: [0x9c8a8c, 0xa08c62, 0xb08468], coat: "reef", fans: 26, tint: .65,
+    garden: { // walls ablaze with soft coral
+      softTree: { count: 420, sizes: [.28, .95], tight: .42, tints: [0xe03a5a, 0xf06a3a, 0xc83a90, 0xf08a6a, 0xa83aa0, 0xe8a03a] },
+      table: { count: 40, sizes: [.6, 1.4], tints: [0x9a8450, 0x8c7a8c, 0x9c7048] }, staghorn: { count: 80, tints: [0xb8883c, 0xa87850, 0x8c80a0] },
+      boulder: { count: 80, sizes: [.3, 1] }, brain: { count: 50 }, bush: { count: 340, tints: [0xc87a88, 0xc0883c, 0xb8664c, 0xa07ab0] },
+      cabbage: { count: 60, tints: [0xb08a3c, 0x9c7a48, 0x8c8a58] }, leather: { count: 40 }, featherStar: { count: 60 }, anemone: { count: 26, tints: [0xb0985a, 0xb07a8a, 0x90a86a] }, clam: { count: 5, sizes: [.25, .45] },
+    },
     edge: { x: 2.8, drop: 14, run: .8 }, rise: { x: -4.4, top: 5 }, water: [0x45c9e3, 0x0d4980, 0xe1b688], opening: ["anthias", "batfish"] },
 };
 

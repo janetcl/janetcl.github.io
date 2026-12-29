@@ -19,7 +19,7 @@ class Shape {
     const end = path[n - 1], before = path[n - 2];
     d.set(end[0] - before[0], end[1] - before[1], end[2] - before[2]).normalize();
     const r = end[3], cap = (k, s) => [end[0] + d.x * r * k, end[1] + d.y * r * k, end[2] + d.z * r * k, r * s];
-    const rings = [...path, cap(.6, .78), cap(.95, .34)], first = this.pos.length / 3;
+    const rings = sides > 5 ? [...path, cap(.6, .78), cap(.95, .34)] : [...path, cap(.7, .66)], first = this.pos.length / 3;
     u.set(d.y, -d.x, .31).cross(d).normalize();
     rings.forEach((p, i) => {
       const q = rings[Math.min(rings.length - 1, i + 1)], o = rings[Math.max(0, i - 1)];
@@ -79,16 +79,16 @@ function staghorn(seed, fine) {
 
 // Cushions of upright fingers over a dome.
 function bush(seed, fine) {
-  const s = new Shape(), many = fine ? 120 : 60, sides = fine ? 7 : 5;
+  const s = new Shape(), many = fine ? 110 : 46, sides = fine ? 6 : 4;
   for (let n = 0; n < many; n++) {
-    const k = Math.sqrt((n + .5) / many), a = n * GOLD + .4 * hash(n, 1, seed), lean = k * 1.05, long = (.30 + .13 * hash(n, 2, seed)) * (1 - .25 * k), wide = (fine ? .024 : .032) * (.8 + .5 * hash(n, 3, seed));
+    const k = Math.sqrt((n + .5) / many), a = n * GOLD + .4 * hash(n, 1, seed), lean = k * 1.05, long = (.30 + .13 * hash(n, 2, seed)) * (1 - .25 * k), wide = (fine ? .025 : .038) * (.8 + .5 * hash(n, 3, seed));
     const x = Math.cos(a) * k * .24, z = Math.sin(a) * k * .24, dx = Math.cos(a) * Math.sin(lean), dz = Math.sin(a) * Math.sin(lean), dy = Math.cos(lean);
     const wob = (i) => .02 * (hash(n, i, seed + 5) - .5), path = [];
-    for (let i = 0; i <= (fine ? 4 : 2); i++) { const t = i / (fine ? 4 : 2); path.push([x + dx * long * t + wob(i), -.03 + dy * long * t + .05 * t * t, z + dz * long * t + wob(i + 7), wide * (1.15 - .35 * t)]); }
+    for (let i = 0; i <= (fine ? 3 : 2); i++) { const t = i / (fine ? 3 : 2); path.push([x + dx * long * t + wob(i), -.03 + dy * long * t + .05 * t * t, z + dz * long * t + wob(i + 7), wide * (1.15 - .35 * t)]); }
     s.tube(path, sides, (t) => [t ** 3, .12 + .88 * t ** 1.4]);
     if (fine && n % 2) {
       const t = .55, b = a + 2.2 * (hash(n, 6, seed) - .5), o = [x + dx * long * t, dy * long * t, z + dz * long * t];
-      s.tube([[...o, wide * .8], [o[0] + Math.cos(b) * .05, o[1] + .05, o[2] + Math.sin(b) * .05, wide * .75], [o[0] + Math.cos(b) * .065, o[1] + .12, o[2] + Math.sin(b) * .065, wide * .6]], 6, (u) => [u ** 3, .3 + .7 * u]);
+      s.tube([[...o, wide * .8], [o[0] + Math.cos(b) * .05, o[1] + .05, o[2] + Math.sin(b) * .05, wide * .75], [o[0] + Math.cos(b) * .065, o[1] + .12, o[2] + Math.sin(b) * .065, wide * .6]], 5, (u) => [u ** 3, .3 + .7 * u]);
     }
   }
   return s.done();
@@ -140,7 +140,7 @@ function cabbage(seed, fine) {
       return [Math.cos(a) * (out + off), l * Math.sin(rise * (1 - .3 * v)) + ruffle - .02 + (off ? -.008 : 0), Math.sin(a) * (out + off), v ** 9, .10 + .85 * v - (off ? .3 * v : 0)];
     };
     s.sheet(fine ? 26 : 12, fine ? 11 : 5, leaf(0));
-    s.sheet(fine ? 26 : 12, fine ? 11 : 5, leaf(.007));
+    s.sheet(fine ? 26 : 12, fine ? 11 : 5, leaf(.013));
   }
   return s.done();
 }
@@ -154,12 +154,17 @@ function softTree(seed, fine) {
     const t = .3 + .68 * n / limbs, a = n * GOLD + seed, long = (.34 - .2 * (t - .3)) * (.75 + .5 * hash(n, 1, seed)), base = [.05 * Math.sin(seed) * t, t * .68, .03 * t];
     const ex = base[0] + Math.cos(a) * long, ey = base[1] + long * (.25 + .5 * t), ez = base[2] + Math.sin(a) * long;
     s.tube([[...base, .026], [(base[0] + ex) / 2, (base[1] + ey) / 2 + .03, (base[2] + ez) / 2, .02], [ex, ey, ez, .012]], fine ? 6 : 4, (u) => [.15 * u, .6 + .3 * u]);
-    const many = fine ? 26 : 9;
+    const many = fine ? 24 : 9;
     for (let k = 0; k < many; k++) {
       const q = 1 - 1.7 * (k + .5) / many, r = Math.sqrt(1 - q * q), size = .062 * (.7 + .6 * hash(n, k, seed)), b = k * GOLD + n, dot = (fine ? .017 : .028) * (.7 + .7 * hash(k, n, seed));
       v.set(r * Math.cos(b), q, r * Math.sin(b));
-      const c = [ex + v.x * size, ey + v.y * size, ez + v.z * size], tip = .7 + .3 * hash(k, 2, n), open = .55 + .45 * (q * .5 + .5), first = s.point(c[0], c[1] + dot, c[2], tip, open);
-      for (let m = 0; m < 5; m++) s.point(c[0] + Math.cos(m * TAU / 5) * dot, c[1], c[2] + Math.sin(m * TAU / 5) * dot, tip, open * .8);
+      const c = [ex + v.x * size, ey + v.y * size, ez + v.z * size], tip = .7 + .3 * hash(k, 2, n), open = .55 + .45 * (q * .5 + .5), first = s.point(c[0], c[1] + dot, c[2], tip, open), ring = (up, turn, lit) => { for (let m = 0; m < 5; m++) s.point(c[0] + Math.cos((m + turn) * TAU / 5) * dot * .89, c[1] + up * dot, c[2] + Math.sin((m + turn) * TAU / 5) * dot * .89, tip, open * lit); };
+      if (fine) { // round beads
+        ring(.45, 0, .9); ring(-.45, .5, .65); s.point(c[0], c[1] - dot, c[2], tip, open * .5);
+        for (let m = 0; m < 5; m++) { const e = (m + 1) % 5, o = first + 1, u = first + 6; s.index.push(first, o + e, o + m, o + m, o + e, u + m, o + e, u + e, u + m, first + 11, u + m, u + e); }
+        continue;
+      }
+      ring(0, 0, .8);
       s.point(c[0], c[1] - dot, c[2], tip, open * .5);
       for (let m = 0; m < 5; m++) { const o = first + 1 + m, e = first + 1 + (m + 1) % 5; s.index.push(first, e, o, first + 6, o, e); }
     }
@@ -222,17 +227,29 @@ function leather(seed, fine) {
   return s.done();
 }
 
-export const SHAPES = { clam, leather, staghorn, bush, table, boulder, brain: boulder, cabbage, softTree, featherStar, anemone };
+// Barrel sponge: a deep, ragged-ribbed cup.
+function barrel(seed, fine) {
+  const s = new Shape(), line = new THREE.SplineCurve([[.17, -.06], [.27, .12], [.36, .38], [.38, .62], [.34, .86], [.30, .97], [.265, .95], [.23, .8], [.17, .55], [.01, .45]].map(([r, y]) => new THREE.Vector2(r, y))), p = new THREE.Vector2();
+  s.sheet(fine ? 132 : 60, fine ? 34 : 16, (u, v) => {
+    const a = u * TAU, inside = Math.max(0, Math.min(1, (v - .56) * 12)), ca = Math.cos(a), sa = Math.sin(a);
+    line.getPoint(v, p);
+    const rib = Math.abs(Math.sin(a * 9 + 1.3 * noise(ca * 2 + seed, p.y * 4, sa * 2))) ** .7 * (.35 + noise(ca * 5, p.y * 6 + seed, sa * 5)), r = p.x * (1 + (1 - inside) * (.17 * rib - .06) + .22 * (noise(ca * 1.5 + seed, p.y * 2, sa * 1.5) - .5));
+    return [ca * r, p.y + .05 * (noise(ca * 3 + seed, 1, sa * 3) - .5) * v, -sa * r, .5 * Math.max(0, 1 - Math.abs(v - .56) * 14), inside ? .5 - .45 * inside : .3 + .7 * Math.min(1, rib)];
+  });
+  return s.done();
+}
+
+export const SHAPES = { barrel, clam, leather, staghorn, bush, table, boulder, brain: boulder, cabbage, softTree, featherStar, anemone };
 
 const SKIN = {
   // polyps per metre, height of their cups, how pale the growing tips are
   staghorn: { polyps: 62, cup: .0030, pale: .8 }, bush: { polyps: 66, cup: .0028, pale: .8 }, table: { polyps: 80, cup: .0018, pale: .75 },
-  boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { polyps: 40, cup: .0035, pale: .8 },
+  boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { polyps: 52, cup: .0026, pale: .4 },
   softTree: { soft: 1, move: .05 }, featherStar: { fringe: 1, move: .06 },
-  clam: { clam: 1 }, leather: { polyps: 150, cup: .0012, move: .02 }, anemone: { soft: 1, move: .11, pale: .55 },
+  barrel: { pores: 46, pale: .4 }, clam: { clam: 1 }, leather: { polyps: 150, cup: .0012, move: .02 }, anemone: { soft: 1, move: .11, pale: .55 },
 };
 export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
-  const { polyps = 0, cup = 0, pale = 0, maze = 0, soft = 0, fringe = 0, move = 0, clam = 0 } = SKIN[kind];
+  const { polyps = 0, pores = 0, cup = 0, pale = 0, maze = 0, soft = 0, fringe = 0, move = 0, clam = 0 } = SKIN[kind];
   shader.vertexShader = "attribute vec2 aCoral; varying vec2 vCoral;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
     vCoral = aCoral;
     ${move ? `{ float give = position.y * position.y * 2.2 + 0.25 * position.y, when = uBioTime * 0.75 - instanceMatrix[3].x * 0.4 - instanceMatrix[3].z * 0.3;
@@ -266,11 +283,16 @@ export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
           h += rim * ${cup.toFixed(4)} * see;
         }
       }` : ""}
+      ${pores ? `{
+        float see = 1.0 - smoothstep(${(.16 / pores).toFixed(5)}, ${(.5 / pores).toFixed(5)}, px), hole = smoothstep(0.26, 0.10, polypAt(at * ${pores.toFixed(1)}).x), rag = bioNoise3(at * 15.0) * 0.6 + fine * 0.4;
+        col *= (0.55 + 0.85 * rag) * (1.0 - 0.6 * hole * see);
+        h += 0.012 * rag - 0.004 * hole * see;
+      }` : ""}
       ${maze ? `{
-        float see = 1.0 - smoothstep(0.004, 0.012, px), field = bioNoise3(at * 13.0) + 0.55 * bioNoise3(at * 24.0 + 4.0), wall = abs(fract(field * 4.2) * 2.0 - 1.0);
+        float see = 1.0 - smoothstep(0.003, 0.008, px), field = bioNoise3(at * 21.0) + 0.6 * bioNoise3(at * 43.0 + 4.0), wall = abs(fract(field * 3.6) * 2.0 - 1.0);
         float ridge = smoothstep(0.25, 0.75, wall);
-        col = mix(col, mix(col * vec3(0.38, 0.62, 0.30), col * 1.25, ridge), 0.25 + 0.65 * see);
-        h += ridge * 0.0075 * see;
+        col = mix(col, mix(col * vec3(0.46, 0.60, 0.36), col * (0.95 + 0.3 * fine), ridge), 0.12 + 0.75 * see);
+        h += ridge * 0.0045 * see;
       }` : ""}
       ${clam ? `{ // chalky ribbed shell under turf; the mantle is velvet with bright marbling and eye spots
         float band = bioNoise3(vec3(vBioLocalPos.x * 3.0, vBioLocalPos.y * 46.0, 2.0));
@@ -298,7 +320,7 @@ export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
       if (h > 0.0) normal = normalize(mix(normal, normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2)), 0.85));
     }`).replace("#include <opaque_fragment>", `{ // flesh lets some light through
       float edge = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-      outgoingLight += diffuseColor.rgb * (${soft || fringe ? "0.38 + 0.9" : "0.05 + 0.28"} * edge * edge) * vec3(1.05, 0.95, 0.9);
+      outgoingLight += diffuseColor.rgb * (${soft || fringe ? "0.38 + 0.9" : kind === "cabbage" ? "0.03 + 0.08" : "0.05 + 0.28"} * edge * edge) * vec3(1.05, 0.95, 0.9);
     }
     #include <opaque_fragment>`);
 };
