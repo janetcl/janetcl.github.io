@@ -1,0 +1,56 @@
+# Deploys the dance coach's live voice endpoint to Modal (dance-coach/cloud/live_modal.py).
+#
+# Needs repository secrets MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, OPENAI_API_KEY and
+# COACH_PIN (what a dancer types once to use the live coach; it guards your OpenAI credit).
+name: Deploy the live dance coach
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - dance-coach/cloud/**
+      - dance-coach/live-session.json
+      - .github/workflows/deploy-dance-coach.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dance-coach
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      COACH_PIN: ${{ secrets.COACH_PIN }}
+    steps:
+      - name: Check the secrets are there
+        id: check
+        run: |
+          missing=""
+          for name in MODAL_TOKEN_ID MODAL_TOKEN_SECRET OPENAI_API_KEY COACH_PIN; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Not deployed. Add these repository secrets, then run this workflow again:$missing"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.ready == 'true'
+        with:
+          python-version: "3.11"
+      - name: Deploy
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          pip install -q modal
+          modal secret create eight-count OPENAI_API_KEY="$OPENAI_API_KEY" COACH_PIN="$COACH_PIN" --force > /dev/null
+          PYTHONUNBUFFERED=1 modal deploy dance-coach/cloud/live_modal.py

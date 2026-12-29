@@ -4,7 +4,8 @@ import { Session, RATES, estimateMinutes, chainScope } from './engine.js';
 import { Counter } from './audio.js';
 import { youtubePlayer, filePlayer, demoPlayer } from './players.js';
 import { Runner } from './runner.js';
-import { CommandListener, LiveCoach } from './voice.js';
+import { CommandListener, LiveCoach, hearOnce } from './voice.js';
+import { answer, suggestions } from './answers.js';
 import { CoachVoice } from './coach-voice.js';
 import { LINES, VOICES, routineLines } from './lines.js';
 import { DEMO } from './demo.js';
@@ -28,7 +29,7 @@ const saved = store.read().voice;
 const coach = new CoachVoice(counter, VOICES.some((v) => v.id === saved) ? saved : VOICES[0].id);
 const ears = new CommandListener({
   isTalking: () => coach.talking,
-  onCommand: (a, args) => { if (!musicPlaying()) act(a, args); },
+  onCommand: (a, args) => { if (musicPlaying()) return; if (a === 'ask') openTalk(); else act(a, args); },
   onHeard: (t) => { if (!musicPlaying()) say(`Heard: ${t}`); },
 });
 const musicPlaying = () => Boolean(session && !session.paused && session.step.mode === 'music' && runner?.endPass);
@@ -49,7 +50,7 @@ const move = (el, frames, duration, easing = 'cubic-bezier(.16,1,.3,1)') => { if
 // Home
 let poster;
 function home() {
-  runner?.stop(); live?.close(); ears.stopListening(); setListening(false); coach.hush(); coach.cancel(); watcher?.stop(); watcher = null; edited = false;
+  closeTalk(false); runner?.stop(); live?.close(); ears.stopListening(); setListening(false); coach.hush(); coach.cancel(); watcher?.stop(); watcher = null; edited = false;
   player?.destroy(); player = runner = session = null; $('stage').replaceChildren();
   lock?.release?.().catch(() => {}); lock = null;
   view('home');
@@ -285,8 +286,8 @@ function begin() {
   $('nudge').value = counter.nudge * 1000; $('nudgeOut').textContent = `${$('nudge').value} ms`;
   runner = new Runner({
     session, player, counter,
-    speak: (lines) => { if (!TIPS.includes(lines[0])) caption(); return live ? live.say(lines.join(' ')) : coach.say(lines); },
-    hush: () => { coach.hush(); live?.hush(); },
+    speak: (lines) => { if (!TIPS.includes(lines[0])) caption(); return coach.say(lines); },
+    hush: () => coach.hush(),
     ui: { step: paint, count: paintCount, piece: paintPiece, move: paintMove, message: say },
   });
   runner.start();
@@ -313,8 +314,7 @@ function paint() {
   // Every pass is counted in from 5. While paused, the last count stays up.
   $('num').hidden = s.from === undefined; if (!session.paused) $('num').textContent = s.phase === 'learn' ? 1 : 5; $('num').className = 'lead';
   document.querySelectorAll('#beats li').forEach((li) => { li.className = ''; });
-  // Music in the room would be billed and could be mistaken for speech.
-  live?.setMic(s.mode !== 'music' || session.paused);
+  here = {};
 }
 /** The moves of one 8-count as a list that lights up in time. Only for cues the coach worked out. */
 let sheetKey = '';
@@ -339,6 +339,7 @@ function paintPiece(p) {
 }
 function paintMove(c) {
   if (c === null || c < 0) return lightSheet(0);
+  here = { eight: session.step.from, c: Math.floor(c * 2 + 0.02) / 2 };
   // A move that lands on the "and" lights up on time, not at the end of its count.
   lightSheet(c + 0.01);
   const n = Math.min(8, Math.floor(c + 0.01) + 1);
@@ -354,6 +355,7 @@ function lightSheet(n) {
 function paintCount(n, on, eight) {
   document.querySelectorAll('#sheet .later').forEach((li) => li.classList.remove('later'));
   const st = session.step;
+  if (on) here = { eight, c: n - 1 };
   if (on && st.from !== st.to && st.phase !== 'preview' && st.phase !== 'fullrun') sheet(eight);
   lightSheet(on ? n : 0);
   $('num').textContent = n; $('num').className = on ? '' : 'lead';
@@ -369,6 +371,7 @@ function paintCount(n, on, eight) {
 function act(action, args = {}) {
   if (!session) return { ok: false, message: 'No lesson is running.' };
   const r = session.dispatch(action, args);
+  if (r.ok) closeTalk(false); // refused: the conversation goes on
   if (!r.ok) say(r.message);
   else if (r.moved) runner.start();
   else if (r.restart) { caption(); runner.start({ talk: action === 'focus' || action === 'set_speed' }); }
@@ -378,7 +381,7 @@ function act(action, args = {}) {
 document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => { counter.unlock(); act(b.dataset.do); }; });
 document.querySelectorAll('[data-focus]').forEach((b) => { b.onclick = () => act('focus', { part: session.focus === b.dataset.focus ? 'full' : b.dataset.focus }); });
 $('pause').onclick = () => act(session.paused ? 'resume' : 'pause');
-$('edit').onclick = () => { runner.stop(); live?.close(); setup(); };
+$('edit').onclick = () => { closeTalk(false); runner.stop(); live?.close(); setup(); };
 $('mirror').onchange = (e) => {
   player.mirror?.(e.target.checked);
   // Left and right follow the picture.
@@ -387,39 +390,103 @@ $('mirror').onchange = (e) => {
 };
 $('nudge').oninput = (e) => { counter.nudge = e.target.value / 1000; $('nudgeOut').textContent = `${e.target.value} ms`; store.write({ nudge: +e.target.value }); };
 
-function setListening(on) { listening = on; $('listen').querySelector('span').textContent = on ? 'Listening' : 'Voice control'; $('listen').setAttribute('aria-pressed', on); }
+function setListening(on) { listening = on; $('listen').querySelector('span').textContent = on ? 'Listening' : 'Hands-free'; $('listen').setAttribute('aria-pressed', on); }
 $('listen').hidden = !CommandListener.canListen();
 $('listen').onclick = () => {
   if (listening) { ears.stopListening(); return setListening(false); }
   setListening(ears.listen(routine.sections.map((s) => s.name)));
+  if (listening) say('Say next, again or slower. Say "coach" to ask a question.');
 };
 
-// Live coach: only when the page is served by server.mjs with a key.
-let config = {};
-fetch('/api/config').then((r) => (r.ok ? r.json() : {})).then((c) => { config = c; $('live').hidden = !c.live; }).catch(() => {});
+// Talking to the coach. With the server set up this is a real conversation;
+// without it, the browser hears the question and answers.js looks it up.
+const API = /(^|\.)janetlee\.me$/.test(location.hostname) ? 'https://janetcl--eight-count-live.us-east.modal.run' : '';
+let config = {}, here = {}, talking = null; // here: the last move shown. talking: { resume, stop, answered }
+fetch(`${API}/api/config`).then((r) => (r.ok ? r.json() : {})).then((c) => { config = c; }).catch(() => {});
 function askPin() {
   return new Promise((ok) => { const d = $('pinBox'); $('pin').value = ''; d.onclose = () => ok(d.returnValue === 'ok' ? $('pin').value : null); d.returnValue = ''; d.showModal(); });
 }
-$('live').onclick = async () => {
-  if (live) return live.close('Live coach off.');
-  const pin = config.pin ? await askPin() : '';
-  if (pin === null) return;
-  runner.stop(); ears.stopListening(); setListening(false);
-  $('live').textContent = 'Connecting…'; $('live').disabled = true;
-  const c = new LiveCoach({
-    model: config.models[0], budget: BUDGET, describe: () => session.describe(), onAction: act,
-    hold: () => runner?.stop(), release: () => { if (session && !session.paused) runner.start({ talk: false }); },
-    onCost: (d) => { $('live').textContent = `Live, $${d.toFixed(2)}`; },
-    onStatus: (t) => { if (t) $('state').textContent = t; else if (session) paint(); },
-    onEnd: (why) => { live = null; $('live').textContent = 'Live coach'; $('live').disabled = false; if (why) say(why); },
-  });
-  try {
-    await c.connect(pin);
-    if (!session) return c.close();
-    live = c; $('live').textContent = 'Live, $0.00'; $('live').disabled = false;
-    runner.start();
-  } catch (e) { c.close(e.name === 'NotAllowedError' ? 'The microphone is blocked for this page.' : e.message); }
-};
+const TALK = { connecting: 'Connecting…', listening: 'I\'m listening', thinking: 'One moment…', talking: 'Coach', ready: 'Tap the mic to ask' };
+function talkState(name, words) { $('talk').dataset.talk = name; $('talkState').textContent = words || TALK[name]; $('mic').setAttribute('aria-label', name === 'listening' ? 'Stop listening' : 'Tap to speak'); }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden && session && !session.paused) act('pause'); });
+function openTalk() {
+  if (!session || talking) return;
+  const me = (talking = { resume: !session.paused && session.step.phase !== 'recap', wasListening: listening });
+  counter.unlock();
+  runner.stop(); ears.stopListening();
+  $('talk').hidden = false; $('nav').hidden = true; $('heard').textContent = $('reply').textContent = '';
+  $('chips').replaceChildren(...suggestions(session, here).map((q) => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => put(q); return b; }));
+  $('talkNote').textContent = config.live ? '' : 'I can tell you what is on a count, which arm or foot, and how to do a move.';
+  $('mic').focus({ preventScroll: true });
+  listenNow(me);
+}
+/** Back to the lesson. resume: carry on from this step. */
+function closeTalk(resume = true) {
+  const me = talking; if (!me) return;
+  talking = null; me.stop?.(); live?.rest(); coach.hush();
+  $('talk').hidden = true; $('nav').hidden = false;
+  if (me.wasListening && session) setListening(ears.listen(routine.sections.map((s) => s.name)));
+  if (resume && me.resume) runner.start({ talk: false });
+}
+const chime = (up) => { const t = counter.ctx.currentTime; counter.tone(up ? 660 : 520, t, 0.09, 0.12); counter.tone(up ? 880 : 440, t + 0.09, 0.12, 0.12); };
+
+async function listenNow(me) {
+  me.stop?.(); me.stop = null; coach.hush();
+  if (config.live && !me.offline) {
+    try { await goLive(me); if (talking !== me) return live?.rest(); chime(true); live.listen(); return; }
+    catch (e) { if (talking !== me) return; me.offline = true; $('talkNote').textContent = `${e.name === 'NotAllowedError' ? 'The microphone is blocked for this page.' : e.message} Using the basic coach instead.`; }
+  }
+  $('heard').textContent = ''; talkState('listening'); chime(true);
+  me.stop = hearOnce({
+    onText: (t, final) => { if (talking !== me) return; $('heard').textContent = `“${t}”`; if (final) reply(me, t); },
+    onEnd: (why) => {
+      if (talking !== me) return;
+      if (why === 'silence' && me.answered && me.resume) return closeTalk();
+      talkState('ready', { unsupported: 'This browser cannot listen. Pick a question.', blocked: 'The microphone is blocked. Allow it for this page, or pick a question.', silence: 'I didn\'t hear you. Tap the mic to try again.' }[why]);
+    },
+  });
+}
+/** A question from a button. */
+function put(q) {
+  const me = talking; me.stop?.(); me.stop = null; coach.hush();
+  $('heard').textContent = `“${q}”`; $('reply').textContent = '';
+  if (live && !me.offline) live.askText(q); else reply(me, q);
+}
+async function reply(me, text) {
+  me.stop = null;
+  const a = answer(text, session, here), shown = a.lines.join(' ').replace(/([^.!?,]) (?=On \d)/g, '$1. ');
+  $('reply').textContent = shown;
+  if (a.lines.length) { talkState('talking'); await coach.say(a.lines); }
+  if (talking !== me) return;
+  if (a.action) { const r = act(a.action, a.args); if (!r.ok) say(r.message); return; }
+  me.answered = !a.unknown;
+  listenNow(me);
+}
+async function goLive(me) {
+  if (live) return;
+  talkState('connecting');
+  const kept = store.read().pin, pin = !config.pin ? '' : kept || await askPin();
+  if (pin === null) throw new Error('No PIN given.');
+  const c = new LiveCoach({
+    api: API, model: config.models[0], budget: BUDGET, voice: VOICES.find((v) => v.id === coach.id).male ? 'cedar' : 'marin', describe: () => session.describe(here),
+    onAction: (a, args) => { const r = act(a, args); return { ok: r.ok, message: r.message }; },
+    onWords: (t) => { $('reply').textContent = t; },
+    onCost: (d) => { if (talking) $('talkNote').textContent = `Live coach: $${d.toFixed(2)} so far`; },
+    onState: (s) => { if (!talking) return; if (s === 'quiet') { if (talking.resume) closeTalk(); else talkState('ready'); } else { if (s === 'thinking') { talking.answered = true; $('reply').textContent = ''; } talkState(s); } },
+    onEnd: (why) => { if (live !== c) return; live = null; if (talking) { talking.offline = true; $('talkNote').textContent = why || ''; talkState('ready'); } else if (why) say(why); },
+  });
+  try { await c.connect(pin); } catch (e) { c.close(); if (e.status === 401) store.write({ pin: undefined }); throw e; }
+  if (config.pin) store.write({ pin });
+  if (!session) return c.close();
+  live = c;
+}
+$('ask').onclick = openTalk;
+$('talkDone').onclick = () => closeTalk();
+$('mic').onclick = () => {
+  const me = talking; if (!me) return;
+  if ($('talk').dataset.talk === 'listening') { me.stop?.(); me.stop = null; if (live) { const r = me.resume; me.resume = false; live.rest(); me.resume = r; } talkState('ready'); } else listenNow(me);
+};
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && talking && !$('pinBox').open) closeTalk(); });
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && session && (talking || !session.paused)) act('pause'); });
 home();

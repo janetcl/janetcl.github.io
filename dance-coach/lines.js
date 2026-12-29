@@ -20,6 +20,8 @@ export const LINES = {
   fullrun: "Full run, top to bottom. I'll stay quiet. Enjoy it!",
   recapGood: "Good work! You didn't need many repeats. Next time, warm up and go straight to the full run.",
   recapFix: 'Good work! Next time, start with these.', recapPlan: 'Five slow passes each, then one full run.',
+  nothing: 'Nothing new on that count. Hold the move before it.', slowly: 'Let me show you again, slower.',
+  notYet: "We haven't started the moves yet. Ask me once we do.", cannot: "I can't answer that one yet. Ask me what happens on a count.",
   hello: "Hi, I'm your coach. Ready to dance?",
 };
 export const number = (n) => `Number ${n}.`;

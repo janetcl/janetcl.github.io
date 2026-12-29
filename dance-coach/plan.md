@@ -15,7 +15,7 @@ For a video saved on the device, the coach now works out the moves itself: body 
 | YouTube link, own video file, demo dancer | Cues for YouTube videos, and step names | Camera feedback on the dancer |
 | Tap-to-find beat, with a check mode | Shared library: one setup per video, reused by everyone | Tempo changes inside a song |
 | Full lesson order, count-in, looping, speeds | Recorded human counts | Accounts and progress history |
-| Buttons, on-device voice commands, live voice coach | Hosting for the live coach | |
+| Buttons, hands-free commands, an Ask button: basic answers with no server, a live voice coach with one | Letting the live coach see the paused frame | |
 
 ## Lesson order
 
@@ -78,7 +78,7 @@ These are estimates, not measurements. Assumptions:
 - **Audio prices per 1M tokens (in / cached / out):** $32 / $0.40 / $64 for the full model, $10 / $0.30 / $20 for mini. The full model's in and out rates come from a search summary of OpenAI's pricing page. The cached and mini rates come from third-party pages. **TBD: verify all of them.**
 - **Mini text prices:** TBD, verify. The code uses placeholders, and they are a small part of the total.
 
-What keeps it down: counts and commands cost nothing; the microphone closes while music plays; context is cut at 3,000 tokens; scripted lines skip the history; the session ends itself at $5 or 60 minutes. The lesson shows a running cost from real usage data.
+What keeps it down: counts, commands and all scripted teaching use the recorded coach and cost nothing; the microphone is open only while a question is being asked; context is cut at 3,000 tokens; the session ends itself at $5 or 60 minutes. The lesson shows a running cost from real usage data.
 
 **Alternative to test:** OpenAI's newer GPT-Live is listed at $0.05 per active minute, or $3.00 for an hour, with backend model use billed separately. Its price is more predictable. Whether it can be held silent through a dance pass is unknown.
 
@@ -108,13 +108,17 @@ On move descriptions: Google's Gemini API documents direct YouTube links for pub
 
 ## Running it
 
-The site version works with no server. For the live coach, from this folder:
+**Asking the coach.** The Ask button stops the lesson and listens. With no server, the browser turns speech into text and `answers.js` looks the answer up: what is on a count, which arm or foot, how to do a move. With the server, it is a conversation with OpenAI's voice model, which gets the moves of the current 8-count and can change the lesson.
+
+**Turning on the live coach for janetlee.me.** `cloud/live_modal.py` runs on Modal and deploys from GitHub Actions ("Deploy the live dance coach"). Add these repository secrets, then run that workflow: `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `OPENAI_API_KEY`, `COACH_PIN` (choose a long one; it guards the OpenAI credit). Also set a monthly budget on the OpenAI project. If the address the deploy prints differs from the one in `app.js`, change it there. It has been tested with OpenAI simulated, never against the real API.
+
+On your own computer, from this folder:
 
 ```bash
 OPENAI_API_KEY=... node server.mjs
 ```
 
-Then open http://127.0.0.1:5178. To serve it to other devices, set `HOST` and `COACH_PIN` too; phones also need HTTPS before they allow the microphone.
+Then open http://127.0.0.1:5178 and press Ask. To serve it to other devices, set `HOST` and `COACH_PIN` too; phones also need HTTPS before they allow the microphone.
 
 To re-record the coach after editing `lines.js` or `demo.js`, see the top of `scripts/render_voice.py`.
 

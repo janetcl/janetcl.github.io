@@ -226,11 +226,13 @@ export class Session {
   }
 
   /** One compact line for the voice model. Sent per turn instead of history. */
-  describe() {
+  describe(here = {}) {
     const s = this.step, e = this.routine.eights;
     const base = `Lesson state: step=${s.phase}`;
     if (s.from === undefined) return `${base}; ${e.length} 8-counts in total; sections: ${this.routine.sections.map((x) => x.name).join(', ')}.`;
     const moves = e.slice(s.from, s.to + 1).slice(-3).map((x, k, a) => `#${s.to + 1 - (a.length - 1 - k)} ${x.name}: ${x.cue || 'NO DESCRIPTION'}`).join(' | ');
-    return `${base}; 8-counts ${s.from + 1}-${s.to + 1} of ${e.length}; mode=${s.mode}; speed=${s.rate}; focus=${this.focus}; sections: ${this.routine.sections.map((x) => x.name).join(', ')}; moves: ${moves}`;
+    const p = s.phase === 'learn' && this.pieces()[this.at];
+    const now = [p && `teaching part ${this.at + 1} of ${this.pieces().length} with no beat${p.steps.length ? `: ${p.steps.map((x) => x.lines.join(' ')).join('. ')}` : ''}`, here.c !== undefined && `last shown: 8-count ${here.eight + 1}, count ${Math.floor(here.c) + 1}${here.c % 1 ? ' and' : ''}`].filter(Boolean).join('; ');
+    return `${base}; ${now ? `${now}; ` : ''}8-counts ${s.from + 1}-${s.to + 1} of ${e.length}; mode=${s.mode}; speed=${s.rate}; focus=${this.focus}; sections: ${this.routine.sections.map((x) => x.name).join(', ')}; moves: ${moves}`;
   }
 }
