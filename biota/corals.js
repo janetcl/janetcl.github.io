@@ -244,12 +244,12 @@ export const SHAPES = { barrel, clam, leather, staghorn, bush, table, boulder, b
 const SKIN = {
   // polyps per metre, height of their cups, how pale the growing tips are
   staghorn: { polyps: 62, cup: .0030, pale: .55 }, bush: { polyps: 66, cup: .0028, pale: .45 }, table: { polyps: 80, cup: .0018, pale: .42 },
-  boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { polyps: 52, cup: .0026, pale: .18 },
+  boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { ridges: 1, pale: .6 },
   softTree: { soft: 1, move: .05 }, featherStar: { fringe: 1, move: .06 },
   barrel: { pores: 46, pale: .4 }, clam: { clam: 1 }, leather: { polyps: 150, cup: .0012, move: .02 }, anemone: { soft: 1, move: .11, pale: .55 },
 };
 export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
-  const { polyps = 0, pores = 0, cup = 0, pale = 0, maze = 0, soft = 0, fringe = 0, move = 0, clam = 0 } = SKIN[kind];
+  const { polyps = 0, pores = 0, ridges = 0, cup = 0, pale = 0, maze = 0, soft = 0, fringe = 0, move = 0, clam = 0 } = SKIN[kind];
   shader.vertexShader = "attribute vec2 aCoral; varying vec2 vCoral;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
     vCoral = aCoral;
     ${move ? `{ float give = position.y * position.y * 2.2 + 0.25 * position.y, when = uBioTime * 0.75 - instanceMatrix[3].x * 0.4 - instanceMatrix[3].z * 0.3;
@@ -282,6 +282,11 @@ export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
           col *= mix(1.0, 0.62 + 0.75 * rim - 0.18 * mouth + 0.18 * p.y, see * 0.85);
           h += rim * ${cup.toFixed(4)} * see;
         }
+      }` : ""}
+      ${ridges ? `{ // growth rings and fine ribs fanning out to a pale lip
+        float see = 1.0 - smoothstep(0.004, 0.012, px), out1 = open + 0.05 * (mottle - 0.5), ring = 0.5 + 0.5 * sin(out1 * 62.0 + 2.5 * fine), grow = bioNoise3(at * 60.0);
+        col *= (0.52 + 0.30 * smoothstep(0.15, 0.95, open)) * mix(1.0, 0.72 + 0.42 * ring + 0.2 * (grow - 0.5), 0.35 + 0.65 * see);
+        h += (0.0028 * ring + 0.0022 * grow) * see;
       }` : ""}
       ${pores ? `{
         float see = 1.0 - smoothstep(${(.16 / pores).toFixed(5)}, ${(.5 / pores).toFixed(5)}, px), hole = smoothstep(0.26, 0.10, polypAt(at * ${pores.toFixed(1)}).x), rag = bioNoise3(at * 15.0) * 0.6 + fine * 0.4;
