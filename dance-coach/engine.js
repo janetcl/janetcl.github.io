@@ -3,10 +3,11 @@
 // about where the lesson is.
 import { period } from './beats.js';
 import { sectionStarts } from './routine.js';
-import { beatsOf, callFor, isAutoName } from './moves.js';
+import { beatsOf, pieces, isAutoName, difficulty, kindOf, pieceKey, tipFor, flip } from './moves.js';
 import { LINES, pace, nameLine, number } from './lines.js';
 
 export const RATES = [0.25, 0.5, 0.75, 1];
+const HARD = 4.5, EASY = 2.25; // difficulty of a piece, from moves.js
 const SHORT_ROUTINE = 8; // 8-counts; above this, chains restart at each section
 
 export function chainScope(r) { return r.eights.length <= SHORT_ROUTINE ? 'all' : 'section'; }
@@ -25,6 +26,7 @@ export function buildPlan(r, scope = chainScope(r)) {
     if (k && scope === 'section') add('preview', s.from, s.to, 'music', 1);
     const start = scope === 'all' ? 0 : s.from;
     for (let i = s.from; i <= s.to; i++) {
+      add('learn', i, i, 'moves', 0.5); // no beat: the moves in words and slow motion
       add('teach', i, i, 'counts', 0.5, true);
       if (i > start) {
         add('chain', start, i, 'counts', 0.75);
@@ -47,6 +49,7 @@ export function estimateMinutes(r, plan = buildPlan(r), reps = 4) {
   let s = 0;
   for (const st of plan) {
     if (st.from === undefined) { s += 45; continue; }
+    if (st.phase === 'learn') { s += r.eights[st.from].cue ? 45 + (4 * bar) / st.rate : 0; continue; }
     const n = st.loop ? reps : 1;
     s += n * (((st.to - st.from + 1.5) * bar) / st.rate) + 6;
   }
@@ -58,13 +61,63 @@ export class Session {
     this.routine = routine;
     this.plan = buildPlan(routine, scope);
     this.idx = 0;
+    this.at = 0; // which piece of the 8-count is being learned
     this.focus = 'full';
     this.shaky = {};
+    this.trouble = {}; // kinds of move this dancer has asked to repeat, so later ones get more time
+    this.taught = new Map(); // what a piece looks like -> where it was taught
+    this.tipped = new Set(); this.stuck = null; // the piece they asked for again
     this.paused = false;
     this.override = {};
   }
   get step() { return { ...this.plan[this.idx], ...this.override }; }
-  move(idx) { this.idx = Math.max(0, Math.min(this.plan.length - 1, idx)); this.override = {}; this.paused = false; }
+  move(idx, way = 1) {
+    const last = this.plan.length - 1;
+    idx = Math.max(0, Math.min(last, idx));
+    // Nothing to learn in words when nobody has described the moves.
+    if (this.plan[idx].phase === 'learn' && !this.routine.eights[this.plan[idx].from].cue) idx += way;
+    this.idx = idx; this.at = 0; this.override = {}; this.paused = false;
+  }
+  /** How the current 8-count is taught without the beat. A cue a person wrote is one piece. */
+  pieces() {
+    const e = this.routine.eights[this.step.from], beats = beatsOf(e.cue);
+    if (beats) return pieces(beats, this.focus);
+    return e.cue ? [{ from: -0.75, to: 8, steps: [{ c: 0, show: [-0.75, 8], lines: [e.cue] }] }] : [];
+  }
+  /**
+   * How to teach the current piece. Easy pieces get one try; hard ones a slower
+   * one first; ones already learned are only danced. Asking again brings back the full version.
+   */
+  approach() {
+    const piece = this.pieces()[this.at];
+    if (!piece) return null;
+    const { from, rate } = this.step, here = `${from}:${this.at}:${this.focus}`, stuck = this.stuck === here;
+    if (piece.whole) return { piece, intro: [], explain: false, tries: [[LINES.joinUp, rate]] }; // the counted loop comes next, so once is enough
+    const slow = RATES[Math.max(0, RATES.indexOf(rate) - 1)];
+    if (piece.repeat || !piece.steps[0].feet) return { piece, intro: [], explain: true, tips: [], tries: [[LINES.yourTurn, rate], ...(piece.repeat ? [] : [[LINES.once, rate]])] };
+    const seen = (change) => { const at = this.taught.get(pieceKey(piece, change)); return at && at !== here; };
+    const first = this.taught.get(pieceKey(piece)) === here; // this is where it was explained
+    const known = !stuck && !first && piece.steps.length > 1 && (seen() ? LINES.known : seen(flip) ? LINES.knownOther : null);
+    if (known) return { piece, intro: [known], explain: false, tries: [[null, rate]] };
+    if (!this.taught.has(pieceKey(piece))) this.taught.set(pieceKey(piece), here);
+    const d = difficulty(piece, this.trouble), hard = stuck || d >= HARD;
+    // One tip at most, for the hardest move that has one, and not the same tip twice.
+    const tips = piece.steps.map((x) => [...x.feet, ...x.arms].map(tipFor).find((t) => t && (stuck || !this.tipped.has(t))) || null);
+    const pick = tips.findIndex(Boolean); tips.forEach((t, i) => { if (i !== pick) tips[i] = null; });
+    if (pick >= 0) this.tipped.add(tips[pick]);
+    // The first look is a step closer to real speed than the practice.
+    const go = piece.flow ? LINES.flows : LINES.yourTurn;
+    return {
+      piece, tips, explain: true, watch: piece.steps.length > 1 && RATES[Math.min(RATES.length - 1, RATES.indexOf(rate) + 1)], intro: hard && slow < rate ? [LINES.tricky] : [],
+      tries: hard ? [[go, slow], [LINES.once, rate], [LINES.once, rate]] : d < EASY ? [[go, rate]] : [[go, rate], [LINES.once, rate]],
+    };
+  }
+  /** They asked for a piece again: teach it more slowly, and expect the same of moves like it. */
+  struggle() {
+    const p = this.pieces()[this.at];
+    this.stuck = `${this.step.from}:${this.at}:${this.focus}`;
+    for (const x of p?.steps || []) for (const m of [...(x.feet || []), ...(x.arms || [])]) this.trouble[kindOf(m)] = Math.min(2, (this.trouble[kindOf(m)] || 0) + 0.5);
+  }
   mark(weight) {
     const s = this.step;
     // Repeating one 8-count is a clear signal; repeating a long chain is a weak one.
@@ -79,12 +132,14 @@ export class Session {
     const no = (message) => ({ ok: false, message });
     switch (action) {
       case 'next':
+        if (s.phase === 'learn' && this.at < this.pieces().length - 1) { this.at++; this.paused = false; return ok({ moved: true }); }
         if (this.idx === this.plan.length - 1) return no('That was the last step.');
         this.move(this.idx + 1); return ok({ moved: true });
       case 'back':
+        if (s.phase === 'learn' && this.at) { this.at--; this.paused = false; return ok({ moved: true }); }
         if (!this.idx) return no('This is the first step.');
-        this.move(this.idx - 1); return ok({ moved: true });
-      case 'again': this.mark(1); this.paused = false; return ok({ restart: true });
+        this.move(this.idx - 1, -1); return ok({ moved: true });
+      case 'again': this.mark(1); if (s.phase === 'learn') this.struggle(); this.paused = false; return ok({ restart: true });
       case 'slower': case 'faster': case 'set_speed': {
         if (s.rate === undefined) return no('There is no clip playing in this step.');
         const at = RATES.indexOf(s.rate);
@@ -97,13 +152,15 @@ export class Session {
       case 'set_mode':
         if (s.mode === undefined) return no('There is no clip playing in this step.');
         if (!['counts', 'music'].includes(args.mode)) return no('Mode is counts or music.');
+        // Learning has no beat, so asking for one means they are ready to move on.
+        if (s.phase === 'learn') { this.move(this.idx + 1); this.override.mode = args.mode; return ok({ moved: true }); }
         this.override.mode = args.mode; this.paused = false; return ok({ restart: true });
       case 'focus':
         if (!['full', 'arms', 'feet'].includes(args.part)) return no('Focus is full, arms or feet.');
-        this.focus = args.part; this.paused = false; return ok({ restart: true });
+        this.focus = args.part; this.at = 0; this.paused = false; return ok({ restart: true });
       case 'goto_eight': {
         const n = Number(args.number);
-        const at = this.plan.findIndex((p) => p.phase === 'teach' && p.from === n - 1);
+        const at = this.plan.findIndex((p) => p.phase === 'learn' && p.from === n - 1);
         if (at < 0) return no(`There are ${this.routine.eights.length} 8-counts in this routine.`);
         this.move(at); return ok({ moved: true });
       }
@@ -112,7 +169,7 @@ export class Session {
         const secs = sectionStarts(this.routine);
         const sec = want && (secs.find((x) => x.name.toLowerCase() === want) || secs.find((x) => x.name.toLowerCase().includes(want)));
         if (!sec) return no(`Sections are ${secs.map((x) => x.name).join(', ')}.`);
-        this.move(this.plan.findIndex((p) => p.phase === 'teach' && p.from === sec.from)); return ok({ moved: true });
+        this.move(this.plan.findIndex((p) => p.phase === 'learn' && p.from === sec.from)); return ok({ moved: true });
       }
       case 'full_run': this.move(this.plan.findIndex((p) => p.phase === 'fullrun')); return ok({ moved: true });
       case 'finish': this.move(this.plan.length - 1); return ok({ moved: true });
@@ -142,11 +199,12 @@ export class Session {
     switch (s.phase) {
       case 'warmup': return [LINES.warmup];
       case 'preview': return [s.from === 0 ? LINES.preview : LINES.newSection];
-      case 'teach': {
-        if (!beatsOf(e.cue)) return [shown ? null : nameLine(e), ...(e.cue ? [e.cue] : [LINES.noCue]), ...part, pace(s.rate, s.mode)].filter(Boolean);
-        // The moves are called on the beat and listed on screen, so they are not read out first.
-        return s.mode === 'counts' ? [...part, LINES.callAlong] : [...part, pace(s.rate, s.mode)];
+      case 'learn': { // the pieces themselves are spoken by the runner, as each is shown
+        const n = this.pieces().length;
+        return this.at ? [] : [shown ? null : nameLine(e), s.from ? null : LINES.watchFirst, ...part, shown && n > 1 ? `${n} parts.` : null].filter(Boolean);
       }
+      // By now the moves are known, so the voice only counts.
+      case 'teach': return e.cue ? [LINES.onCounts, pace(s.rate, s.mode)] : [shown ? null : nameLine(e), LINES.noCue, ...part, pace(s.rate, s.mode)].filter(Boolean);
       case 'chain': return [s.mode === 'counts' ? LINES.together : s.rate < 1 ? LINES.sameAgain : LINES.forReal, ...part, pace(s.rate, s.mode)];
       case 'checkpoint': return [s.from === 0 && s.to >= this.routine.sections[0].count ? LINES.soFar : LINES.section];
       case 'fullrun': return [LINES.fullrun];
@@ -161,12 +219,10 @@ export class Session {
     return { list, lines: list.length ? [LINES.recapFix, ...names, LINES.recapPlan] : [LINES.recapGood] };
   }
 
-  /** What starts on this count (c can be a half) in the parts being taught. */
-  callAt(eight, c) {
-    const b = beatsOf(this.routine.eights[eight]?.cue || '')?.find((x) => x.c === c);
-    const feet = b && this.focus !== 'arms' ? b.feet : [], arms = b && this.focus !== 'feet' ? b.arms : [];
-    // Feet and arms take turns, so when time is short one of each is called.
-    return { feet, arms, calls: [feet[0], arms[0], feet[1], arms[1]].map(callFor).filter(Boolean) };
+  /** The moves of one 8-count in the parts being taught, for the list on screen. */
+  rows(eight) {
+    return (beatsOf(this.routine.eights[eight]?.cue || '') || [])
+      .map((b) => ({ ...b, feet: this.focus === 'arms' ? [] : b.feet, arms: this.focus === 'feet' ? [] : b.arms })).filter((b) => b.feet.length + b.arms.length);
   }
 
   /** One compact line for the voice model. Sent per turn instead of history. */

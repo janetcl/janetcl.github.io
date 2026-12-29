@@ -6,7 +6,7 @@
 
 Let the app keep time and let the AI only talk. A voice model speaks over a network, so its words land late by a varying amount and cannot count a dancer in. Here a local clock drives the clip, the counts and the lesson order. The voice model answers questions and calls the same commands as the buttons. (Confidence 9/10.)
 
-For a video saved on the device, the coach now works out the moves itself: body tracking (MediaPipe Pose) runs in the browser and `moves.js` turns joint positions into cues on each count. It hears arms and legs on the same count, moves on the "and", steps, crosses, kicks, knee lifts, weight shifts, turns and repeats. Each 8-count is taught whole, with arm and foot moves called together on the beat. It does not know step names, hand shapes, isolations or feel. YouTube videos still teach by counts, because the player does not expose the picture. The next thing to prove is whether a dancer can learn from these cues.
+For a video saved on the device, the coach now works out the moves itself: body tracking (MediaPipe Pose) runs in the browser and `moves.js` turns joint positions into cues on each count. It hears arms and legs on the same count, moves on the "and", steps, crosses, kicks, knee lifts, weight shifts, turns and repeats. Each 8-count is first taught with no beat, in pieces, arms and feet together; after that the voice only counts. It does not know step names, hand shapes, isolations or feel. YouTube videos still teach by counts, because the player does not expose the picture. The next thing to prove is whether a dancer can learn from these cues.
 
 ## Scope
 
@@ -19,7 +19,20 @@ For a video saved on the device, the coach now works out the moves itself: body 
 
 ## Lesson order
 
-`warm up → watch → teach 1 → teach 2 → chain 1–2 (counts → music at 75% → music at 100%) → teach 3 → chain 1–3 → … → section checkpoint → full run → recap`
+`warm up → watch → learn 1 → count 1 → learn 2 → count 2 → chain 1–2 (counts → music at 75% → music at 100%) → teach 3 → chain 1–3 → … → section checkpoint → full run → recap`
+
+**How a move is taught.** `moves.js` decides where the pieces are and how hard each is; `Session.approach()` decides how to teach it.
+
+| Rule | Why |
+| --- | --- |
+| No beat or count while a move is explained | Long cues during dancing distract; moves called on the beat were too much to follow |
+| Watch the piece, then hear it, then do it | Dance students learned better from seeing first than from being told first ([2018, 18 students](https://pmc.ncbi.nlm.nih.gov/articles/PMC6284028)) |
+| Moves that run together are one piece; a stop starts a new one. At most three moves a piece | Whole practice suits closely linked movement and part practice suits separate steps. A trend, not a significant result ([2009 meta-analysis](https://pubmed.ncbi.nlm.nih.gov/20038005/)) |
+| Hard pieces get a slower first try and three tries; easy ones get one. The first look is a step nearer real speed | Assumption. Difficulty is our own score: turns, crosses, kicks, half counts, arms and feet at once |
+| One how-to tip, only for moves people get stuck on | Assumption, from common teaching practice |
+| "Again" slows a piece down and makes later moves like it count as harder | Assumption. Lasts for one lesson |
+
+Whether two moves flow is measured: if the body slows to under 45% of the moves' own speed between them, that is a stop. The threshold was set by eye on 8 clips.
 
 **One change from the brief.** Rebuilding from count 1 after every new 8-count grows with the square of the song length. Routines of up to 8 eight-counts follow the brief exactly. Longer ones chain inside each section, then join sections at checkpoints.
 

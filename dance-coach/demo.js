@@ -2,17 +2,18 @@
 // "right" is the right side of the screen. Units: 1 = torso length.
 import { parseOutline } from './routine.js';
 
+// Written the way moves.js writes cues: ";" runs on into the next move, "." is a stop.
 const outline = `# Verse
-Step touch: Step right, touch. Step left, touch. Arms swing low, away from the step.
-Reach and pull: Right hand reaches up on one, pull it down on two. Left hand on three, down on four. Then repeat.
-Side lunge: Lunge right with both arms out wide on one, back to centre on three. Then lunge left on five, centre on seven.
-Hands up, hands down: Both hands up on one, hold two. Down on three, hold four. Up, down, up, down to finish.
+Step touch: On 1, step right; on 2, left foot in. On 3, step left; on 4, right foot in. On 5, step right; on 6, left foot in. On 7, step left; on 8, right foot in.
+Reach and pull: On 1, right arm up; on 2, bend your knees, right hand up by your shoulder. On 3, left arm up; on 4, bend your knees, left hand up by your shoulder. On 5, right arm up; on 6, bend your knees, right hand up by your shoulder. On 7, left arm up; on 8, bend your knees, left hand up by your shoulder.
+Side lunge: On 1, sink into your right leg, both arms out. On 3, stand tall, both arms down. On 5, sink into your left leg, both arms out. On 7, stand tall, both arms down.
+Hands up, hands down: On 1, both arms up. On 3, bend your knees, both arms down. On 5, stand tall, both arms up; on 6, bend your knees, both arms down; on 7, stand tall, both arms up; on 8, bend your knees, both arms down.
 
 # Chorus
-Punch it out: Right arm punches across on one, left on two. Double time feeling: right, left, all the way to eight.
-Big wave: Arms float from the left side, over the top, to the right for four. Then bring them back for four.
-Bounce and point: Bounce low for two, then point high right on three and four. Bounce again, point high left on seven.
-Finish: Step wide right, step wide left, arms cross on five, open on six, and hit the final pose on seven.`;
+Punch it out: On 1, right arm across; on 2, left arm across; on 3, right arm across; on 4, left arm across. On 5, right arm across; on 6, left arm across; on 7, right arm across; on 8, left arm across.
+Big wave: On 1, swing both arms left; on 2, both arms up; on 4, swing both arms right. On 6, both arms up; on 8, swing both arms left.
+Bounce and point: On 1, bend your knees, both hands up by your shoulders. On 3, right foot out, right arm up. On 5, bend your knees, both hands up by your shoulders. On 7, left foot out, left arm up.
+Finish: On 1, right foot out. On 3, left foot out. On 5, arms crossed; on 6, both arms out; on 7, sink into your right leg, right arm up.`;
 
 export const DEMO = { source: { type: 'demo' }, title: 'Demo routine', bpm: 104, firstBeat: 60 / 104 * 8, ...parseOutline(outline) };
 
