@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=56";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=57";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -28,7 +28,16 @@ export const PLACES = {
   "raja-ampat": { base: [], canopy: [], relief: 1.0, width: 1.95, stone: 0xb99f75, gravel: .1, surface: 6, shade: .8, blocks: 40, crust: [0x8a7a8a, 0x8f8a62, 0xa8826c], coat: "reef", garden: 1, fans: 16, barrels: 4, tint: .6,
     water: [0x5cdda5, 0x096b71, 0xc9bda1], opening: ["batfish", "clownTrigger"] },
   // Bommies on bright sand, capped with plate and staghorn coral.
-  "great-barrier-reef": { base: [0], canopy: [2, 1], relief: 1.05, width: 2.6, stone: 0xcfba93, gravel: .04, surface: 5.4, tables: 9, carpet: 10, tint: .6,
+  "great-barrier-reef": { base: [], canopy: [], relief: 1.05, width: 2.3, stone: 0xcfba93, gravel: .02, surface: 5.4, shade: .7, blocks: 34, crust: [0xa39a8a, 0x9a9468, 0xa88f78], coat: "reef", fans: 5, tint: .6,
+    garden: { // thickets of blue-tipped staghorn and broad tables, few soft corals
+      tips: [.42, .48, .74],
+      staghorn: { count: 260, sizes: [.55, 1.3], tight: .42, patches: 1, tints: [0x9c8048, 0x74809c, 0x9a8a5c, 0x8a7f92, 0xa67e4c] },
+      table: { count: 60, sizes: [.7, 1.65], tints: [0x8f7d4e, 0x7c8a6c, 0x8a6f52, 0x7f7a96] },
+      boulder: { count: 70, sizes: [.4, 1.35], tints: [0x9c8a5c, 0x858052, 0x94765c, 0x8a7f88] },
+      bush: { count: 300, tints: [0xc88a90, 0xb8924e, 0x8d96b4, 0xa39a62, 0xb890b4] },
+      cabbage: { count: 44, tints: [0x9c8e4a, 0x80905c, 0x9a7056] },
+      softTree: { count: 40 }, featherStar: { count: 40 }, anemone: { count: 22 }, leather: { count: 46 }, clam: { count: 13 },
+    },
     water: [0x3fd2cd, 0x065673, 0xefdda7], opening: ["regalTang", "batfish"] },
   // A low outer reef on white sand beside a channel to the open ocean.
   "maldives-ari": { base: [0], canopy: [2, 1], relief: .73, width: 3.1, stone: 0xdac7a8, gravel: -.04, surface: 7, tables: 7, fans: 2, tint: .5,
@@ -553,6 +562,7 @@ export function makeLamp(enhance) {
 // falls, orange sponge on the steep sides and carpets of strawberry anemones.
 const rockLife = (coat) => (shader) => {
   shader.fragmentShader = /* glsl */ `
+    const mat3 askew = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6); // hides the rows of the crowd
     // Distance to the nearest of a jittered crowd, and its number.
     vec2 crowd(vec3 p) {
       vec3 base = floor(p - 0.5);
@@ -637,7 +647,7 @@ export const lavaRock = rockLife(/* glsl */ `
 
       // Barnacles: ribbed cones with a dark mouth, packed where the current is strongest.
       float many = smoothstep(0.50, 0.60, bioNoise3(at * 1.35 + 57.0) + 0.16 * (mid - 0.5));
-      vec2 shell = crowd(at * 15.0);
+      vec2 shell = crowd(askew * at * 15.0);
       float wide = 0.30 + 0.17 * shell.y, cone = many * smoothstep(wide, wide - 0.05, shell.x), mouth = smoothstep(0.13, 0.08, shell.x);
       float ribs = 0.72 + 0.4 * bioNoise3(at * 150.0);
       vec3 chalk = mix(vec3(0.17, 0.145, 0.125), vec3(0.33, 0.29, 0.26), shell.y) * ribs * smoothstep(-0.1, 0.30, shell.x);
@@ -651,7 +661,7 @@ export const lavaRock = rockLife(/* glsl */ `
 
       // Cup corals hide from the light under overhangs.
       float cups = smoothstep(0.60, 0.64, bioNoise3(at * 2.3 + 31.0) + 0.10 * (mid - 0.5)) * smoothstep(0.25, -0.15, up.y);
-      vec2 cup = crowd(at * 19.0);
+      vec2 cup = crowd(askew * at * 19.0);
       col = mix(col, vec3(0.34, 0.105, 0.012) * (0.45 + 1.2 * smoothstep(0.08, 0.30, cup.x)), cups * smoothstep(0.46, 0.38, cup.x));
 
       // Silt lies on whatever faces up.
@@ -664,6 +674,7 @@ export const lavaRock = rockLife(/* glsl */ `
 // Tropical limestone is alive all over: mauve and rose coralline crust, green turf, sponge in thin bright
 // sheets, and patches of small polyps between.
 export const reefRock = rockLife(/* glsl */ `
+      near *= 1.0 - smoothstep(0.0045, 0.0085, dot1);
       col = mix(vec3(0.10, 0.088, 0.066), vec3(0.24, 0.215, 0.165), fine) * mix(1.0, vein, 0.5);
 
       float turf = smoothstep(0.40, 0.58, broad + 0.10 * up.y);
@@ -676,14 +687,14 @@ export const reefRock = rockLife(/* glsl */ `
       h += crust * 0.006;
 
       float sheet = bioNoise3(at * 4.4 + 31.0) + 0.20 * (mid - 0.5) + 0.14 * (fine - 0.5), sponge = smoothstep(0.71, 0.735, sheet);
-      vec2 pore = crowd(at * 26.0);
+      vec2 pore = crowd(askew * at * 26.0);
       float hue = bioNoise3(at * 0.8 + 5.0);
       vec3 bright = hue < 0.46 ? vec3(0.34, 0.115, 0.018) : hue < 0.55 ? vec3(0.26, 0.19, 0.045) : vec3(0.22, 0.035, 0.040);
       col = mix(col, bright * (0.55 + 0.7 * fine) * mix(1.0, smoothstep(0.06, 0.2, pore.x), near), sponge * 0.85);
       h += sponge * 0.010;
 
       float colony = smoothstep(0.57, 0.61, bioNoise3(at * 2.9 + 57.0) + 0.22 * (mid - 0.5)) * (1.0 - sponge);
-      vec2 polyp = crowd(at * 34.0);
+      vec2 polyp = crowd(askew * at * 34.0);
       vec3 star = mix(vec3(0.085, 0.13, 0.060), vec3(0.20, 0.15, 0.075), bioNoise3(at * 0.9 + 21.0));
       col = mix(col, star * mix(1.0, 0.5 + 1.3 * smoothstep(0.46, 0.30, polyp.x) - 0.7 * smoothstep(0.18, 0.08, polyp.x), near), colony * 0.9);
       h += colony * near * 0.006 * smoothstep(0.46, 0.25, polyp.x);

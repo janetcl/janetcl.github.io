@@ -102,12 +102,12 @@ function table(seed, fine) {
   s.sheet(cols, 8, (u, v) => { const a = u * TAU, r = v * edge(a); return [Math.cos(a) * r, top(r, a), -Math.sin(a) * r, v ** 6 * .8, .45 + .3 * v]; });
   s.sheet(cols, 9, (u, v) => { // the shaded underside runs into the stem
     const a = u * TAU, e = edge(a), r = v < .55 ? e * (1 - v / .55) ** .9 + .055 * (v / .55) : .055 + .06 * ((v - .55) / .45) ** 2;
-    const rib = .008 * Math.sin(a * 26), y = v < .55 ? top(e * (1 - v / .55), a) - .018 - .16 * (v / .55) ** 3 : THREE.MathUtils.lerp(high - .18, -.08, (v - .55) / .45);
-    return [Math.cos(a) * r, y + rib * (1 - v), -Math.sin(a) * r, Math.max(0, 1 - v * 9) * .8, .10 + .25 * (1 - v)];
+    const rib = .008 * Math.sin(a * 26), y = v < .55 ? top(e * (1 - v / .55), a) - .03 * Math.min(1, v * 9) ** .5 - .16 * (v / .55) ** 3 : THREE.MathUtils.lerp(high - .18, -.08, (v - .55) / .45);
+    return [Math.cos(a) * r, y + rib * (1 - v), -Math.sin(a) * r, Math.max(0, 1 - v * 9) * .45, .10 + .25 * (1 - v)];
   });
-  const many = fine ? 760 : 240;
+  const many = fine ? 1150 : 280;
   for (let n = 0; n < many; n++) {
-    const a = n * GOLD, k = Math.sqrt((n + .5) / many), r = k * edge(-a) * .985, tall = (.028 + .03 * hash(n, 2, seed)) * (1.1 - .4 * k), wide = (fine ? .0085 : .013) * (.8 + .5 * hash(n, 3, seed));
+    const a = n * GOLD, k = Math.sqrt((n + .5) / many), r = k * edge(-a) * .985, tall = (.028 + .03 * hash(n, 2, seed)) * (1.1 - .4 * k), wide = (fine ? .0072 : .0125) * (.8 + .5 * hash(n, 3, seed));
     const x = Math.cos(a) * r, z = Math.sin(a) * r, y = top(r, -a) - .006, lx = Math.cos(a) * .035 * k ** 3 + .012 * (hash(n, 4, seed) - .5), lz = Math.sin(a) * .035 * k ** 3 + .012 * (hash(n, 5, seed) - .5);
     s.tube([[x, y, z, wide * 1.2], [x + lx, y + tall, z + lz, wide * .8]], 5, (t) => [t, .4 + .6 * t]);
   }
@@ -193,16 +193,46 @@ function anemone(seed, fine) {
   return s.done();
 }
 
-export const SHAPES = { staghorn, bush, table, boulder, brain: boulder, cabbage, softTree, featherStar, anemone };
+// Giant clam: two deeply fluted shells agape, the mantle spilling over their zigzag lips. aCoral.x = 1 on the mantle.
+function clam(seed, fine) {
+  const s = new Shape(), cols = fine ? 64 : 32;
+  for (const side of [-1, 1]) {
+    const shell = (u, v) => {
+      const t = u * 2 - 1, fold = Math.cos(t * Math.PI * 4.5) * (1 - .5 * t * t), high = .46 * (1 - .62 * Math.abs(t) ** 2.8);
+      return [t * (.2 + .3 * v ** .6), v * (high + .055 * fold * v) - .06, side * (.21 * Math.sin(v * Math.PI * .62) * (1 - .55 * t ** 4) + (.034 * fold + .005 * Math.sin(v * 44)) * v)];
+    };
+    s.sheet(cols, fine ? 22 : 8, (u, v) => [...shell(u, v), 0, .2 + .7 * v]);
+    s.sheet(cols, fine ? 10 : 5, (u, w) => { // from over the lip down to the slit
+      const [x, y, z] = shell(u, 1), out = Math.sin(Math.min(1, w * 2.4) * Math.PI), ripple = .012 * Math.sin(u * 60 + seed) * (1 - w), ends = 1 - (u * 2 - 1) ** 6;
+      return [x * (1 - .06 * w), y + (.03 * Math.sin(w * Math.PI) - .10 * w * w) * ends + ripple, side * (Math.abs(z) * (1 - w) ** .8 + .028 * out * ends + .012), 1, .95 - .5 * w ** 3];
+    });
+  }
+  return s.done();
+}
+
+// Leather coral: a fleshy folded cap on a smooth stalk.
+function leather(seed, fine) {
+  const s = new Shape(), rim = (a) => .40 * (1 + .14 * Math.sin(a * 2 + seed) + .10 * Math.sin(a * 5 + seed * 2));
+  const cap = (a, v) => { const r = rim(a) * v, fold = v * v * (.040 * Math.sin(a * 5 + seed) + .026 * Math.sin(a * 9 + seed * 3) + .03 * (noise(Math.cos(a) * 2 + seed, Math.sin(a) * 2, 1) - .5)); return [Math.cos(a) * (r + fold * .4), .27 + .10 * Math.sin(v * 1.9) - .07 * v ** 6 + fold, -Math.sin(a) * (r + fold * .4)]; };
+  s.sheet(fine ? 84 : 40, fine ? 14 : 7, (u, v) => [...cap(u * TAU, v), 0, .62 + .38 * v]);
+  s.sheet(fine ? 84 : 40, 9, (u, v) => {
+    const a = u * TAU, [x, y, z] = cap(a, Math.max(.25, v < .25 ? 1 + .045 * Math.sin(v * 4 * Math.PI) : 1 - (v - .25) * 2.1)), k = .085 * Math.min(1, v * 4) ** .7;
+    return v < .6 ? [x, y - k, z, 0, .55 - .35 * v] : [x * (.9 + .5 * (v - .6)), THREE.MathUtils.lerp(y - k, -.06, (v - .6) / .4), z * (.9 + .5 * (v - .6)), 0, .4];
+  });
+  return s.done();
+}
+
+export const SHAPES = { clam, leather, staghorn, bush, table, boulder, brain: boulder, cabbage, softTree, featherStar, anemone };
 
 const SKIN = {
   // polyps per metre, height of their cups, how pale the growing tips are
   staghorn: { polyps: 62, cup: .0030, pale: .8 }, bush: { polyps: 66, cup: .0028, pale: .8 }, table: { polyps: 80, cup: .0018, pale: .75 },
   boulder: { polyps: 74, cup: .0022, pale: 0 }, brain: { maze: 1, pale: 0 }, cabbage: { polyps: 40, cup: .0035, pale: .8 },
-  softTree: { soft: 1, move: .05 }, featherStar: { fringe: 1, move: .06 }, anemone: { soft: 1, move: .11, pale: .55 },
+  softTree: { soft: 1, move: .05 }, featherStar: { fringe: 1, move: .06 },
+  clam: { clam: 1 }, leather: { polyps: 150, cup: .0012, move: .02 }, anemone: { soft: 1, move: .11, pale: .55 },
 };
-export const coralSkin = (kind) => (shader) => {
-  const { polyps = 0, cup = 0, pale = 0, maze = 0, soft = 0, fringe = 0, move = 0 } = SKIN[kind];
+export const coralSkin = (kind, tips = [.62, .56, .50]) => (shader) => {
+  const { polyps = 0, cup = 0, pale = 0, maze = 0, soft = 0, fringe = 0, move = 0, clam = 0 } = SKIN[kind];
   shader.vertexShader = "attribute vec2 aCoral; varying vec2 vCoral;\n" + shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
     vCoral = aCoral;
     ${move ? `{ float give = position.y * position.y * 2.2 + 0.25 * position.y, when = uBioTime * 0.75 - instanceMatrix[3].x * 0.4 - instanceMatrix[3].z * 0.3;
@@ -242,13 +272,23 @@ export const coralSkin = (kind) => (shader) => {
         col = mix(col, mix(col * vec3(0.38, 0.62, 0.30), col * 1.25, ridge), 0.25 + 0.65 * see);
         h += ridge * 0.0075 * see;
       }` : ""}
+      ${clam ? `{ // chalky ribbed shell under turf; the mantle is velvet with bright marbling and eye spots
+        float band = bioNoise3(vec3(vBioLocalPos.x * 3.0, vBioLocalPos.y * 46.0, 2.0));
+        vec3 shell = mix(vec3(0.13, 0.12, 0.085), vec3(0.46, 0.43, 0.36), 0.35 * band + 0.65 * fine) * mix(vec3(1.0), vec3(0.62, 0.66, 0.42), smoothstep(0.4, 0.7, mottle));
+        vec3 q = vBioLocalPos + 0.02 * vec3(bioNoise3(vBioLocalPos * 30.0), bioNoise3(vBioLocalPos * 30.0 + 9.0), 0.0);
+        float marble = bioNoise3(q * 38.0) * 0.6 + bioNoise3(q * 90.0) * 0.4, vein = 1.0 - smoothstep(0.0, 0.07, abs(marble - 0.5)), spot = smoothstep(0.22, 0.10, polypAt(vBioLocalPos * 46.0).x);
+        vec3 velvet = mix(vec3(0.050, 0.040, 0.022), col * 0.75, smoothstep(0.30, 0.62, marble)) + 0.35 * vein * mix(col, vec3(0.16, 0.30, 0.26), 0.6) + 0.45 * spot * vec3(0.10, 0.30, 0.34);
+        col = mix(shell, velvet, step(0.5, tip));
+        h += (1.0 - tip) * band * 0.006;
+        rough = mix(0.85, 0.42, tip);
+      }` : ""}
       ${soft ? `float grain = bioNoise3(at * 160.0);
         col = mix(mix(vec3(0.52, 0.42, 0.40), col, ${kind === "anemone" ? "0.75" : "0.28"}), col * (0.75 + 0.6 * grain), smoothstep(0.08, 0.5, ${kind === "anemone" ? "1.0" : "tip"}));
         rough = 0.5;` : ""}
       ${fringe ? `float comb = abs(fract(vBioLocalPos.y * 38.0 + length(vBioLocalPos.xz) * 38.0) - 0.5) * 2.0;
         if (out1 > 0.13 && comb > 0.62 - 0.2 * out1 && px < 0.012) discard;
         col *= mix(0.55, 1.35, smoothstep(0.1, 1.0, out1)) * mix(1.0, 0.4, step(0.5, fract(vBioLocalPos.y * 9.0)) * 0.5);` : ""}
-      ${pale ? `col = mix(col, mix(col * 1.6, vec3(0.62, 0.56, 0.50), 0.55), smoothstep(0.35, 1.0, tip) * ${pale.toFixed(2)});` : ""}
+      ${pale ? `col = mix(col, mix(col * 1.6, vec3(${tips.map((t) => t.toFixed(3)).join(", ")}), 0.55), smoothstep(0.35, 1.0, tip) * ${pale.toFixed(2)});` : ""}
       // Where light never reaches, live tissue gives way to brown turf.
       col = mix(vec3(0.030, 0.026, 0.016), col, smoothstep(0.02, 0.42, open + 0.2 * (mottle - 0.5)));
       diffuseColor.rgb = col * (0.34 + 0.76 * open);
