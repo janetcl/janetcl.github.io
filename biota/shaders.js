@@ -89,7 +89,7 @@ void main() {
 // ============================================================================
 export const oceanWater = /* glsl */ `
 uniform vec3 uTopColor, uMidColor, uDeepColor, uSunDir;
-uniform float uWaterAbsorb, uWaterHaze, uAbyss, uSunlit;
+uniform float uWaterAbsorb, uWaterHaze, uAbyss, uSunlit, uReefShade;
 uniform vec4 uLamp; // a dive light on the sea floor: position, strength
 
 // Light scattered towards the eye by the water around the lamp, in a tall column.
@@ -364,6 +364,8 @@ vec3 sandLit(vec2 p, vec3 up, float time) {
   vec3 n = normalize(up + vec3(detail.x*.7 + cos(ripple)*.15*(1.-debris)*(1.-.6*banked), 0., detail.y*.7));
   vec3 albedo = mix(uSandColor*sand, mix(uSandColor,uRockTint,.65)*rubble,debris);
   float caust = bioFluidCaustic(p*.16 + vec2(time*.012,-time*.009), time*.45);
+  // Rocks hide part of the bright water from the sand at their feet.
+  albedo *= 1. - uReefShade * .62 * smoothstep(.12, .95, contact);
   return albedo * (.26 + (max(dot(n,normalize(uSunDir)),0.) * .83 + caust * 1.45) * uSunlit) * vec3(.82,.97,1.)
     + albedo * lampOn(vec3(p.x, uLamp.y - .3, p.y), vec3(0.,1.,0.));
 }

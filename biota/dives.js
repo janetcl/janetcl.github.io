@@ -1,7 +1,7 @@
 // What each dive site is like: how deep it sits, how the reef is shaped, what grows on it and
 // the colour of its water. The builders below make the parts that only some sites have.
 import * as THREE from "./three.js";
-import { seabedHeightAt, rimAt } from "./creatures3d.js?v=55";
+import { seabedHeightAt, rimAt } from "./creatures3d.js?v=56";
 
 // base / canopy: coral scans (see CORAL_SCANS) for the massive foundations and what grows on them.
 // relief, width: height of the reef and half the width of the sand channel through it.
@@ -25,7 +25,7 @@ export const PLACES = {
   "kona-manta": { base: [0], canopy: [1], relief: .5, width: 3.9, stone: 0x554d4a, gravel: .3, surface: 6.5, sunlit: .07, haze: 1.1, boulders: 15, lamp: true,
     water: [0x0f2644, 0x071328, 0x738199], opening: ["snapper"] },
   // Current-fed slopes crowded with hard coral, sea fans and barrel sponges.
-  "raja-ampat": { base: [0], canopy: [2, 1, 2], relief: 1.18, width: 1.95, stone: 0xb99f75, gravel: .1, surface: 6, carpet: 20, tables: 5, fans: 9, barrels: 3, tint: .6,
+  "raja-ampat": { base: [], canopy: [], relief: 1.0, width: 1.95, stone: 0xb99f75, gravel: .1, surface: 6, shade: .8, blocks: 40, crust: [0x8a7a8a, 0x8f8a62, 0xa8826c], coat: "reef", garden: 1, fans: 16, barrels: 4, tint: .6,
     water: [0x5cdda5, 0x096b71, 0xc9bda1], opening: ["batfish", "clownTrigger"] },
   // Bommies on bright sand, capped with plate and staghorn coral.
   "great-barrier-reef": { base: [0], canopy: [2, 1], relief: 1.05, width: 2.6, stone: 0xcfba93, gravel: .04, surface: 5.4, tables: 9, carpet: 10, tint: .6,
@@ -40,8 +40,9 @@ export const PLACES = {
   "sipadan": { base: [0], canopy: [2, 1], relief: .9, width: 1.8, stone: 0xbcab84, gravel: .09, surface: 7.5, haze: .8, carpet: 10, fans: 9, barrels: 2, tables: 3, tint: .55,
     edge: { x: 2.7, drop: 14, run: .8 }, rise: { x: -4.4, top: 4.2 }, water: [0x31c7bf, 0x084e68, 0xc1b698], opening: ["batfish", "moorishIdol"] },
   // Bare volcanic blocks on a shelf, then nothing but blue.
-  "galapagos-darwin": { base: [], canopy: [], relief: 1.5, width: 1.7, stone: 0xa89684, gravel: .35, surface: 11, haze: .75, blocks: 44, crust: [0xb3ab98, 0x7c8a5e, 0xa05f52],
-    edge: { x: 3.1, drop: 13, run: 1.1 }, water: [0x438e99, 0x103b4d, 0x807969], opening: ["king", "yellowtail"] },
+  "galapagos-darwin": { base: [], canopy: [], relief: 1.5, width: 1.7, stone: 0xa89684, gravel: .35, surface: 11, haze: 1.5, absorb: 1, shade: 1, silt: 2, sunlit: .9, blocks: 44, crust: [0x8d877a, 0x6d6a4c, 0x7a6257], coat: "lava",
+    understory: 520, weeds: [0x3b3316, 0x4a3a1c, 0x5b3a35], barnacles: 260, urchins: 46,
+    edge: { x: 3.1, drop: 13, run: 1.1 }, water: [0x438e99, 0x103b4d, 0x6f685a], opening: ["king", "yellowtail"] },
   // Coral buttresses hung with sponges and fans, with white sand between.
   "cozumel-palancar": { base: [4, 0], canopy: [0, 4], relief: 1.35, width: 2.1, stone: 0xb9a184, gravel: -.02, surface: 11, haze: .55, fans: 14, barrels: 6, tubes: 11, purple: true, tint: .5, face: [5, 4, 5],
     edge: { x: 4.6, drop: 12, run: 1.6 }, water: [0x57daf3, 0x0e4782, 0xe5ddbf], opening: ["frenchAngelfish", "grunt"] },
@@ -550,7 +551,7 @@ export function makeLamp(enhance) {
 
 // Rock in cold, green water is hidden under what grows on it: pink coralline crust, turf where light
 // falls, orange sponge on the steep sides and carpets of strawberry anemones.
-export const livingRock = (shader) => {
+const rockLife = (coat) => (shader) => {
   shader.fragmentShader = /* glsl */ `
     // Distance to the nearest of a jittered crowd, and its number.
     vec2 crowd(vec3 p) {
@@ -578,6 +579,17 @@ export const livingRock = (shader) => {
       vec3 col = mix(vec3(0.052, 0.047, 0.04), vec3(0.12, 0.105, 0.085), fine) * vein;
       float h = 0.02 * mid + 0.006 * fine * vein + 0.0008 * grit, rough = 0.9;
 
+${coat}
+      // Creases stay dark and bare.
+      diffuseColor.rgb = col * (0.62 + 0.6 * smoothstep(0.2, 1.1, vColor.g));
+      roughnessFactor = rough;
+      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+      float det = dot(sx, r1) * faceDirection;
+      vec3 bend = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+      normal = normalize(mix(normal, normalize(abs(det) * normal - bend), 0.35 + 0.65 * near));
+    }`);
+};
+export const livingRock = rockLife(/* glsl */ `
       float crust = smoothstep(0.36, 0.42, broad), lip = crust * (1.0 - smoothstep(0.42, 0.47, broad));
       vec3 pink = mix(vec3(0.15, 0.02, 0.045), vec3(0.30, 0.075, 0.095), mid * 0.6 + fine * 0.4) + vec3(0.13, 0.075, 0.08) * lip;
       col = mix(col, pink * (0.75 + 0.5 * grit), crust * 0.92);
@@ -604,12 +616,123 @@ export const livingRock = (shader) => {
       h += body * 0.030 * (1.0 - polyp.x * polyp.x * 4.0);
       rough = mix(rough, 0.45, body);
 
-      // Creases stay dark and bare.
-      diffuseColor.rgb = col * (0.62 + 0.6 * smoothstep(0.2, 1.1, vColor.g));
-      roughnessFactor = rough;
-      vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
-      float det = dot(sx, r1) * faceDirection;
-      vec3 bend = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-      normal = normalize(mix(normal, normalize(abs(det) * normal - bend), 0.35 + 0.65 * near));
-    }`);
-};
+`);
+
+// Bare lava swept by surge and current: dark stone under a film of brown turf, silt lying wherever it can
+// settle, crowds of barnacles, old white scars where others broke away, and little that is bright.
+export const lavaRock = rockLife(/* glsl */ `
+      col = mix(vec3(0.036, 0.034, 0.033), vec3(0.125, 0.116, 0.104), fine) * vein;
+      float stain = bioNoise3(at * vec3(2.6, 0.45, 2.6) + 13.0);
+      col *= 0.7 + 0.6 * stain;
+
+      float turf = smoothstep(0.34, 0.60, broad + 0.16 * (up.y - 0.2)) * (0.55 + 0.45 * mid);
+      vec3 brown = mix(vec3(0.040, 0.034, 0.012), vec3(0.150, 0.110, 0.040), fine * 0.6 + grit * 0.4);
+      brown = mix(brown, vec3(0.050, 0.060, 0.026), smoothstep(0.45, 0.7, bioNoise3(at * 1.1 + 3.0)));
+      col = mix(col, brown, turf * 0.88);
+      h += turf * (0.010 * fine + 0.004 * grit);
+
+      float pinkish = smoothstep(0.54, 0.61, bioNoise3(at * 2.9 + 71.0) + 0.14 * (fine - 0.5)) * smoothstep(0.9, 0.3, up.y);
+      col = mix(col, mix(vec3(0.12, 0.040, 0.055), vec3(0.24, 0.10, 0.115), fine) * (0.7 + 0.6 * grit), pinkish * 0.75);
+      h += pinkish * 0.004;
+
+      // Barnacles: ribbed cones with a dark mouth, packed where the current is strongest.
+      float many = smoothstep(0.50, 0.60, bioNoise3(at * 1.35 + 57.0) + 0.16 * (mid - 0.5));
+      vec2 shell = crowd(at * 15.0);
+      float wide = 0.30 + 0.17 * shell.y, cone = many * smoothstep(wide, wide - 0.05, shell.x), mouth = smoothstep(0.13, 0.08, shell.x);
+      float ribs = 0.72 + 0.4 * bioNoise3(at * 150.0);
+      vec3 chalk = mix(vec3(0.17, 0.145, 0.125), vec3(0.33, 0.29, 0.26), shell.y) * ribs * smoothstep(-0.1, 0.30, shell.x);
+      chalk = mix(chalk, vec3(0.012), mouth);
+      chalk = mix(chalk, brown * 1.3, 0.55 * smoothstep(0.45, 0.65, fine)); // overgrown in places
+      vec3 far = mix(col, vec3(0.135, 0.120, 0.103), 0.55);
+      col = mix(col, mix(far, mix(col * 0.55, chalk, smoothstep(wide, wide - 0.05, shell.x)), near), many);
+      h += cone * near * 0.026 * (1.0 - mouth) * smoothstep(wide, 0.12, shell.x);
+      float scar = smoothstep(0.05, 0.02, abs(shell.x - wide * 0.85)) * (1.0 - many) * step(0.84, shell.y) * near;
+      col = mix(col, vec3(0.20, 0.18, 0.16), scar * 0.6);
+
+      // Cup corals hide from the light under overhangs.
+      float cups = smoothstep(0.60, 0.64, bioNoise3(at * 2.3 + 31.0) + 0.10 * (mid - 0.5)) * smoothstep(0.25, -0.15, up.y);
+      vec2 cup = crowd(at * 19.0);
+      col = mix(col, vec3(0.34, 0.105, 0.012) * (0.45 + 1.2 * smoothstep(0.08, 0.30, cup.x)), cups * smoothstep(0.46, 0.38, cup.x));
+
+      // Silt lies on whatever faces up.
+      float dust = smoothstep(0.35, 0.95, up.y) * smoothstep(0.30, 0.62, 0.55 * bioNoise3(at * 3.1 + 4.0) + 0.45 * fine);
+      col = mix(col, vec3(0.150, 0.132, 0.098) * (0.7 + 0.6 * grit), dust * 0.45);
+      rough = 0.95;
+
+`);
+
+// Tropical limestone is alive all over: mauve and rose coralline crust, green turf, sponge in thin bright
+// sheets, and patches of small polyps between.
+export const reefRock = rockLife(/* glsl */ `
+      col = mix(vec3(0.10, 0.088, 0.066), vec3(0.24, 0.215, 0.165), fine) * mix(1.0, vein, 0.5);
+
+      float turf = smoothstep(0.40, 0.58, broad + 0.10 * up.y);
+      col = mix(col, mix(vec3(0.050, 0.050, 0.018), vec3(0.155, 0.135, 0.050), fine * 0.6 + grit * 0.4), turf * 0.85);
+      h += turf * (0.010 * fine + 0.003 * grit);
+
+      float spread = bioNoise3(at * 2.4 + 71.0) + 0.30 * (mid - 0.5) + 0.22 * (fine - 0.5), crust = smoothstep(0.47, 0.57, spread), lip = crust * (1.0 - smoothstep(0.55, 0.62, spread));
+      vec3 rose = (0.6 + 0.8 * mid) * mix(vec3(0.135, 0.062, 0.095), vec3(0.24, 0.115, 0.125), bioNoise3(at * 1.1 + 4.0)) * (0.65 + 0.7 * fine);
+      col = mix(col, rose + vec3(0.10, 0.08, 0.085) * lip, crust * 0.85);
+      h += crust * 0.006;
+
+      float sheet = bioNoise3(at * 4.4 + 31.0) + 0.20 * (mid - 0.5) + 0.14 * (fine - 0.5), sponge = smoothstep(0.71, 0.735, sheet);
+      vec2 pore = crowd(at * 26.0);
+      float hue = bioNoise3(at * 0.8 + 5.0);
+      vec3 bright = hue < 0.46 ? vec3(0.34, 0.115, 0.018) : hue < 0.55 ? vec3(0.26, 0.19, 0.045) : vec3(0.22, 0.035, 0.040);
+      col = mix(col, bright * (0.55 + 0.7 * fine) * mix(1.0, smoothstep(0.06, 0.2, pore.x), near), sponge * 0.85);
+      h += sponge * 0.010;
+
+      float colony = smoothstep(0.57, 0.61, bioNoise3(at * 2.9 + 57.0) + 0.22 * (mid - 0.5)) * (1.0 - sponge);
+      vec2 polyp = crowd(at * 34.0);
+      vec3 star = mix(vec3(0.085, 0.13, 0.060), vec3(0.20, 0.15, 0.075), bioNoise3(at * 0.9 + 21.0));
+      col = mix(col, star * mix(1.0, 0.5 + 1.3 * smoothstep(0.46, 0.30, polyp.x) - 0.7 * smoothstep(0.18, 0.08, polyp.x), near), colony * 0.9);
+      h += colony * near * 0.006 * smoothstep(0.46, 0.25, polyp.x);
+
+      float dust = smoothstep(0.6, 1.0, up.y) * smoothstep(0.42, 0.66, bioNoise3(at * 3.7 + 14.0));
+      col = mix(col, vec3(0.30, 0.27, 0.19), dust * 0.35);
+
+`);
+
+// A clump of barnacles, and a pencil urchin, for the edges of rocks that shading alone leaves smooth.
+export function makeBarnacles() {
+  const pos = [], colors = [], index = [], sides = 9;
+  for (let n = 0; n < 15; n++) {
+    const a = n * 2.39996, out = .098 * Math.sqrt(n) * (.85 + .3 * hash(n, 1, 2)), big = .055 + .05 * hash(n, 5, 1), tall = big * (.75 + .5 * hash(n, 3, 7)), lx = Math.cos(a) * out * .6, lz = Math.sin(a) * out * .6, tone = .13 + .13 * hash(n, 8, 8);
+    [[1.12, -.35, .35], [.9, .3, .8], [.62, .8, 1.05], [.5, 1, 1.15], [.36, .92, .4], [.1, .3, .05]].forEach(([r, y, light], ring) => {
+      for (let k = 0; k <= sides; k++) {
+        const t = k / sides * Math.PI * 2, rib = 1 + (ring < 4 ? .13 * Math.sin(k * 2.1 + n) : 0);
+        pos.push(Math.cos(a) * out + Math.cos(t) * big * r * rib + lx * y * tall * 3, y * tall, Math.sin(a) * out + Math.sin(t) * big * r * rib + lz * y * tall * 3);
+        const c = light * tone; colors.push(c, c * .93, c * .86);
+        if (ring && k) { const q = pos.length / 3 - 1; index.push(q - sides - 2, q - 1, q - sides - 1, q - sides - 1, q - 1, q); }
+      }
+    });
+  }
+  return solid(pos, colors, index);
+}
+export function makeUrchin() {
+  const pos = [], colors = [], index = [], v = new THREE.Vector3(), s = new THREE.Vector3(), t = new THREE.Vector3();
+  const body = new THREE.SphereGeometry(.3, 14, 9), p = body.attributes.position;
+  for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i) * .75 + .16, p.getZ(i)); colors.push(.10, .07, .06); }
+  index.push(...body.index.array);
+  for (let n = 0; n < 46; n++) {
+    const y = 1 - 1.35 * (n + .5) / 46, r = Math.sqrt(1 - y * y), a = n * 2.39996, long = .5 + .3 * hash(n, 2, 2), first = pos.length / 3;
+    v.set(r * Math.cos(a), y, r * Math.sin(a)); s.set(-Math.sin(a), 0, Math.cos(a)); t.crossVectors(v, s);
+    [[.25, .032], [.45, .05], [.9, .044], [1, .022]].forEach(([u, w], ring) => {
+      for (let k = 0; k < 6; k++) {
+        const c = Math.cos(k * Math.PI / 3) * w, d = Math.sin(k * Math.PI / 3) * w, e = .25 + long * u;
+        pos.push(v.x * e + s.x * c + t.x * d, v.y * e * .85 + .16 + s.y * c + t.y * d, v.z * e + s.z * c + t.z * d);
+        const shade = .16 + .3 * u + .12 * hash(n, 9, ring); colors.push(shade * .6, shade * .4, shade * .3);
+        if (ring) { const q = first + ring * 6 + k, o = first + ring * 6 + (k + 1) % 6; index.push(q - 6, o - 6, q, o - 6, o, q); }
+      }
+    });
+  }
+  return solid(pos, colors, index);
+}
+function solid(pos, colors, index) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}

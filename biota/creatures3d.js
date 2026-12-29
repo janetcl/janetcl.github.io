@@ -10,7 +10,7 @@ import {
   waterSurfaceFragment,
   seabedVertex,
   seabedFragment,
-} from "./shaders.js?v=29";
+} from "./shaders.js?v=30";
 import { renderOcean, warmOcean } from "./oceanPass.js?v=7";
 
 // Shared terrain for navigation, reef placement and rendered sand
@@ -2527,6 +2527,7 @@ export class OceanStage {
       uWaterHaze: { value: 1 },
       uAbyss: { value: -0.1 }, // how steeply down the open water is seen
       uSunlit: { value: 1 },
+      uReefShade: { value: 0 }, // how much rock and reef block the light that comes from the water itself
       uLamp: { value: new THREE.Vector4(0, -50, 0, 0) },
     };
 
@@ -2685,6 +2686,15 @@ export class OceanStage {
     );
     this.plankton.renderOrder = 1;
     this.scene.add(this.plankton);
+    // Fine drifting silt, for places where the water is never quite clear.
+    const dust = new Float32Array(2600 * 3);
+    for (let i = 0; i < dust.length; i += 3) dust.set([(Math.random() - 0.5) * 13, -2.7 + Math.random() * 5.5, (Math.random() - 0.5) * 13], i);
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(dust, 3));
+    this.silt = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: softDotTex, color: 0xb9c9b4, size: 0.022, transparent: true, opacity: 0.42, depthWrite: false }));
+    this.silt.renderOrder = 1;
+    this.silt.visible = false;
+    this.scene.add(this.silt);
 
     // Translucent rising bubbles
     this.bubbles = [];
@@ -2798,7 +2808,7 @@ export class OceanStage {
     };
     show(false);
     if (!siteId) return;
-    new THREE.TextureLoader().load(`descents/${siteId}.webp?v=9`, (map) => {
+    new THREE.TextureLoader().load(`descents/${siteId}.webp?v=10`, (map) => {
       if (this.backdropSite !== siteId) return map.dispose();
       map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
       if (!this.backdrop) {
@@ -2956,7 +2966,7 @@ export class OceanStage {
   }
 
   // Where the reef drops off, how deep the dive is, and how much daylight gets down there.
-  setPlace({ edge: rim = null, surface = 3.85, sunlit = 1, haze = 1 } = {}) {
+  setPlace({ edge: rim = null, surface = 3.85, sunlit = 1, haze = 1, shade = 0, silt = 1 } = {}) {
     if (JSON.stringify(rim) !== JSON.stringify(edge)) {
       this.level = null;
       edge = rim;
@@ -2965,6 +2975,8 @@ export class OceanStage {
     this.water.uAbyss.value = rim ? -1 : -0.1;
     this.water.uSunlit.value = sunlit;
     this.water.uWaterHaze.value = haze;
+    this.water.uReefShade.value = shade;
+    this.silt.visible = silt > 1;
     this.waterSurfMat.uniforms.uClear.value = Math.exp(-0.0075 * haze * Math.max(0, surface - 3.85) ** 2);
     this.beamColor.multiplyScalar(sunlit < 1 ? sunlit * 0.6 : 1);
     this.sunLight.intensity = 2.95 * sunlit;
